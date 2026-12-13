@@ -20,6 +20,8 @@ interface Node {
 interface Item {
   id?: number;
   key?: string;
+  /** What `keyExtractor` goes by, for items with no `key` or `id`. */
+  own?: string;
   size: number;
   tag: number;
 }
@@ -155,10 +157,14 @@ function parts() {
   );
   const content = nodes.get(scroller?.children[0] ?? -1);
   const items = nodes.get(content?.children[0] ?? -1);
+  const inside = (items?.children ?? []).map((id) => nodes.get(id) as Node);
+  // The header, the footer and what is shown for no items say which they are.
+  const slot = (node: Node) => nodes.get(node.children[0])?.props.slot;
 
   return {
-    cells: (items?.children ?? []).map((id) => nodes.get(id) as Node),
+    cells: inside.filter((node) => slot(node) === undefined),
     content,
+    ends: inside.filter((node) => slot(node) !== undefined),
     scroller,
   };
 }
@@ -191,19 +197,21 @@ function sizeOf(node: Node, scroller?: Node) {
   }
 
   const [own, inner] = [styleOf(node), styleOf(nodes.get(node.children[0]))];
+  const least = (size: number | string, min?: number | string) =>
+    Math.max(Number(size), Number(min ?? 0));
 
   return {
-    height: own.height ?? inner.height ?? 0,
-    width: own.width ?? inner.width ?? 0,
+    height: least(own.height ?? inner.height ?? 0, own.minHeight),
+    width: least(own.width ?? inner.width ?? 0, own.minWidth),
   };
 }
 
 /** One frame: what the host finds out as it lays the tree out, for the list to hear after it. */
 function frame() {
-  const { cells, scroller } = parts();
+  const { cells, ends, scroller } = parts();
   const events: unknown[] = [];
 
-  for (const node of scroller ? [scroller, ...cells] : []) {
+  for (const node of scroller ? [scroller, ...cells, ...ends] : []) {
     const size = sizeOf(node, scroller);
 
     if (
@@ -379,19 +387,35 @@ interface World {
   sizer: (item: Item) => number;
 }
 
-const keyOf = (item: Item, index: number): Key => item.key ?? item.id ?? index;
+const keyOf = (item: Item, index: number): Key =>
+  item.key ?? item.id ?? item.own ?? index;
+
+/** Something for the header, the footer or no items, of a size, and the size of one. */
+const slot = (name: string, size: number) =>
+  createElement("view", { slot: name, style: { height: size, width: size } });
+const slotted = (element: unknown) =>
+  Number(
+    (element as { props?: { style?: { height?: number } } } | undefined)?.props
+      ?.style?.height ?? 0
+  );
 
 const sizeA = (item: Item) => item.size;
 const sizeB = (item: Item) => item.size + (item.tag % 3) * 10;
 
 interface Truth {
   across: number[];
+  /** How far past the first item's place the footer is. */
+  after: number;
   content: number;
   ends: number[];
   extent: number;
+  /** How long the header is, with the gap after it. */
+  head: number;
   lead: number;
   max: number;
   pad: number;
+  /** How much room there is across the list. */
+  room: number;
   sizes: number[];
   starts: number[];
 }
@@ -420,7 +444,10 @@ function truth(world: World): Truth {
   const used = new Array<boolean>(columns).fill(false);
   const out: Truth = {
     across: [],
+    after: 0,
     content: 0,
+    head: 0,
+    room,
     ends: [],
     extent,
     lead,
@@ -449,11 +476,28 @@ function truth(world: World): Truth {
     out.ends.push(length);
   });
 
-  const all = lead + length + trail;
+  // The gap is between the header, the items and the footer too, where each is there.
+  const filled = data.length > 0 || Boolean(props.empty);
+  const tail = props.footer ? (filled ? gap : 0) + slotted(props.footer) : 0;
+
+  out.head = props.header
+    ? slotted(props.header) + (filled || props.footer ? gap : 0)
+    : 0;
+
+  const outside = lead + out.head + tail + trail;
+  // What is shown for no items is at least as long as the room the list has left.
+  const body =
+    data.length || !props.empty
+      ? length
+      : Math.max(slotted(props.empty), along() - outside);
+  const all = outside + body;
+
+  out.after = body + (props.footer && filled ? gap : 0);
 
   out.content = Math.max(along(), all);
   out.max = Math.max(0, all - along());
-  out.pad = lead + (props.alignItemsAtEnd ? Math.max(0, along() - all) : 0);
+  out.pad =
+    lead + (props.alignItemsAtEnd ? Math.max(0, along() - all) : 0) + out.head;
 
   return out;
 }
@@ -469,10 +513,24 @@ interface Cell {
 
 /** What the host has been given to draw. */
 function seen() {
-  const { cells, content, scroller } = parts();
+  const { cells, content, ends, scroller } = parts();
   const style = styleOf(content);
 
   return {
+    ends: ends.map((node) => {
+      const own = styleOf(node);
+      const [start, across, extent] = host.horizontal
+        ? [own.left, own.top, own.height]
+        : [own.top, own.left, own.width];
+
+      return {
+        across: Number(across),
+        along: Number(start),
+        extent: Number(extent),
+        hidden: own.visibility === "hidden",
+        slot: String(nodes.get(node.children[0])?.props.slot),
+      };
+    }),
     cells: cells.map((node): Cell => {
       const own = styleOf(node);
       const [start, across, extent, size] = host.horizontal
@@ -605,6 +663,8 @@ function verify(world: World, step: string) {
     );
   }
 
+  surrounded(world, at, now.ends, fail);
+
   // A held item that is drawn in its own place instead is one that is not held.
   if (held.length === 1 && at.sizes[held[0].index] > 0) {
     const cell = now.cells.find((other) => other.tag === tags[held[0].index]);
@@ -660,6 +720,39 @@ function verify(world: World, step: string) {
   }
 
   return { at, now };
+}
+
+/** The header, the footer and what is shown for no items are each there, where they go. */
+function surrounded(
+  world: World,
+  at: Truth,
+  ends: ReturnType<typeof seen>["ends"],
+  fail: (what: string) => string
+) {
+  const { empty, footer, header } = world.props;
+  const start = at.pad - at.lead;
+  const places = {
+    empty: empty && !world.data.length ? start : undefined,
+    footer: footer ? start + at.after : undefined,
+    header: header ? start - at.head : undefined,
+  };
+
+  for (const [name, place] of Object.entries(places)) {
+    const end = ends.find((other) => other.slot === name);
+
+    if (place === undefined) {
+      assert.equal(end, undefined, fail(`there is a ${name}`));
+    } else {
+      assert.ok(
+        end && !end.hidden && close(end.along, place),
+        fail(`the ${name} is at ${end?.along}, not ${place}`)
+      );
+      assert.ok(
+        close(end.across, 0) && close(end.extent, at.room),
+        fail(`the ${name} is ${end.extent} wide at ${end.across}`)
+      );
+    }
+  }
 }
 
 /** Whether an item counts as viewable, as the default `viewabilityConfig` has it. */
@@ -1382,6 +1475,14 @@ type Make = (count: number) => Item[];
 const unkeyed: Make = (count) => items(count).map(({ id: _, ...item }) => item);
 const named: Make = (count) =>
   items(count).map((item) => ({ ...item, id: 7, key: `k${item.tag}` }));
+const owned: Make = (count) =>
+  items(count).map(({ id: _, ...item }) => ({ ...item, own: `o${item.tag}` }));
+/** A header, a footer and something for no items, each of a size of its own. */
+const around = {
+  empty: slot("empty", 60),
+  footer: slot("footer", 55),
+  header: slot("header", 35),
+};
 
 const choices = {
   alignItemsAtEnd: [false, true],
@@ -1501,6 +1602,21 @@ const odd: Record<string, Odd> = {
   "items a pixel long": { props: { itemSize: 1 } },
   "items without keys": { make: unkeyed },
   "items with a key and an id": { make: named },
+  "items keyed by a function": {
+    make: owned,
+    props: { keyExtractor: (item: Item) => item.own },
+  },
+  "a header": { props: { header: around.header } },
+  "a footer": { props: { footer: around.footer } },
+  "a header, a footer and something for no items": { props: around },
+  "a header and a footer around items at the end": {
+    props: { ...around, alignItemsAtEnd: true },
+  },
+  "a header and a footer inside padding": { props: around, style: padded },
+  "a header over sticky items in columns": {
+    props: { ...around, masonryColumns: 2, stickyItemIndices: [0, 9, 30] },
+  },
+  "something long for no items": { props: { empty: slot("empty", 900) } },
   "a tiny list": { box: { height: 40, width: 40 } },
   "a list of no size": { box: { height: 0, width: 0 } },
   "a huge list": { box: { height: 3000, width: 2000 } },
@@ -1830,6 +1946,75 @@ async function ending() {
   ended("rest on a snap offset");
 }
 
+/** What goes around the items: where the list opens with it, and what it stays on as it changes. */
+async function surroundings() {
+  const header = (size: number) => slot("header", size);
+
+  for (const itemSize of [50, undefined]) {
+    // It opens where it was asked to, the header counted.
+    await scene("opens past a header", {
+      header: header(35),
+      initialScrollOffset: 300,
+      itemSize,
+    });
+    // Measured items move it as they turn out not to be as long as they were taken to be.
+    assert.ok(
+      host.offset === 300 || !itemSize,
+      `opened at ${host.offset} past a header`
+    );
+
+    // A header that grows stays in view while any of it shows.
+    const run = await scene("a header grows", { header: header(35), itemSize });
+    const becomes = async (step: string, to?: ReturnType<typeof slot>) => {
+      run.world.props.header = to;
+      show(run.world);
+      await settle();
+
+      return verify(run.world, step);
+    };
+
+    await becomes("grows at the start", header(80));
+    assert.equal(host.offset, 0, "left the start as its header grew");
+    await run.wheel(20);
+    await becomes("grows part in view", header(100));
+    assert.equal(host.offset, 20, "moved as the header it shows grew");
+
+    // Out of view, it is the items that stay: the first one in view is where it was.
+    await run.wheel(400);
+
+    const before = host.offset;
+
+    await becomes("grows out of view", header(140));
+    assert.equal(host.offset, before + 40, "its items moved with its header");
+    await becomes("goes", undefined);
+    assert.equal(
+      host.offset,
+      before - 100,
+      "its items moved as its header went"
+    );
+
+    // One that comes later is seen from the start, and not from further on.
+    await run.toOffset(0);
+    await becomes("comes at the start", header(35));
+    assert.equal(host.offset, 0, "left the start as a header came");
+    await run.wheel(300);
+    await becomes("goes again", undefined);
+    await becomes("comes out of view", header(35));
+    assert.equal(host.offset, 300, "its items moved as a header came");
+  }
+
+  await scene("opens on an item under a header", {
+    header: header(35),
+    initialScrollIndex: 5,
+  });
+  assert.equal(host.offset, 285, "opened off the item under a header");
+  await scene("opens at the end of a footer", {
+    footer: slot("footer", 55),
+    initialScrollAtEnd: true,
+  });
+  assert.equal(host.offset, 4655, "opened short of the end of a footer");
+}
+
 async function changes() {
   for (const itemSize of [50, sizeA, undefined]) {
     const run = await scene("props change", {
@@ -1936,6 +2121,7 @@ if (!(Number(only) >= 0)) {
   await reaching();
   await timing();
   await ending();
+  await surroundings();
   await changes();
   await inline();
 }

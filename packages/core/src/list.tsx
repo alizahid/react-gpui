@@ -118,10 +118,26 @@ export interface ListProps<T> {
   contentStyle?: ListContentStyle;
   /**
    * The items. An item's `key`, or else its `id`, tells it apart from the others when the data
-   * changes. Items with neither go by where they are, which is wrong once any are added before
-   * them.
+   * changes, unless `keyExtractor` says what does. Items with none of them go by where they
+   * are, which is wrong once any are added before them.
    */
   data: readonly T[];
+  /**
+   * Shown in place of the items when there are none, between the header and the footer. It is
+   * at least as long as the room the list has left, so that what is in it can be centred.
+   */
+  empty?: ReactNode;
+  /**
+   * Shown after the last item, inside the content's padding and a gap from the items. It
+   * scrolls with them.
+   */
+  footer?: ReactNode;
+  /**
+   * Shown before the first item, inside the content's padding and a gap from the items. It
+   * scrolls with them: `scrollToOffset` with 0 shows it, and `scrollToIndex` with 0 puts the
+   * first item after it at the start of the list.
+   */
+  header?: ReactNode;
   /** Scrolls sideways, with the items in a row. */
   horizontal?: boolean;
   /**
@@ -143,6 +159,8 @@ export interface ListProps<T> {
    * function from render to render.
    */
   itemSize?: number | ((item: T, index: number) => number);
+  /** What tells an item apart from the others, for items with no `key` or `id` that does. */
+  keyExtractor?: (item: T, index: number) => Key;
   /**
    * A list at its end stays there as its items change size, and one near its end goes to the
    * new end when its data changes.
@@ -206,9 +224,13 @@ export interface ListProps<T> {
 interface Frame<T> {
   /** How much room the items have across the list, inside the content's padding and border. */
   across: number;
+  /** How far past the first item's place the footer is: the items, and the gap after them. */
+  after: number;
   columns: number;
   /** How long the content is, with its padding and border: at least as long as the list. */
   content: number;
+  /** How long the header is, with the gap after it. */
+  head: number;
   keys: Key[];
   layout: Layout;
   /** How far into the content its padding and border put the items. */
@@ -216,11 +238,13 @@ interface Frame<T> {
   /** The furthest the list scrolls. */
   max: number;
   /**
-   * How far into the content the first item's place is: `lead`, and the room before the items
-   * when `alignItemsAtEnd` moves them to the end.
+   * How far into the content the first item's place is: `lead`, the room before the items
+   * when `alignItemsAtEnd` moves them to the end, and the header.
    */
   pad: number;
   props: ListProps<T>;
+  /** The room the items would have in a list too short to scroll. */
+  spare: number;
   viewport: { across: number; along: number };
 }
 
@@ -256,6 +280,8 @@ interface Memory<T> {
   data: readonly T[];
   /** How many items there were when each edge was last reported reached, or -1. */
   edges: { end: number; start: number };
+  /** How long the header, the footer and what is shown for no items are, once measured. */
+  ends: Ends;
   /** The frame last drawn. */
   frame?: Frame<T>;
   /** Whether the host is taking the list to its goal over a few frames. */
@@ -282,6 +308,9 @@ interface Memory<T> {
   viewable: Map<Key, ViewToken<T>>;
 }
 
+/** What goes around the items, or in their place: each is as long as it turns out to be. */
+type Ends = { [End in "empty" | "footer" | "header"]?: number };
+
 function keyOf(item: unknown, index: number): Key {
   if (typeof item === "object" && item !== null) {
     const { id, key } = item as { id?: Key; key?: Key };
@@ -306,7 +335,8 @@ function usePlaced<T>(
   const estimate = memory.sizes.size
     ? memory.total / memory.sizes.size
     : ESTIMATE;
-  const keys = useMemo(() => data.map(keyOf), [data]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the keys are the data's, and a `keyExtractor` written in place is another function every render
+  const keys = useMemo(() => data.map(props.keyExtractor ?? keyOf), [data]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `measured` counts the changes to `memory.sizes`, which is the same map throughout
   const layout = useMemo(
     () =>
@@ -430,8 +460,11 @@ function stay<T>(memory: Memory<T>, last: Frame<T>, frame: Frame<T>): Settled {
     return { goal, offset: at + by };
   }
 
-  // It stays on its goal, or else on the first item in view, whatever happened before it.
-  const on = goal ?? anchor(memory, last, last.keys);
+  // It stays on its goal, or else on the first item in view, whatever happened before it. A
+  // list that shows its header stays where it is instead, so that the header does: it is
+  // before every item, and would be pushed out of view as it grew.
+  const heads = (last.head || frame.head) && at <= last.pad;
+  const on = goal ?? (heads ? undefined : anchor(memory, last, last.keys));
 
   return { goal, offset: (on && aim(on, frame)) ?? at };
 }
@@ -840,25 +873,121 @@ const fill = {
 function framed<T>(
   props: ListProps<T>,
   placed: Pick<Frame<T>, "columns" | "keys" | "layout">,
-  viewport: Frame<T>["viewport"]
+  viewport: Frame<T>["viewport"],
+  ends: Ends
 ): Frame<T> {
   const inset = insets(props.contentStyle);
   const [lead, trail, sides] = props.horizontal
     ? [inset.left, inset.right, inset.top + inset.bottom]
     : [inset.top, inset.bottom, inset.left + inset.right];
-  const content = lead + placed.layout.length + trail;
+  const gaps = props.contentStyle;
+  const gap =
+    (props.horizontal ? gaps?.columnGap : gaps?.rowGap) ?? gaps?.gap ?? 0;
+  // The gap is between the header, the items and the footer as it is between the items: one
+  // between any two of them that are there. No items and nothing in their place is not there.
+  const filled = props.data.length > 0 || blank(props);
+  const header = Boolean(props.header);
+  const footer = Boolean(props.footer);
+  const head = header ? (ends.header ?? 0) + (filled || footer ? gap : 0) : 0;
+  const tail = footer ? (filled ? gap : 0) + (ends.footer ?? 0) : 0;
+  const rest = lead + head + tail + trail;
+  const body = blank(props) ? (ends.empty ?? 0) : placed.layout.length;
+  const content = rest + body;
   const room = Math.max(0, viewport.along - content);
 
   return {
     ...placed,
     across: Math.max(0, viewport.across - sides),
+    after: body + (footer && filled ? gap : 0),
     content: content + room,
+    head,
     lead,
     max: Math.max(0, content - viewport.along),
-    pad: lead + (props.alignItemsAtEnd ? room : 0),
+    pad: lead + (props.alignItemsAtEnd ? room : 0) + head,
     props,
+    spare: Math.max(0, viewport.along - rest),
     viewport,
   };
+}
+
+/** Whether the list shows something in place of its items, having none. */
+const blank = <T,>(props: ListProps<T>) =>
+  Boolean(props.empty) && !props.data.length;
+
+/** What goes around the items, or in their place, that the list has yet to measure. */
+const unmeasured = <T,>(props: ListProps<T>, ends: Ends) =>
+  (["header", "footer"] as const).some(
+    (end) => props[end] && ends[end] === undefined
+  ) ||
+  (blank(props) && ends.empty === undefined);
+
+interface EndProps {
+  children: ReactNode;
+  end: keyof Ends;
+  extent: number;
+  horizontal: boolean;
+  /** The least it is long: what it is measured at is no less. */
+  least?: number;
+  measure: (end: keyof Ends, size: number) => void;
+  /** Until it has been measured there is nowhere to put it. */
+  measured: boolean;
+  start: number;
+}
+
+/** The header, the footer, or what is shown for no items: as long as what is in it. */
+function End(props: EndProps) {
+  const { end, extent, horizontal, least, measure, start } = props;
+  const onLayout = useCallback(
+    (event: LayoutEvent) =>
+      measure(end, horizontal ? event.width : event.height),
+    [end, horizontal, measure]
+  );
+
+  return (
+    <View
+      onLayout={onLayout}
+      style={{
+        position: "absolute",
+        visibility: props.measured ? "visible" : "hidden",
+        ...(horizontal
+          ? { left: start, top: 0, height: extent, minWidth: least }
+          : { top: start, left: 0, width: extent, minHeight: least }),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** What goes around the items, or in their place, each where it goes. */
+function around<T>(
+  memory: Memory<T>,
+  frame: Frame<T>,
+  measure: EndProps["measure"]
+) {
+  const { props } = frame;
+  // In the items' view, inside the content's padding and border.
+  const start = frame.pad - frame.lead;
+  const end = (name: keyof Ends, at: number, least?: number) => (
+    <End
+      end={name}
+      extent={frame.across}
+      horizontal={Boolean(props.horizontal)}
+      key={name}
+      least={least}
+      measure={measure}
+      measured={memory.ends[name] !== undefined}
+      start={at}
+    >
+      {props[name]}
+    </End>
+  );
+
+  return [
+    props.header ? end("header", start - frame.head) : null,
+    blank(props) ? end("empty", start, frame.spare) : null,
+    props.footer ? end("footer", start + frame.after) : null,
+  ];
 }
 
 /**
@@ -877,6 +1006,7 @@ export function List<T>(props: ListProps<T>) {
     at: 0,
     data: props.data,
     edges: { end: -1, start: -1 },
+    ends: {},
     gliding: false,
     goal: props.initialScrollAtEnd
       ? END
@@ -899,6 +1029,12 @@ export function List<T>(props: ListProps<T>) {
       remeasured();
     }
   }).current;
+  const fit = useRef((end: keyof Ends, size: number) => {
+    if (memory.ends[end] !== size) {
+      memory.ends[end] = size;
+      remeasured();
+    }
+  }).current;
   const placed = usePlaced(props, memory, measured);
   const viewport =
     box &&
@@ -906,13 +1042,19 @@ export function List<T>(props: ListProps<T>) {
       ? { across: box.height, along: box.width }
       : { across: box.width, along: box.height });
   // Nothing is drawn until the list knows its own size, a frame after it first appears.
-  const frame = viewport && framed(props, placed, viewport);
-  const settled = frame && settle(memory, frame);
+  const frame = viewport && framed(props, placed, viewport, memory.ends);
+  // And it opens once what goes around its items has been measured, a frame after that, so
+  // that it opens where it was asked to. Anything added later is measured as the list goes.
+  const open =
+    frame && (memory.frame || !unmeasured(props, memory.ends))
+      ? frame
+      : undefined;
+  const settled = open && settle(memory, open);
   const offset = settled?.offset ?? 0;
 
   useLayoutEffect(() => {
-    if (frame && settled) {
-      drawn(memory, frame, settled, scroller.current);
+    if (open && settled) {
+      drawn(memory, open, settled, scroller.current);
     }
   });
   useEffect(() => () => clearTimeout(memory.timer), [memory]);
@@ -932,7 +1074,7 @@ export function List<T>(props: ListProps<T>) {
         onLayout={resized}
         onScroll={onScroll}
         ref={scroller}
-        snapToOffsets={frame && snaps(frame)}
+        snapToOffsets={open && snaps(open)}
         style={[
           fill,
           horizontal ? { overflowX: "scroll" } : { overflowY: "scroll" },
@@ -952,7 +1094,10 @@ export function List<T>(props: ListProps<T>) {
             ]}
           >
             {/* The items' own view, so that they are placed from inside the padding and border. */}
-            <View style={fill}>{cells(memory, frame, offset, measure)}</View>
+            <View style={fill}>
+              {open ? cells(memory, open, offset, measure) : null}
+              {around(memory, frame, fit)}
+            </View>
           </View>
         ) : null}
       </View>
