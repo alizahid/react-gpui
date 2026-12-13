@@ -91,12 +91,17 @@ function Button({
     <View
       // A disabled view fires no events, and of its style conditions only `:disabled` applies.
       disabled={disabled}
+      // A view with an `onClick` takes keyboard focus unless it has `focusable={false}`: Tab
+      // reaches it, and Return or Space then clicks it.
       // Every handler gets the app as its second argument, with the window the event came from.
       onClick={(_event, app) => onPress(app)}
       style={{
         paddingInline: spacing.md,
         paddingBlock: spacing.sm,
         borderRadius: 8,
+        borderWidth: 2,
+        // A ring only when the keyboard brought the focus, not a click.
+        borderColor: { default: "transparent", ":focus-visible": colors.text },
         cursor: { default: "pointer", ":disabled": "default" },
         opacity: { ":disabled": 0.5 },
         backgroundColor: {
@@ -124,7 +129,18 @@ function Counter({
   return (
     <Card title={`Counter, in steps of ${step}`}>
       <Text style={{ fontSize: 40, fontWeight: "bold" }}>{count}</Text>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      <View
+        // A view hears the keys pressed while the keyboard is in it or in something inside it:
+        // here, while one of the buttons has it.
+        onKeyDown={(event) => {
+          if (event.key === "up") {
+            onCount(count + step);
+          } else if (event.key === "down") {
+            onCount(count - step);
+          }
+        }}
+        style={{ flexDirection: "row", gap: spacing.sm }}
+      >
         <Button label="−" onPress={() => onCount(count - step)} />
         <Button label="+" onPress={() => onCount(count + step)} />
         <Button
@@ -232,6 +248,12 @@ const sheet = StyleSheet.create((runtime) => ({
     paddingInline: spacing.md,
     paddingBlock: spacing.sm,
     borderRadius: 8,
+    borderWidth: 2,
+    // State conditions work in a StyleSheet too.
+    borderColor: {
+      default: "transparent",
+      ":focus-visible": runtime.theme === "dark" ? "white" : "black",
+    },
     cursor: "pointer",
     backgroundColor: selected ? "magenta" : "cyan",
     color: selected ? "white" : "black",

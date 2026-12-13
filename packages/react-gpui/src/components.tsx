@@ -27,6 +27,19 @@ export interface MouseEvent {
   y: number;
 }
 
+export interface KeyEvent {
+  /**
+   * The key, named as in a menu's `shortcut`: `a`, `1`, `enter`, `escape`, `space`, `tab`,
+   * `backspace`, `up`, `f1`. A letter is lower case whether or not Shift is held.
+   */
+  key: string;
+  /** `meta` is Command on macOS and Control on Windows and Linux. */
+  modifiers: { shift: boolean; control: boolean; alt: boolean; meta: boolean };
+  /** Only on `keyDown`: whether the key is being held down, and this is it repeating. */
+  repeat?: boolean;
+  type: "keyDown" | "keyUp";
+}
+
 export interface HoverEvent {
   type: "mouseEnter" | "mouseLeave";
 }
@@ -156,15 +169,31 @@ export type ViewProps = Interactions & {
    * not turned off with it.
    */
   disabled?: boolean;
-  /** Lets the view take keyboard focus, which is what the `:focus` style conditions respond to. */
+  /**
+   * Lets the view take keyboard focus, by a click or by Tab, which is what the `:focus` style
+   * conditions respond to. While it has focus, Return and Space click it: `onClick` is called.
+   *
+   * Defaults to true for a view with an `onClick`, so that what can be clicked with the mouse
+   * can be with the keyboard, and to false for any other.
+   */
   focusable?: boolean;
+  /**
+   * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
+   * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
+   * what a key does besides, such as Tab moving on, cannot be stopped from here.
+   */
+  onKeyDown?: (event: KeyEvent, app: Application) => void;
+  onKeyUp?: (event: KeyEvent, app: Application) => void;
   ref?: Ref<NodeHandle>;
   children?: ReactNode;
 };
 
 /** The building block: a box with styles and events. GPUI's `div`, but a flex column by default, as in React Native. */
 export function View(props: ViewProps) {
-  return createElement("view", props);
+  return createElement("view", {
+    ...props,
+    focusable: props.focusable ?? Boolean(props.onClick),
+  });
 }
 
 // --- Text ---

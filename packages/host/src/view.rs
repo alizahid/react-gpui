@@ -9,7 +9,7 @@ use gpui::{
     Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Window, WindowAppearance, deferred, div, img,
 };
-use gpui::{AppContext, CursorStyle, Entity};
+use gpui::{AppContext, CursorStyle, Entity, FocusHandle, KeyDownEvent, KeyUpEvent, Keystroke};
 use serde_json::{Value as Json, json};
 
 use crate::{
@@ -22,6 +22,8 @@ use crate::{
 /// The root view of one window; `node` is the id of its `<Window>`. A reload changes it.
 pub struct RootView {
     pub node: u32,
+    /// The window's own hold on the keyboard, for when nothing in it has it.
+    focus: FocusHandle,
 }
 
 /// Tells JavaScript the size of the window whose `<Window>` is `node`.
@@ -82,7 +84,10 @@ impl RootView {
         cx.observe_window_activation(window, |view, window, cx| report(cx, view.node, window))
             .detach();
 
-        Self { node }
+        Self {
+            node,
+            focus: cx.focus_handle(),
+        }
     }
 }
 
@@ -91,13 +96,34 @@ impl Render for RootView {
         let host = cx.global::<HostHandle>().0.clone();
         let state = host.state.borrow();
         let width = f32::from(window.viewport_size().width);
-        // A press on something that takes focus is marked as handled by GPUI. Any other press
-        // lands here unmarked, and takes the keyboard away from whatever had it, as in a browser.
+
+        // GPUI sends a key along the path from what has the keyboard up to this element, and to
+        // nothing when nothing has it. So the window takes the keyboard itself whenever nothing
+        // else does, and Tab from there goes to the first stop.
+        // ponytail: something focused that has left the tree still counts as having it, until a
+        // press moves it.
+        if window.focused(cx).is_none() {
+            window.focus(&self.focus, cx);
+        }
+
+        // A press on anything that does not take focus gives the keyboard back to the window,
+        // away from whatever had it, as in a browser: GPUI does that for an element with focus.
         let root = div()
             .size_full()
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                if !window.default_prevented() {
-                    window.blur(cx);
+            .track_focus(&self.focus)
+            // Tab moves the keyboard on to the next field or focusable view, and Shift-Tab back.
+            // A text box does this itself, before the key gets here.
+            .on_key_down(|event, window, cx| {
+                let Keystroke { key, modifiers, .. } = &event.keystroke;
+
+                if key == "tab" && !(modifiers.control || modifiers.alt || modifiers.platform) {
+                    if modifiers.shift {
+                        window.focus_prev(cx);
+                    } else {
+                        window.focus_next(cx);
+                    }
+
+                    cx.stop_propagation();
                 }
             });
 
@@ -363,7 +389,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     if node.flag("focusable") {
-        element = element.focusable();
+        element = element.focusable().tab_stop(true);
     }
 
     for (pseudo, declarations) in conditional {
@@ -429,6 +455,23 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         });
     }
 
+    // A key travels from what has the keyboard up to the window, so a view hears the keys pressed
+    // while the keyboard is in it or inside it, and no others.
+    if has("keyDown") {
+        element = element.on_key_down(move |event: &KeyDownEvent, _, cx| {
+            let mut payload = key(id, "keyDown", &event.keystroke);
+
+            payload["repeat"] = json!(event.is_held);
+            emit(cx, "event", payload);
+        });
+    }
+
+    if has("keyUp") {
+        element = element.on_key_up(move |event: &KeyUpEvent, _, cx| {
+            emit(cx, "event", key(id, "keyUp", &event.keystroke));
+        });
+    }
+
     if has("mouseEnter") || has("mouseLeave") {
         element = element.on_hover(move |hovered, _, cx: &mut App| {
             emit(
@@ -448,13 +491,26 @@ fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> 
         "type": kind,
         "x": f32::from(position.x),
         "y": f32::from(position.y),
-        "modifiers": {
-            "shift": modifiers.shift,
-            "control": modifiers.control,
-            "alt": modifiers.alt,
-            // Command on macOS, Control elsewhere: the key shortcuts are made with on each.
-            "meta": if cfg!(target_os = "macos") { modifiers.platform } else { modifiers.control },
-        },
+        "modifiers": held(modifiers),
+    })
+}
+
+fn key(id: u32, kind: &str, keystroke: &Keystroke) -> Json {
+    json!({
+        "id": id,
+        "type": kind,
+        "key": keystroke.key,
+        "modifiers": held(keystroke.modifiers),
+    })
+}
+
+fn held(modifiers: Modifiers) -> Json {
+    json!({
+        "shift": modifiers.shift,
+        "control": modifiers.control,
+        "alt": modifiers.alt,
+        // Command on macOS, Control elsewhere: the key shortcuts are made with on each.
+        "meta": if cfg!(target_os = "macos") { modifiers.platform } else { modifiers.control },
     })
 }
 

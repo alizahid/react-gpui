@@ -16,6 +16,7 @@ export {
   type HoverEvent,
   Image,
   type ImageProps,
+  type KeyEvent,
   type MouseEvent,
   type NodeHandle,
   type Size,
