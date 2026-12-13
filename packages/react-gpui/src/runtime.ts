@@ -1,77 +1,99 @@
 // Globals React itself needs. Always installed, before React loads.
 
-import { call, on } from './host'
-
-const g = globalThis as any
+import { call, globals, on } from "./host";
 
 function format(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value instanceof Error) return value.stack || String(value)
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value instanceof Error) {
+    return value.stack || String(value);
+  }
 
   try {
-    return JSON.stringify(value) ?? String(value)
+    // `undefined` for a function or a symbol, whatever the declared type says.
+    return JSON.stringify(value) ?? String(value);
   } catch {
-    return String(value)
+    return String(value);
   }
 }
 
 const log =
   (level: string) =>
   (...args: unknown[]) =>
-    call('log', { level, message: args.map(format).join(' ') })
+    call("log", { level, message: args.map(format).join(" ") });
 
-g.console = {
-  log: log('log'),
-  info: log('info'),
-  warn: log('warn'),
-  error: log('error'),
-  debug: log('debug'),
-  trace: log('debug'),
+globals.console = {
+  log: log("log"),
+  info: log("info"),
+  warn: log("warn"),
+  error: log("error"),
+  debug: log("debug"),
+  trace: log("debug"),
+};
+
+interface Timer {
+  args: unknown[];
+  fn: (...args: unknown[]) => void;
+  repeat?: number;
 }
 
-type Timer = { fn: (...args: unknown[]) => void; args: unknown[]; repeat?: number }
+const timers = new Map<number, Timer>();
+let nextTimer = 1;
 
-const timers = new Map<number, Timer>()
-let nextTimer = 1
-
-const delay = (ms: unknown) => Math.max(0, Number(ms) || 0)
+const delay = (ms: unknown) => Math.max(0, Number(ms) || 0);
 
 function schedule(timer: Timer, ms: number) {
-  const id = nextTimer++
+  const id = nextTimer;
 
-  timers.set(id, timer)
-  call('timer', { id, ms })
+  nextTimer += 1;
 
-  return id
+  timers.set(id, timer);
+  call("timer", { id, ms });
+
+  return id;
 }
 
-on('timer', (id: number) => {
-  const timer = timers.get(id)
+on("timer", (id: number) => {
+  const timer = timers.get(id);
 
-  if (!timer) return
+  if (!timer) {
+    return;
+  }
 
-  if (timer.repeat === undefined) timers.delete(id)
-  else call('timer', { id, ms: timer.repeat })
+  if (timer.repeat === undefined) {
+    timers.delete(id);
+  } else {
+    call("timer", { id, ms: timer.repeat });
+  }
 
-  timer.fn(...timer.args)
-})
+  timer.fn(...timer.args);
+});
 
 const clear = (id: number) => {
-  timers.delete(id)
-}
+  timers.delete(id);
+};
 
-g.setTimeout = (fn: Timer['fn'], ms?: number, ...args: unknown[]) => schedule({ fn, args }, delay(ms))
-g.setInterval = (fn: Timer['fn'], ms?: number, ...args: unknown[]) =>
-  schedule({ fn, args, repeat: delay(ms) }, delay(ms))
-g.setImmediate = (fn: Timer['fn'], ...args: unknown[]) => schedule({ fn, args }, 0)
-g.requestAnimationFrame = (fn: (time: number) => void) => schedule({ fn: () => fn(g.performance.now()), args: [] }, 16)
-g.clearTimeout = g.clearInterval = g.clearImmediate = g.cancelAnimationFrame = clear
+globals.setTimeout = (fn: Timer["fn"], ms?: number, ...args: unknown[]) =>
+  schedule({ fn, args }, delay(ms));
+globals.setInterval = (fn: Timer["fn"], ms?: number, ...args: unknown[]) =>
+  schedule({ fn, args, repeat: delay(ms) }, delay(ms));
+globals.setImmediate = (fn: Timer["fn"], ...args: unknown[]) =>
+  schedule({ fn, args }, 0);
+globals.requestAnimationFrame = (fn: (time: number) => void) =>
+  schedule({ fn: () => fn(globals.performance.now()), args: [] }, 16);
+globals.clearTimeout = clear;
+globals.clearInterval = clear;
+globals.clearImmediate = clear;
+globals.cancelAnimationFrame = clear;
 
-g.performance ??= { now: () => call<number>('now') }
-g.queueMicrotask ??= (fn: () => void) => {
+globals.performance ??= { now: () => call<number>("now") };
+globals.queueMicrotask ??= (fn: () => void) => {
   Promise.resolve()
     .then(fn)
-    .catch((error) => g.setTimeout(() => {
-      throw error
-    }))
-}
+    .catch((error) =>
+      globals.setTimeout(() => {
+        throw error;
+      })
+    );
+};

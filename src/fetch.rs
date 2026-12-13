@@ -19,7 +19,9 @@ pub fn run(request: &Json) -> Json {
 
 fn send(request: &Json) -> Result<Json, String> {
     let url = request["url"].as_str().unwrap_or_default();
-    let mut builder = ureq::http::Request::builder().method(request["method"].as_str().unwrap_or("GET")).uri(url);
+    let mut builder = ureq::http::Request::builder()
+        .method(request["method"].as_str().unwrap_or("GET"))
+        .uri(url);
 
     for header in request["headers"].as_array().into_iter().flatten() {
         if let (Some(name), Some(value)) = (header[0].as_str(), header[1].as_str()) {
@@ -33,8 +35,13 @@ fn send(request: &Json) -> Result<Json, String> {
     };
 
     // A 404 is a response, not a failure, as in browsers.
-    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-    let response = agent.run(builder.body(body).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let response = agent
+        .run(builder.body(body).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
 
     let status = response.status();
     let headers: Vec<_> = response
@@ -44,7 +51,11 @@ fn send(request: &Json) -> Result<Json, String> {
         .collect();
     let mut bytes = Vec::new();
 
-    response.into_body().into_reader().read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+    response
+        .into_body()
+        .into_reader()
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
 
     Ok(json!({
         "url": url,

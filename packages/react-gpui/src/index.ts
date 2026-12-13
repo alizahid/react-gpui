@@ -1,10 +1,15 @@
 /// <reference path="./globals.d.ts" />
 
 // The runtime globals must exist before React loads, so this import stays first.
-import './runtime'
+import "./runtime";
 
-export { type AppHandle, app, type Application, type WindowHandle } from './app'
-export type { Color, NamedColor } from './colors'
+export {
+  type AppHandle,
+  type Application,
+  app,
+  type WindowHandle,
+} from "./app";
+export type { Color, NamedColor } from "./colors";
 export {
   App,
   type AppProps,
@@ -21,9 +26,16 @@ export {
   type ViewProps,
   Window,
   type WindowProps,
-} from './components'
-export { Menu, type MenuEvent, type MenuItemProps, type MenuMainProps, type MenuRootProps, type MenuSubProps } from './menu'
-export { render } from './reconciler'
+} from "./components";
+export {
+  Menu,
+  type MenuEvent,
+  type MenuItemProps,
+  type MenuMainProps,
+  type MenuRootProps,
+  type MenuSubProps,
+} from "./menu";
+export { render } from "./reconciler";
 export type {
   AbsoluteLength,
   Breakpoints,
@@ -36,4 +48,4 @@ export type {
   Style,
   StyleProp,
   StyleProperties,
-} from './style'
+} from "./style";

@@ -1,16 +1,18 @@
 //! CSS property names to GPUI style fields. `style.ts` holds the matching TypeScript types.
 
 use gpui::{
-    AbsoluteLength, AlignContent, AlignItems, BorderStyle, BoxShadow, CursorStyle, DefiniteLength, Display,
-    FlexDirection, FlexWrap, FontStyle, FontWeight, Hsla, Length, Overflow, Position, StrikethroughStyle,
-    StyleRefinement, TextAlign, TextOverflow, UnderlineStyle, Visibility, WhiteSpace, point, px, relative, rems, rgba,
+    AbsoluteLength, AlignContent, AlignItems, BorderStyle, BoxShadow, CursorStyle, DefiniteLength,
+    Display, FlexDirection, FlexWrap, FontStyle, FontWeight, Hsla, Length, Overflow, Position,
+    StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow, UnderlineStyle, Visibility,
+    WhiteSpace, point, px, relative, rems, rgba,
 };
 use serde_json::Value as Json;
 
 /// Shorthands apply first, so a longhand in the same style always wins.
 pub fn specificity(property: &str) -> u8 {
     match property {
-        "padding" | "margin" | "inset" | "borderWidth" | "borderRadius" | "gap" | "overflow" | "flex" => 0,
+        "padding" | "margin" | "inset" | "borderWidth" | "borderRadius" | "gap" | "overflow"
+        | "flex" => 0,
         "paddingInline" | "paddingBlock" | "marginInline" | "marginBlock" => 1,
         _ => 2,
     }
@@ -217,7 +219,9 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "marginRight" => set!(length(v) => s.margin.right),
         "marginBottom" => set!(length(v) => s.margin.bottom),
         "marginLeft" => set!(length(v) => s.margin.left),
-        "padding" => set!(definite(v) => s.padding.top, s.padding.right, s.padding.bottom, s.padding.left),
+        "padding" => {
+            set!(definite(v) => s.padding.top, s.padding.right, s.padding.bottom, s.padding.left)
+        }
         "paddingInline" => set!(definite(v) => s.padding.left, s.padding.right),
         "paddingBlock" => set!(definite(v) => s.padding.top, s.padding.bottom),
         "paddingTop" => set!(definite(v) => s.padding.top),
@@ -254,7 +258,9 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "cursor" => set!(cursor(v) => s.mouse_cursor),
 
         "color" => set!(color(v) => s.text.color),
-        "fontFamily" => set!(v.as_str().map(|family| gpui::SharedString::from(family.to_owned())) => s.text.font_family),
+        "fontFamily" => {
+            set!(v.as_str().map(|family| gpui::SharedString::from(family.to_owned())) => s.text.font_family)
+        }
         "fontSize" => set!(absolute(v) => s.text.font_size),
         "fontWeight" => set!(match keyword {
             "normal" => Some(FontWeight::NORMAL),
@@ -276,8 +282,15 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "textDecorationLine" => {
             let color = s.text.underline.as_ref().and_then(|line| line.color);
 
-            s.text.underline = (keyword == "underline").then(|| UnderlineStyle { thickness: px(1.), color, wavy: false });
-            s.text.strikethrough = (keyword == "line-through").then(|| StrikethroughStyle { thickness: px(1.), color });
+            s.text.underline = (keyword == "underline").then(|| UnderlineStyle {
+                thickness: px(1.),
+                color,
+                wavy: false,
+            });
+            s.text.strikethrough = (keyword == "line-through").then(|| StrikethroughStyle {
+                thickness: px(1.),
+                color,
+            });
         }
         "textDecorationColor" => {
             if let Some(line) = &mut s.text.underline {
@@ -292,7 +305,10 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
             "nowrap" => Some(WhiteSpace::Nowrap),
             _ => None,
         } => s.text.white_space),
-        "textOverflow" => s.text.text_overflow = (keyword == "ellipsis").then(|| TextOverflow::Truncate("…".into())),
+        "textOverflow" => {
+            s.text.text_overflow =
+                (keyword == "ellipsis").then(|| TextOverflow::Truncate("…".into()))
+        }
         "lineClamp" => set!(v.as_u64().map(|lines| lines as usize) => s.text.line_clamp),
         _ => {}
     }

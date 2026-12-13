@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "linter": {
+    "rules": {
+      "suspicious": {
+        // It reads a field declared `= false` as always false, even when the field is set to true later.
+        "noUnnecessaryConditions": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Colour packing, base64 and UUID bits are bitwise by nature.
+      "includes": [
+        "packages/react-gpui/src/colors.ts",
+        "packages/react-gpui/src/polyfills/base64.ts",
+        "packages/react-gpui/src/polyfills/crypto.ts"
+      ],
+      "linter": {
+        "rules": { "suspicious": { "noBitwiseOperators": "off" } }
+      }
+    },
+    {
+      // A web API's classes belong together: Headers with Response, URL with URLSearchParams.
+      "includes": [
+        "packages/react-gpui/src/polyfills/**",
+        "packages/react-gpui/src/globals.d.ts"
+      ],
+      "linter": {
+        "rules": { "style": { "noExcessiveClassesPerFile": "off" } }
+      }
+    },
+    {
+      // The example shows handlers inline, where they are easiest to read.
+      "includes": ["example/**"],
+      "linter": {
+        "rules": { "performance": { "noJsxPropsBind": "off" } }
+      }
+    }
+  ]
+}

@@ -1,26 +1,30 @@
 // crypto.getRandomValues and crypto.randomUUID, backed by the operating system's generator.
 
-import { call } from '../host'
+import { call, globals } from "../host";
 
-const g = globalThis as any
+globals.crypto ??= {};
 
-g.crypto ??= {}
+globals.crypto.getRandomValues ??= <T extends ArrayBufferView>(array: T): T => {
+  const bytes = new Uint8Array(
+    array.buffer,
+    array.byteOffset,
+    array.byteLength
+  );
 
-g.crypto.getRandomValues ??= <T extends ArrayBufferView>(array: T): T => {
-  const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
+  bytes.set(call<number[]>("random", bytes.length));
 
-  bytes.set(call<number[]>('random', bytes.length))
+  return array;
+};
 
-  return array
-}
+globals.crypto.randomUUID ??= () => {
+  const bytes: Uint8Array = globals.crypto.getRandomValues(new Uint8Array(16));
 
-g.crypto.randomUUID ??= () => {
-  const bytes: Uint8Array = g.crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
 
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};

@@ -8,7 +8,10 @@ use crate::{
     tree::{Node, ROOT, State},
 };
 
-actions!(react_gpui, [Hide, HideOthers, ShowAll, Quit, Minimize, Zoom, CloseWindow]);
+actions!(
+    react_gpui,
+    [Hide, HideOthers, ShowAll, Quit, Minimize, Zoom, CloseWindow]
+);
 
 /// A click on a `<Menu.Item>`, or its shortcut. `id` is the item's node.
 #[derive(Clone, PartialEq, Action)]
@@ -37,14 +40,30 @@ pub fn init(cx: &mut App) {
         // The handler's `app.window` is the window in front, which may be none: 0 is no node's id.
         let active = front_window(cx);
         let host = cx.global::<HostHandle>().0.clone();
-        let window = host.state.borrow().windows.iter().find(|(_, handle)| Some(**handle) == active).map_or(0, |(&id, _)| id);
+        let window = host
+            .state
+            .borrow()
+            .windows
+            .iter()
+            .find(|(_, handle)| Some(**handle) == active)
+            .map_or(0, |(&id, _)| id);
 
         // macOS will not send a disabled item's shortcut, but the key can still arrive through a window.
-        if host.state.borrow().nodes.get(&click.id).is_some_and(|node| node.flag("disabled")) {
+        if host
+            .state
+            .borrow()
+            .nodes
+            .get(&click.id)
+            .is_some_and(|node| node.flag("disabled"))
+        {
             return;
         }
 
-        emit(cx, "event", json!({ "id": click.id, "type": "click", "window": window }));
+        emit(
+            cx,
+            "event",
+            json!({ "id": click.id, "type": "click", "window": window }),
+        );
     });
 
     update(cx);
@@ -53,7 +72,8 @@ pub fn init(cx: &mut App) {
 /// The window a menu item acts on. The app has no main window while it is in the background,
 /// where a shortcut can still reach it, so the frontmost of its windows stands in.
 fn front_window(cx: &App) -> Option<AnyWindowHandle> {
-    cx.active_window().or_else(|| cx.window_stack()?.first().copied())
+    cx.active_window()
+        .or_else(|| cx.window_stack()?.first().copied())
 }
 
 /// Replaces the menu bar and its shortcuts. Runs at startup and after any commit that touches a menu.
@@ -63,8 +83,15 @@ pub fn update(cx: &mut App) {
 
     let menus = {
         let state = host.state.borrow();
-        let children = state.nodes.get(&ROOT).map(|root| root.children.as_slice()).unwrap_or_default();
-        let bar = children.iter().filter_map(|id| state.nodes.get(id)).find(|node| node.kind == "menubar");
+        let children = state
+            .nodes
+            .get(&ROOT)
+            .map(|root| root.children.as_slice())
+            .unwrap_or_default();
+        let bar = children
+            .iter()
+            .filter_map(|id| state.nodes.get(id))
+            .find(|node| node.kind == "menubar");
         let own = bar.map(|bar| bar.children.as_slice()).unwrap_or_default();
 
         // The app and Window menus are the host's, so an app only describes what is particular to it.
@@ -74,7 +101,10 @@ pub fn update(cx: &mut App) {
         menus.extend(
             own.iter()
                 .filter_map(|id| state.nodes.get(id))
-                .filter(|node| node.kind == "menu" || misplaced(node, "only <Menu.Main> goes directly inside <Menu.Root>"))
+                .filter(|node| {
+                    node.kind == "menu"
+                        || misplaced(node, "only <Menu.Main> goes directly inside <Menu.Root>")
+                })
                 .map(|node| menu(&state, node, cx, &mut bindings)),
         );
         menus.push(window_menu(&mut bindings));
@@ -98,10 +128,20 @@ fn misplaced(node: &Node, rule: &str) -> bool {
 
 /// A `<Menu.Main>` or `<Menu.Sub>` and what is in it.
 fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) -> Menu {
-    let label = |node: &Node| node.props.get("label").and_then(Json::as_str).unwrap_or_default().to_owned();
+    let label = |node: &Node| {
+        node.props
+            .get("label")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     let mut items = Vec::new();
 
-    for (&id, child) in node.children.iter().filter_map(|id| Some((id, state.nodes.get(id)?))) {
+    for (&id, child) in node
+        .children
+        .iter()
+        .filter_map(|id| Some((id, state.nodes.get(id)?)))
+    {
         items.push(match child.kind.as_str() {
             "submenu" => MenuItem::submenu(menu(state, child, cx, bindings)),
             "menuseparator" => MenuItem::separator(),
@@ -114,7 +154,9 @@ fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) ->
                     }
                 }
 
-                MenuItem::action(label(child), Click { id }).checked(child.flag("checked")).disabled(child.flag("disabled"))
+                MenuItem::action(label(child), Click { id })
+                    .checked(child.flag("checked"))
+                    .disabled(child.flag("disabled"))
             }
             _ => {
                 misplaced(child, "a menu inside a menu is a <Menu.Sub>");
@@ -123,7 +165,9 @@ fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) ->
         });
     }
 
-    Menu::new(label(node)).items(items).disabled(node.flag("disabled"))
+    Menu::new(label(node))
+        .items(items)
+        .disabled(node.flag("disabled"))
 }
 
 /// The first menu, which macOS titles with the app's name whatever it is called here. Without a
@@ -147,7 +191,10 @@ fn app_menu(bindings: &mut Vec<KeyBinding>) -> Menu {
 /// The last menu. macOS adds its own items to a menu with this name: tiling, full screen and the
 /// list of open windows.
 fn window_menu(bindings: &mut Vec<KeyBinding>) -> Menu {
-    bindings.extend([KeyBinding::new("cmd-m", Minimize, None), KeyBinding::new("cmd-w", CloseWindow, None)]);
+    bindings.extend([
+        KeyBinding::new("cmd-m", Minimize, None),
+        KeyBinding::new("cmd-w", CloseWindow, None),
+    ]);
 
     Menu::new("Window").items([
         MenuItem::action("Minimize", Minimize),

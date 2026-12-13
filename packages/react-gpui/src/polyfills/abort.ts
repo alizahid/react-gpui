@@ -1,50 +1,52 @@
 // EventTarget, Event, AbortController and AbortSignal.
 
-import { EventTarget as Shim } from 'event-target-shim'
+import { EventTarget as Shim } from "event-target-shim";
+import { globals } from "../host";
 
-const g = globalThis as any
+globals.EventTarget ??= Shim;
+globals.Event ??= class Event {
+  readonly type: string;
+  readonly cancelable: boolean;
+  readonly defaultPrevented = false;
+  readonly timeStamp = Date.now();
 
-g.EventTarget ??= Shim
-g.Event ??= class Event {
-  readonly cancelable: boolean
-  readonly defaultPrevented = false
-  readonly timeStamp = Date.now()
-
-  constructor(
-    readonly type: string,
-    init?: { cancelable?: boolean },
-  ) {
-    this.cancelable = init?.cancelable ?? false
+  constructor(type: string, init?: { cancelable?: boolean }) {
+    this.type = type;
+    this.cancelable = init?.cancelable ?? false;
   }
-}
+};
 
-class AbortSignal extends (g.EventTarget as typeof EventTarget) {
-  aborted = false
-  reason: unknown = undefined
-  onabort: ((event: Event) => void) | null = null
+class AbortSignal extends (globals.EventTarget as typeof EventTarget) {
+  aborted = false;
+  reason: unknown = undefined;
+  onabort: ((event: Event) => void) | null = null;
 
   throwIfAborted() {
-    if (this.aborted) throw this.reason
+    if (this.aborted) {
+      throw this.reason;
+    }
   }
 }
 
 class AbortController {
-  readonly signal = new AbortSignal()
+  readonly signal = new AbortSignal();
 
-  abort(reason: unknown = new Error('The operation was aborted')) {
-    const { signal } = this
+  abort(reason: unknown = new Error("The operation was aborted")) {
+    const { signal } = this;
 
-    if (signal.aborted) return
+    if (signal.aborted) {
+      return;
+    }
 
-    signal.aborted = true
-    signal.reason = reason
+    signal.aborted = true;
+    signal.reason = reason;
 
-    const event = new Event('abort')
+    const event = new Event("abort");
 
-    signal.onabort?.(event)
-    signal.dispatchEvent(event)
+    signal.onabort?.(event);
+    signal.dispatchEvent(event);
   }
 }
 
-g.AbortController ??= AbortController
-g.AbortSignal ??= AbortSignal
+globals.AbortController ??= AbortController;
+globals.AbortSignal ??= AbortSignal;

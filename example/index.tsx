@@ -1,22 +1,15 @@
 import "react-gpui/polyfills";
-
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import type { Application, Color } from "react-gpui";
 import {
   App,
-  type Application,
-  type Color,
   Menu,
+  render,
   Text,
   useWindowSize,
   View,
   Window,
-  render,
 } from "react-gpui";
 
 // A design system is plain data, and a theme is a choice between two sets of it.
@@ -229,14 +222,14 @@ function Home({ children }: { children: ReactNode }) {
   );
 }
 
-type MenusProps = {
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
+interface MenusProps {
   count: number;
   onCount: (count: number) => void;
-  step: number;
   onStep: (step: number) => void;
-};
+  onTheme: (theme: Theme) => void;
+  step: number;
+  theme: Theme;
+}
 
 // The app's own menus; the app menu (Quit, Hide) and the Window menu come with every app.
 // Menus are components like any other, so they read and change the app's state.
@@ -246,31 +239,31 @@ function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
       <Menu.Main label="Counter">
         <Menu.Item
           label="Increase"
-          shortcut="up"
           meta
           onClick={() => onCount(count + step)}
+          shortcut="up"
         />
         <Menu.Item
           label="Decrease"
-          shortcut="down"
           meta
           onClick={() => onCount(count - step)}
+          shortcut="down"
         />
         <Menu.Item
-          label="Reset"
-          shortcut="0"
-          meta
           disabled={count === 0}
+          label="Reset"
+          meta
           onClick={() => onCount(0)}
+          shortcut="0"
         />
         <Menu.Separator />
         {/* A submenu, holding a radio group: `checked` goes on whichever item matches the state. */}
         <Menu.Sub label="Step">
           {[1, 5, 10].map((value) => (
             <Menu.Item
+              checked={step === value}
               key={value}
               label={`By ${value}`}
-              checked={step === value}
               onClick={() => onStep(value)}
             />
           ))}
@@ -278,13 +271,13 @@ function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
       </Menu.Main>
       <Menu.Main label="Theme">
         <Menu.Item
-          label="Light"
           checked={theme === "light"}
+          label="Light"
           onClick={() => onTheme("light")}
         />
         <Menu.Item
-          label="Dark"
           checked={theme === "dark"}
+          label="Dark"
           onClick={() => onTheme("dark")}
         />
       </Menu.Main>
@@ -301,22 +294,22 @@ function Example() {
     <Colors value={themes[theme]}>
       <App quitMode="lastWindowClosed">
         <Menus
-          theme={theme}
-          onTheme={setTheme}
           count={count}
           onCount={setCount}
-          step={step}
           onStep={setStep}
+          onTheme={setTheme}
+          step={step}
+          theme={theme}
         />
         <Window
+          height={520}
+          minHeight={360}
+          minWidth={360}
           title="react-gpui example"
           width={1100}
-          height={520}
-          minWidth={360}
-          minHeight={360}
         >
           <Home>
-            <Counter count={count} step={step} onCount={setCount} />
+            <Counter count={count} onCount={setCount} step={step} />
             <Clock />
             <Fetch />
             <Actions />

@@ -1,13 +1,24 @@
 {
   "name": "react-gpui-workspace",
   "private": true,
-  "workspaces": ["packages/*", "example"],
+  "workspaces": [
+    "packages/*",
+    "example"
+  ],
   "scripts": {
     "bundle": "bun build example/index.tsx --outfile example/dist/index.js --format iife --target browser --define process.env.NODE_ENV='\"production\"'",
+    "check": "ultracite check && cargo fmt --check && cargo clippy --all-targets -- -D warnings",
     "example": "bun run bundle && cargo run -- example/dist/index.js",
+    "fix": "ultracite fix && cargo fmt",
+    "prepare": "husky",
+    "test": "bun packages/react-gpui/check.ts",
     "typecheck": "tsc -p example"
   },
   "devDependencies": {
-    "typescript": "^5"
+    "@biomejs/biome": "2.6.9",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "typescript": "^5",
+    "ultracite": "8.3.2"
   }
 }

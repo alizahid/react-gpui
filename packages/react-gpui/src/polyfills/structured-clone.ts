@@ -1,5 +1,4 @@
-import structuredClone from '@ungap/structured-clone'
+import structuredClone from "@ungap/structured-clone";
+import { globals } from "../host";
 
-const g = globalThis as any
-
-g.structuredClone ??= structuredClone
+globals.structuredClone ??= structuredClone;

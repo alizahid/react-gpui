@@ -4,8 +4,8 @@
 use std::{cell::RefCell, rc::Rc, time::Duration, time::Instant};
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions,
+    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
 use serde_json::{Value as Json, json};
@@ -35,7 +35,8 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
 impl Host {
     pub fn new() -> rusty_hermes::Result<Rc<Self>> {
         // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
-        let runtime = Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
+        let runtime =
+            Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
         let state = Rc::new(RefCell::new(State::default()));
         let started = Instant::now();
 
@@ -43,9 +44,15 @@ impl Host {
             let state = state.clone();
 
             move |runtime, _this, arguments| {
-                let op = arguments.first().map(Value::to_rust_string).transpose()?.unwrap_or_default();
+                let op = arguments
+                    .first()
+                    .map(Value::to_rust_string)
+                    .transpose()?
+                    .unwrap_or_default();
                 let payload = match arguments.get(1) {
-                    Some(value) if value.is_string() => serde_json::from_str(&value.to_rust_string()?).unwrap_or(Json::Null),
+                    Some(value) if value.is_string() => {
+                        serde_json::from_str(&value.to_rust_string()?).unwrap_or(Json::Null)
+                    }
                     _ => Json::Null,
                 };
 
@@ -64,11 +71,19 @@ impl Host {
     /// Compiles the bundle to Hermes bytecode and runs it.
     /// ponytail: compiles on every launch; compile at build time and embed the bytecode to ship.
     pub fn eval(&self, cx: &mut App, source: &str, name: &str) {
-        let result = match compile(source, name, &CompileOptions::default().es6_block_scoping(true)) {
+        let result = match compile(
+            source,
+            name,
+            &CompileOptions::default().es6_block_scoping(true),
+        ) {
             Ok(bytecode) => self
                 .runtime
                 .prepare_javascript_bytes(&bytecode, name)
-                .and_then(|prepared| self.runtime.evaluate_prepared_javascript(&prepared).map(drop)),
+                .and_then(|prepared| {
+                    self.runtime
+                        .evaluate_prepared_javascript(&prepared)
+                        .map(drop)
+                }),
             Err(error) => {
                 eprintln!("{error}");
                 Ok(())
@@ -98,7 +113,10 @@ impl Host {
 
         let (effects, dirty) = {
             let mut state = self.state.borrow_mut();
-            (std::mem::take(&mut state.effects), std::mem::take(&mut state.dirty))
+            (
+                std::mem::take(&mut state.effects),
+                std::mem::take(&mut state.dirty),
+            )
         };
 
         for effect in effects {
@@ -113,7 +131,9 @@ impl Host {
     fn perform(&self, cx: &mut App, effect: Effect) {
         match effect {
             Effect::Timer { id, ms } => {
-                let timer = cx.background_executor().timer(Duration::from_secs_f64(ms.max(0.) / 1000.));
+                let timer = cx
+                    .background_executor()
+                    .timer(Duration::from_secs_f64(ms.max(0.) / 1000.));
 
                 cx.spawn(async move |cx| {
                     timer.await;
@@ -123,7 +143,9 @@ impl Host {
             }
             Effect::OpenWindow(id) => self.open_window(cx, id),
             Effect::CloseWindow(window) => with_window(cx, window, |window| window.remove_window()),
-            Effect::SetTitle(window, title) => with_window(cx, window, move |window| window.set_window_title(&title)),
+            Effect::SetTitle(window, title) => {
+                with_window(cx, window, move |window| window.set_window_title(&title))
+            }
             Effect::QuitMode(mode) => cx.set_quit_mode(match mode.as_str() {
                 "lastWindowClosed" => QuitMode::LastWindowClosed,
                 "explicit" => QuitMode::Explicit,
@@ -137,21 +159,28 @@ impl Host {
             Effect::OpenUrl(url) => cx.open_url(&url),
             Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Effect::ClipboardRead(id) => {
-                let text = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
+                let text = cx
+                    .read_from_clipboard()
+                    .and_then(|item| item.text())
+                    .unwrap_or_default();
 
                 cx.defer(move |cx| emit(cx, "clipboard", json!({ "id": id, "text": text })));
             }
-            Effect::Window(window, action) => with_window(cx, window, move |window| match action.as_str() {
-                "close" => window.remove_window(),
-                "minimize" => window.minimize_window(),
-                "zoom" => window.zoom_window(),
-                "toggleFullscreen" => window.toggle_fullscreen(),
-                _ => eprintln!("[host] unknown window action {action:?}"),
-            }),
+            Effect::Window(window, action) => {
+                with_window(cx, window, move |window| match action.as_str() {
+                    "close" => window.remove_window(),
+                    "minimize" => window.minimize_window(),
+                    "zoom" => window.zoom_window(),
+                    "toggleFullscreen" => window.toggle_fullscreen(),
+                    _ => eprintln!("[host] unknown window action {action:?}"),
+                })
+            }
             #[cfg(feature = "fetch")]
             Effect::Fetch(request) => {
                 // ponytail: one blocking request per background thread; fine until an app makes many at once.
-                let response = cx.background_executor().spawn(async move { crate::fetch::run(&request) });
+                let response = cx
+                    .background_executor()
+                    .spawn(async move { crate::fetch::run(&request) });
 
                 cx.spawn(async move |cx| {
                     let response = response.await;
@@ -163,24 +192,47 @@ impl Host {
             Effect::Fetch(request) => {
                 let error = "this build of react-gpui was compiled without the `fetch` feature";
 
-                cx.defer(move |cx| emit(cx, "fetch", json!({ "id": request["id"], "error": error })));
+                cx.defer(move |cx| {
+                    emit(cx, "fetch", json!({ "id": request["id"], "error": error }))
+                });
             }
         }
     }
 
     fn open_window(&self, cx: &mut App, id: u32) {
-        let Some(props) = self.state.borrow().nodes.get(&id).map(|node| node.props.clone()) else { return };
-        let number = |name: &str| props.get(name).and_then(Json::as_f64).map(|value| value as f32);
-        let flag = |name: &str, default: bool| props.get(name).and_then(Json::as_bool).unwrap_or(default);
+        let Some(props) = self
+            .state
+            .borrow()
+            .nodes
+            .get(&id)
+            .map(|node| node.props.clone())
+        else {
+            return;
+        };
+        let number = |name: &str| {
+            props
+                .get(name)
+                .and_then(Json::as_f64)
+                .map(|value| value as f32)
+        };
+        let flag =
+            |name: &str, default: bool| props.get(name).and_then(Json::as_bool).unwrap_or(default);
         let text = |name: &str| props.get(name).and_then(Json::as_str).unwrap_or_default();
 
-        let extent = size(px(number("width").unwrap_or(800.)), px(number("height").unwrap_or(600.)));
+        let extent = size(
+            px(number("width").unwrap_or(800.)),
+            px(number("height").unwrap_or(600.)),
+        );
         let bounds = match (number("x"), number("y")) {
             (Some(x), Some(y)) => Bounds::new(point(px(x), px(y)), extent),
             _ => Bounds::centered(None, extent, cx),
         };
-        let min_size = (number("minWidth").is_some() || number("minHeight").is_some())
-            .then(|| size(px(number("minWidth").unwrap_or(0.)), px(number("minHeight").unwrap_or(0.))));
+        let min_size = (number("minWidth").is_some() || number("minHeight").is_some()).then(|| {
+            size(
+                px(number("minWidth").unwrap_or(0.)),
+                px(number("minHeight").unwrap_or(0.)),
+            )
+        });
 
         let options = WindowOptions {
             window_bounds: Some(match text("state") {
@@ -189,7 +241,10 @@ impl Host {
                 _ => WindowBounds::Windowed(bounds),
             }),
             titlebar: Some(TitlebarOptions {
-                title: props.get("title").and_then(Json::as_str).map(|title| title.to_owned().into()),
+                title: props
+                    .get("title")
+                    .and_then(Json::as_str)
+                    .map(|title| title.to_owned().into()),
                 appears_transparent: flag("titlebarTransparent", false),
                 traffic_light_position: None,
             }),
@@ -215,7 +270,9 @@ impl Host {
             ..Default::default()
         };
 
-        let window = cx.open_window(options, move |window, cx| cx.new(|cx| RootView::new(id, window, cx)));
+        let window = cx.open_window(options, move |window, cx| {
+            cx.new(|cx| RootView::new(id, window, cx))
+        });
         let state = self.state.clone();
 
         cx.spawn(async move |_| match window.await {
@@ -230,7 +287,11 @@ impl Host {
 
 /// Runs `action` on a window once the current update has ended. While a window handles an event
 /// GPUI has it checked out, so updating it from inside its own click handler would fail.
-pub fn with_window(cx: &mut App, window: AnyWindowHandle, action: impl FnOnce(&mut Window) + 'static) {
+pub fn with_window(
+    cx: &mut App,
+    window: AnyWindowHandle,
+    action: impl FnOnce(&mut Window) + 'static,
+) {
     cx.defer(move |cx| {
         // A window the user has already closed is not an error.
         let _ = window.update(cx, |_, window, _| action(window));
@@ -246,24 +307,35 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             id: payload["id"].as_u64().unwrap_or(0) as u32,
             ms: payload["ms"].as_f64().unwrap_or(0.),
         }),
-        "app" => state.effects.push(Effect::QuitMode(payload["quitMode"].as_str().unwrap_or_default().to_owned())),
+        "app" => state.effects.push(Effect::QuitMode(
+            payload["quitMode"].as_str().unwrap_or_default().to_owned(),
+        )),
         "quit" => state.effects.push(Effect::Quit),
         "hide" => state.effects.push(Effect::Hide),
         "hideOthers" => state.effects.push(Effect::HideOthers),
         "showAll" => state.effects.push(Effect::ShowAll),
-        "openUrl" => state.effects.push(Effect::OpenUrl(payload.as_str().unwrap_or_default().to_owned())),
-        "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(payload.as_str().unwrap_or_default().to_owned())),
-        "clipboardRead" => state.effects.push(Effect::ClipboardRead(payload.as_u64().unwrap_or(0) as u32)),
+        "openUrl" => state.effects.push(Effect::OpenUrl(
+            payload.as_str().unwrap_or_default().to_owned(),
+        )),
+        "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(
+            payload.as_str().unwrap_or_default().to_owned(),
+        )),
+        "clipboardRead" => state
+            .effects
+            .push(Effect::ClipboardRead(payload.as_u64().unwrap_or(0) as u32)),
         "window" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let action = payload["action"].as_str().unwrap_or_default();
 
             // ponytail: a call made before the window has opened (a ref used in a mount effect) is dropped.
             match state.windows.get(&id) {
-                Some(&window) if action == "setTitle" => {
-                    state.effects.push(Effect::SetTitle(window, payload["title"].as_str().unwrap_or_default().to_owned()))
-                }
-                Some(&window) => state.effects.push(Effect::Window(window, action.to_owned())),
+                Some(&window) if action == "setTitle" => state.effects.push(Effect::SetTitle(
+                    window,
+                    payload["title"].as_str().unwrap_or_default().to_owned(),
+                )),
+                Some(&window) => state
+                    .effects
+                    .push(Effect::Window(window, action.to_owned())),
                 None => eprintln!("[host] {action}: window {id} is not open"),
             }
         }
@@ -280,7 +352,8 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "random" => {
             let mut bytes = vec![0u8; payload.as_u64().unwrap_or(0).min(65536) as usize];
 
-            getrandom::fill(&mut bytes).expect("the operating system's random number generator failed");
+            getrandom::fill(&mut bytes)
+                .expect("the operating system's random number generator failed");
 
             return Some(json!(bytes));
         }
@@ -294,8 +367,15 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
 #[cfg(feature = "url")]
 fn parse_url(payload: &Json) -> Option<Json> {
-    let base = payload["base"].as_str().map(url::Url::parse).transpose().ok()?;
-    let url = url::Url::options().base_url(base.as_ref()).parse(payload["input"].as_str()?).ok()?;
+    let base = payload["base"]
+        .as_str()
+        .map(url::Url::parse)
+        .transpose()
+        .ok()?;
+    let url = url::Url::options()
+        .base_url(base.as_ref())
+        .parse(payload["input"].as_str()?)
+        .ok()?;
     let port = url.port().map(|port| port.to_string()).unwrap_or_default();
     let hostname = url.host_str().unwrap_or_default();
 

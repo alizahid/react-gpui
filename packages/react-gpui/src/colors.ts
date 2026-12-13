@@ -1,101 +1,265 @@
 const named = {
-  aliceblue: 0xf0f8ff, antiquewhite: 0xfaebd7, aqua: 0x00ffff, aquamarine: 0x7fffd4, azure: 0xf0ffff,
-  beige: 0xf5f5dc, bisque: 0xffe4c4, black: 0x000000, blanchedalmond: 0xffebcd, blue: 0x0000ff,
-  blueviolet: 0x8a2be2, brown: 0xa52a2a, burlywood: 0xdeb887, cadetblue: 0x5f9ea0, chartreuse: 0x7fff00,
-  chocolate: 0xd2691e, coral: 0xff7f50, cornflowerblue: 0x6495ed, cornsilk: 0xfff8dc, crimson: 0xdc143c,
-  cyan: 0x00ffff, darkblue: 0x00008b, darkcyan: 0x008b8b, darkgoldenrod: 0xb8860b, darkgray: 0xa9a9a9,
-  darkgreen: 0x006400, darkgrey: 0xa9a9a9, darkkhaki: 0xbdb76b, darkmagenta: 0x8b008b, darkolivegreen: 0x556b2f,
-  darkorange: 0xff8c00, darkorchid: 0x9932cc, darkred: 0x8b0000, darksalmon: 0xe9967a, darkseagreen: 0x8fbc8f,
-  darkslateblue: 0x483d8b, darkslategray: 0x2f4f4f, darkslategrey: 0x2f4f4f, darkturquoise: 0x00ced1,
-  darkviolet: 0x9400d3, deeppink: 0xff1493, deepskyblue: 0x00bfff, dimgray: 0x696969, dimgrey: 0x696969,
-  dodgerblue: 0x1e90ff, firebrick: 0xb22222, floralwhite: 0xfffaf0, forestgreen: 0x228b22, fuchsia: 0xff00ff,
-  gainsboro: 0xdcdcdc, ghostwhite: 0xf8f8ff, gold: 0xffd700, goldenrod: 0xdaa520, gray: 0x808080,
-  green: 0x008000, greenyellow: 0xadff2f, grey: 0x808080, honeydew: 0xf0fff0, hotpink: 0xff69b4,
-  indianred: 0xcd5c5c, indigo: 0x4b0082, ivory: 0xfffff0, khaki: 0xf0e68c, lavender: 0xe6e6fa,
-  lavenderblush: 0xfff0f5, lawngreen: 0x7cfc00, lemonchiffon: 0xfffacd, lightblue: 0xadd8e6, lightcoral: 0xf08080,
-  lightcyan: 0xe0ffff, lightgoldenrodyellow: 0xfafad2, lightgray: 0xd3d3d3, lightgreen: 0x90ee90,
-  lightgrey: 0xd3d3d3, lightpink: 0xffb6c1, lightsalmon: 0xffa07a, lightseagreen: 0x20b2aa, lightskyblue: 0x87cefa,
-  lightslategray: 0x778899, lightslategrey: 0x778899, lightsteelblue: 0xb0c4de, lightyellow: 0xffffe0,
-  lime: 0x00ff00, limegreen: 0x32cd32, linen: 0xfaf0e6, magenta: 0xff00ff, maroon: 0x800000,
-  mediumaquamarine: 0x66cdaa, mediumblue: 0x0000cd, mediumorchid: 0xba55d3, mediumpurple: 0x9370db,
-  mediumseagreen: 0x3cb371, mediumslateblue: 0x7b68ee, mediumspringgreen: 0x00fa9a, mediumturquoise: 0x48d1cc,
-  mediumvioletred: 0xc71585, midnightblue: 0x191970, mintcream: 0xf5fffa, mistyrose: 0xffe4e1, moccasin: 0xffe4b5,
-  navajowhite: 0xffdead, navy: 0x000080, oldlace: 0xfdf5e6, olive: 0x808000, olivedrab: 0x6b8e23,
-  orange: 0xffa500, orangered: 0xff4500, orchid: 0xda70d6, palegoldenrod: 0xeee8aa, palegreen: 0x98fb98,
-  paleturquoise: 0xafeeee, palevioletred: 0xdb7093, papayawhip: 0xffefd5, peachpuff: 0xffdab9, peru: 0xcd853f,
-  pink: 0xffc0cb, plum: 0xdda0dd, powderblue: 0xb0e0e6, purple: 0x800080, rebeccapurple: 0x663399,
-  red: 0xff0000, rosybrown: 0xbc8f8f, royalblue: 0x4169e1, saddlebrown: 0x8b4513, salmon: 0xfa8072,
-  sandybrown: 0xf4a460, seagreen: 0x2e8b57, seashell: 0xfff5ee, sienna: 0xa0522d, silver: 0xc0c0c0,
-  skyblue: 0x87ceeb, slateblue: 0x6a5acd, slategray: 0x708090, slategrey: 0x708090, snow: 0xfffafa,
-  springgreen: 0x00ff7f, steelblue: 0x4682b4, tan: 0xd2b48c, teal: 0x008080, thistle: 0xd8bfd8,
-  tomato: 0xff6347, turquoise: 0x40e0d0, violet: 0xee82ee, wheat: 0xf5deb3, white: 0xffffff,
-  whitesmoke: 0xf5f5f5, yellow: 0xffff00, yellowgreen: 0x9acd32,
-}
+  aliceblue: 0xf0_f8_ff,
+  antiquewhite: 0xfa_eb_d7,
+  aqua: 0x00_ff_ff,
+  aquamarine: 0x7f_ff_d4,
+  azure: 0xf0_ff_ff,
+  beige: 0xf5_f5_dc,
+  bisque: 0xff_e4_c4,
+  black: 0x00_00_00,
+  blanchedalmond: 0xff_eb_cd,
+  blue: 0x00_00_ff,
+  blueviolet: 0x8a_2b_e2,
+  brown: 0xa5_2a_2a,
+  burlywood: 0xde_b8_87,
+  cadetblue: 0x5f_9e_a0,
+  chartreuse: 0x7f_ff_00,
+  chocolate: 0xd2_69_1e,
+  coral: 0xff_7f_50,
+  cornflowerblue: 0x64_95_ed,
+  cornsilk: 0xff_f8_dc,
+  crimson: 0xdc_14_3c,
+  cyan: 0x00_ff_ff,
+  darkblue: 0x00_00_8b,
+  darkcyan: 0x00_8b_8b,
+  darkgoldenrod: 0xb8_86_0b,
+  darkgray: 0xa9_a9_a9,
+  darkgreen: 0x00_64_00,
+  darkgrey: 0xa9_a9_a9,
+  darkkhaki: 0xbd_b7_6b,
+  darkmagenta: 0x8b_00_8b,
+  darkolivegreen: 0x55_6b_2f,
+  darkorange: 0xff_8c_00,
+  darkorchid: 0x99_32_cc,
+  darkred: 0x8b_00_00,
+  darksalmon: 0xe9_96_7a,
+  darkseagreen: 0x8f_bc_8f,
+  darkslateblue: 0x48_3d_8b,
+  darkslategray: 0x2f_4f_4f,
+  darkslategrey: 0x2f_4f_4f,
+  darkturquoise: 0x00_ce_d1,
+  darkviolet: 0x94_00_d3,
+  deeppink: 0xff_14_93,
+  deepskyblue: 0x00_bf_ff,
+  dimgray: 0x69_69_69,
+  dimgrey: 0x69_69_69,
+  dodgerblue: 0x1e_90_ff,
+  firebrick: 0xb2_22_22,
+  floralwhite: 0xff_fa_f0,
+  forestgreen: 0x22_8b_22,
+  fuchsia: 0xff_00_ff,
+  gainsboro: 0xdc_dc_dc,
+  ghostwhite: 0xf8_f8_ff,
+  gold: 0xff_d7_00,
+  goldenrod: 0xda_a5_20,
+  gray: 0x80_80_80,
+  green: 0x00_80_00,
+  greenyellow: 0xad_ff_2f,
+  grey: 0x80_80_80,
+  honeydew: 0xf0_ff_f0,
+  hotpink: 0xff_69_b4,
+  indianred: 0xcd_5c_5c,
+  indigo: 0x4b_00_82,
+  ivory: 0xff_ff_f0,
+  khaki: 0xf0_e6_8c,
+  lavender: 0xe6_e6_fa,
+  lavenderblush: 0xff_f0_f5,
+  lawngreen: 0x7c_fc_00,
+  lemonchiffon: 0xff_fa_cd,
+  lightblue: 0xad_d8_e6,
+  lightcoral: 0xf0_80_80,
+  lightcyan: 0xe0_ff_ff,
+  lightgoldenrodyellow: 0xfa_fa_d2,
+  lightgray: 0xd3_d3_d3,
+  lightgreen: 0x90_ee_90,
+  lightgrey: 0xd3_d3_d3,
+  lightpink: 0xff_b6_c1,
+  lightsalmon: 0xff_a0_7a,
+  lightseagreen: 0x20_b2_aa,
+  lightskyblue: 0x87_ce_fa,
+  lightslategray: 0x77_88_99,
+  lightslategrey: 0x77_88_99,
+  lightsteelblue: 0xb0_c4_de,
+  lightyellow: 0xff_ff_e0,
+  lime: 0x00_ff_00,
+  limegreen: 0x32_cd_32,
+  linen: 0xfa_f0_e6,
+  magenta: 0xff_00_ff,
+  maroon: 0x80_00_00,
+  mediumaquamarine: 0x66_cd_aa,
+  mediumblue: 0x00_00_cd,
+  mediumorchid: 0xba_55_d3,
+  mediumpurple: 0x93_70_db,
+  mediumseagreen: 0x3c_b3_71,
+  mediumslateblue: 0x7b_68_ee,
+  mediumspringgreen: 0x00_fa_9a,
+  mediumturquoise: 0x48_d1_cc,
+  mediumvioletred: 0xc7_15_85,
+  midnightblue: 0x19_19_70,
+  mintcream: 0xf5_ff_fa,
+  mistyrose: 0xff_e4_e1,
+  moccasin: 0xff_e4_b5,
+  navajowhite: 0xff_de_ad,
+  navy: 0x00_00_80,
+  oldlace: 0xfd_f5_e6,
+  olive: 0x80_80_00,
+  olivedrab: 0x6b_8e_23,
+  orange: 0xff_a5_00,
+  orangered: 0xff_45_00,
+  orchid: 0xda_70_d6,
+  palegoldenrod: 0xee_e8_aa,
+  palegreen: 0x98_fb_98,
+  paleturquoise: 0xaf_ee_ee,
+  palevioletred: 0xdb_70_93,
+  papayawhip: 0xff_ef_d5,
+  peachpuff: 0xff_da_b9,
+  peru: 0xcd_85_3f,
+  pink: 0xff_c0_cb,
+  plum: 0xdd_a0_dd,
+  powderblue: 0xb0_e0_e6,
+  purple: 0x80_00_80,
+  rebeccapurple: 0x66_33_99,
+  red: 0xff_00_00,
+  rosybrown: 0xbc_8f_8f,
+  royalblue: 0x41_69_e1,
+  saddlebrown: 0x8b_45_13,
+  salmon: 0xfa_80_72,
+  sandybrown: 0xf4_a4_60,
+  seagreen: 0x2e_8b_57,
+  seashell: 0xff_f5_ee,
+  sienna: 0xa0_52_2d,
+  silver: 0xc0_c0_c0,
+  skyblue: 0x87_ce_eb,
+  slateblue: 0x6a_5a_cd,
+  slategray: 0x70_80_90,
+  slategrey: 0x70_80_90,
+  snow: 0xff_fa_fa,
+  springgreen: 0x00_ff_7f,
+  steelblue: 0x46_82_b4,
+  tan: 0xd2_b4_8c,
+  teal: 0x00_80_80,
+  thistle: 0xd8_bf_d8,
+  tomato: 0xff_63_47,
+  turquoise: 0x40_e0_d0,
+  violet: 0xee_82_ee,
+  wheat: 0xf5_de_b3,
+  white: 0xff_ff_ff,
+  whitesmoke: 0xf5_f5_f5,
+  yellow: 0xff_ff_00,
+  yellowgreen: 0x9a_cd_32,
+};
 
-export type NamedColor = keyof typeof named
+export type NamedColor = keyof typeof named;
 
 /** A CSS colour: a name, hex, `rgb()`/`rgba()` or `hsl()`/`hsla()`. */
 export type Color =
   | NamedColor
-  | 'transparent'
+  | "transparent"
   | `#${string}`
   | `rgb(${string})`
   | `rgba(${string})`
   | `hsl(${string})`
-  | `hsla(${string})`
+  | `hsla(${string})`;
 
 const pack = (r: number, g: number, b: number, a = 1) =>
-  ((clamp(r) << 24) | (clamp(g) << 16) | (clamp(b) << 8) | clamp(a * 255)) >>> 0
+  ((clamp(r) << 24) | (clamp(g) << 16) | (clamp(b) << 8) | clamp(a * 255)) >>>
+  0;
 
-const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)))
+const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
 
-function hue(p: number, q: number, t: number) {
-  if (t < 0) t += 1
-  if (t > 1) t -= 1
-  if (t < 1 / 6) return p + (q - p) * 6 * t
-  if (t < 1 / 2) return q
-  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
+function hue(p: number, q: number, turn: number) {
+  const t = turn - Math.floor(turn);
 
-  return p
+  if (t < 1 / 6) {
+    return p + (q - p) * 6 * t;
+  }
+  if (t < 1 / 2) {
+    return q;
+  }
+  if (t < 2 / 3) {
+    return p + (q - p) * (2 / 3 - t) * 6;
+  }
+
+  return p;
+}
+
+const HEX = /^[0-9a-f]+$/u;
+const FUNCTION = /^(?<name>rgb|hsl)a?\((?<args>.+)\)$/u;
+const SEPARATORS = /[\s,/]+/u;
+
+/** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, without the `#`. */
+function parseHex(digits: string): number | undefined {
+  let hex = digits;
+
+  if (hex.length === 3 || hex.length === 4) {
+    hex = [...hex].map((c) => c + c).join("");
+  }
+  if (hex.length === 6) {
+    hex += "ff";
+  }
+
+  return hex.length === 8 && HEX.test(hex)
+    ? Number.parseInt(hex, 16) >>> 0
+    : undefined;
+}
+
+/** `rgb()`, `rgba()`, `hsl()` or `hsla()`, with commas or spaces between the parts. */
+function parseFunction(color: string): number | undefined {
+  const { name, args } = FUNCTION.exec(color)?.groups ?? {};
+  const parts = args?.split(SEPARATORS).filter(Boolean) ?? [];
+
+  if (parts.length < 3) {
+    return;
+  }
+
+  const number = (part: string, scale = 1) =>
+    part.endsWith("%")
+      ? (Number.parseFloat(part) / 100) * scale
+      : Number.parseFloat(part);
+  const alpha = parts[3] === undefined ? 1 : number(parts[3]);
+
+  if (name === "rgb") {
+    return pack(
+      number(parts[0], 255),
+      number(parts[1], 255),
+      number(parts[2], 255),
+      alpha
+    );
+  }
+
+  const h = Number.parseFloat(parts[0]) / 360;
+  const s = number(parts[1]);
+  const l = number(parts[2]);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+
+  return pack(
+    hue(p, q, h + 1 / 3) * 255,
+    hue(p, q, h) * 255,
+    hue(p, q, h - 1 / 3) * 255,
+    alpha
+  );
 }
 
 /** Parses a CSS colour into 0xRRGGBBAA, which is what the host takes. */
 export function parseColor(input: string): number {
-  const color = input.trim().toLowerCase()
+  const color = input.trim().toLowerCase();
 
-  if (color === 'transparent') return 0
-
-  if (color in named) return ((named[color as NamedColor] << 8) | 0xff) >>> 0
-
-  if (color[0] === '#') {
-    let hex = color.slice(1)
-
-    if (hex.length === 3 || hex.length === 4) hex = [...hex].map((c) => c + c).join('')
-    if (hex.length === 6) hex += 'ff'
-    if (hex.length === 8 && /^[0-9a-f]+$/.test(hex)) return parseInt(hex, 16) >>> 0
+  if (color === "transparent") {
+    return 0;
   }
 
-  const fn = /^(rgb|hsl)a?\((.+)\)$/.exec(color)
-
-  if (fn) {
-    const parts = fn[2].split(/[\s,/]+/).filter(Boolean)
-    const number = (part: string, scale = 1) =>
-      part.endsWith('%') ? (parseFloat(part) / 100) * scale : parseFloat(part)
-    const alpha = parts[3] === undefined ? 1 : number(parts[3])
-
-    if (parts.length >= 3 && fn[1] === 'rgb')
-      return pack(number(parts[0], 255), number(parts[1], 255), number(parts[2], 255), alpha)
-
-    if (parts.length >= 3) {
-      const h = (((parseFloat(parts[0]) % 360) + 360) % 360) / 360
-      const s = number(parts[1])
-      const l = number(parts[2])
-      const q = l < 0.5 ? l * (1 + s) : l + s - l * s
-      const p = 2 * l - q
-
-      return pack(hue(p, q, h + 1 / 3) * 255, hue(p, q, h) * 255, hue(p, q, h - 1 / 3) * 255, alpha)
-    }
+  if (color in named) {
+    return ((named[color as NamedColor] << 8) | 0xff) >>> 0;
   }
 
-  throw new Error(`react-gpui: "${input}" is not a colour`)
+  const parsed = color.startsWith("#")
+    ? parseHex(color.slice(1))
+    : parseFunction(color);
+
+  if (parsed === undefined) {
+    throw new Error(`react-gpui: "${input}" is not a colour`);
+  }
+
+  return parsed;
 }

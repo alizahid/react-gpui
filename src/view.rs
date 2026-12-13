@@ -4,9 +4,10 @@
 use std::{collections::HashMap, ops::Range, path::PathBuf};
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, StyledText, Window, deferred, div, img, rgba,
+    AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Point, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, StyledText,
+    Window, deferred, div, img, rgba,
 };
 use serde_json::{Value as Json, json};
 
@@ -41,11 +42,21 @@ impl Render for RootView {
         let width = f32::from(window.viewport_size().width);
         let root = div().size_full();
 
-        let Some(node) = state.nodes.get(&self.node) else { return root };
-        let background = node.props.get("backgroundColor").and_then(Json::as_str).and_then(hex);
+        let Some(node) = state.nodes.get(&self.node) else {
+            return root;
+        };
+        let background = node
+            .props
+            .get("backgroundColor")
+            .and_then(Json::as_str)
+            .and_then(hex);
 
         root.when_some(background, |root, color| root.bg(rgba(color)))
-            .children(node.children.iter().filter_map(|&child| build(&state, child, width)))
+            .children(
+                node.children
+                    .iter()
+                    .filter_map(|&child| build(&state, child, width)),
+            )
     }
 }
 
@@ -57,7 +68,9 @@ fn hex(color: &str) -> Option<u32> {
     let digits = color.strip_prefix('#')?;
 
     match digits.len() {
-        6 => u32::from_str_radix(digits, 16).ok().map(|rgb| rgb << 8 | 0xff),
+        6 => u32::from_str_radix(digits, 16)
+            .ok()
+            .map(|rgb| rgb << 8 | 0xff),
         8 => u32::from_str_radix(digits, 16).ok(),
         _ => None,
     }
@@ -73,11 +86,19 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
     Some(match node.kind.as_str() {
         "raw" => SharedString::from(node.text.clone()).into_any_element(),
         "view" => {
-            let children = node.children.iter().filter_map(|&child| build(state, child, width));
+            let children = node
+                .children
+                .iter()
+                .filter_map(|&child| build(state, child, width));
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
-            let view = decorate(div().flex().flex_col().id(id as usize), node, id, width).children(children);
+            let view = decorate(div().flex().flex_col().id(id as usize), node, id, width)
+                .children(children);
 
-            if node.flag("deferred") { deferred(view).into_any_element() } else { view.into_any_element() }
+            if node.flag("deferred") {
+                deferred(view).into_any_element()
+            } else {
+                view.into_any_element()
+            }
         }
         "paragraph" => {
             let (mut text, mut highlights) = (String::new(), Vec::new());
@@ -89,7 +110,12 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
                 .into_any_element()
         }
         "image" => {
-            let source = PathBuf::from(node.props.get("src").and_then(Json::as_str).unwrap_or_default());
+            let source = PathBuf::from(
+                node.props
+                    .get("src")
+                    .and_then(Json::as_str)
+                    .unwrap_or_default(),
+            );
 
             decorate(img(source).id(id as usize), node, id, width).into_any_element()
         }
@@ -98,7 +124,13 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
 }
 
 /// Flattens a `<Text>` and the `<Text>`s nested in it into one string plus styled ranges.
-fn collect_text(state: &State, node: &Node, width: f32, text: &mut String, highlights: &mut Vec<(Range<usize>, HighlightStyle)>) {
+fn collect_text(
+    state: &State,
+    node: &Node,
+    width: f32,
+    text: &mut String,
+    highlights: &mut Vec<(Range<usize>, HighlightStyle)>,
+) {
     for child in node.children.iter().filter_map(|id| state.nodes.get(id)) {
         if child.kind == "raw" {
             text.push_str(&child.text);
@@ -112,7 +144,11 @@ fn collect_text(state: &State, node: &Node, width: f32, text: &mut String, highl
         let mut style = StyleRefinement::default();
         let mut background = None;
 
-        for rule in child.rules.iter().filter(|rule| rule.pseudo.is_none() && rule.min_width <= width) {
+        for rule in child
+            .rules
+            .iter()
+            .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
+        {
             for (property, value) in &rule.declarations {
                 style::apply(&mut style, property, value);
 
@@ -138,13 +174,21 @@ fn collect_text(state: &State, node: &Node, width: f32, text: &mut String, highl
 }
 
 /// Applies a node's styles and events to its element.
-fn decorate<E: Styled + StatefulInteractiveElement>(mut element: E, node: &Node, id: u32, width: f32) -> E {
+fn decorate<E: Styled + StatefulInteractiveElement>(
+    mut element: E,
+    node: &Node,
+    id: u32,
+    width: f32,
+) -> E {
     let mut conditional: HashMap<Pseudo, Vec<(String, Json)>> = HashMap::new();
 
     // Rules are ordered narrowest breakpoint first, so a wider one that matches overrides it.
     for rule in node.rules.iter().filter(|rule| rule.min_width <= width) {
         match rule.pseudo {
-            Some(pseudo) => conditional.entry(pseudo).or_default().extend(rule.declarations.iter().cloned()),
+            Some(pseudo) => conditional
+                .entry(pseudo)
+                .or_default()
+                .extend(rule.declarations.iter().cloned()),
             None => {
                 for (property, value) in &rule.declarations {
                     style::apply(element.style(), property, value);
@@ -188,25 +232,41 @@ fn decorate<E: Styled + StatefulInteractiveElement>(mut element: E, node: &Node,
 
     if has("mouseDown") {
         element = element.on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
-            emit(cx, "event", mouse(id, "mouseDown", event.position, event.modifiers));
+            emit(
+                cx,
+                "event",
+                mouse(id, "mouseDown", event.position, event.modifiers),
+            );
         });
     }
 
     if has("mouseUp") {
         element = element.on_mouse_up(MouseButton::Left, move |event: &MouseUpEvent, _, cx| {
-            emit(cx, "event", mouse(id, "mouseUp", event.position, event.modifiers));
+            emit(
+                cx,
+                "event",
+                mouse(id, "mouseUp", event.position, event.modifiers),
+            );
         });
     }
 
     if has("mouseMove") {
         element = element.on_mouse_move(move |event: &MouseMoveEvent, _, cx| {
-            emit(cx, "event", mouse(id, "mouseMove", event.position, event.modifiers));
+            emit(
+                cx,
+                "event",
+                mouse(id, "mouseMove", event.position, event.modifiers),
+            );
         });
     }
 
     if has("mouseEnter") || has("mouseLeave") {
         element = element.on_hover(move |hovered, _, cx: &mut App| {
-            emit(cx, "event", json!({ "id": id, "type": if *hovered { "mouseEnter" } else { "mouseLeave" } }));
+            emit(
+                cx,
+                "event",
+                json!({ "id": id, "type": if *hovered { "mouseEnter" } else { "mouseLeave" } }),
+            );
         });
     }
 

@@ -38,7 +38,10 @@ pub struct Node {
 
 impl Node {
     pub fn flag(&self, name: &str) -> bool {
-        self.props.get(name).and_then(Json::as_bool).unwrap_or(false)
+        self.props
+            .get(name)
+            .and_then(Json::as_bool)
+            .unwrap_or(false)
     }
 
     fn set_props(&mut self, mut props: Map<String, Json>) {
@@ -54,7 +57,10 @@ pub enum Effect {
     OpenWindow(u32),
     CloseWindow(AnyWindowHandle),
     SetTitle(AnyWindowHandle, String),
-    Timer { id: u32, ms: f64 },
+    Timer {
+        id: u32,
+        ms: f64,
+    },
     QuitMode(String),
     Fetch(Json),
     Quit,
@@ -99,16 +105,30 @@ impl State {
             let id = |index: usize| command[index].as_u64().unwrap_or(0) as u32;
 
             // Checked before the command is applied, while a node being removed still exists.
-            menus |= [id(1), id(2)].iter().any(|id| self.nodes.get(id).is_some_and(|node| node.kind.contains("menu")));
+            menus |= [id(1), id(2)].iter().any(|id| {
+                self.nodes
+                    .get(id)
+                    .is_some_and(|node| node.kind.contains("menu"))
+            });
 
             match command[0].as_str().unwrap_or_default() {
                 "create" => {
                     let kind = command[2].as_str().unwrap_or_default().to_owned();
-                    self.nodes.insert(id(1), Node { kind, ..Default::default() });
+                    self.nodes.insert(
+                        id(1),
+                        Node {
+                            kind,
+                            ..Default::default()
+                        },
+                    );
                 }
                 "props" => self.set_props(id(1), command[2].clone()),
-                "text" => self.update(id(1), |node| node.text = command[2].as_str().unwrap_or_default().to_owned()),
-                "hidden" => self.update(id(1), |node| node.hidden = command[2].as_bool().unwrap_or(false)),
+                "text" => self.update(id(1), |node| {
+                    node.text = command[2].as_str().unwrap_or_default().to_owned()
+                }),
+                "hidden" => self.update(id(1), |node| {
+                    node.hidden = command[2].as_bool().unwrap_or(false)
+                }),
                 "append" => self.insert(id(1), id(2), None),
                 "insert" => self.insert(id(1), id(2), Some(id(3))),
                 "remove" => self.remove(id(2)),
@@ -135,29 +155,48 @@ impl State {
         self.update(id, |node| node.set_props(props));
 
         if let (Some(window), Some(node)) = (self.windows.get(&id), self.nodes.get(&id)) {
-            let title = node.props.get("title").and_then(Json::as_str).unwrap_or_default();
-            self.effects.push(Effect::SetTitle(*window, title.to_owned()));
+            let title = node
+                .props
+                .get("title")
+                .and_then(Json::as_str)
+                .unwrap_or_default();
+            self.effects
+                .push(Effect::SetTitle(*window, title.to_owned()));
         }
     }
 
     /// Appends, or inserts before a sibling. React moves a child by inserting it again.
     fn insert(&mut self, parent: u32, child: u32, before: Option<u32>) {
-        let attached = self.nodes.get(&child).is_some_and(|node| node.parent.is_some());
+        let attached = self
+            .nodes
+            .get(&child)
+            .is_some_and(|node| node.parent.is_some());
 
         self.detach(child);
         self.update(child, |node| node.parent = Some(parent));
         self.update(parent, |node| {
             let index = before.and_then(|before| node.children.iter().position(|&id| id == before));
-            node.children.insert(index.unwrap_or(node.children.len()), child);
+            node.children
+                .insert(index.unwrap_or(node.children.len()), child);
         });
 
-        if parent == ROOT && !attached && self.nodes.get(&child).is_some_and(|node| node.kind == "window") {
+        if parent == ROOT
+            && !attached
+            && self
+                .nodes
+                .get(&child)
+                .is_some_and(|node| node.kind == "window")
+        {
             self.effects.push(Effect::OpenWindow(child));
         }
     }
 
     fn detach(&mut self, child: u32) {
-        if let Some(parent) = self.nodes.get_mut(&child).and_then(|node| node.parent.take()) {
+        if let Some(parent) = self
+            .nodes
+            .get_mut(&child)
+            .and_then(|node| node.parent.take())
+        {
             self.update(parent, |node| node.children.retain(|&id| id != child));
         }
     }
@@ -173,19 +212,31 @@ impl State {
         let mut pending = vec![id];
 
         while let Some(id) = pending.pop() {
-            pending.extend(self.nodes.remove(&id).map(|node| node.children).unwrap_or_default());
+            pending.extend(
+                self.nodes
+                    .remove(&id)
+                    .map(|node| node.children)
+                    .unwrap_or_default(),
+            );
         }
     }
 }
 
 fn strings(value: Option<Json>) -> HashSet<String> {
-    let Some(Json::Array(items)) = value else { return HashSet::new() };
+    let Some(Json::Array(items)) = value else {
+        return HashSet::new();
+    };
 
-    items.into_iter().filter_map(|item| item.as_str().map(str::to_owned)).collect()
+    items
+        .into_iter()
+        .filter_map(|item| item.as_str().map(str::to_owned))
+        .collect()
 }
 
 fn rules(value: Option<Json>) -> Vec<Rule> {
-    let Some(Json::Array(items)) = value else { return Vec::new() };
+    let Some(Json::Array(items)) = value else {
+        return Vec::new();
+    };
 
     items
         .into_iter()
