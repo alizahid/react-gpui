@@ -492,7 +492,8 @@ function Lists() {
             end, and stays there as messages arrive unless you have scrolled away. */}
         <List
           alignItemsAtEnd
-          contentStyle={{ gap: 8 }}
+          // Padding, a border and gaps on the content are worked into where the items go.
+          contentStyle={{ gap: 8, padding: 12 }}
           data={messages}
           initialScrollAtEnd
           maintainScrollAtEnd
@@ -501,7 +502,6 @@ function Lists() {
               style={{
                 alignSelf: item.id % 2 ? "flex-end" : "flex-start",
                 maxWidth: "80%",
-                marginInline: 12,
                 paddingInline: 12,
                 paddingBlock: 8,
                 borderRadius: 12,

@@ -13,7 +13,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "bun";
 import { parseColor } from "./src/colors";
-import { place, range, reveal, stuck, viewable } from "./src/list-layout";
+import {
+  insets,
+  place,
+  range,
+  reveal,
+  stuck,
+  viewable,
+} from "./src/list-layout";
 import type { Runtime } from "./src/style";
 import { normalizeStyle, StyleSheet } from "./src/style";
 import { currentTheme, setSystemTheme, setTheme, subscribe } from "./src/theme";
@@ -255,6 +262,19 @@ for (const [platform, code] of [
 
 // The list: its layout maths, not the component.
 {
+  // A content's padding and border: the narrower property wins, as in a style.
+  assert.deepEqual(insets(), { bottom: 0, left: 0, right: 0, top: 0 });
+  assert.deepEqual(
+    insets({
+      borderTopWidth: 3,
+      borderWidth: 1,
+      padding: 10,
+      paddingBlock: 20,
+      paddingLeft: 5,
+    }),
+    { bottom: 21, left: 6, right: 11, top: 23 }
+  );
+
   // One column: a plain list, with a gap between items and none before the first.
   const plain = place(4, (index) => [10, 20, 30, 40][index], 1, 5);
 

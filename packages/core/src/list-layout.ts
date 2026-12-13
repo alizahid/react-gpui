@@ -14,6 +14,49 @@ export interface Layout {
   starts: Float64Array;
 }
 
+/**
+ * The parts of a list's `contentStyle` that the list works into where its items go. They are
+ * plain pixels, so that it can.
+ */
+export interface Spacing {
+  borderBottomWidth?: number;
+  borderLeftWidth?: number;
+  borderRightWidth?: number;
+  borderTopWidth?: number;
+  borderWidth?: number;
+  columnGap?: number;
+  gap?: number;
+  padding?: number;
+  paddingBlock?: number;
+  paddingBottom?: number;
+  paddingInline?: number;
+  paddingLeft?: number;
+  paddingRight?: number;
+  paddingTop?: number;
+  rowGap?: number;
+}
+
+/** How far in from each edge of the content its items are: its padding and its border. */
+export function insets(style: Spacing = {}) {
+  const { borderWidth = 0, padding = 0 } = style;
+  const { paddingBlock = padding, paddingInline = padding } = style;
+
+  return {
+    bottom:
+      (style.paddingBottom ?? paddingBlock) +
+      (style.borderBottomWidth ?? borderWidth),
+    left:
+      (style.paddingLeft ?? paddingInline) +
+      (style.borderLeftWidth ?? borderWidth),
+    right:
+      (style.paddingRight ?? paddingInline) +
+      (style.borderRightWidth ?? borderWidth),
+    top:
+      (style.paddingTop ?? paddingBlock) +
+      (style.borderTopWidth ?? borderWidth),
+  };
+}
+
 /** When an item counts as viewable. With neither threshold, any part of it showing does. */
 export interface ViewabilityConfig {
   /** How much of the item must show, from 0 to 100. */

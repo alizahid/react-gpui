@@ -13,9 +13,9 @@ import {
 import type { Application } from "./app";
 import type { LayoutEvent, ScrollEvent, ViewHandle } from "./components";
 import { View } from "./components";
-import type { Layout, ViewabilityConfig } from "./list-layout";
-import { place, range, reveal, stuck, viewable } from "./list-layout";
-import type { StyleProp } from "./style";
+import type { Layout, Spacing, ViewabilityConfig } from "./list-layout";
+import { insets, place, range, reveal, stuck, viewable } from "./list-layout";
+import type { Style, StyleProp } from "./style";
 
 /** How far past the view, in pixels, items are rendered: the next ones are there for Tab. */
 const MARGIN = 200;
@@ -49,11 +49,69 @@ export interface ListHandle {
   scrollToOffset: (to: { animated?: boolean; offset: number }) => void;
 }
 
+/** What the list sets on its content itself: where it is, how big it is, how its items lie. */
+type Laid =
+  | "alignContent"
+  | "alignItems"
+  | "alignSelf"
+  | "aspectRatio"
+  | "bottom"
+  | "display"
+  | "flex"
+  | "flexBasis"
+  | "flexDirection"
+  | "flexGrow"
+  | "flexShrink"
+  | "flexWrap"
+  | "gridColumn"
+  | "gridColumnEnd"
+  | "gridColumnStart"
+  | "gridRow"
+  | "gridRowEnd"
+  | "gridRowStart"
+  | "gridTemplateColumns"
+  | "gridTemplateRows"
+  | "height"
+  | "inset"
+  | "justifyContent"
+  | "left"
+  | "margin"
+  | "marginBlock"
+  | "marginBottom"
+  | "marginInline"
+  | "marginLeft"
+  | "marginRight"
+  | "marginTop"
+  | "maxHeight"
+  | "maxWidth"
+  | "minHeight"
+  | "minWidth"
+  | "overflow"
+  | "overflowX"
+  | "overflowY"
+  | "position"
+  | "right"
+  | "scrollbarWidth"
+  | "top"
+  | "width"
+  | "zIndex";
+
+/**
+ * The style of a list's content. Its padding, border widths and gaps are plain pixels, with no
+ * conditions, because the list works them into where the items go. The rest is as on any view.
+ */
+export type ListContentStyle = Omit<Style, Laid | keyof Spacing> & Spacing;
+
 export interface ListProps<T> {
   /** Items that do not fill the list sit at its end, as the messages of a short chat do. */
   alignItemsAtEnd?: boolean;
-  /** The space between items, in pixels. `gap` is for both ways. */
-  contentStyle?: { columnGap?: number; gap?: number; rowGap?: number };
+  /**
+   * The style of the content: the view that holds the items and moves as the list scrolls.
+   * Padding and a border go around all the items, and `gap`, `rowGap` and `columnGap` between
+   * them. How it looks is as on any view, and so are the text styles, which its items take on.
+   * It has no size or layout to set, since the list places the items.
+   */
+  contentStyle?: ListContentStyle;
   /**
    * The items. An item's `key`, or else its `id`, tells it apart from the others when the data
    * changes. Items with neither go by where they are, which is wrong once any are added before
@@ -132,12 +190,21 @@ export interface ListProps<T> {
 
 /** What one render of the list knows, once the list knows its own size. */
 interface Frame<T> {
+  /** How much room the items have across the list, inside the content's padding and border. */
+  across: number;
   columns: number;
+  /** How long the content is, with its padding and border: at least as long as the list. */
+  content: number;
   keys: Key[];
   layout: Layout;
+  /** How far into the content its padding and border put the items. */
+  lead: number;
   /** The furthest the list scrolls. */
   max: number;
-  /** How far along the items are moved to sit at the end: `alignItemsAtEnd`. */
+  /**
+   * How far into the content the first item's place is: `lead`, and the room before the items
+   * when `alignItemsAtEnd` moves them to the end.
+   */
   pad: number;
   props: ListProps<T>;
   viewport: { across: number; along: number };
@@ -228,12 +295,15 @@ function usePlaced<T>(
  * Where the list is to be for this frame. It is worked out as the frame is rendered and the
  * host is told once it is drawn, so the items and the place they are seen from change together.
  */
-function settle<T>(memory: Memory<T>, { keys, layout, max, props }: Frame<T>) {
+function settle<T>(memory: Memory<T>, frame: Frame<T>) {
+  const { keys, layout, max, props } = frame;
   const same = props.data === memory.data;
   let offset = memory.at;
 
   if (!memory.started) {
-    offset = layout.starts[props.initialScrollIndex ?? -1] ?? offset;
+    const start = layout.starts[props.initialScrollIndex ?? -1];
+
+    offset = start === undefined ? offset : start + frame.pad;
   } else if (memory.anchor && (same || props.maintainVisibleContentPosition)) {
     // The first item in view stays where it is, whatever happened before it.
     const { index, key, start } = memory.anchor;
@@ -558,11 +628,11 @@ function cells<T>(
   offset: number,
   measure: (id: Key, size: number) => void
 ) {
-  const { columns, keys, layout, pad, props, viewport } = frame;
+  const { columns, keys, layout, pad, props } = frame;
   const { horizontal = false, itemSize, contentStyle: gaps } = props;
   const gutter =
     (horizontal ? gaps?.rowGap : gaps?.columnGap) ?? gaps?.gap ?? 0;
-  const extent = (viewport.across - (columns - 1) * gutter) / columns;
+  const extent = (frame.across - (columns - 1) * gutter) / columns;
   const sticky = [...(props.stickyItemIndices ?? [])].sort((a, b) => a - b);
   const held = stuck(
     layout,
@@ -583,7 +653,8 @@ function cells<T>(
       measure={itemSize ? undefined : measure}
       renderItem={props.renderItem}
       size={itemSize ? layout.sizes[index] : undefined}
-      start={start + pad}
+      // The items are in a view of their own, inside the content's padding and border.
+      start={start + pad - frame.lead}
     />
   );
   const [first, last] = near(frame, offset);
@@ -617,6 +688,31 @@ const fill = {
   minHeight: 0,
   minWidth: 0,
 } as const;
+
+/** What a render knows once the list knows its own size. */
+function framed<T>(
+  props: ListProps<T>,
+  placed: Pick<Frame<T>, "columns" | "keys" | "layout">,
+  viewport: Frame<T>["viewport"]
+): Frame<T> {
+  const inset = insets(props.contentStyle);
+  const [lead, trail, sides] = props.horizontal
+    ? [inset.left, inset.right, inset.top + inset.bottom]
+    : [inset.top, inset.bottom, inset.left + inset.right];
+  const content = lead + placed.layout.length + trail;
+  const room = Math.max(0, viewport.along - content);
+
+  return {
+    ...placed,
+    across: Math.max(0, viewport.across - sides),
+    content: content + room,
+    lead,
+    max: Math.max(0, content - viewport.along),
+    pad: lead + (props.alignItemsAtEnd ? room : 0),
+    props,
+    viewport,
+  };
+}
 
 /**
  * A list that renders only the items in or near view, so it can be as long as you like.
@@ -654,15 +750,8 @@ export function List<T>(props: ListProps<T>) {
     }
   }).current;
   const placed = usePlaced(props, memory, measured);
-  const { length } = placed.layout;
   // Nothing is drawn until the list knows its own size, a frame after it first appears.
-  const frame: Frame<T> | undefined = viewport && {
-    ...placed,
-    max: Math.max(0, length - viewport.along),
-    pad: props.alignItemsAtEnd ? Math.max(0, viewport.along - length) : 0,
-    props,
-    viewport,
-  };
+  const frame = viewport && framed(props, placed, viewport);
   const offset = frame ? settle(memory, frame) : 0;
 
   useLayoutEffect(() => {
@@ -689,7 +778,6 @@ export function List<T>(props: ListProps<T>) {
       scrolled(memory, event, app, redraw),
     [memory]
   );
-  const along = Math.max(length, viewport?.along ?? 0);
 
   // The view that scrolls is inside the list's own box, and fills it, so that a border or
   // padding on the box is not part of what scrolls.
@@ -707,13 +795,19 @@ export function List<T>(props: ListProps<T>) {
       >
         {frame ? (
           <View
-            style={
+            style={[
+              props.contentStyle,
               horizontal
-                ? { flexShrink: 0, height: frame.viewport.across, width: along }
-                : { flexShrink: 0, height: along }
-            }
+                ? {
+                    flexShrink: 0,
+                    height: frame.viewport.across,
+                    width: frame.content,
+                  }
+                : { flexShrink: 0, height: frame.content },
+            ]}
           >
-            {cells(memory, frame, offset, measure)}
+            {/* The items' own view, so that they are placed from inside the padding and border. */}
+            <View style={fill}>{cells(memory, frame, offset, measure)}</View>
           </View>
         ) : null}
       </View>

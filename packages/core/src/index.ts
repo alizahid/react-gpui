@@ -38,6 +38,7 @@ export {
 } from "./components";
 export {
   List,
+  type ListContentStyle,
   type ListHandle,
   type ListProps,
   type ScrollOptions,
