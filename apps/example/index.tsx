@@ -197,7 +197,6 @@ function Actions() {
 
 const swatch: Style = { width: 96, height: 48, borderRadius: 8 };
 
-// Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
 const weights = [200, 400, 600, 800] as const;
 
 function Fonts() {
@@ -236,6 +235,7 @@ function Fonts() {
   );
 }
 
+// Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
 function Styles() {
   const colors = useContext(Colors);
 
@@ -288,6 +288,15 @@ function Styles() {
             },
           ]}
         />
+        {/* The first square comes first in the tree, and its zIndex paints it over the second. */}
+        <View style={{ flexDirection: "row" }}>
+          <View
+            style={[swatch, { backgroundColor: colors.brand, zIndex: 1 }]}
+          />
+          <View
+            style={[swatch, { marginLeft: -48, backgroundColor: "#ec4899" }]}
+          />
+        </View>
         <Text
           style={{
             textDecorationLine: "underline",
@@ -437,7 +446,7 @@ function Example() {
           theme={theme}
         />
         <Window
-          height={820}
+          height={860}
           minHeight={360}
           minWidth={360}
           title="react-gpui example"

@@ -66,6 +66,19 @@ impl Render for RootView {
 
 use gpui::prelude::FluentBuilder;
 
+/// A node's `zIndex` at this window width, unless it is `auto` or not set. Only rules without a
+/// state count: what paints last is decided here, before GPUI knows what the pointer is over.
+fn z_index(node: &Node, width: f32) -> Option<usize> {
+    node.rules
+        .iter()
+        .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
+        .flat_map(|rule| &rule.declarations)
+        .rfind(|(property, _)| property == "zIndex")?
+        .1
+        .as_u64()
+        .map(|index| index as usize)
+}
+
 fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
     let node = state.nodes.get(&id)?;
 
@@ -73,7 +86,7 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
         return None;
     }
 
-    Some(match node.kind.as_str() {
+    let element = match node.kind.as_str() {
         "raw" => SharedString::from(node.text.clone()).into_any_element(),
         "view" => {
             let children = node
@@ -81,14 +94,9 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
                 .iter()
                 .filter_map(|&child| build(state, child, width));
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
-            let view = decorate(div().flex().flex_col().id(id as usize), node, id, width)
-                .children(children);
-
-            if node.flag("deferred") {
-                deferred(view).into_any_element()
-            } else {
-                view.into_any_element()
-            }
+            decorate(div().flex().flex_col().id(id as usize), node, id, width)
+                .children(children)
+                .into_any_element()
         }
         "paragraph" => {
             let (mut text, mut highlights) = (String::new(), Vec::new());
@@ -103,6 +111,13 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
             decorate(img(state.image(node)).id(id as usize), node, id, width).into_any_element()
         }
         _ => return None,
+    };
+
+    // GPUI paints in tree order and has no z-index. What it has is a way to paint an element
+    // after the rest of the window, in order of a priority, which is what `zIndex` sets.
+    Some(match z_index(node, width) {
+        Some(index) => deferred(element).with_priority(index).into_any_element(),
+        None => element,
     })
 }
 
@@ -277,4 +292,38 @@ fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> 
             "meta": if cfg!(target_os = "macos") { modifiers.platform } else { modifiers.control },
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::z_index;
+    use crate::tree::{Node, Pseudo, Rule};
+
+    fn rule(pseudo: Option<Pseudo>, min_width: f32, index: serde_json::Value) -> Rule {
+        Rule {
+            pseudo,
+            min_width,
+            declarations: vec![("zIndex".to_owned(), index)],
+        }
+    }
+
+    #[test]
+    fn z_index_follows_the_window_width_and_ignores_states() {
+        let node = Node {
+            rules: vec![
+                rule(None, 0., json!(2)),
+                rule(Some(Pseudo::Hover), 0., json!(9)),
+                rule(None, 768., json!("auto")),
+                rule(None, 1024., json!(5)),
+            ],
+            ..Default::default()
+        };
+
+        assert_eq!(z_index(&node, 500.), Some(2));
+        assert_eq!(z_index(&node, 800.), None);
+        assert_eq!(z_index(&node, 1200.), Some(5));
+        assert_eq!(z_index(&Node::default(), 1200.), None);
+    }
 }

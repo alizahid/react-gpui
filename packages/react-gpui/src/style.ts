@@ -232,6 +232,15 @@ export interface StyleProperties {
   visibility: "visible" | "hidden";
   whiteSpace: "normal" | "nowrap";
   width: Length | "auto";
+  /**
+   * Paints the element over everything without a `zIndex`, and over those with a lower one,
+   * wherever it is in the tree. A whole number, 0 or more.
+   *
+   * It is not quite CSS's: the order is across the whole window rather than within a parent,
+   * an ancestor's `overflow` no longer clips the element, and it cannot be set under a state
+   * such as `:hover`.
+   */
+  zIndex: number | "auto";
 }
 
 /**
@@ -350,6 +359,19 @@ function value(property: string, input: unknown): unknown {
       : { ...image, color: parseColor(image.color) };
   }
 
+  if (property === "zIndex") {
+    if (
+      input !== "auto" &&
+      !(Number.isInteger(input) && (input as number) >= 0)
+    ) {
+      throw new Error(
+        `react-gpui: zIndex must be "auto" or a whole number, 0 or more, not ${input}`
+      );
+    }
+
+    return input;
+  }
+
   if (property === "fontFamily") {
     return (input as string)
       .split(",")
@@ -445,6 +467,11 @@ export function normalizeStyle(style: StyleProp): Rule[] {
     }
 
     if (!isConditions(property, input)) {
+      // The host decides what paints last before it knows what the pointer is over.
+      if (property === "zIndex" && state) {
+        throw new Error(`react-gpui: zIndex cannot depend on :${state}`);
+      }
+
       const key = `${state ?? ""}/${width ?? 0}`;
       const rule = rules.get(key) ?? { s: state, w: width, d: {} };
 

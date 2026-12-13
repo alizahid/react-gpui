@@ -112,6 +112,18 @@ assert.equal(response.ok, true);
 assert.equal(await response.text(), "héllo");
 await assert.rejects(response.text(), /already been read/u);
 
+// zIndex is a whole number or "auto", and cannot sit under a state.
+assert.deepEqual(normalizeStyle({ zIndex: { default: 2, md: "auto" } }), [
+  { s: undefined, w: undefined, d: { zIndex: 2 } },
+  { s: undefined, w: 768, d: { zIndex: "auto" } },
+]);
+assert.throws(() => normalizeStyle({ zIndex: -1 }), /zIndex must be/u);
+assert.throws(() => normalizeStyle({ zIndex: 1.5 }), /zIndex must be/u);
+assert.throws(
+  () => normalizeStyle({ zIndex: { default: 1, ":hover": 2 } }),
+  /cannot depend on :hover/u
+);
+
 // The build command finds the entry in `src` or in the root, and bundles the assets beside it.
 for (const folder of ["src", "."]) {
   const app = mkdtempSync(join(tmpdir(), "react-gpui-"));

@@ -150,8 +150,6 @@ export function useWindowSize(): Size {
 
 export type ViewProps = Interactions & {
   style?: StyleProp;
-  /** Paints this view after everything else in the window, so it sits on top. For overlays. */
-  deferred?: boolean;
   /** Lets the view take keyboard focus, which is what the `:focus` style conditions respond to. */
   focusable?: boolean;
   ref?: Ref<NodeHandle>;
