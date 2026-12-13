@@ -1,7 +1,7 @@
 import 'react-gpui/polyfills'
 
 import { useEffect, useState } from 'react'
-import { App, type Style, Text, useWindowSize, View, Window, render } from 'react-gpui'
+import { App, type Style, Text, useWindowSize, View, Window, type Application, render } from 'react-gpui'
 
 // A design system is plain data.
 const theme = {
@@ -19,10 +19,11 @@ const card: Style = {
   borderRadius: 12,
 }
 
-function Button({ label, onPress }: { label: string; onPress: () => void }) {
+function Button({ label, onPress }: { label: string; onPress: (app: Application) => void }) {
   return (
     <View
-      onClick={onPress}
+      // Every handler gets the app as its second argument, with the window the event came from.
+      onClick={(_event, app) => onPress(app)}
       style={{
         paddingInline: theme.spacing.md,
         paddingBlock: theme.spacing.sm,
@@ -98,6 +99,23 @@ function Fetch() {
   )
 }
 
+function Actions() {
+  const [pasted, setPasted] = useState('Nothing pasted yet')
+
+  return (
+    <View style={card}>
+      <Text style={{ color: theme.colors.muted }}>app</Text>
+      <Text style={{ lineClamp: 2 }}>{pasted}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        <Button label="Copy time" onPress={(app) => app.clipboard.write(new Date().toISOString())} />
+        <Button label="Paste" onPress={async (app) => setPasted(await app.clipboard.read())} />
+        <Button label="Minimize" onPress={(app) => app.window.minimize()} />
+        <Button label="Quit" onPress={(app) => app.quit()} />
+      </View>
+    </View>
+  )
+}
+
 function Home() {
   const { width, height } = useWindowSize()
 
@@ -125,6 +143,7 @@ function Home() {
         <Counter />
         <Clock />
         <Fetch />
+        <Actions />
       </View>
     </View>
   )
@@ -132,7 +151,7 @@ function Home() {
 
 render(
   <App quitMode="lastWindowClosed">
-    <Window title="react-gpui example" width={900} height={520} minWidth={360} minHeight={360}>
+    <Window title="react-gpui example" width={1100} height={520} minWidth={360} minHeight={360}>
       <Home />
     </Window>
   </App>,

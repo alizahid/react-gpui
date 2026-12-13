@@ -2,6 +2,7 @@ import { createContext, type ReactNode } from 'react'
 import Reconciler from 'react-reconciler'
 import { DefaultEventPriority, DiscreteEventPriority, NoEventPriority } from 'react-reconciler/constants'
 
+import { type Application, windowApp } from './app'
 import { call, on } from './host'
 import { normalizeStyle } from './style'
 
@@ -13,6 +14,9 @@ type Instance = {
   props: Props
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string
+  parent?: Instance
+  /** Only on a window: what its ref and the handlers of events inside it receive. */
+  app?: Application
 }
 
 const ROOT = 0
@@ -42,7 +46,7 @@ function hostProps(props: Props) {
 }
 
 function create(type: string, props: Props): Instance {
-  const instance = { id: nextId++, type, props, sent: '' }
+  const instance: Instance = { id: nextId++, type, props, sent: '' }
 
   instances.set(instance.id, instance)
   commands.push(['create', instance.id, type])
@@ -63,6 +67,11 @@ function update(instance: Instance, props: Props) {
   commands.push(['props', instance.id, next])
 }
 
+function attach(parent: Instance, child: Instance, before?: Instance) {
+  child.parent = parent
+  commands.push(before ? ['insert', parent.id, child.id, before.id] : ['append', parent.id, child.id])
+}
+
 function flush() {
   if (!commands.length) return
 
@@ -74,15 +83,18 @@ function flush() {
 
 // The host reports an event as { id, type, ...data }; the handler is the matching `on*` prop.
 on('event', ({ id, type, ...event }: { id: number; type: string }) => {
-  const handler = instances.get(id)?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
+  let window = instances.get(id)
+  const handler = window?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
 
-  if (typeof handler !== 'function') return
+  if (!window || typeof handler !== 'function') return
+
+  while (window.type !== 'window' && window.parent) window = window.parent
 
   // Updates made in an event handler render before the next frame, as in React DOM.
   dispatching = true
 
   try {
-    handler({ type, ...event })
+    handler({ type, ...event }, (window.app ??= windowApp(window.id)))
   } finally {
     dispatching = false
   }
@@ -109,11 +121,10 @@ const reconciler = Reconciler({
     return instance
   },
 
-  appendInitialChild: (parent: Instance, child: Instance) => commands.push(['append', parent.id, child.id]),
-  appendChild: (parent: Instance, child: Instance) => commands.push(['append', parent.id, child.id]),
+  appendInitialChild: attach,
+  appendChild: attach,
   appendChildToContainer: (_: unknown, child: Instance) => commands.push(['append', ROOT, child.id]),
-  insertBefore: (parent: Instance, child: Instance, before: Instance) =>
-    commands.push(['insert', parent.id, child.id, before.id]),
+  insertBefore: attach,
   insertInContainerBefore: (_: unknown, child: Instance, before: Instance) =>
     commands.push(['insert', ROOT, child.id, before.id]),
   removeChild: (parent: Instance, child: Instance) => commands.push(['remove', parent.id, child.id]),
@@ -135,7 +146,8 @@ const reconciler = Reconciler({
   shouldSetTextContent: () => false,
   getRootHostContext: () => ({}),
   getChildHostContext: (context: unknown) => context,
-  getPublicInstance: (instance: Instance) => instance,
+  getPublicInstance: (instance: Instance) =>
+    instance.type === 'window' ? (instance.app ??= windowApp(instance.id)).window : instance,
   prepareForCommit: () => null,
   resetAfterCommit: flush,
   preparePortalMount: noop,

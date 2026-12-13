@@ -1,5 +1,6 @@
 import { createContext, createElement, type ReactNode, type Ref, useContext, useEffect, useState } from 'react'
 
+import type { Application, WindowHandle } from './app'
 import type { Color } from './colors'
 import { call } from './host'
 import { type Breakpoints, setBreakpoints, type StyleProp } from './style'
@@ -23,13 +24,14 @@ export type Size = { width: number; height: number }
 /** What a `ref` on a host component gives you. */
 export type NodeHandle = { readonly id: number }
 
+/** Every handler also gets the app, with the window the event came from as `app.window`. */
 type Interactions = {
-  onClick?: (event: MouseEvent) => void
-  onMouseDown?: (event: MouseEvent) => void
-  onMouseUp?: (event: MouseEvent) => void
-  onMouseMove?: (event: MouseEvent) => void
-  onMouseEnter?: (event: HoverEvent) => void
-  onMouseLeave?: (event: HoverEvent) => void
+  onClick?: (event: MouseEvent, app: Application) => void
+  onMouseDown?: (event: MouseEvent, app: Application) => void
+  onMouseUp?: (event: MouseEvent, app: Application) => void
+  onMouseMove?: (event: MouseEvent, app: Application) => void
+  onMouseEnter?: (event: HoverEvent, app: Application) => void
+  onMouseLeave?: (event: HoverEvent, app: Application) => void
 }
 
 // --- App ---
@@ -85,7 +87,9 @@ export type WindowProps = {
   background?: 'opaque' | 'transparent' | 'blurred' | 'mica' | 'micaAlt'
   /** Painted behind the window's content. */
   backgroundColor?: Color
-  onResize?: (size: Size) => void
+  onResize?: (size: Size, app: Application) => void
+  /** The window's actions, for code that is not an event handler. */
+  ref?: Ref<WindowHandle>
   children?: ReactNode
 }
 
@@ -99,9 +103,9 @@ export function Window({ children, onResize, ...props }: WindowProps) {
     'window',
     {
       ...props,
-      onResize: (next: Size) => {
+      onResize: (next: Size, app: Application) => {
         setSize(next)
-        onResize?.(next)
+        onResize?.(next, app)
       },
     },
     createElement(WindowSize.Provider, { value: size }, children),

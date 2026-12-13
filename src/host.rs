@@ -4,8 +4,8 @@
 use std::{cell::RefCell, rc::Rc, time::Duration, time::Instant};
 
 use gpui::{
-    App, AppContext, Bounds, Global, QuitMode, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowKind,
-    WindowOptions, point, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
 use serde_json::{Value as Json, json};
@@ -122,18 +122,29 @@ impl Host {
                 .detach();
             }
             Effect::OpenWindow(id) => self.open_window(cx, id),
-            Effect::CloseWindow(window) => {
-                let _ = window.update(cx, |_, window, _| window.remove_window());
-            }
-            Effect::SetTitle(window, title) => {
-                let _ = window.update(cx, |_, window, _| window.set_window_title(&title));
-            }
+            Effect::CloseWindow(window) => with_window(cx, window, |window| window.remove_window()),
+            Effect::SetTitle(window, title) => with_window(cx, window, move |window| window.set_window_title(&title)),
             Effect::QuitMode(mode) => cx.set_quit_mode(match mode.as_str() {
                 "lastWindowClosed" => QuitMode::LastWindowClosed,
                 "explicit" => QuitMode::Explicit,
                 _ => QuitMode::Default,
             }),
             Effect::Quit => cx.quit(),
+            Effect::Hide => cx.hide(),
+            Effect::OpenUrl(url) => cx.open_url(&url),
+            Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Effect::ClipboardRead(id) => {
+                let text = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
+
+                cx.defer(move |cx| emit(cx, "clipboard", json!({ "id": id, "text": text })));
+            }
+            Effect::Window(window, action) => with_window(cx, window, move |window| match action.as_str() {
+                "close" => window.remove_window(),
+                "minimize" => window.minimize_window(),
+                "zoom" => window.zoom_window(),
+                "toggleFullscreen" => window.toggle_fullscreen(),
+                _ => eprintln!("[host] unknown window action {action:?}"),
+            }),
             #[cfg(feature = "fetch")]
             Effect::Fetch(request) => {
                 // ponytail: one blocking request per background thread; fine until an app makes many at once.
@@ -214,6 +225,15 @@ impl Host {
     }
 }
 
+/// Runs `action` on a window once the current update has ended. While a window handles an event
+/// GPUI has it checked out, so updating it from inside its own click handler would fail.
+fn with_window(cx: &mut App, window: AnyWindowHandle, action: impl FnOnce(&mut Window) + 'static) {
+    cx.defer(move |cx| {
+        // A window the user has already closed is not an error.
+        let _ = window.update(cx, |_, window, _| action(window));
+    });
+}
+
 /// Handles one `__host(op, payload)` call. It may only touch `state`: GPUI's context is borrowed
 /// by whoever called into JavaScript, so anything that needs it is queued as an [`Effect`].
 fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<Json> {
@@ -225,6 +245,23 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         }),
         "app" => state.effects.push(Effect::QuitMode(payload["quitMode"].as_str().unwrap_or_default().to_owned())),
         "quit" => state.effects.push(Effect::Quit),
+        "hide" => state.effects.push(Effect::Hide),
+        "openUrl" => state.effects.push(Effect::OpenUrl(payload.as_str().unwrap_or_default().to_owned())),
+        "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(payload.as_str().unwrap_or_default().to_owned())),
+        "clipboardRead" => state.effects.push(Effect::ClipboardRead(payload.as_u64().unwrap_or(0) as u32)),
+        "window" => {
+            let id = payload["id"].as_u64().unwrap_or(0) as u32;
+            let action = payload["action"].as_str().unwrap_or_default();
+
+            // ponytail: a call made before the window has opened (a ref used in a mount effect) is dropped.
+            match state.windows.get(&id) {
+                Some(&window) if action == "setTitle" => {
+                    state.effects.push(Effect::SetTitle(window, payload["title"].as_str().unwrap_or_default().to_owned()))
+                }
+                Some(&window) => state.effects.push(Effect::Window(window, action.to_owned())),
+                None => eprintln!("[host] {action}: window {id} is not open"),
+            }
+        }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
         "log" => {
             let message = payload["message"].as_str().unwrap_or_default();

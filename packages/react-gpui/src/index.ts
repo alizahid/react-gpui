@@ -3,6 +3,7 @@
 // The runtime globals must exist before React loads, so this import stays first.
 import './runtime'
 
+export { type AppHandle, app, type Application, type WindowHandle } from './app'
 export type { Color, NamedColor } from './colors'
 export {
   App,
@@ -35,4 +36,3 @@ export type {
   StyleProp,
   StyleProperties,
 } from './style'
-export { quit } from './quit'

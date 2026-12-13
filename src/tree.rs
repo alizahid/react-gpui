@@ -58,6 +58,13 @@ pub enum Effect {
     QuitMode(String),
     Fetch(Json),
     Quit,
+    Hide,
+    OpenUrl(String),
+    ClipboardWrite(String),
+    /// The id is JavaScript's, so it can match the answer to the promise.
+    ClipboardRead(u32),
+    /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
+    Window(AnyWindowHandle, String),
 }
 
 pub struct State {
