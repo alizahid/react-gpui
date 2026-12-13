@@ -9,7 +9,7 @@ use std::{
 use gpui::{AnyWindowHandle, Entity, FocusHandle};
 use serde_json::{Map, Value as Json};
 
-use crate::textbox::TextBox;
+use crate::{scroll::Scroll, textbox::TextBox};
 
 pub const ROOT: u32 = 0;
 
@@ -103,14 +103,24 @@ pub struct State {
     /// last frame, which is how JavaScript is told when that changes. Made, like the inputs,
     /// while the tree is borrowed.
     pub focuses: RefCell<HashMap<u32, (FocusHandle, bool)>>,
-    /// The node JavaScript has asked to give the keyboard to (`true`) or to take it from, with
-    /// `ref.focus()` or `ref.blur()`. It is done when the node is next painted.
+    /// What JavaScript has asked of a node with `ref.focus()`, `ref.blur()` or
+    /// `ref.scrollIntoView()`. It is done when the node is next painted.
     /// ponytail: one at a time, the last one asked. A queue if two in one frame ever matter.
-    pub wanted: Cell<Option<(u32, bool)>>,
+    pub wanted: Cell<Option<(u32, Ask)>>,
+    /// The scroll state of each `<View>` that scrolls, or that JavaScript has scrolled.
+    pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
     pub forced: bool,
+}
+
+/// What a ref can ask of its node: to take the keyboard, to give it up, or to come into view.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Ask {
+    Focus,
+    Blur,
+    Show,
 }
 
 impl Default for State {
@@ -125,6 +135,7 @@ impl Default for State {
             inputs: RefCell::default(),
             focuses: RefCell::default(),
             wanted: Cell::new(None),
+            scrolls: RefCell::default(),
             theme: "light",
             forced: false,
         }
@@ -260,6 +271,7 @@ impl State {
         while let Some(id) = pending.pop() {
             self.inputs.get_mut().remove(&id);
             self.focuses.get_mut().remove(&id);
+            self.scrolls.get_mut().remove(&id);
 
             if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
                 self.wanted.set(None);

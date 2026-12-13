@@ -8,6 +8,7 @@
 mod fetch;
 mod host;
 mod menu;
+mod scroll;
 mod style;
 mod textbox;
 mod tree;

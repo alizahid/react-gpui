@@ -44,6 +44,15 @@ export interface FocusEvent {
   type: "focus" | "blur";
 }
 
+/** Where a scrolling view is in its content, and the furthest it can go, in pixels. */
+export interface ScrollEvent {
+  maxX: number;
+  maxY: number;
+  type: "scroll";
+  x: number;
+  y: number;
+}
+
 export interface HoverEvent {
   type: "mouseEnter" | "mouseLeave";
 }
@@ -67,6 +76,21 @@ export interface FocusHandle extends NodeHandle {
    * `disabled`.
    */
   focus: () => void;
+  /**
+   * Scrolls the views around it, the nearest first, as little as shows it. `focus()` does the
+   * same, and so does Tab when it moves the keyboard here.
+   */
+  scrollIntoView: () => void;
+}
+
+/** What a `ref` on a `<View>` gives you. */
+export interface ViewHandle extends FocusHandle {
+  /**
+   * Scrolls a view whose `overflow` is `scroll` to a place in its content, in pixels from its
+   * start. An axis left out stays where it is, and a place past the end is the end, so
+   * `scrollTo({ y: Infinity })` is the bottom.
+   */
+  scrollTo: (to: { x?: number; y?: number }) => void;
 }
 
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
@@ -203,7 +227,12 @@ export type ViewProps = Interactions & {
    */
   onKeyDown?: (event: KeyEvent, app: Application) => void;
   onKeyUp?: (event: KeyEvent, app: Application) => void;
-  ref?: Ref<FocusHandle>;
+  /**
+   * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
+   * `scrollTo`. At most once a frame.
+   */
+  onScroll?: (event: ScrollEvent, app: Application) => void;
+  ref?: Ref<ViewHandle>;
   /**
    * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
    * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.

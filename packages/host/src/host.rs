@@ -431,8 +431,30 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "focus" => {
             state.wanted.set(Some((
                 payload["id"].as_u64().unwrap_or(0) as u32,
-                payload["focus"].as_bool().unwrap_or(true),
+                if payload["focus"].as_bool().unwrap_or(true) {
+                    crate::tree::Ask::Focus
+                } else {
+                    crate::tree::Ask::Blur
+                },
             )));
+            state.dirty = true;
+        }
+        // `ref.scrollIntoView()`, which the node does when it is next painted, and
+        // `ref.scrollTo()`, which is done here: GPUI keeps the offset inside the content.
+        "scroll" => {
+            let id = payload["id"].as_u64().unwrap_or(0) as u32;
+
+            if payload["show"].as_bool() == Some(true) {
+                state.wanted.set(Some((id, crate::tree::Ask::Show)));
+            } else if state.nodes.contains_key(&id) {
+                // A view that has not been painted yet starts where it is put.
+                let handle = &state.scrolls.get_mut().entry(id).or_default().handle;
+                let now = handle.offset();
+                let to = |axis: &str, now| payload[axis].as_f64().map_or(now, |to| px(-to as f32));
+
+                handle.set_offset(point(to("x", now.x), to("y", now.y)));
+            }
+
             state.dirty = true;
         }
         "fetch" => state.effects.push(Effect::Fetch(payload)),

@@ -1,7 +1,14 @@
 import "react-gpui/polyfills";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import type { Application, Color, FocusHandle, Style, Theme } from "react-gpui";
+import type {
+  Application,
+  Color,
+  FocusHandle,
+  Style,
+  Theme,
+  ViewHandle,
+} from "react-gpui";
 import {
   App,
   Image,
@@ -362,6 +369,68 @@ function Fields() {
   );
 }
 
+const rows = Array.from({ length: 30 }, (_, index) => index + 1);
+
+function Scrolling() {
+  const [place, setPlace] = useState("At the top");
+  const list = useRef<ViewHandle>(null);
+  const twentieth = useRef<ViewHandle>(null);
+  const colors = useContext(Colors);
+
+  return (
+    <Card title="scrolling">
+      {/* A view scrolls along the axes its `overflow` says, and shows a thumb under the pointer. */}
+      <View
+        onScroll={(event) =>
+          setPlace(`${Math.round(event.y)} of ${Math.round(event.maxY)}`)
+        }
+        ref={list}
+        style={{
+          height: 140,
+          overflowY: "scroll",
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 8,
+        }}
+      >
+        {rows.map((row) => (
+          <View
+            key={row}
+            // Tab brings the row it moves to into view.
+            onClick={() => setPlace(`Row ${row}`)}
+            ref={row === 20 ? twentieth : undefined}
+            style={{
+              paddingInline: 12,
+              paddingBlock: 6,
+              backgroundColor: {
+                default: "transparent",
+                ":hover": colors.border,
+                ":focus-visible": colors.brand,
+              },
+            }}
+          >
+            <Text>Row {row}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Button label="Top" onPress={() => list.current?.scrollTo({ y: 0 })} />
+        <Button
+          label="End"
+          onPress={() =>
+            list.current?.scrollTo({ y: Number.POSITIVE_INFINITY })
+          }
+        />
+        <Button
+          label="Row 20"
+          onPress={() => twentieth.current?.scrollIntoView()}
+        />
+        <Text style={{ color: colors.muted }}>{place}</Text>
+      </View>
+    </Card>
+  );
+}
+
 const weights = [200, 400, 600, 800] as const;
 
 function Fonts() {
@@ -625,6 +694,7 @@ function Example() {
             <Clock />
             <Fetch />
             <Actions />
+            <Scrolling />
             <Styles />
             <Fields />
             <Fonts />

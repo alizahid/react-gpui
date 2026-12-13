@@ -5,18 +5,21 @@ use std::{collections::HashMap, ops::Range};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
-    StyledText, Window, WindowAppearance, deferred, div, img,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
+    Pixels, Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
+    StyledText, Window, WindowAppearance, canvas, deferred, div, img, point,
 };
-use gpui::{AppContext, CursorStyle, Entity, FocusHandle, KeyDownEvent, KeyUpEvent, Keystroke};
+use gpui::{
+    AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
+    Keystroke, ScrollEvent,
+};
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
-    style,
+    scroll, style,
     textbox::{self, TextBox, TextBoxElement},
-    tree::{Node, Pseudo, State},
+    tree::{Ask, Node, Pseudo, State},
 };
 
 /// The root view of one window; `node` is the id of its `<Window>`. A reload changes it.
@@ -124,6 +127,7 @@ impl Render for RootView {
                         window.focus_next(cx);
                     }
 
+                    scroll::follow(window);
                     cx.stop_propagation();
                 }
             });
@@ -140,22 +144,44 @@ impl Render for RootView {
             .filter_map(|&child| build(&state, child, width, window, cx))
             .collect();
 
+        scroll::followed(window);
+
+        // Painted first, so it hears each wheel event before any view does.
+        let wheel = canvas(
+            |_, _, _| (),
+            |_, (), window, _| {
+                window.on_mouse_event(|event: &ScrollEvent, phase, _, _| {
+                    if phase == DispatchPhase::Capture {
+                        scroll::gesture(event);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0();
+
         root.when_some(background, |root, color| root.bg(color))
+            .child(wheel)
             .children(children)
     }
 }
 
 use gpui::prelude::FluentBuilder;
 
-/// A node's `zIndex` at this window width, unless it is `auto` or not set. Only rules without a
-/// state count: what paints last is decided here, before GPUI knows what the pointer is over.
-fn z_index(node: &Node, width: f32) -> Option<usize> {
+/// What a node's style gives a property at this window width. Only rules without a state count:
+/// this is for what is decided here, before GPUI knows what the pointer is over.
+fn declared<'a>(node: &'a Node, width: f32, property: &str) -> Option<&'a Json> {
     node.rules
         .iter()
         .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
         .flat_map(|rule| &rule.declarations)
-        .rfind(|(property, _)| property == "zIndex")?
-        .1
+        .rfind(|(name, _)| name == property)
+        .map(|(_, value)| value)
+}
+
+/// A node's `zIndex` at this window width, unless it is `auto` or not set.
+fn z_index(node: &Node, width: f32) -> Option<usize> {
+    declared(node, width, "zIndex")?
         .as_u64()
         .map(|index| index as usize)
 }
@@ -183,14 +209,38 @@ fn build(
                 .collect();
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
             let mut view = div().flex().flex_col().id(id as usize);
+            let (focus, reveal) = focus(state, node, id, window, cx);
 
-            if let Some(focus) = focus(state, node, id, window, cx) {
+            if let Some(focus) = focus {
                 view = view.track_focus(&focus);
             }
 
-            decorate(view, node, id, width)
-                .children(children)
-                .into_any_element()
+            let mut view = decorate(view, node, id, width);
+            // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
+            // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
+            let overflow = view.style().overflow.clone();
+            let axes = point(
+                overflow.x == Some(Overflow::Scroll),
+                overflow.y == Some(Overflow::Scroll),
+            );
+            let scroll = (axes.x || axes.y).then(|| {
+                let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
+                let bars =
+                    declared(node, width, "scrollbarWidth").and_then(Json::as_str) != Some("none");
+
+                (scroll, axes, bars, node.events.contains("scroll"))
+            });
+
+            if let Some((scroll, ..)) = &scroll {
+                view = view.track_scroll(&scroll.handle);
+            }
+
+            scroll::wrap(
+                view.children(children).into_any_element(),
+                id,
+                scroll,
+                reveal,
+            )
         }
         "paragraph" => {
             let (mut text, mut highlights) = (String::new(), Vec::new());
@@ -221,7 +271,7 @@ fn build(
             // wheel, so neither a click nor Tab reaches it. It gives the keyboard up if it had it.
             let enabled = !node.flag("disabled");
 
-            obey(state, id, &focus, enabled, window, cx);
+            let reveal = obey(state, id, &focus, enabled, window, cx);
 
             let (keys, down, moved, up, out, wheel, edits) = (
                 input.clone(),
@@ -244,7 +294,7 @@ fn build(
                     field.cursor(CursorStyle::IBeam).track_focus(&focus)
                 });
 
-            decorate(field, node, id, width)
+            let field = decorate(field, node, id, width)
                 .when(enabled, move |field| {
                     field
                         .on_key_down(move |event, window, cx| {
@@ -273,13 +323,27 @@ fn build(
                         .on_action(edit::<textbox::Paste>(&edits, TextBox::paste))
                         .on_action(edit::<textbox::SelectAll>(&edits, TextBox::select_all))
                 })
+                // A gesture belongs to the first thing it scrolls, as it does among views: the
+                // field keeps its own from the views around it, and leaves theirs alone.
                 .on_scroll(move |event, window, cx| {
-                    if wheel.update(cx, |input, _| input.wheel(event, window)) {
-                        cx.stop_propagation();
+                    let holder = scroll::holder();
+
+                    if holder.is_some_and(|holder| holder != id) {
+                        return;
                     }
+
+                    if wheel.update(cx, |input, _| input.wheel(event, window)) {
+                        scroll::hold(id);
+                    } else if holder.is_none() {
+                        return;
+                    }
+
+                    cx.stop_propagation();
                 })
                 .child(TextBoxElement(input))
-                .into_any_element()
+                .into_any_element();
+
+            scroll::wrap(field, id, None, reveal)
         }
         _ => return None,
     };
@@ -487,23 +551,22 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
 }
 
 /// The focus handle of a view that can take the keyboard. It is kept from frame to frame, so that
-/// JavaScript can send the keyboard to it, and can be told when it comes and goes.
+/// JavaScript can send the keyboard to it, and can be told when it comes and goes. With it,
+/// whether the view is to come into view, which any view can be asked to.
 fn focus(
     state: &State,
     node: &Node,
     id: u32,
     window: &mut Window,
     cx: &mut App,
-) -> Option<FocusHandle> {
+) -> (Option<FocusHandle>, bool) {
     let enabled = node.flag("focusable") && !node.flag("disabled");
     let mut focuses = state.focuses.borrow_mut();
 
     // One that could take it before still has to give it up and say so. Any other is done here,
-    // and asking it for anything changes nothing.
+    // and asking it for the keyboard changes nothing.
     if !enabled && !focuses.contains_key(&id) {
-        asked(state, id);
-
-        return None;
+        return (None, asked(state, id) == Some(Ask::Show));
     }
 
     let (handle, had) = focuses
@@ -511,7 +574,7 @@ fn focus(
         .or_insert_with(|| (cx.focus_handle(), false));
     let handle = ordered(handle.clone(), node);
 
-    obey(state, id, &handle, enabled, window, cx);
+    let reveal = obey(state, id, &handle, enabled, window, cx);
 
     // As for a text box, a view in a window behind another does not have the keyboard.
     let has = handle.is_focused(window) && window.is_window_active();
@@ -527,7 +590,7 @@ fn focus(
         }
     }
 
-    enabled.then_some(handle)
+    (enabled.then_some(handle), reveal)
 }
 
 /// A focus handle given a node's `tabIndex`, which is HTML's: below zero and Tab passes it
@@ -545,8 +608,9 @@ fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
         .tab_index(if index > 0 { isize::MIN + index } else { 0 })
 }
 
-/// Does what JavaScript asked of this node with `ref.focus()` or `ref.blur()`, if it asked, and
-/// takes the keyboard from one that may no longer have it.
+/// Does what JavaScript asked of this node with its ref, if it asked, and takes the keyboard
+/// from one that may no longer have it. Returns whether the node is to come into view: when it
+/// was asked to, and when JavaScript or Tab has just given it the keyboard.
 fn obey(
     state: &State,
     id: u32,
@@ -554,24 +618,26 @@ fn obey(
     enabled: bool,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> bool {
     let asked = asked(state, id);
 
-    if enabled && asked == Some(true) {
+    if enabled && asked == Some(Ask::Focus) {
         window.focus(handle, cx);
-    } else if handle.is_focused(window) && (!enabled || asked == Some(false)) {
+    } else if handle.is_focused(window) && (!enabled || asked == Some(Ask::Blur)) {
         window.blur(cx);
     }
+
+    asked == Some(Ask::Show)
+        || handle.is_focused(window) && (asked == Some(Ask::Focus) || scroll::following(window))
 }
 
-/// Whether JavaScript has asked this node to take the keyboard (`true`) or to give it up. It is
-/// told once.
-fn asked(state: &State, id: u32) -> Option<bool> {
-    let (_, focus) = state.wanted.get().filter(|&(wanted, _)| wanted == id)?;
+/// What JavaScript has asked of this node with its ref, if anything. It is told once.
+fn asked(state: &State, id: u32) -> Option<Ask> {
+    let (_, ask) = state.wanted.get().filter(|&(wanted, _)| wanted == id)?;
 
     state.wanted.set(None);
 
-    Some(focus)
+    Some(ask)
 }
 
 fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> Json {

@@ -422,8 +422,16 @@ impl TextBox {
             // In a multi-line field Return starts a line, and submits with Command or Control.
             "enter" if self.multiline && !command => self.insert("\n", window, cx),
             "enter" => self.emit(cx, "submit"),
-            "tab" if modifiers.shift => window.focus_prev(cx),
-            "tab" => window.focus_next(cx),
+            // What the keyboard moves to is brought into view, as it is from the window's Tab.
+            "tab" => {
+                if modifiers.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+
+                crate::scroll::follow(window);
+            }
             _ => return false,
         }
 

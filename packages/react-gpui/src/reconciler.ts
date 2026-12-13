@@ -28,6 +28,8 @@ interface Instance {
   props: Props;
   /** Only on a window: what the `StyleSheet` styles inside it depend on. */
   runtime?: Runtime;
+  scrollIntoView: () => void;
+  scrollTo: (to: { x?: number; y?: number }) => void;
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string;
   type: string;
@@ -76,6 +78,14 @@ function create(type: string, props: Props): Instance {
     sent: "",
     blur: () => call("focus", { id, focus: false }),
     focus: () => call("focus", { id, focus: true }),
+    scrollIntoView: () => call("scroll", { id, show: true }),
+    // JSON has no Infinity, which is how the end is asked for. The host stops at the end.
+    scrollTo: ({ x, y }) =>
+      call("scroll", {
+        id,
+        x: x && Math.min(x, 1e9),
+        y: y && Math.min(y, 1e9),
+      }),
   };
 
   nextId += 1;

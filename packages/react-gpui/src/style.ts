@@ -215,8 +215,11 @@ export interface StyleProperties {
   position: "relative" | "absolute";
   right: Length | "auto";
   rowGap: Length;
-  /** Space kept free for a scrollbar in a scrolling view. GPUI does not draw the scrollbar itself. */
-  scrollbarWidth: AbsoluteLength;
+  /**
+   * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is on
+   * it. A length keeps that much space free of content beside it, and `none` hides the thumb.
+   */
+  scrollbarWidth: AbsoluteLength | "none";
   textAlign: "left" | "center" | "right";
   textDecorationColor: Color;
   textDecorationLine: "none" | "underline" | "line-through";
