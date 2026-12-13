@@ -53,6 +53,13 @@ export interface ScrollEvent {
   y: number;
 }
 
+/** The size a view has been laid out at, in pixels. */
+export interface LayoutEvent {
+  height: number;
+  type: "layout";
+  width: number;
+}
+
 export interface HoverEvent {
   type: "mouseEnter" | "mouseLeave";
 }
@@ -86,11 +93,17 @@ export interface FocusHandle extends NodeHandle {
 /** What a `ref` on a `<View>` gives you. */
 export interface ViewHandle extends FocusHandle {
   /**
+   * Scrolls a view whose `overflow` is `scroll` by a distance, in pixels. A `scrollTo` that is
+   * still under way goes on, to a place moved by the same distance: this is for keeping what is
+   * in view where it is when the content before it changes size.
+   */
+  scrollBy: (by: { x?: number; y?: number }) => void;
+  /**
    * Scrolls a view whose `overflow` is `scroll` to a place in its content, in pixels from its
    * start. An axis left out stays where it is, and a place past the end is the end, so
-   * `scrollTo({ y: Infinity })` is the bottom.
+   * `scrollTo({ y: Infinity })` is the bottom. `animated` takes it there over a few frames.
    */
-  scrollTo: (to: { x?: number; y?: number }) => void;
+  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void;
 }
 
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
@@ -228,11 +241,23 @@ export type ViewProps = Interactions & {
   onKeyDown?: (event: KeyEvent, app: Application) => void;
   onKeyUp?: (event: KeyEvent, app: Application) => void;
   /**
+   * When the view is first laid out, and whenever its size changes after that. It is called
+   * after the frame that has the new size, so what it renders shows a frame later.
+   */
+  onLayout?: (event: LayoutEvent, app: Application) => void;
+  /**
    * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
-   * `scrollTo`. At most once a frame.
+   * `scrollTo`. For the wheel, the scrollbar and an animated `scrollTo` it is called before the
+   * frame that shows the move, so what it renders is in that frame.
    */
   onScroll?: (event: ScrollEvent, app: Application) => void;
   ref?: Ref<ViewHandle>;
+  /**
+   * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
+   * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one.
+   * They are along the vertical axis if the view scrolls that way, the horizontal if not.
+   */
+  snapToOffsets?: number[];
   /**
    * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
    * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.

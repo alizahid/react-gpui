@@ -3,6 +3,7 @@ import type {
   Application,
   Color,
   FocusHandle,
+  ListHandle,
   Style,
   Theme,
   ViewHandle,
@@ -10,6 +11,7 @@ import type {
 import {
   App,
   Image,
+  List,
   Menu,
   render,
   StyleSheet,
@@ -431,6 +433,111 @@ function Scrolling() {
   );
 }
 
+const people = Array.from({ length: 10_000 }, (_, id) => ({ id }));
+// Every 25th row is a heading, which stays at the top until the next one pushes it off.
+const headings = people.flatMap(({ id }) => (id % 25 === 0 ? [id] : []));
+
+const lines = [
+  "Hello",
+  "How is the list going?",
+  "It renders only the rows in view, so ten thousand of them cost what ten do.",
+];
+
+function Lists() {
+  const [seen, setSeen] = useState("");
+  const [messages, setMessages] = useState(() =>
+    Array.from({ length: 20 }, (_, id) => ({ id }))
+  );
+  const list = useRef<ListHandle>(null);
+  const colors = useContext(Colors);
+  const box: Style = {
+    flex: 1,
+    height: 260,
+    borderWidth: 1,
+    borderColor: colors.border,
+  };
+
+  return (
+    <Card title="list" wide>
+      <View style={{ flexDirection: "row", gap: spacing.md }}>
+        {/* Rows of a known size: `itemSize` is a number, or a function of the item. */}
+        <List
+          data={people}
+          itemSize={32}
+          onViewableItemsChanged={({ viewableItems }) =>
+            setSeen(
+              `Rows ${viewableItems[0]?.index} to ${viewableItems.at(-1)?.index}`
+            )
+          }
+          ref={list}
+          renderItem={({ item }) => (
+            <View
+              style={{
+                height: 32,
+                justifyContent: "center",
+                paddingInline: 12,
+                backgroundColor:
+                  item.id % 25 === 0 ? colors.border : "transparent",
+              }}
+            >
+              <Text>
+                {item.id % 25 === 0 ? `Rows from ${item.id}` : `Row ${item.id}`}
+              </Text>
+            </View>
+          )}
+          stickyItemIndices={headings}
+          style={box}
+        />
+        {/* Without `itemSize` the list measures its rows. This one is a chat: it starts at its
+            end, and stays there as messages arrive unless you have scrolled away. */}
+        <List
+          alignItemsAtEnd
+          contentStyle={{ gap: 8 }}
+          data={messages}
+          initialScrollAtEnd
+          maintainScrollAtEnd
+          renderItem={({ item }) => (
+            <View
+              style={{
+                alignSelf: item.id % 2 ? "flex-end" : "flex-start",
+                maxWidth: "80%",
+                marginInline: 12,
+                paddingInline: 12,
+                paddingBlock: 8,
+                borderRadius: 12,
+                backgroundColor: item.id % 2 ? colors.brand : colors.border,
+              }}
+            >
+              <Text style={{ color: item.id % 2 ? "white" : colors.text }}>
+                {lines[item.id % lines.length]}
+              </Text>
+            </View>
+          )}
+          style={box}
+        />
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Button
+          label="Top"
+          onPress={() => list.current?.scrollToOffset({ offset: 0 })}
+        />
+        <Button
+          label="Row 5000"
+          onPress={() =>
+            list.current?.scrollToIndex({ index: 5000, animated: true })
+          }
+        />
+        <Button label="End" onPress={() => list.current?.scrollToEnd()} />
+        <Button
+          label="Send"
+          onPress={() => setMessages((sent) => [...sent, { id: sent.length }])}
+        />
+        <Text style={{ color: colors.muted }}>{seen}</Text>
+      </View>
+    </Card>
+  );
+}
+
 const weights = [200, 400, 600, 800] as const;
 
 function Fonts() {
@@ -695,6 +802,7 @@ function Example() {
             <Fetch />
             <Actions />
             <Scrolling />
+            <Lists />
             <Styles />
             <Fields />
             <Fonts />

@@ -9,7 +9,10 @@ use std::{
 use gpui::{AnyWindowHandle, Entity, FocusHandle};
 use serde_json::{Map, Value as Json};
 
-use crate::{scroll::Scroll, textbox::TextBox};
+use crate::{
+    scroll::{Laid, Scroll},
+    textbox::TextBox,
+};
 
 pub const ROOT: u32 = 0;
 
@@ -109,6 +112,8 @@ pub struct State {
     pub wanted: Cell<Option<(u32, Ask)>>,
     /// The scroll state of each `<View>` that scrolls, or that JavaScript has scrolled.
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
+    /// The size JavaScript was last told each `<View>` with an `onLayout` has.
+    pub laid: RefCell<HashMap<u32, Laid>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -136,6 +141,7 @@ impl Default for State {
             focuses: RefCell::default(),
             wanted: Cell::new(None),
             scrolls: RefCell::default(),
+            laid: RefCell::default(),
             theme: "light",
             forced: false,
         }
@@ -272,6 +278,7 @@ impl State {
             self.inputs.get_mut().remove(&id);
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);
+            self.laid.get_mut().remove(&id);
 
             if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
                 self.wanted.set(None);

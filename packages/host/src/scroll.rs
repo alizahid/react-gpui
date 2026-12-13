@@ -1,6 +1,7 @@
 //! What a scrolling view needs past the scrolling, which GPUI does itself for `overflow: scroll`:
-//! the thumb that shows where the view is, bringing something inside one into view, and telling
-//! JavaScript when one moves.
+//! the thumb that shows where the view is, bringing something inside one into view, moving it
+//! over a few frames, resting it on a snap offset, and telling JavaScript when one moves. Also
+//! here, because it is found out in the same place: telling JavaScript the size of a view.
 
 use std::{
     cell::{Cell, RefCell},
@@ -11,10 +12,10 @@ use std::{
 use gpui::{
     Along, AnyElement, App, Axis, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle, TouchPhase, Window, WindowAppearance,
-    WindowId, fill, hsla, point, px, size,
+    MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle, Size, TouchPhase, Window,
+    WindowAppearance, WindowId, fill, hsla, point, px, size,
 };
-use serde_json::json;
+use serde_json::{Value as Json, json};
 
 use crate::host::emit;
 
@@ -32,7 +33,136 @@ pub struct Scroll {
     /// The thumb being dragged: its axis, then where the pointer and the view were on that axis
     /// when the drag began.
     drag: Rc<Cell<Option<(Axis, Pixels, Pixels)>>>,
+    /// A move over a few frames that is under way: where from, where to and when it began.
+    glide: Rc<Cell<Option<Glide>>>,
+    /// How many wheel events have moved the view, so that a pause after one can be told.
+    wheeled: Rc<Cell<u64>>,
 }
+
+type Glide = (Point<Pixels>, Point<Pixels>, Instant);
+
+/// How long a move over a few frames takes.
+const GLIDE: Duration = Duration::from_millis(250);
+
+impl Scroll {
+    /// Where the view is. The wheel takes it past its end until it is next laid out, so this is
+    /// kept inside the content as it was last laid out.
+    fn at(&self) -> Point<Pixels> {
+        let (max, at) = (self.handle.max_offset(), self.handle.offset());
+
+        point(at.x.clamp(-max.x, px(0.)), at.y.clamp(-max.y, px(0.)))
+    }
+
+    /// Puts the view at an offset, or sets it off towards one. GPUI keeps it inside the content.
+    pub fn go(&self, to: Point<Pixels>, animated: bool) {
+        if animated {
+            self.glide
+                .set(Some((self.handle.offset(), to, Instant::now())));
+        } else {
+            self.glide.set(None);
+            self.handle.set_offset(to);
+        }
+    }
+
+    /// Moves the view by a distance, and a move under way with it: what it was heading for is
+    /// as far from where it is as before.
+    pub fn shift(&self, by: Point<Pixels>) {
+        self.handle.set_offset(self.handle.offset() + by);
+
+        if let Some((from, to, began)) = self.glide.get() {
+            self.glide.set(Some((from + by, to + by, began)));
+        }
+    }
+
+    /// Takes a move under way as far as it has got by now.
+    fn step(&self) {
+        let Some((from, to, began)) = self.glide.get() else {
+            return;
+        };
+        let max = self.handle.max_offset();
+        let to = point(to.x.clamp(-max.x, px(0.)), to.y.clamp(-max.y, px(0.)));
+        let done = (began.elapsed().as_secs_f32() / GLIDE.as_secs_f32()).min(1.);
+        // Fast away and slow to arrive.
+        let eased = 1. - (1. - done).powi(3);
+
+        self.handle.set_offset(point(
+            from.x + (to.x - from.x) * eased,
+            from.y + (to.y - from.y) * eased,
+        ));
+
+        if done >= 1. {
+            self.glide.set(None);
+        }
+    }
+
+    /// Sets the view off towards the snap offset nearest to where it is.
+    fn settle(&self, snaps: &[f32], axis: Axis) {
+        let at = -f32::from(self.at().along(axis));
+
+        if let Some(to) = nearest(snaps, at).filter(|to| (to - at).abs() > 0.5) {
+            self.go(self.handle.offset().apply_along(axis, |_| px(-to)), true);
+        }
+    }
+
+    /// Tells JavaScript where the view is, there and then, if it has moved since it was last
+    /// told. JavaScript answers before the frame is built, so what it renders for the new place
+    /// is in the same frame as the move. Not for use while a frame is being built.
+    fn tell(&self, id: u32, listens: bool, cx: &mut App) {
+        let at = self.at();
+
+        if self.told.replace(at) != at && listens {
+            emit(cx, "event", self.moved(id, at));
+        }
+    }
+
+    fn moved(&self, id: u32, at: Point<Pixels>) -> Json {
+        let max = self.handle.max_offset();
+
+        json!({
+            "id": id,
+            "type": "scroll",
+            "x": f32::from(-at.x),
+            "y": f32::from(-at.y),
+            "maxX": f32::from(max.x),
+            "maxY": f32::from(max.y),
+        })
+    }
+}
+
+/// The snap offset nearest to `at`.
+fn nearest(snaps: &[f32], at: f32) -> Option<f32> {
+    snaps
+        .iter()
+        .copied()
+        .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
+}
+
+/// What a frame knows of a view that scrolls.
+pub struct Scroller {
+    pub scroll: Scroll,
+    /// The axes it scrolls along.
+    pub axes: Point<bool>,
+    /// Whether it draws its thumbs.
+    pub bars: bool,
+    /// Whether JavaScript listens to it.
+    pub listens: bool,
+    /// `snapToOffsets`: where it comes to rest, along the axis it scrolls.
+    pub snaps: Rc<[f32]>,
+}
+
+impl Scroller {
+    /// The axis its snap offsets are along.
+    fn axis(&self) -> Axis {
+        if self.axes.y {
+            Axis::Vertical
+        } else {
+            Axis::Horizontal
+        }
+    }
+}
+
+/// The size JavaScript was last told a view has, kept from frame to frame.
+pub type Laid = Rc<Cell<Option<Size<Pixels>>>>;
 
 /// A scrolling view as what is inside it sees it: its handle, the axes it scrolls along and
 /// where it is in the window.
@@ -47,6 +177,21 @@ thread_local! {
     /// The scroll gesture under way, and when a wheel event was last heard.
     static GESTURE: Cell<Gesture> = const { Cell::new(Gesture { holder: None, touching: false }) };
     static HEARD: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// What a frame has found to tell JavaScript once it is built.
+    static LATER: RefCell<Vec<Json>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Tells JavaScript after the frame, because it may answer with a commit, and everything the
+/// frame found in one go, so that React renders once for all of it.
+fn later(cx: &mut App, event: Json) {
+    let first = LATER.with_borrow_mut(|events| {
+        events.push(event);
+        events.len() == 1
+    });
+
+    if first {
+        cx.defer(|cx| emit(cx, "event", Json::Array(LATER.take())));
+    }
 }
 
 /// Which view a scroll gesture belongs to, so that it scrolls that view and no other: a flick
@@ -128,15 +273,16 @@ pub fn followed(window: &Window) {
 }
 
 /// An element with what scrolling asks of it, or the element as it was if that is nothing.
-/// `scroll` is for a view that scrolls: its state, the axes it scrolls along, whether it draws
-/// its thumbs and whether JavaScript listens to it. `reveal` brings the element into view.
+/// `scroll` is for a view that scrolls, `reveal` brings the element into view, and `laid` is
+/// for a view whose size JavaScript listens to.
 pub fn wrap(
     inner: AnyElement,
     id: u32,
-    scroll: Option<(Scroll, Point<bool>, bool, bool)>,
+    scroll: Option<Scroller>,
     reveal: bool,
+    laid: Option<Laid>,
 ) -> AnyElement {
-    if scroll.is_none() && !reveal {
+    if scroll.is_none() && !reveal && laid.is_none() {
         return inner;
     }
 
@@ -145,6 +291,7 @@ pub fn wrap(
         id,
         scroll,
         reveal,
+        laid,
     }
     .into_any_element()
 }
@@ -153,8 +300,9 @@ pub fn wrap(
 struct Scrolled {
     inner: AnyElement,
     id: u32,
-    scroll: Option<(Scroll, Point<bool>, bool, bool)>,
+    scroll: Option<Scroller>,
     reveal: bool,
+    laid: Option<Laid>,
 }
 
 impl Element for Scrolled {
@@ -192,7 +340,28 @@ impl Element for Scrolled {
             reveal(bounds, window);
         }
 
-        let Some((scroll, axes, _, listens)) = &self.scroll else {
+        // Its size is known a frame after whatever changed it, as it is in a browser.
+        if let Some(laid) = &self.laid
+            && laid.replace(Some(bounds.size)) != Some(bounds.size)
+        {
+            later(
+                cx,
+                json!({
+                    "id": self.id,
+                    "type": "layout",
+                    "width": f32::from(bounds.size.width),
+                    "height": f32::from(bounds.size.height),
+                }),
+            );
+        }
+
+        let Some(Scroller {
+            scroll,
+            axes,
+            listens,
+            ..
+        }) = &self.scroll
+        else {
             self.inner.prepaint(window, cx);
 
             return;
@@ -202,22 +371,25 @@ impl Element for Scrolled {
         self.inner.prepaint(window, cx);
         AROUND.with_borrow_mut(Vec::pop);
 
-        // GPUI has now kept the view inside its content, so this is where it is painted.
+        // GPUI has now kept the view inside its content, so this is where it is painted. The
+        // wheel, the thumb and a move under way have told JavaScript already. This is for what
+        // put the view somewhere else: its content shrinking, or something brought into view.
         let offset = scroll.handle.offset();
 
         if scroll.told.replace(offset) != offset && *listens {
-            let max = scroll.handle.max_offset();
-            let event = json!({
-                "id": self.id,
-                "type": "scroll",
-                "x": f32::from(-offset.x),
-                "y": f32::from(-offset.y),
-                "maxX": f32::from(max.x),
-                "maxY": f32::from(max.y),
-            });
+            later(cx, scroll.moved(self.id, offset));
+        }
 
-            // After the frame: JavaScript may answer with a commit.
-            cx.defer(move |cx| emit(cx, "event", event));
+        // A move under way goes on before the next frame is built, where JavaScript can be told
+        // and answer in time for that frame.
+        if scroll.glide.get().is_some() {
+            let (scroll, id, listens) = (scroll.clone(), self.id, *listens);
+
+            window.on_next_frame(move |window, cx| {
+                scroll.step();
+                scroll.tell(id, listens, cx);
+                window.refresh();
+            });
         }
     }
 
@@ -235,14 +407,13 @@ impl Element for Scrolled {
         // heard after this view has moved and before the views around it are told. The first
         // view a gesture moves holds it: the wheel goes no further out, and a view that does
         // not hold the gesture is put back where it was.
-        if let Some((scroll, ..)) = &self.scroll {
-            let (id, handle) = (self.id, scroll.handle.clone());
+        if let Some(scroller) = &self.scroll {
+            let (id, scroll, listens) = (self.id, scroller.scroll.clone(), scroller.listens);
+            let (snaps, axis) = (scroller.snaps.clone(), scroller.axis());
             let before = Cell::new(Point::default());
 
             window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
-                // The wheel takes the view past its end until it is next laid out.
-                let (max, at) = (handle.max_offset(), handle.offset());
-                let at = point(at.x.clamp(-max.x, px(0.)), at.y.clamp(-max.y, px(0.)));
+                let at = scroll.at();
 
                 if phase == DispatchPhase::Capture {
                     before.set(at);
@@ -251,21 +422,64 @@ impl Element for Scrolled {
                 }
 
                 match holder() {
-                    Some(holder) if holder != id => handle.set_offset(before.get()),
-                    None if at == before.get() => {}
+                    Some(holder) if holder != id => {
+                        scroll.handle.set_offset(before.get());
+
+                        return;
+                    }
+                    None if at == before.get() => return,
                     _ => {
                         hold(id);
                         cx.stop_propagation();
                     }
                 }
+
+                if at != before.get() {
+                    // The wheel takes over from a move under way.
+                    scroll.glide.set(None);
+                    scroll.tell(id, listens, cx);
+                }
+
+                if snaps.is_empty() {
+                    return;
+                }
+
+                // ponytail: the view snaps once the gesture has gone quiet, glide and all. Cut
+                // the glide short when fingers lift if a paged view should turn on the flick.
+                let count = scroll.wheeled.get() + 1;
+                let (scroll, snaps) = (scroll.clone(), snaps.clone());
+                let pause = cx.background_executor().timer(IDLE);
+
+                scroll.wheeled.set(count);
+                cx.spawn(async move |cx| {
+                    pause.await;
+                    cx.update(|cx| {
+                        // Fingers resting on the trackpad are still scrolling.
+                        if scroll.wheeled.get() == count && !GESTURE.get().touching {
+                            scroll.settle(&snaps, axis);
+                            cx.refresh_windows();
+                        }
+                    });
+                })
+                .detach();
             });
         }
 
         self.inner.paint(window, cx);
 
-        let Some((scroll, axes, true, _)) = &self.scroll else {
+        let Some(
+            scroller @ Scroller {
+                scroll,
+                axes,
+                bars: true,
+                listens,
+                ..
+            },
+        ) = &self.scroll
+        else {
             return;
         };
+        let (id, listens) = (self.id, *listens);
         let (max, inside) = (
             scroll.handle.max_offset(),
             bounds.contains(&window.mouse_position()),
@@ -283,10 +497,11 @@ impl Element for Scrolled {
             }
         });
         window.on_mouse_event({
-            let drag = scroll.drag.clone();
+            let (scroll, snaps, snap) = (scroll.clone(), scroller.snaps.clone(), scroller.axis());
 
             move |_: &MouseUpEvent, _, window, _| {
-                if drag.take().is_some() {
+                if scroll.drag.take().is_some() {
+                    scroll.settle(&snaps, snap);
                     window.refresh();
                 }
             }
@@ -339,10 +554,10 @@ impl Element for Scrolled {
                 }
             });
             window.on_mouse_event({
-                let (handle, drag) = (scroll.handle.clone(), scroll.drag.clone());
+                let scroll = scroll.clone();
 
-                move |event: &MouseMoveEvent, phase, window, _| {
-                    let Some((dragged, from, start)) = drag.get() else {
+                move |event: &MouseMoveEvent, phase, window, cx| {
+                    let Some((dragged, from, start)) = scroll.drag.get() else {
                         return;
                     };
 
@@ -354,7 +569,8 @@ impl Element for Scrolled {
                     let moved = (event.position.along(axis) - from) * (range / travel);
                     let to = (start - moved).clamp(-range, px(0.));
 
-                    handle.set_offset(handle.offset().apply_along(axis, |_| to));
+                    scroll.go(scroll.handle.offset().apply_along(axis, |_| to), false);
+                    scroll.tell(id, listens, cx);
                     window.refresh();
                 }
             });
@@ -415,6 +631,14 @@ mod tests {
         assert_eq!(shift(280., 340.), -40.);
         // Too long to fit: its start at the view's start.
         assert_eq!(shift(250., 500.), -150.);
+    }
+
+    #[test]
+    fn snaps_to_the_nearest_offset() {
+        assert_eq!(nearest(&[0., 100., 250.], 60.), Some(100.));
+        assert_eq!(nearest(&[0., 100., 250.], 180.), Some(250.));
+        assert_eq!(nearest(&[0., 100., 250.], -20.), Some(0.));
+        assert_eq!(nearest(&[], 60.), None);
     }
 
     #[test]

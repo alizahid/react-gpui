@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "bun";
 import { parseColor } from "./src/colors";
+import { place, range, reveal, stuck, viewable } from "./src/list-layout";
 import type { Runtime } from "./src/style";
 import { normalizeStyle, StyleSheet } from "./src/style";
 import { currentTheme, setSystemTheme, setTheme, subscribe } from "./src/theme";
@@ -250,6 +251,72 @@ for (const [platform, code] of [
   ]);
 
   assert.equal(start.exitCode, code, start.stderr.toString());
+}
+
+// The list: its layout maths, not the component.
+{
+  // One column: a plain list, with a gap between items and none before the first.
+  const plain = place(4, (index) => [10, 20, 30, 40][index], 1, 5);
+
+  assert.deepEqual([...plain.starts], [0, 15, 40, 75]);
+  assert.deepEqual([...plain.ends], [10, 35, 70, 115]);
+  assert.equal(plain.length, 115);
+
+  // More: each item goes in the shortest column, the first when they are as short.
+  const masonry = place(5, (index) => [30, 10, 10, 10, 50][index], 2);
+
+  assert.deepEqual([...masonry.columns], [0, 1, 1, 1, 0]);
+  assert.deepEqual([...masonry.starts], [0, 0, 10, 20, 30]);
+  assert.equal(masonry.length, 80);
+
+  // The range takes in an item that is partly in view, and stops before one that starts at the end.
+  assert.deepEqual(range(plain, 0, 15), [0, 1]);
+  assert.deepEqual(range(plain, 10, 41), [1, 3]);
+  assert.deepEqual(range(plain, 200, 300), [4, 4]);
+  // A long item in one column keeps the range open while short ones go by in the other.
+  assert.deepEqual(range(masonry, 25, 29), [0, 4]);
+
+  // Any part showing counts by default; the thresholds ask for more.
+  assert.equal(viewable(90, 20, 0, 100), true);
+  assert.equal(viewable(100, 20, 0, 100), false);
+  assert.equal(
+    viewable(90, 20, 0, 100, { itemVisiblePercentThreshold: 60 }),
+    false
+  );
+  assert.equal(
+    viewable(85, 20, 0, 100, { itemVisiblePercentThreshold: 60 }),
+    true
+  );
+  assert.equal(
+    viewable(-150, 200, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    false
+  );
+  assert.equal(
+    viewable(-100, 200, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    true
+  );
+  // Whole in view is viewable however little of the view it covers.
+  assert.equal(
+    viewable(10, 5, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    true
+  );
+
+  // Items 0 and 2 are sticky. Nothing is held before the first, then each is held at the top
+  // until the next one pushes it out.
+  const sticky = place(4, () => 20);
+
+  assert.equal(stuck(sticky, [2], 10), undefined);
+  assert.deepEqual(stuck(sticky, [0, 2], 10), { index: 0, start: 10 });
+  assert.deepEqual(stuck(sticky, [0, 2], 30), { index: 0, start: 20 });
+  assert.deepEqual(stuck(sticky, [0, 2], 70), { index: 2, start: 70 });
+  assert.deepEqual(stuck(sticky, [0, 9], 70), { index: 0, start: 70 });
+
+  // Nowhere if it shows, the least that shows it if not, its start if it cannot fit.
+  assert.equal(reveal(120, 160, 100, 200), 100);
+  assert.equal(reveal(60, 100, 100, 200), 60);
+  assert.equal(reveal(280, 340, 100, 200), 140);
+  assert.equal(reveal(280, 340, 100, 200, 10), 150);
+  assert.equal(reveal(250, 500, 100, 200), 250);
 }
 
 console.log("react-gpui: all checks passed");

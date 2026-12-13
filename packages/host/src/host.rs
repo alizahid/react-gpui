@@ -439,8 +439,8 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             )));
             state.dirty = true;
         }
-        // `ref.scrollIntoView()`, which the node does when it is next painted, and
-        // `ref.scrollTo()`, which is done here: GPUI keeps the offset inside the content.
+        // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
+        // and `ref.scrollBy()`, done or begun here: GPUI keeps the offset inside the content.
         "scroll" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
 
@@ -448,11 +448,19 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 state.wanted.set(Some((id, crate::tree::Ask::Show)));
             } else if state.nodes.contains_key(&id) {
                 // A view that has not been painted yet starts where it is put.
-                let handle = &state.scrolls.get_mut().entry(id).or_default().handle;
-                let now = handle.offset();
+                let scroll = state.scrolls.get_mut().entry(id).or_default();
+                let now = scroll.handle.offset();
                 let to = |axis: &str, now| payload[axis].as_f64().map_or(now, |to| px(-to as f32));
 
-                handle.set_offset(point(to("x", now.x), to("y", now.y)));
+                // `ref.scrollBy()` gives distances, which are from nowhere.
+                if payload["by"].as_bool() == Some(true) {
+                    scroll.shift(point(to("x", px(0.)), to("y", px(0.))));
+                } else {
+                    scroll.go(
+                        point(to("x", now.x), to("y", now.y)),
+                        payload["animated"].as_bool() == Some(true),
+                    );
+                }
             }
 
             state.dirty = true;

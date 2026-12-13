@@ -19,6 +19,7 @@ export {
   Image,
   type ImageProps,
   type KeyEvent,
+  type LayoutEvent,
   type MouseEvent,
   type NodeHandle,
   type ScrollEvent,
@@ -35,6 +36,14 @@ export {
   Window,
   type WindowProps,
 } from "./components";
+export {
+  List,
+  type ListHandle,
+  type ListProps,
+  type ScrollOptions,
+  type ViewToken,
+} from "./list";
+export type { ViewabilityConfig } from "./list-layout";
 export {
   Menu,
   type MenuEvent,

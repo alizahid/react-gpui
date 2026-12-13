@@ -28,8 +28,9 @@ interface Instance {
   props: Props;
   /** Only on a window: what the `StyleSheet` styles inside it depend on. */
   runtime?: Runtime;
+  scrollBy: (by: { x?: number; y?: number }) => void;
   scrollIntoView: () => void;
-  scrollTo: (to: { x?: number; y?: number }) => void;
+  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void;
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string;
   type: string;
@@ -78,11 +79,13 @@ function create(type: string, props: Props): Instance {
     sent: "",
     blur: () => call("focus", { id, focus: false }),
     focus: () => call("focus", { id, focus: true }),
+    scrollBy: ({ x, y }) => call("scroll", { id, by: true, x, y }),
     scrollIntoView: () => call("scroll", { id, show: true }),
     // JSON has no Infinity, which is how the end is asked for. The host stops at the end.
-    scrollTo: ({ x, y }) =>
+    scrollTo: ({ animated, x, y }) =>
       call("scroll", {
         id,
+        animated,
         x: x && Math.min(x, 1e9),
         y: y && Math.min(y, 1e9),
       }),
@@ -228,56 +231,57 @@ function flush() {
   call("commit", batch);
 }
 
+interface HostEvent {
+  id: number;
+  type: string;
+  window?: number;
+}
+
 // The host reports an event as { id, type, ...data }; the handler is the matching `on*` prop.
 // A menu item is in no window, so the host names the one in front as `window` (0 when there is none).
-on(
-  "event",
-  ({
-    id,
-    type,
-    window: front,
-    ...event
-  }: {
-    id: number;
-    type: string;
-    window?: number;
-  }) => {
-    const target = instances.get(id);
+// What a frame found out, such as the sizes of views, comes as a list: React renders once for it.
+on("event", (events: HostEvent | HostEvent[]) => {
+  for (const event of [events].flat()) {
+    handle(event);
+  }
+});
 
-    if (type === "runtime") {
-      if (target) {
-        // The host leaves the theme out while the app forces one, when it is not the system's.
-        const { theme, ...state } = event as unknown as Runtime["window"] &
-          Partial<Pick<Runtime, "theme">>;
+function handle({ id, type, window: front, ...event }: HostEvent) {
+  const target = instances.get(id);
 
-        if (theme) {
-          setSystemTheme(theme);
-        }
+  if (type === "runtime") {
+    if (target) {
+      // The host leaves the theme out while the app forces one, when it is not the system's.
+      const { theme, ...state } = event as unknown as Runtime["window"] &
+        Partial<Pick<Runtime, "theme">>;
 
-        restyle(target, state);
+      if (theme) {
+        setSystemTheme(theme);
       }
 
-      return;
+      restyle(target, state);
     }
 
-    const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];
-
-    if (typeof handler !== "function") {
-      return;
-    }
-
-    const window = windowOf(instances.get(front ?? id));
-
-    // Updates made in an event handler render before the next frame, as in React DOM.
-    dispatching = true;
-
-    try {
-      handler({ type, ...event }, window ? appOf(window) : noWindow);
-    } finally {
-      dispatching = false;
-    }
+    return;
   }
-);
+
+  const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];
+
+  if (typeof handler !== "function") {
+    return;
+  }
+
+  const window = windowOf(instances.get(front ?? id));
+
+  // Updates made in an event handler render before the next frame, as in React DOM.
+  dispatching = true;
+
+  try {
+    handler({ type, ...event }, window ? appOf(window) : noWindow);
+  } finally {
+    dispatching = false;
+  }
+}
 
 /** For a menu item chosen with no window open: its window actions do nothing but log. */
 const noWindow = windowApp(0);

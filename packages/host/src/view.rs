@@ -223,23 +223,37 @@ fn build(
                 overflow.x == Some(Overflow::Scroll),
                 overflow.y == Some(Overflow::Scroll),
             );
-            let scroll = (axes.x || axes.y).then(|| {
-                let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
-                let bars =
-                    declared(node, width, "scrollbarWidth").and_then(Json::as_str) != Some("none");
-
-                (scroll, axes, bars, node.events.contains("scroll"))
+            let scroll = (axes.x || axes.y).then(|| scroll::Scroller {
+                scroll: state.scrolls.borrow_mut().entry(id).or_default().clone(),
+                axes,
+                bars: declared(node, width, "scrollbarWidth").and_then(Json::as_str)
+                    != Some("none"),
+                listens: node.events.contains("scroll"),
+                snaps: node
+                    .props
+                    .get("snapToOffsets")
+                    .and_then(Json::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|offset| offset.as_f64().map(|offset| offset as f32))
+                    .collect(),
             });
 
-            if let Some((scroll, ..)) = &scroll {
-                view = view.track_scroll(&scroll.handle);
+            if let Some(scroller) = &scroll {
+                view = view.track_scroll(&scroller.scroll.handle);
             }
+
+            let laid = node
+                .events
+                .contains("layout")
+                .then(|| state.laid.borrow_mut().entry(id).or_default().clone());
 
             scroll::wrap(
                 view.children(children).into_any_element(),
                 id,
                 scroll,
                 reveal,
+                laid,
             )
         }
         "paragraph" => {
@@ -343,7 +357,7 @@ fn build(
                 .child(TextBoxElement(input))
                 .into_any_element();
 
-            scroll::wrap(field, id, None, reveal)
+            scroll::wrap(field, id, None, reveal, None)
         }
         _ => return None,
     };
