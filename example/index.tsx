@@ -1,158 +1,330 @@
-import 'react-gpui/polyfills'
+import "react-gpui/polyfills";
 
-import { useEffect, useState } from 'react'
-import { App, type Style, Text, useWindowSize, View, Window, type Application, render } from 'react-gpui'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import {
+  App,
+  type Application,
+  type Color,
+  Menu,
+  Text,
+  useWindowSize,
+  View,
+  Window,
+  render,
+} from "react-gpui";
 
-// A design system is plain data.
-const theme = {
-  colors: { background: '#0f172a', surface: '#1e293b', border: '#334155', text: '#e2e8f0', muted: '#94a3b8', brand: '#6366f1' },
-  spacing: { sm: 8, md: 16, lg: 24 },
-} as const
+// A design system is plain data, and a theme is a choice between two sets of it.
+const themes: Record<
+  "dark" | "light",
+  Record<
+    "background" | "surface" | "border" | "text" | "muted" | "brand",
+    Color
+  >
+> = {
+  dark: {
+    background: "#0f172a",
+    surface: "#1e293b",
+    border: "#334155",
+    text: "#e2e8f0",
+    muted: "#94a3b8",
+    brand: "#6366f1",
+  },
+  light: {
+    background: "#f1f5f9",
+    surface: "#ffffff",
+    border: "#cbd5e1",
+    text: "#0f172a",
+    muted: "#64748b",
+    brand: "#6366f1",
+  },
+};
 
-const card: Style = {
-  flex: 1,
-  gap: theme.spacing.md,
-  padding: theme.spacing.lg,
-  backgroundColor: theme.colors.surface,
-  borderWidth: 1,
-  borderColor: { default: theme.colors.border, ':hover': theme.colors.brand },
-  borderRadius: 12,
+const spacing = { sm: 8, md: 16, lg: 24 };
+
+type Theme = keyof typeof themes;
+
+const Colors = createContext(themes.dark);
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  const colors = useContext(Colors);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        gap: spacing.md,
+        padding: spacing.lg,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: { default: colors.border, ":hover": colors.brand },
+        borderRadius: 12,
+      }}
+    >
+      <Text style={{ color: colors.muted }}>{title}</Text>
+      {children}
+    </View>
+  );
 }
 
-function Button({ label, onPress }: { label: string; onPress: (app: Application) => void }) {
+function Button({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: (app: Application) => void;
+}) {
+  const colors = useContext(Colors);
+
   return (
     <View
       // Every handler gets the app as its second argument, with the window the event came from.
       onClick={(_event, app) => onPress(app)}
       style={{
-        paddingInline: theme.spacing.md,
-        paddingBlock: theme.spacing.sm,
+        paddingInline: spacing.md,
+        paddingBlock: spacing.sm,
         borderRadius: 8,
-        cursor: 'pointer',
-        backgroundColor: { default: theme.colors.brand, ':hover': '#818cf8', ':active': '#4f46e5' },
+        cursor: "pointer",
+        backgroundColor: {
+          default: colors.brand,
+          ":hover": "#818cf8",
+          ":active": "#4f46e5",
+        },
       }}
     >
-      <Text style={{ color: 'white', fontWeight: 600 }}>{label}</Text>
+      <Text style={{ color: "white", fontWeight: 600 }}>{label}</Text>
     </View>
-  )
+  );
 }
 
-function Counter() {
-  const [count, setCount] = useState(0)
-
+// The count and step live in <Example>, because the Counter menu changes them too.
+function Counter({
+  count,
+  step,
+  onCount,
+}: {
+  count: number;
+  step: number;
+  onCount: (count: number) => void;
+}) {
   return (
-    <View style={card}>
-      <Text style={{ color: theme.colors.muted }}>Counter</Text>
-      <Text style={{ fontSize: 40, fontWeight: 'bold' }}>{count}</Text>
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <Button label="−" onPress={() => setCount(count - 1)} />
-        <Button label="+" onPress={() => setCount(count + 1)} />
+    <Card title={`Counter, in steps of ${step}`}>
+      <Text style={{ fontSize: 40, fontWeight: "bold" }}>{count}</Text>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <Button label="−" onPress={() => onCount(count - step)} />
+        <Button label="+" onPress={() => onCount(count + step)} />
       </View>
-    </View>
-  )
+    </Card>
+  );
 }
 
 function Clock() {
-  const [seconds, setSeconds] = useState(0)
-  const [id] = useState(() => crypto.randomUUID().slice(0, 8))
+  const [seconds, setSeconds] = useState(0);
+  const [id] = useState(() => crypto.randomUUID().slice(0, 8));
+  const colors = useContext(Colors);
 
   useEffect(() => {
-    const timer = setInterval(() => setSeconds((value) => value + 1), 1000)
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
 
-    return () => clearInterval(timer)
-  }, [])
+    return () => clearInterval(timer);
+  }, []);
 
   return (
-    <View style={card}>
-      <Text style={{ color: theme.colors.muted }}>setInterval</Text>
-      <Text style={{ fontSize: 40, fontWeight: 'bold' }}>{seconds}s</Text>
-      <Text style={{ color: theme.colors.muted }}>
-        id <Text style={{ color: theme.colors.text, fontStyle: 'italic' }}>{id}</Text> from crypto
+    <Card title="setInterval">
+      <Text style={{ fontSize: 40, fontWeight: "bold" }}>{seconds}s</Text>
+      <Text style={{ color: colors.muted }}>
+        id <Text style={{ color: colors.text, fontStyle: "italic" }}>{id}</Text>{" "}
+        from crypto
       </Text>
-    </View>
-  )
+    </Card>
+  );
 }
 
 function Fetch() {
-  const [result, setResult] = useState('Nothing fetched yet')
+  const [result, setResult] = useState("Nothing fetched yet");
 
   const load = async () => {
-    setResult('Loading…')
+    setResult("Loading…");
 
     try {
-      const response = await fetch('https://api.github.com/zen')
+      const response = await fetch("https://api.github.com/zen");
 
-      setResult(`${response.status}: ${await response.text()}`)
+      setResult(`${response.status}: ${await response.text()}`);
     } catch (error) {
-      setResult(String(error))
+      setResult(String(error));
     }
-  }
+  };
 
   return (
-    <View style={card}>
-      <Text style={{ color: theme.colors.muted }}>fetch</Text>
+    <Card title="fetch">
       <Text>{result}</Text>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: "row" }}>
         <Button label="Fetch" onPress={load} />
       </View>
-    </View>
-  )
+    </Card>
+  );
 }
 
 function Actions() {
-  const [pasted, setPasted] = useState('Nothing pasted yet')
+  const [pasted, setPasted] = useState("Nothing pasted yet");
 
   return (
-    <View style={card}>
-      <Text style={{ color: theme.colors.muted }}>app</Text>
+    <Card title="app">
       <Text style={{ lineClamp: 2 }}>{pasted}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-        <Button label="Copy time" onPress={(app) => app.clipboard.write(new Date().toISOString())} />
-        <Button label="Paste" onPress={async (app) => setPasted(await app.clipboard.read())} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+        <Button
+          label="Copy time"
+          onPress={(app) => app.clipboard.write(new Date().toISOString())}
+        />
+        <Button
+          label="Paste"
+          onPress={async (app) => setPasted(await app.clipboard.read())}
+        />
         <Button label="Minimize" onPress={(app) => app.window.minimize()} />
         <Button label="Quit" onPress={(app) => app.quit()} />
       </View>
-    </View>
-  )
+    </Card>
+  );
 }
 
-function Home() {
-  const { width, height } = useWindowSize()
+function Home({ children }: { children: ReactNode }) {
+  const { width, height } = useWindowSize();
+  const colors = useContext(Colors);
 
   return (
     <View
       style={{
-        width: '100%',
-        height: '100%',
-        overflowY: 'scroll',
-        gap: theme.spacing.md,
-        padding: theme.spacing.lg,
-        backgroundColor: theme.colors.background,
-        color: theme.colors.text,
+        width: "100%",
+        height: "100%",
+        overflowY: "scroll",
+        gap: spacing.md,
+        padding: spacing.lg,
+        backgroundColor: colors.background,
+        color: colors.text,
         fontSize: 15,
       }}
     >
-      <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
-        Hello from <Text style={{ color: theme.colors.brand }}>React</Text> on GPUI
+      <Text style={{ fontSize: 22, fontWeight: "bold" }}>
+        Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
       </Text>
-      <Text style={{ color: theme.colors.muted }}>
-        {width} × {height}. The cards sit side by side from the md breakpoint (768px) up.
+      <Text style={{ color: colors.muted }}>
+        {width} × {height}. The cards sit side by side from the md breakpoint
+        (768px) up.
       </Text>
       {/* A column by default, a row once the window is at least 768px wide. */}
-      <View style={{ gap: theme.spacing.md, flexDirection: { default: 'column', md: 'row' } }}>
-        <Counter />
-        <Clock />
-        <Fetch />
-        <Actions />
+      <View
+        style={{
+          gap: spacing.md,
+          flexDirection: { default: "column", md: "row" },
+        }}
+      >
+        {children}
       </View>
     </View>
-  )
+  );
 }
 
-render(
-  <App quitMode="lastWindowClosed">
-    <Window title="react-gpui example" width={1100} height={520} minWidth={360} minHeight={360}>
-      <Home />
-    </Window>
-  </App>,
-)
+type MenusProps = {
+  theme: Theme;
+  onTheme: (theme: Theme) => void;
+  count: number;
+  onCount: (count: number) => void;
+  step: number;
+  onStep: (step: number) => void;
+};
+
+// The app's own menus; the app menu (Quit, Hide) and the Window menu come with every app.
+// Menus are components like any other, so they read and change the app's state.
+function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
+  return (
+    <Menu.Root>
+      <Menu.Main label="Counter">
+        <Menu.Item
+          label="Increase"
+          shortcut="up"
+          meta
+          onClick={() => onCount(count + step)}
+        />
+        <Menu.Item
+          label="Decrease"
+          shortcut="down"
+          meta
+          onClick={() => onCount(count - step)}
+        />
+        <Menu.Item
+          label="Reset"
+          shortcut="0"
+          meta
+          disabled={count === 0}
+          onClick={() => onCount(0)}
+        />
+        <Menu.Separator />
+        {/* A submenu, holding a radio group: `checked` goes on whichever item matches the state. */}
+        <Menu.Sub label="Step">
+          {[1, 5, 10].map((value) => (
+            <Menu.Item
+              key={value}
+              label={`By ${value}`}
+              checked={step === value}
+              onClick={() => onStep(value)}
+            />
+          ))}
+        </Menu.Sub>
+      </Menu.Main>
+      <Menu.Main label="Theme">
+        <Menu.Item
+          label="Light"
+          checked={theme === "light"}
+          onClick={() => onTheme("light")}
+        />
+        <Menu.Item
+          label="Dark"
+          checked={theme === "dark"}
+          onClick={() => onTheme("dark")}
+        />
+      </Menu.Main>
+    </Menu.Root>
+  );
+}
+
+function Example() {
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [count, setCount] = useState(0);
+  const [step, setStep] = useState(1);
+
+  return (
+    <Colors value={themes[theme]}>
+      <App quitMode="lastWindowClosed">
+        <Menus
+          theme={theme}
+          onTheme={setTheme}
+          count={count}
+          onCount={setCount}
+          step={step}
+          onStep={setStep}
+        />
+        <Window
+          title="react-gpui example"
+          width={1100}
+          height={520}
+          minWidth={360}
+          minHeight={360}
+        >
+          <Home>
+            <Counter count={count} step={step} onCount={setCount} />
+            <Clock />
+            <Fetch />
+            <Actions />
+          </Home>
+        </Window>
+      </App>
+    </Colors>
+  );
+}
+
+render(<Example />);

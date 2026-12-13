@@ -14,6 +14,7 @@ export type MouseEvent = {
   y: number
   /** Only on `click`. */
   clickCount?: number
+  /** `meta` is Command on macOS and Control on Windows and Linux. */
   modifiers: { shift: boolean; control: boolean; alt: boolean; meta: boolean }
 }
 

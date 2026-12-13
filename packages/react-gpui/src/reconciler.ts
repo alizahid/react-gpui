@@ -82,23 +82,28 @@ function flush() {
 }
 
 // The host reports an event as { id, type, ...data }; the handler is the matching `on*` prop.
-on('event', ({ id, type, ...event }: { id: number; type: string }) => {
-  let window = instances.get(id)
-  const handler = window?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
+// A menu item is in no window, so the host names the one in front as `window` (0 when there is none).
+on('event', ({ id, type, window: front, ...event }: { id: number; type: string; window?: number }) => {
+  const handler = instances.get(id)?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
 
-  if (!window || typeof handler !== 'function') return
+  if (typeof handler !== 'function') return
 
-  while (window.type !== 'window' && window.parent) window = window.parent
+  let window = instances.get(front ?? id)
+
+  while (window && window.type !== 'window') window = window.parent
 
   // Updates made in an event handler render before the next frame, as in React DOM.
   dispatching = true
 
   try {
-    handler({ type, ...event }, (window.app ??= windowApp(window.id)))
+    handler({ type, ...event }, window ? (window.app ??= windowApp(window.id)) : noWindow)
   } finally {
     dispatching = false
   }
 })
+
+/** For a menu item chosen with no window open: its window actions do nothing but log. */
+const noWindow = windowApp(0)
 
 const noop = () => {}
 

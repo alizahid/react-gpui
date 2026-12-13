@@ -223,7 +223,8 @@ fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> 
             "shift": modifiers.shift,
             "control": modifiers.control,
             "alt": modifiers.alt,
-            "meta": modifiers.platform,
+            // Command on macOS, Control elsewhere: the key shortcuts are made with on each.
+            "meta": if cfg!(target_os = "macos") { modifiers.platform } else { modifiers.control },
         },
     })
 }

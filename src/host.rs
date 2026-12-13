@@ -131,6 +131,9 @@ impl Host {
             }),
             Effect::Quit => cx.quit(),
             Effect::Hide => cx.hide(),
+            Effect::HideOthers => cx.hide_other_apps(),
+            Effect::ShowAll => cx.unhide_other_apps(),
+            Effect::Menus => crate::menu::update(cx),
             Effect::OpenUrl(url) => cx.open_url(&url),
             Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Effect::ClipboardRead(id) => {
@@ -227,7 +230,7 @@ impl Host {
 
 /// Runs `action` on a window once the current update has ended. While a window handles an event
 /// GPUI has it checked out, so updating it from inside its own click handler would fail.
-fn with_window(cx: &mut App, window: AnyWindowHandle, action: impl FnOnce(&mut Window) + 'static) {
+pub fn with_window(cx: &mut App, window: AnyWindowHandle, action: impl FnOnce(&mut Window) + 'static) {
     cx.defer(move |cx| {
         // A window the user has already closed is not an error.
         let _ = window.update(cx, |_, window, _| action(window));
@@ -246,6 +249,8 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "app" => state.effects.push(Effect::QuitMode(payload["quitMode"].as_str().unwrap_or_default().to_owned())),
         "quit" => state.effects.push(Effect::Quit),
         "hide" => state.effects.push(Effect::Hide),
+        "hideOthers" => state.effects.push(Effect::HideOthers),
+        "showAll" => state.effects.push(Effect::ShowAll),
         "openUrl" => state.effects.push(Effect::OpenUrl(payload.as_str().unwrap_or_default().to_owned())),
         "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(payload.as_str().unwrap_or_default().to_owned())),
         "clipboardRead" => state.effects.push(Effect::ClipboardRead(payload.as_u64().unwrap_or(0) as u32)),

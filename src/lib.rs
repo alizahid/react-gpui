@@ -7,6 +7,7 @@
 #[cfg(feature = "fetch")]
 mod fetch;
 mod host;
+mod menu;
 mod style;
 mod tree;
 mod view;
@@ -20,6 +21,7 @@ pub fn run(source: &str, name: &str) {
     gpui_platform::application().run(move |cx: &mut App| match host::Host::new() {
         Ok(host) => {
             cx.set_global(host::HostHandle(host.clone()));
+            menu::init(cx);
             host.eval(cx, &source, &name);
             cx.activate(true);
         }

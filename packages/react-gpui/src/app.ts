@@ -13,6 +13,10 @@ export type AppHandle = {
   quit(): void
   /** Hides the app's windows without quitting (macOS). */
   hide(): void
+  /** Hides every other app (macOS). */
+  hideOthers(): void
+  /** Shows the apps `hideOthers` hid (macOS). */
+  showAll(): void
   /** Opens a URL in the app the system has registered for it, usually the browser. */
   openUrl(url: string): void
   clipboard: {
@@ -37,6 +41,8 @@ on('clipboard', ({ id, text }: { id: number; text: string }) => {
 export const app: AppHandle = {
   quit: () => call('quit'),
   hide: () => call('hide'),
+  hideOthers: () => call('hideOthers'),
+  showAll: () => call('showAll'),
   openUrl: (url) => call('openUrl', url),
   clipboard: {
     // Asynchronous because the host cannot reach GPUI until JavaScript has returned.

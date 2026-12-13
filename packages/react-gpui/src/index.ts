@@ -22,6 +22,7 @@ export {
   Window,
   type WindowProps,
 } from './components'
+export { Menu, type MenuEvent, type MenuItemProps, type MenuMainProps, type MenuRootProps, type MenuSubProps } from './menu'
 export { render } from './reconciler'
 export type {
   AbsoluteLength,

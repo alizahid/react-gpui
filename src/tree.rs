@@ -65,6 +65,10 @@ pub enum Effect {
     ClipboardRead(u32),
     /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
     Window(AnyWindowHandle, String),
+    HideOthers,
+    ShowAll,
+    /// A menu changed, so the menu bar is rebuilt.
+    Menus,
 }
 
 pub struct State {
@@ -89,8 +93,13 @@ impl Default for State {
 impl State {
     /// Applies one commit from the reconciler: a list of `[op, id, ...args]`.
     pub fn commit(&mut self, commands: Json) {
+        let mut menus = false;
+
         for command in commands.as_array().into_iter().flatten() {
             let id = |index: usize| command[index].as_u64().unwrap_or(0) as u32;
+
+            // Checked before the command is applied, while a node being removed still exists.
+            menus |= [id(1), id(2)].iter().any(|id| self.nodes.get(id).is_some_and(|node| node.kind.contains("menu")));
 
             match command[0].as_str().unwrap_or_default() {
                 "create" => {
@@ -105,6 +114,10 @@ impl State {
                 "remove" => self.remove(id(2)),
                 _ => {}
             }
+        }
+
+        if menus {
+            self.effects.push(Effect::Menus);
         }
 
         self.dirty = true;
@@ -138,7 +151,7 @@ impl State {
             node.children.insert(index.unwrap_or(node.children.len()), child);
         });
 
-        if parent == ROOT && !attached {
+        if parent == ROOT && !attached && self.nodes.get(&child).is_some_and(|node| node.kind == "window") {
             self.effects.push(Effect::OpenWindow(child));
         }
     }
