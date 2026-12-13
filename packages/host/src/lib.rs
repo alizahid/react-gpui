@@ -12,7 +12,12 @@ mod style;
 mod tree;
 mod view;
 
-use gpui::{App, ImageSource};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
+
+use gpui::{App, Global, ImageSource};
 
 use crate::host::{Host, HostHandle};
 
@@ -33,6 +38,121 @@ pub fn run(path: &str, dev: bool) {
             follow(cx, path);
         }
     });
+}
+
+/// The font files GPUI has been given. It keeps a font for good, so a reload adds only new ones.
+#[derive(Default)]
+struct Fonts(HashSet<PathBuf>);
+
+impl Global for Fonts {}
+
+/// Every font file in `directory` and the folders inside it.
+fn fonts(directory: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+
+    for entry in std::fs::read_dir(directory).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let extension = path.extension().and_then(|extension| extension.to_str());
+
+        if path.is_dir() {
+            found.extend(fonts(&path));
+        } else if extension.is_some_and(|extension| {
+            ["ttf", "otf", "ttc"].contains(&extension.to_ascii_lowercase().as_str())
+        }) {
+            found.push(path);
+        }
+    }
+
+    found
+}
+
+/// Loads the fonts in the app's assets, so `fontFamily` finds them by their family name as it
+/// does a font installed on the system.
+fn load_fonts(cx: &mut App, assets: &Path) {
+    for path in fonts(assets) {
+        if !cx.default_global::<Fonts>().0.insert(path.clone()) {
+            continue;
+        }
+
+        // One at a time, so that a file that cannot be read does not take the others with it.
+        if let Err(error) = add_font(cx, &path) {
+            eprintln!("could not load the font {}: {error}", path.display());
+        }
+    }
+}
+
+/// Hands GPUI the font's bytes.
+/// ponytail: GPUI takes one face from a font it is handed, so a variable font is stuck at its
+/// default weight here. Register the file with the system instead, as the macOS version does.
+#[cfg(not(target_os = "macos"))]
+fn add_font(cx: &mut App, path: &Path) -> Result<(), String> {
+    let font = std::fs::read(path).map_err(|error| error.to_string())?;
+
+    cx.text_system()
+        .add_fonts(vec![std::borrow::Cow::Owned(font)])
+        .map_err(|error| error.to_string())
+}
+
+/// Tells macOS about the font file, for this process only: nothing is installed. GPUI then
+/// finds it as it finds a system font, and macOS lists every named weight of a variable font,
+/// which GPUI does not do for a font it is handed as bytes.
+#[cfg(target_os = "macos")]
+fn add_font(cx: &mut App, path: &Path) -> Result<(), String> {
+    use std::{ffi::c_void, os::unix::ffi::OsStrExt};
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFURLCreateFromFileSystemRepresentation(
+            allocator: *const c_void,
+            path: *const u8,
+            length: isize,
+            is_directory: u8,
+        ) -> *const c_void;
+        fn CFRelease(object: *const c_void);
+    }
+
+    #[link(name = "CoreText", kind = "framework")]
+    unsafe extern "C" {
+        fn CTFontManagerRegisterFontsForURL(
+            url: *const c_void,
+            scope: u32,
+            error: *mut *const c_void,
+        ) -> bool;
+    }
+
+    /// `kCTFontManagerScopeProcess`: the font is there for this process, until it exits.
+    const PROCESS: u32 = 1;
+
+    let bytes = path.as_os_str().as_bytes();
+    // SAFETY: the path's bytes outlive the call that copies them into the URL, the URL is
+    // checked before use and released once, and no error object is asked for.
+    let registered = unsafe {
+        let url = CFURLCreateFromFileSystemRepresentation(
+            std::ptr::null(),
+            bytes.as_ptr(),
+            bytes.len() as isize,
+            0,
+        );
+
+        if url.is_null() {
+            return Err("its path is not one macOS accepts".to_owned());
+        }
+
+        let registered = CTFontManagerRegisterFontsForURL(url, PROCESS, std::ptr::null_mut());
+
+        CFRelease(url);
+        registered
+    };
+
+    if !registered {
+        return Err("macOS would not register it".to_owned());
+    }
+
+    // Adding no fonts still makes GPUI forget what it resolved, so a family it could not find
+    // before, in an app that is being reloaded, is looked up again.
+    cx.text_system()
+        .add_fonts(Vec::new())
+        .map_err(|error| error.to_string())
 }
 
 /// Starts the bundle in a new JavaScript engine. When one is already running this is a reload:
@@ -68,14 +188,18 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
         ImageSource::from(image).remove_asset(cx);
     }
 
+    // Relative paths, such as an image's, are looked up beside the bundle.
+    let assets = std::path::absolute(path)
+        .ok()
+        .and_then(|bundle| Some(bundle.parent()?.join("assets")))
+        .unwrap_or_default();
+
+    load_fonts(cx, &assets);
+
     {
         let mut state = host.state.borrow_mut();
 
-        // Relative paths, such as an image's, are looked up beside the bundle.
-        state.assets = std::path::absolute(path)
-            .ok()
-            .and_then(|bundle| Some(bundle.parent()?.join("assets")))
-            .unwrap_or_default();
+        state.assets = assets;
         state.spare = spare;
     }
 
@@ -114,4 +238,30 @@ fn follow(cx: &mut App, path: String) {
         }
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn fonts_are_found_in_any_folder() {
+        let assets = std::env::temp_dir().join(format!("react-gpui-fonts-{}", std::process::id()));
+        let nested = assets.join("fonts/display");
+
+        std::fs::create_dir_all(&nested).unwrap();
+
+        for file in ["a.ttf", "logo.svg", "fonts/b.OTF", "fonts/display/c.ttc"] {
+            std::fs::write(assets.join(file), "").unwrap();
+        }
+
+        let mut found: Vec<_> = super::fonts(&assets)
+            .into_iter()
+            .map(|path| path.file_name().unwrap().to_owned())
+            .collect();
+
+        found.sort();
+        std::fs::remove_dir_all(&assets).unwrap();
+
+        assert_eq!(found, ["a.ttf", "b.OTF", "c.ttc"]);
+        assert!(super::fonts(&assets).is_empty());
+    }
 }

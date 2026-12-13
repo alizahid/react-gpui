@@ -198,6 +198,44 @@ function Actions() {
 const swatch: Style = { width: 96, height: 48, borderRadius: 8 };
 
 // Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
+const weights = [200, 400, 600, 800] as const;
+
+function Fonts() {
+  const colors = useContext(Colors);
+
+  return (
+    <Card title="fonts" wide>
+      {/* Font files in `assets` are loaded when the app starts, and named by their family. */}
+      <Text
+        style={{
+          fontFamily: "Allo Variable",
+          fontSize: 40,
+          fontWeight: 900,
+          color: colors.brand,
+        }}
+      >
+        Allo says hello
+      </Text>
+      <Text style={{ fontFamily: "Paper Mono", color: colors.muted }}>
+        $ react-gpui start --platform macos
+      </Text>
+      {/* A variable font is one file with every weight in it. */}
+      {(["Allo Variable", "Paper Mono"] as const).map((family) => (
+        <View key={family} style={{ flexDirection: "row", gap: spacing.lg }}>
+          {weights.map((weight) => (
+            <Text
+              key={weight}
+              style={{ fontFamily: family, fontSize: 18, fontWeight: weight }}
+            >
+              {family} {weight}
+            </Text>
+          ))}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 function Styles() {
   const colors = useContext(Colors);
 
@@ -399,7 +437,7 @@ function Example() {
           theme={theme}
         />
         <Window
-          height={680}
+          height={820}
           minHeight={360}
           minWidth={360}
           title="react-gpui example"
@@ -411,6 +449,7 @@ function Example() {
             <Fetch />
             <Actions />
             <Styles />
+            <Fonts />
           </Home>
         </Window>
       </App>

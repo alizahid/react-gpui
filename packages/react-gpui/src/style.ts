@@ -152,7 +152,11 @@ export interface StyleProperties {
   flexGrow: number;
   flexShrink: number;
   flexWrap: "nowrap" | "wrap" | "wrap-reverse";
-  /** A font, then any to fall back on for characters it lacks: `'Inter, "Apple Color Emoji"'`. */
+  /**
+   * A font, then any to fall back on for characters it lacks: `'Inter, "Apple Color Emoji"'`.
+   * A font is named by its family, and is one installed on the system or a file in the app's
+   * `assets` directory.
+   */
   fontFamily: string;
   /** OpenType features in CSS syntax: `'"tnum", "liga" 0'`. */
   fontFeatureSettings: string;
