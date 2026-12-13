@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { Application, Color, Style } from "react-gpui";
 import {
   App,
+  Image,
   Menu,
   render,
   Text,
@@ -293,9 +294,13 @@ function Home({ children }: { children: ReactNode }) {
         fontSize: 15,
       }}
     >
-      <Text style={{ fontSize: 22, fontWeight: "bold" }}>
-        Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {/* A relative path is a file in the `assets` directory, which the build bundles. */}
+        <Image src="logo.svg" style={{ width: 32, height: 32 }} />
+        <Text style={{ fontSize: 22, fontWeight: "bold" }}>
+          Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
+        </Text>
+      </View>
       <Text style={{ color: colors.muted }}>
         {width} × {height}. The cards sit side by side from the md breakpoint
         (768px) up.

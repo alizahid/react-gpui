@@ -8,7 +8,7 @@
   "scripts": {
     "build": "turbo run build",
     "check": "turbo run lint",
-    "example": "turbo run start --filter=example",
+    "dev": "turbo run dev",
     "fix": "turbo run format",
     "format": "ultracite fix",
     "lint": "ultracite check",

@@ -1,6 +1,9 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    path::PathBuf,
+};
 
 use gpui::AnyWindowHandle;
 use serde_json::{Map, Value as Json};
@@ -80,9 +83,13 @@ pub enum Effect {
 pub struct State {
     pub nodes: HashMap<u32, Node>,
     pub windows: HashMap<u32, AnyWindowHandle>,
+    /// Windows left open by the app a reload replaced, oldest first, for the new app to take over.
+    pub spare: VecDeque<AnyWindowHandle>,
     pub effects: Vec<Effect>,
     /// Set when the tree changed and the windows need another frame.
     pub dirty: bool,
+    /// The app's bundled `assets` directory. Relative paths, such as an image's, start here.
+    pub assets: PathBuf,
 }
 
 impl Default for State {
@@ -90,13 +97,26 @@ impl Default for State {
         Self {
             nodes: HashMap::from([(ROOT, Node::default())]),
             windows: HashMap::new(),
+            spare: VecDeque::new(),
             effects: Vec::new(),
             dirty: false,
+            assets: PathBuf::new(),
         }
     }
 }
 
 impl State {
+    /// The file an `<Image>` shows. Joining an absolute path gives that path back, so only
+    /// relative ones land in assets.
+    pub fn image(&self, node: &Node) -> PathBuf {
+        self.assets.join(
+            node.props
+                .get("src")
+                .and_then(Json::as_str)
+                .unwrap_or_default(),
+        )
+    }
+
     /// Applies one commit from the reconciler: a list of `[op, id, ...args]`.
     pub fn commit(&mut self, commands: Json) {
         let mut menus = false;

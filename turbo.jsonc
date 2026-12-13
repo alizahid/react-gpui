@@ -5,9 +5,9 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
-    // Runs an app in the host. The host is a dependency of the app, so `build` builds it first.
-    "start": {
-      "dependsOn": ["build"],
+    // Runs an app in the host and reloads it on every save. It bundles the app and builds the
+    // host itself.
+    "dev": {
       "cache": false,
       "persistent": true,
       // It runs cargo, which must see the same environment as the host's own tasks do.

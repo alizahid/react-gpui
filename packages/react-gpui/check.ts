@@ -1,6 +1,17 @@
 // The package's self-check: `bun run test`. It runs in Bun, so it covers the logic, not the host.
 
 import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "bun";
 import { parseColor } from "./src/colors";
 import { normalizeStyle } from "./src/style";
 
@@ -100,5 +111,57 @@ const response = new Response("héllo", { status: 201 });
 assert.equal(response.ok, true);
 assert.equal(await response.text(), "héllo");
 await assert.rejects(response.text(), /already been read/u);
+
+// The build command finds the entry in `src` or in the root, and bundles the assets beside it.
+for (const folder of ["src", "."]) {
+  const app = mkdtempSync(join(tmpdir(), "react-gpui-"));
+
+  mkdirSync(join(app, folder, "assets"), { recursive: true });
+  // The bundle loads react-gpui before the app, so the app must have it installed.
+  mkdirSync(join(app, "node_modules"));
+  symlinkSync(import.meta.dir, join(app, "node_modules/react-gpui"));
+  writeFileSync(join(app, folder, "index.ts"), "globalThis.ran = true;");
+  writeFileSync(join(app, folder, "assets", "logo.txt"), "logo");
+
+  const build = spawnSync([
+    "bun",
+    join(import.meta.dir, "bin/react-gpui.ts"),
+    "build",
+    app,
+  ]);
+
+  assert.equal(build.exitCode, 0, build.stderr.toString());
+  assert.match(readFileSync(join(app, "dist/index.js"), "utf8"), /ran = true/u);
+  assert.equal(readFileSync(join(app, "dist/assets/logo.txt"), "utf8"), "logo");
+  rmSync(app, { recursive: true });
+}
+
+const empty = mkdtempSync(join(tmpdir(), "react-gpui-"));
+
+assert.equal(
+  spawnSync(["bun", join(import.meta.dir, "bin/react-gpui.ts"), "build", empty])
+    .exitCode,
+  1
+);
+rmSync(empty, { recursive: true });
+
+// `start` refuses a platform it does not know, and one this machine is not, before opening anything.
+const other = process.platform === "linux" ? "windows" : "linux";
+
+for (const [platform, code] of [
+  ["beos", 2],
+  [other, 1],
+] as const) {
+  const start = spawnSync([
+    "bun",
+    join(import.meta.dir, "bin/react-gpui.ts"),
+    "start",
+    join(import.meta.dir, "../../apps/example"),
+    "--platform",
+    platform,
+  ]);
+
+  assert.equal(start.exitCode, code, start.stderr.toString());
+}
 
 console.log("react-gpui: all checks passed");

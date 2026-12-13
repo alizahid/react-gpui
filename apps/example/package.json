@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build index.tsx --outfile dist/index.js --format iife --target browser --define process.env.NODE_ENV='\"production\"'",
-    "start": "cargo run -p react-gpui -- dist/index.js",
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

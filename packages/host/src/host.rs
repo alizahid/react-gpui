@@ -1,7 +1,11 @@
 //! The JavaScript engine and the two functions that join it to GPUI: `__host`, which JavaScript
 //! calls, and `__dispatch`, which the host calls. `host.ts` is the other end of both.
 
-use std::{cell::RefCell, rc::Rc, time::Duration, time::Instant};
+use std::{
+    cell::RefCell,
+    rc::{Rc, Weak},
+    time::{Duration, Instant},
+};
 
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions,
@@ -30,6 +34,14 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
     let host = cx.global::<HostHandle>().0.clone();
 
     host.dispatch(cx, kind, payload);
+}
+
+/// Answers the engine that asked, which a reload may have replaced since: a timer or a fetch
+/// started by the old app must not land in the new one, where its id means something else.
+fn answer(cx: &mut App, host: &Weak<Host>, kind: &str, payload: Json) {
+    if let Some(host) = host.upgrade() {
+        host.dispatch(cx, kind, payload);
+    }
 }
 
 impl Host {
@@ -70,7 +82,7 @@ impl Host {
 
     /// Compiles the bundle to Hermes bytecode and runs it.
     /// ponytail: compiles on every launch; compile at build time and embed the bytecode to ship.
-    pub fn eval(&self, cx: &mut App, source: &str, name: &str) {
+    pub fn eval(self: &Rc<Self>, cx: &mut App, source: &str, name: &str) {
         let result = match compile(
             source,
             name,
@@ -93,7 +105,7 @@ impl Host {
         self.finish(cx, result);
     }
 
-    fn dispatch(&self, cx: &mut App, kind: &str, payload: Json) {
+    fn dispatch(self: &Rc<Self>, cx: &mut App, kind: &str, payload: Json) {
         let result = (|| {
             let dispatch = self.runtime.global().get("__dispatch")?.into_function()?;
             let kind = JsString::new(&self.runtime, kind)?;
@@ -106,7 +118,7 @@ impl Host {
     }
 
     /// Runs after every entry into JavaScript: promise callbacks first, then whatever it asked for.
-    fn finish(&self, cx: &mut App, result: rusty_hermes::Result<()>) {
+    fn finish(self: &Rc<Self>, cx: &mut App, result: rusty_hermes::Result<()>) {
         if let Err(error) = result.and_then(|()| self.runtime.drain_microtasks().map(drop)) {
             eprintln!("[js] {error}");
         }
@@ -124,11 +136,21 @@ impl Host {
         }
 
         if dirty {
+            // After a reload, the new app's first commit has taken the old windows it has a
+            // `<Window>` for. The rest are closed.
+            let spare = std::mem::take(&mut self.state.borrow_mut().spare);
+
+            for window in spare {
+                with_window(cx, window, |window| window.remove_window());
+            }
+
             cx.refresh_windows();
         }
     }
 
-    fn perform(&self, cx: &mut App, effect: Effect) {
+    fn perform(self: &Rc<Self>, cx: &mut App, effect: Effect) {
+        let host = Rc::downgrade(self);
+
         match effect {
             Effect::Timer { id, ms } => {
                 let timer = cx
@@ -137,7 +159,7 @@ impl Host {
 
                 cx.spawn(async move |cx| {
                     timer.await;
-                    cx.update(|cx| emit(cx, "timer", json!(id)));
+                    cx.update(|cx| answer(cx, &host, "timer", json!(id)));
                 })
                 .detach();
             }
@@ -164,7 +186,9 @@ impl Host {
                     .and_then(|item| item.text())
                     .unwrap_or_default();
 
-                cx.defer(move |cx| emit(cx, "clipboard", json!({ "id": id, "text": text })));
+                cx.defer(move |cx| {
+                    answer(cx, &host, "clipboard", json!({ "id": id, "text": text }))
+                });
             }
             Effect::Window(window, action) => {
                 with_window(cx, window, move |window| match action.as_str() {
@@ -184,7 +208,7 @@ impl Host {
 
                 cx.spawn(async move |cx| {
                     let response = response.await;
-                    cx.update(|cx| emit(cx, "fetch", response));
+                    cx.update(|cx| answer(cx, &host, "fetch", response));
                 })
                 .detach();
             }
@@ -193,7 +217,12 @@ impl Host {
                 let error = "this build of react-gpui was compiled without the `fetch` feature";
 
                 cx.defer(move |cx| {
-                    emit(cx, "fetch", json!({ "id": request["id"], "error": error }))
+                    answer(
+                        cx,
+                        &host,
+                        "fetch",
+                        json!({ "id": request["id"], "error": error }),
+                    )
                 });
             }
         }
@@ -218,6 +247,10 @@ impl Host {
         let flag =
             |name: &str, default: bool| props.get(name).and_then(Json::as_bool).unwrap_or(default);
         let text = |name: &str| props.get(name).and_then(Json::as_str).unwrap_or_default();
+
+        if self.reuse_window(cx, id, text("title")) {
+            return;
+        }
 
         let extent = size(
             px(number("width").unwrap_or(800.)),
@@ -282,6 +315,39 @@ impl Host {
             Err(error) => eprintln!("could not open the window: {error}"),
         })
         .detach();
+    }
+}
+
+impl Host {
+    /// After a reload, gives the new app a window the old one left open, if there is one. The
+    /// window keeps its place, its size and the options it was opened with; only its title and
+    /// what it shows follow the new `<Window>`.
+    fn reuse_window(&self, cx: &mut App, id: u32, title: &str) -> bool {
+        loop {
+            let Some(window) = self.state.borrow_mut().spare.pop_front() else {
+                return false;
+            };
+            let size = window.update(cx, |root, window, cx| {
+                let view = root.downcast::<RootView>().ok()?;
+
+                view.update(cx, |view, cx| {
+                    view.node = id;
+                    cx.notify();
+                });
+                window.set_window_title(title);
+
+                Some(window.viewport_size())
+            });
+
+            // A window that was closed in the meantime fails here, and the next one is tried.
+            if let Ok(Some(size)) = size {
+                self.state.borrow_mut().windows.insert(id, window);
+                // The new `<Window>` assumes the size in its props until it is told otherwise.
+                cx.defer(move |cx| crate::view::resized(cx, id, size));
+
+                return true;
+            }
+        }
     }
 }
 

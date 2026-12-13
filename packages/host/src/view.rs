@@ -1,13 +1,13 @@
 //! Builds GPUI elements from the node tree. This runs every frame a window is dirty, and never
 //! calls into JavaScript: styles, breakpoints and hover states are all resolved here.
 
-use std::{collections::HashMap, ops::Range, path::PathBuf};
+use std::{collections::HashMap, ops::Range};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, StyledText,
-    Window, deferred, div, img,
+    Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
+    StyledText, Window, deferred, div, img,
 };
 use serde_json::{Value as Json, json};
 
@@ -17,17 +17,24 @@ use crate::{
     tree::{Node, Pseudo, State},
 };
 
-/// The root view of one window; `node` is the id of its `<Window>`.
+/// The root view of one window; `node` is the id of its `<Window>`. A reload changes it.
 pub struct RootView {
-    node: u32,
+    pub node: u32,
+}
+
+/// Tells JavaScript the size of the window whose `<Window>` is `node`.
+pub fn resized(cx: &mut App, node: u32, size: Size<Pixels>) {
+    emit(
+        cx,
+        "event",
+        json!({ "id": node, "type": "resize", "width": f32::from(size.width), "height": f32::from(size.height) }),
+    );
 }
 
 impl RootView {
     pub fn new(node: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.observe_window_bounds(window, move |_, window, cx| {
-            let size = window.viewport_size();
-
-            emit(cx, "event", json!({ "id": node, "type": "resize", "width": f32::from(size.width), "height": f32::from(size.height) }));
+        cx.observe_window_bounds(window, |view, window, cx| {
+            resized(cx, view.node, window.viewport_size());
         })
         .detach();
 
@@ -93,14 +100,7 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
                 .into_any_element()
         }
         "image" => {
-            let source = PathBuf::from(
-                node.props
-                    .get("src")
-                    .and_then(Json::as_str)
-                    .unwrap_or_default(),
-            );
-
-            decorate(img(source).id(id as usize), node, id, width).into_any_element()
+            decorate(img(state.image(node)).id(id as usize), node, id, width).into_any_element()
         }
         _ => return None,
     })

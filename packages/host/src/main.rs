@@ -1,16 +1,20 @@
 // Runs a bundled app: `react-gpui path/to/bundle.js`.
+//
+// With `--dev` it also reads standard input: every line reloads the bundle, and the app quits
+// when the input closes. That is how `react-gpui start` drives it.
 
 fn main() {
-    let Some(path) = std::env::args().nth(1) else {
-        eprintln!("usage: react-gpui <bundle.js>");
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    let dev = arguments.iter().position(|argument| argument == "--dev");
+
+    if let Some(index) = dev {
+        arguments.remove(index);
+    }
+
+    let [path] = arguments.as_slice() else {
+        eprintln!("usage: react-gpui <bundle.js> [--dev]");
         std::process::exit(2);
     };
 
-    match std::fs::read_to_string(&path) {
-        Ok(source) => react_gpui::run(&source, &path),
-        Err(error) => {
-            eprintln!("could not read {path}: {error}");
-            std::process::exit(1);
-        }
-    }
+    react_gpui::run(path, dev.is_some());
 }

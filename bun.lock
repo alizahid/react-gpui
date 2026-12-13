@@ -31,6 +31,9 @@
     "packages/react-gpui": {
       "name": "react-gpui",
       "version": "0.1.0",
+      "bin": {
+        "react-gpui": "./bin/react-gpui.ts",
+      },
       "dependencies": {
         "@ungap/structured-clone": "^1",
         "event-target-shim": "^5",

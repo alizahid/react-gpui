@@ -7,6 +7,9 @@
     "./polyfills": "./src/polyfills/index.ts",
     "./polyfills/*": "./src/polyfills/*.ts"
   },
+  "bin": {
+    "react-gpui": "./bin/react-gpui.ts"
+  },
   "scripts": {
     "test": "bun check.ts",
     "typecheck": "tsc --noEmit"

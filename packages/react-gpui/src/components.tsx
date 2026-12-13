@@ -183,13 +183,13 @@ export function Text(props: TextProps) {
 // --- Image ---
 
 export type ImageProps = Interactions & {
-  /** A file path. */
+  /** A file in the app's `assets` directory, such as `logo.png`, or an absolute path. */
   src: string;
   style?: StyleProp;
   ref?: Ref<NodeHandle>;
 };
 
-/** An image loaded from disk. */
+/** An image, from the app's `assets` directory or anywhere on disk. */
 export function Image(props: ImageProps) {
   return createElement("image", props);
 }

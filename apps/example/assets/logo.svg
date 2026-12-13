@@ -1,0 +1,10 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <title>A window</title>
+  <rect fill="#6366f1" height="64" rx="14" width="64" />
+  <rect fill="#fff" height="32" rx="6" width="40" x="12" y="16" />
+  <rect fill="#c7d2fe" height="10" rx="5" width="40" x="12" y="16" />
+  <circle cx="19" cy="21" fill="#6366f1" r="2" />
+  <circle cx="26" cy="21" fill="#6366f1" r="2" />
+  <rect fill="#6366f1" height="4" rx="2" width="16" x="18" y="32" />
+  <rect fill="#c7d2fe" height="4" rx="2" width="26" x="18" y="39" />
+</svg>
