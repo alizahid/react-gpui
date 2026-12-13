@@ -9,6 +9,7 @@ import {
 
 import type { Application, WindowHandle } from "./app";
 import type { Color } from "./colors";
+import { parseColor } from "./colors";
 import { call } from "./host";
 import type { Breakpoints, StyleProp } from "./style";
 import { setBreakpoints } from "./style";
@@ -122,6 +123,9 @@ export function Window({ children, onResize, ...props }: WindowProps) {
     "window",
     {
       ...props,
+      // The host takes colours as numbers; styles get the same treatment in `style.ts`.
+      backgroundColor:
+        props.backgroundColor && parseColor(props.backgroundColor),
       onResize: (next: Size, app: Application) => {
         setSize(next);
         onResize?.(next, app);

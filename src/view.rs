@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Point, Render, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, StyledText,
-    Window, deferred, div, img, rgba,
+    Window, deferred, div, img,
 };
 use serde_json::{Value as Json, json};
 
@@ -45,13 +45,10 @@ impl Render for RootView {
         let Some(node) = state.nodes.get(&self.node) else {
             return root;
         };
-        let background = node
-            .props
-            .get("backgroundColor")
-            .and_then(Json::as_str)
-            .and_then(hex);
+        // Parsed by `components.tsx`, like every colour in a style.
+        let background = node.props.get("backgroundColor").and_then(style::color);
 
-        root.when_some(background, |root, color| root.bg(rgba(color)))
+        root.when_some(background, |root, color| root.bg(color))
             .children(
                 node.children
                     .iter()
@@ -61,20 +58,6 @@ impl Render for RootView {
 }
 
 use gpui::prelude::FluentBuilder;
-
-/// `<Window backgroundColor>` is the one colour that reaches the host unparsed.
-/// ponytail: hex only here; route it through `parseColor` in `components.tsx` to take any CSS colour.
-fn hex(color: &str) -> Option<u32> {
-    let digits = color.strip_prefix('#')?;
-
-    match digits.len() {
-        6 => u32::from_str_radix(digits, 16)
-            .ok()
-            .map(|rgb| rgb << 8 | 0xff),
-        8 => u32::from_str_radix(digits, 16).ok(),
-        _ => None,
-    }
-}
 
 fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
     let node = state.nodes.get(&id)?;
