@@ -427,6 +427,14 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 None => eprintln!("[host] {action}: window {id} is not open"),
             }
         }
+        // `ref.focus()` and `ref.blur()`. The windows are painted again, and the node does it then.
+        "focus" => {
+            state.wanted.set(Some((
+                payload["id"].as_u64().unwrap_or(0) as u32,
+                payload["focus"].as_bool().unwrap_or(true),
+            )));
+            state.dirty = true;
+        }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
         "log" => {
             let message = payload["message"].as_str().unwrap_or_default();

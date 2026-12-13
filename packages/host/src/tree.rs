@@ -1,12 +1,12 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
 };
 
-use gpui::{AnyWindowHandle, Entity};
+use gpui::{AnyWindowHandle, Entity, FocusHandle};
 use serde_json::{Map, Value as Json};
 
 use crate::textbox::TextBox;
@@ -99,6 +99,14 @@ pub struct State {
     /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
     /// `RefCell` because that happens while the tree is borrowed for a frame.
     pub inputs: RefCell<HashMap<u32, Entity<TextBox>>>,
+    /// The focus handle of each `<View>` that can take the keyboard, and whether it had it at the
+    /// last frame, which is how JavaScript is told when that changes. Made, like the inputs,
+    /// while the tree is borrowed.
+    pub focuses: RefCell<HashMap<u32, (FocusHandle, bool)>>,
+    /// The node JavaScript has asked to give the keyboard to (`true`) or to take it from, with
+    /// `ref.focus()` or `ref.blur()`. It is done when the node is next painted.
+    /// ponytail: one at a time, the last one asked. A queue if two in one frame ever matter.
+    pub wanted: Cell<Option<(u32, bool)>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -115,6 +123,8 @@ impl Default for State {
             dirty: false,
             assets: PathBuf::new(),
             inputs: RefCell::default(),
+            focuses: RefCell::default(),
+            wanted: Cell::new(None),
             theme: "light",
             forced: false,
         }
@@ -249,6 +259,11 @@ impl State {
 
         while let Some(id) = pending.pop() {
             self.inputs.get_mut().remove(&id);
+            self.focuses.get_mut().remove(&id);
+
+            if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
+                self.wanted.set(None);
+            }
             pending.extend(
                 self.nodes
                     .remove(&id)

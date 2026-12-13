@@ -40,6 +40,10 @@ export interface KeyEvent {
   type: "keyDown" | "keyUp";
 }
 
+export interface FocusEvent {
+  type: "focus" | "blur";
+}
+
 export interface HoverEvent {
   type: "mouseEnter" | "mouseLeave";
 }
@@ -52,6 +56,17 @@ export interface Size {
 /** What a `ref` on a host component gives you. */
 export interface NodeHandle {
   readonly id: number;
+}
+
+/** What a `ref` on a `<View>` or a `<TextBox>` gives you. */
+export interface FocusHandle extends NodeHandle {
+  /** Gives the keyboard up, if it has it. */
+  blur: () => void;
+  /**
+   * Takes the keyboard. It does nothing on a view that is not `focusable`, or on anything
+   * `disabled`.
+   */
+  focus: () => void;
 }
 
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
@@ -174,9 +189,13 @@ export type ViewProps = Interactions & {
    * conditions respond to. While it has focus, Return and Space click it: `onClick` is called.
    *
    * Defaults to true for a view with an `onClick`, so that what can be clicked with the mouse
-   * can be with the keyboard, and to false for any other.
+   * can be with the keyboard, and for one with a `tabIndex`. For any other it is false.
    */
   focusable?: boolean;
+  /** When the view gives the keyboard up, or its window stops being the one in front. */
+  onBlur?: (event: FocusEvent, app: Application) => void;
+  /** When the view takes the keyboard, or its window comes to the front while it has it. */
+  onFocus?: (event: FocusEvent, app: Application) => void;
   /**
    * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
    * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
@@ -184,7 +203,14 @@ export type ViewProps = Interactions & {
    */
   onKeyDown?: (event: KeyEvent, app: Application) => void;
   onKeyUp?: (event: KeyEvent, app: Application) => void;
-  ref?: Ref<NodeHandle>;
+  ref?: Ref<FocusHandle>;
+  /**
+   * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
+   * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.
+   * Above zero comes before everything at zero, lowest first. Setting it makes the view
+   * `focusable`.
+   */
+  tabIndex?: number;
   children?: ReactNode;
 };
 
@@ -192,7 +218,9 @@ export type ViewProps = Interactions & {
 export function View(props: ViewProps) {
   return createElement("view", {
     ...props,
-    focusable: props.focusable ?? Boolean(props.onClick),
+    focusable:
+      props.focusable ??
+      (Boolean(props.onClick) || props.tabIndex !== undefined),
   });
 }
 
@@ -250,7 +278,7 @@ export interface TextBoxProps {
   onSubmit?: (event: TextEvent, app: Application) => void;
   /** Shown, dimmed, while the field is empty. */
   placeholder?: string;
-  ref?: Ref<NodeHandle>;
+  ref?: Ref<FocusHandle>;
   /**
    * Shows a bullet for each character and keeps the text off the clipboard, for a password. A
    * `multiline` field is never secure.
@@ -258,6 +286,8 @@ export interface TextBoxProps {
   secure?: boolean;
   /** The box and the text in it. The `:focus` condition applies while the field has the keyboard. */
   style?: StyleProp;
+  /** Where the field comes as Tab moves through the window. See `tabIndex` on `<View>`. */
+  tabIndex?: number;
   /**
    * The field's text. With it the field is controlled, as in React DOM: it shows `value`, so an
    * edit stays only if `onChange` stores it. Leave it out and the field keeps its own text.

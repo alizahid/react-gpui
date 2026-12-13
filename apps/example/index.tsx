@@ -1,7 +1,7 @@
 import "react-gpui/polyfills";
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
-import type { Application, Color, Style, Theme } from "react-gpui";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { Application, Color, FocusHandle, Style, Theme } from "react-gpui";
 import {
   App,
   Image,
@@ -299,6 +299,7 @@ function Fields() {
   // rewrite what was typed. This one keeps to twelve characters.
   const [name, setName] = useState("");
   const [sent, setSent] = useState("Press Return in a field");
+  const password = useRef<FocusHandle>(null);
   const style: Style = {
     ...field,
     backgroundColor: colors.background,
@@ -310,7 +311,11 @@ function Fields() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <TextBox
           onChange={(event) => setName(event.value.slice(0, 12))}
-          onSubmit={(event) => setSent(`Sent the name ${event.value}`)}
+          // A ref on a field or a view can move the keyboard: Return here sends it on.
+          onSubmit={(event) => {
+            setSent(`Sent the name ${event.value}`);
+            password.current?.focus();
+          }}
           placeholder="Name, up to 12 letters"
           style={style}
           value={name}
@@ -321,6 +326,7 @@ function Fields() {
             setSent(`Sent a password of ${event.value.length} characters`)
           }
           placeholder="Password"
+          ref={password}
           secure
           style={style}
         />

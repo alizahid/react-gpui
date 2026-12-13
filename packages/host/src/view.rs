@@ -86,7 +86,8 @@ impl RootView {
 
         Self {
             node,
-            focus: cx.focus_handle(),
+            // First in the order Tab follows, whatever `tabIndex` the stops after it have.
+            focus: cx.focus_handle().tab_index(isize::MIN),
         }
     }
 }
@@ -181,7 +182,13 @@ fn build(
                 .filter_map(|&child| build(state, child, width, window, cx))
                 .collect();
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
-            decorate(div().flex().flex_col().id(id as usize), node, id, width)
+            let mut view = div().flex().flex_col().id(id as usize);
+
+            if let Some(focus) = focus(state, node, id, window, cx) {
+                view = view.track_focus(&focus);
+            }
+
+            decorate(view, node, id, width)
                 .children(children)
                 .into_any_element()
         }
@@ -207,16 +214,14 @@ fn build(
 
             input.update(cx, |input, _| input.sync(node));
 
-            let focus = input.read(cx).focus.clone();
+            let focus = ordered(input.read(cx).focus.clone(), node);
             let multiline = node.flag("multiline");
 
             // A disabled field is not in the window's focus order and listens to nothing but the
             // wheel, so neither a click nor Tab reaches it. It gives the keyboard up if it had it.
             let enabled = !node.flag("disabled");
 
-            if !enabled && focus.is_focused(window) {
-                window.blur(cx);
-            }
+            obey(state, id, &focus, enabled, window, cx);
 
             let (keys, down, moved, up, out, wheel, edits) = (
                 input.clone(),
@@ -388,10 +393,6 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         return element;
     }
 
-    if node.flag("focusable") {
-        element = element.focusable().tab_stop(true);
-    }
-
     for (pseudo, declarations) in conditional {
         let adjusted = adjusted.clone();
         // The base style's underline or truncation goes in first, so that `:hover` can adjust it.
@@ -483,6 +484,94 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     element
+}
+
+/// The focus handle of a view that can take the keyboard. It is kept from frame to frame, so that
+/// JavaScript can send the keyboard to it, and can be told when it comes and goes.
+fn focus(
+    state: &State,
+    node: &Node,
+    id: u32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<FocusHandle> {
+    let enabled = node.flag("focusable") && !node.flag("disabled");
+    let mut focuses = state.focuses.borrow_mut();
+
+    // One that could take it before still has to give it up and say so. Any other is done here,
+    // and asking it for anything changes nothing.
+    if !enabled && !focuses.contains_key(&id) {
+        asked(state, id);
+
+        return None;
+    }
+
+    let (handle, had) = focuses
+        .entry(id)
+        .or_insert_with(|| (cx.focus_handle(), false));
+    let handle = ordered(handle.clone(), node);
+
+    obey(state, id, &handle, enabled, window, cx);
+
+    // As for a text box, a view in a window behind another does not have the keyboard.
+    let has = handle.is_focused(window) && window.is_window_active();
+
+    if has != *had {
+        *had = has;
+
+        let kind = if has { "focus" } else { "blur" };
+
+        if node.events.contains(kind) {
+            // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
+            cx.defer(move |cx| emit(cx, "event", json!({ "id": id, "type": kind })));
+        }
+    }
+
+    enabled.then_some(handle)
+}
+
+/// A focus handle given a node's `tabIndex`, which is HTML's: below zero and Tab passes it
+/// over, zero or none and it comes where it is in the tree, above zero and it comes before all
+/// of those, lowest first.
+fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
+    let index = node
+        .props
+        .get("tabIndex")
+        .and_then(Json::as_i64)
+        .unwrap_or(0) as isize;
+
+    handle
+        .tab_stop(index >= 0)
+        .tab_index(if index > 0 { isize::MIN + index } else { 0 })
+}
+
+/// Does what JavaScript asked of this node with `ref.focus()` or `ref.blur()`, if it asked, and
+/// takes the keyboard from one that may no longer have it.
+fn obey(
+    state: &State,
+    id: u32,
+    handle: &FocusHandle,
+    enabled: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let asked = asked(state, id);
+
+    if enabled && asked == Some(true) {
+        window.focus(handle, cx);
+    } else if handle.is_focused(window) && (!enabled || asked == Some(false)) {
+        window.blur(cx);
+    }
+}
+
+/// Whether JavaScript has asked this node to take the keyboard (`true`) or to give it up. It is
+/// told once.
+fn asked(state: &State, id: u32) -> Option<bool> {
+    let (_, focus) = state.wanted.get().filter(|&(wanted, _)| wanted == id)?;
+
+    state.wanted.set(None);
+
+    Some(focus)
 }
 
 fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> Json {

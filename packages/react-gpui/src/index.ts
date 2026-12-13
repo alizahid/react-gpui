@@ -13,6 +13,8 @@ export type { Color, NamedColor } from "./colors";
 export {
   App,
   type AppProps,
+  type FocusEvent,
+  type FocusHandle,
   type HoverEvent,
   Image,
   type ImageProps,

@@ -18,8 +18,11 @@ type Props = Record<string, unknown>;
 interface Instance {
   /** Only on a window: what its ref and the handlers of events inside it receive. */
   app?: Application;
+  /** What a ref can do. The host ignores them for a node that cannot take the keyboard. */
+  blur: () => void;
   /** Whether its style has a `StyleSheet` style in it, which follows the window's runtime. */
   dynamic?: boolean;
+  focus: () => void;
   id: number;
   parent?: Instance;
   props: Props;
@@ -65,7 +68,15 @@ function hostProps(props: Props, runtime: () => Runtime) {
 }
 
 function create(type: string, props: Props): Instance {
-  const instance: Instance = { id: nextId, type, props, sent: "" };
+  const id = nextId;
+  const instance: Instance = {
+    id,
+    type,
+    props,
+    sent: "",
+    blur: () => call("focus", { id, focus: false }),
+    focus: () => call("focus", { id, focus: true }),
+  };
 
   nextId += 1;
 
