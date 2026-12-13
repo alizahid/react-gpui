@@ -33,7 +33,7 @@
     },
     {
       // The example shows handlers inline, where they are easiest to read.
-      "includes": ["example/**"],
+      "includes": ["apps/example/**"],
       "linter": {
         "rules": { "performance": { "noJsxPropsBind": "off" } }
       }

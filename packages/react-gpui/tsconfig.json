@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["index.tsx", "../packages/react-gpui/src"]
+  "include": ["src"]
 }

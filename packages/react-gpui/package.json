@@ -7,6 +7,10 @@
     "./polyfills": "./src/polyfills/index.ts",
     "./polyfills/*": "./src/polyfills/*.ts"
   },
+  "scripts": {
+    "test": "bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@ungap/structured-clone": "^1",
     "event-target-shim": "^5",
@@ -15,7 +19,8 @@
   "devDependencies": {
     "@types/react": "^19",
     "@types/react-reconciler": "^0.32",
-    "@types/ungap__structured-clone": "^1"
+    "@types/ungap__structured-clone": "^1",
+    "typescript": "^5"
   },
   "peerDependencies": {
     "react": "^19"

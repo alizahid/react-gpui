@@ -1,0 +1,19 @@
+{
+  "name": "example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build index.tsx --outfile dist/index.js --format iife --target browser --define process.env.NODE_ENV='\"production\"'",
+    "start": "cargo run -p react-gpui -- dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-gpui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "react-gpui-host": "workspace:*",
+    "typescript": "^5"
+  }
+}

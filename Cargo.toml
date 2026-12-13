@@ -1,23 +1,4 @@
-[package]
-name = "react-gpui"
-version = "0.1.0"
-edition = "2024"
-
-[features]
-# runtime-shaders compiles Metal shaders at launch, so the build needs no Xcode Metal Toolchain.
-# Turn it off for release builds on a machine that has it (faster startup).
-default = ["fetch", "url", "runtime-shaders"]
-runtime-shaders = ["gpui_platform/runtime_shaders"]
-fetch = ["dep:ureq", "dep:base64"]
-url = ["dep:url"]
-
-[dependencies]
-gpui = "0.3"
-gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11"] }
-rusty_hermes = "0.4"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-getrandom = "0.3"
-ureq = { version = "3", optional = true }
-base64 = { version = "0.22", optional = true }
-url = { version = "2", optional = true }
+# The Rust side of the monorepo. Cargo.lock, rust-toolchain.toml and target/ stay here at the root.
+[workspace]
+members = ["packages/host"]
+resolver = "3"
