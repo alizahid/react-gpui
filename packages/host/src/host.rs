@@ -9,7 +9,8 @@ use std::{
 
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
+    Window, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
 use serde_json::{Value as Json, json};
@@ -173,6 +174,12 @@ impl Host {
                 "explicit" => QuitMode::Explicit,
                 _ => QuitMode::Default,
             }),
+            // macOS only: the windows' titlebars follow. Elsewhere GPUI ignores it.
+            Effect::Theme(theme) => cx.set_window_appearance(match theme.as_str() {
+                "dark" => Some(WindowAppearance::Dark),
+                "light" => Some(WindowAppearance::Light),
+                _ => None,
+            }),
             Effect::Quit => cx.quit(),
             Effect::Hide => cx.hide(),
             Effect::HideOthers => cx.hide_other_apps(),
@@ -308,9 +315,13 @@ impl Host {
         });
         let state = self.state.clone();
 
-        cx.spawn(async move |_| match window.await {
+        cx.spawn(async move |cx| match window.await {
             Ok(window) => {
                 state.borrow_mut().windows.insert(id, window.into());
+                // Until now JavaScript has assumed the size in the `<Window>`'s props.
+                window
+                    .update(cx, |_, window, cx| crate::view::report(cx, id, window))
+                    .ok();
             }
             Err(error) => eprintln!("could not open the window: {error}"),
         })
@@ -343,7 +354,12 @@ impl Host {
             if let Ok(Some(size)) = size {
                 self.state.borrow_mut().windows.insert(id, window);
                 // The new `<Window>` assumes the size in its props until it is told otherwise.
-                cx.defer(move |cx| crate::view::resized(cx, id, size));
+                cx.defer(move |cx| {
+                    crate::view::resized(cx, id, size);
+                    window
+                        .update(cx, |_, window, cx| crate::view::report(cx, id, window))
+                        .ok();
+                });
 
                 return true;
             }
@@ -376,6 +392,12 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "app" => state.effects.push(Effect::QuitMode(
             payload["quitMode"].as_str().unwrap_or_default().to_owned(),
         )),
+        "theme" => {
+            let theme = payload.as_str().unwrap_or_default();
+
+            state.forced = matches!(theme, "dark" | "light");
+            state.effects.push(Effect::Theme(theme.to_owned()));
+        }
         "quit" => state.effects.push(Effect::Quit),
         "hide" => state.effects.push(Effect::Hide),
         "hideOthers" => state.effects.push(Effect::HideOthers),
@@ -413,6 +435,10 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 Some("warn" | "error") => eprintln!("{message}"),
                 _ => println!("{message}"),
             }
+        }
+        // What a `StyleSheet` style can depend on before its window has opened and reported in.
+        "runtime" => {
+            return Some(json!({ "theme": state.theme, "platform": std::env::consts::OS }));
         }
         "now" => return Some(json!(started.elapsed().as_secs_f64() * 1000.)),
         "random" => {

@@ -65,6 +65,8 @@ pub enum Effect {
         ms: f64,
     },
     QuitMode(String),
+    /// `dark` or `light` to force the app's appearance, anything else to follow the system.
+    Theme(String),
     Fetch(Json),
     Quit,
     Hide,
@@ -90,6 +92,10 @@ pub struct State {
     pub dirty: bool,
     /// The app's bundled `assets` directory. Relative paths, such as an image's, start here.
     pub assets: PathBuf,
+    /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
+    pub theme: &'static str,
+    /// Whether the app has chosen a theme of its own with `setTheme`.
+    pub forced: bool,
 }
 
 impl Default for State {
@@ -101,6 +107,8 @@ impl Default for State {
             effects: Vec::new(),
             dirty: false,
             assets: PathBuf::new(),
+            theme: "light",
+            forced: false,
         }
     }
 }

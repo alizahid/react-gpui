@@ -44,8 +44,13 @@ export type {
   Length,
   MediaQuery,
   PseudoClass,
+  Runtime,
   Shadow,
+  SheetStyle,
   Style,
   StyleProp,
   StyleProperties,
+  Styles,
 } from "./style";
+export { StyleSheet } from "./style";
+export { type Theme, useTheme } from "./theme";

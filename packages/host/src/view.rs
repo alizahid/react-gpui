@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
-    StyledText, Window, deferred, div, img,
+    StyledText, Window, WindowAppearance, deferred, div, img,
 };
 use serde_json::{Value as Json, json};
 
@@ -31,12 +31,54 @@ pub fn resized(cx: &mut App, node: u32, size: Size<Pixels>) {
     );
 }
 
+/// An appearance as the theme a `StyleSheet` style sees.
+pub fn theme(appearance: WindowAppearance) -> &'static str {
+    match appearance {
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => "dark",
+        WindowAppearance::Light | WindowAppearance::VibrantLight => "light",
+    }
+}
+
+/// Tells JavaScript the state of the window whose `<Window>` is `node`: what the styles of a
+/// `StyleSheet` can depend on. They are worked out again there, and come back as a commit.
+pub fn report(cx: &mut App, node: u32, window: &Window) {
+    let size = window.viewport_size();
+    let theme = theme(window.appearance());
+    let mut event = json!({
+        "id": node,
+        "type": "runtime",
+        "width": f32::from(size.width),
+        "height": f32::from(size.height),
+        "active": window.is_window_active(),
+        "fullscreen": window.is_fullscreen(),
+    });
+
+    {
+        let host = cx.global::<HostHandle>().0.clone();
+        let mut state = host.state.borrow_mut();
+
+        // While the app forces a theme, macOS gives the windows that one, not the system's.
+        if !(cfg!(target_os = "macos") && state.forced) {
+            // The next window to open starts from this, until it reports its own.
+            state.theme = theme;
+            event["theme"] = json!(theme);
+        }
+    }
+
+    emit(cx, "event", event);
+}
+
 impl RootView {
     pub fn new(node: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe_window_bounds(window, |view, window, cx| {
             resized(cx, view.node, window.viewport_size());
+            report(cx, view.node, window);
         })
         .detach();
+        cx.observe_window_appearance(window, |view, window, cx| report(cx, view.node, window))
+            .detach();
+        cx.observe_window_activation(window, |view, window, cx| report(cx, view.node, window))
+            .detach();
 
         Self { node }
     }

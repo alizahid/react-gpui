@@ -201,6 +201,9 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
 
         state.assets = assets;
         state.spare = spare;
+        // The app a reload replaced may have forced a theme; the new one starts with the system's.
+        cx.set_window_appearance(None);
+        state.theme = view::theme(cx.window_appearance());
     }
 
     cx.set_global(HostHandle(host.clone()));

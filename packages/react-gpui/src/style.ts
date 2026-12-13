@@ -293,7 +293,112 @@ export type Style = {
 };
 
 /** A style, or a list of them merged left to right. Falsy entries are skipped. */
-export type StyleProp = Style | false | null | undefined | StyleProp[];
+export type StyleProp =
+  | Style
+  | SheetStyle
+  | false
+  | null
+  | undefined
+  | StyleProp[];
+
+// --- StyleSheet ---
+
+/**
+ * What a style in a `StyleSheet` can depend on. It belongs to a window, so two windows of one
+ * app can differ.
+ */
+export interface Runtime {
+  platform: "linux" | "macos" | "windows";
+  /** The system's appearance. */
+  theme: "dark" | "light";
+  window: {
+    /** Whether this is the window in front, the one the keyboard goes to. */
+    active: boolean;
+    fullscreen: boolean;
+    height: number;
+    width: number;
+  };
+}
+
+const RESOLVE: unique symbol = Symbol("resolve");
+
+/**
+ * A style from `StyleSheet.create`. react-gpui works it out where it is used, for the window it
+ * is in, so it cannot be read or spread. To add to one, put both in a `style` list.
+ */
+export interface SheetStyle {
+  readonly [RESOLVE]: (runtime: Runtime) => Style | undefined;
+}
+
+type Sheet = Record<string, Style | ((...args: never[]) => Style)>;
+
+/** A `StyleSheet`: each style as it was written, an object or a function of your own arguments. */
+export type Styles<T> = {
+  [K in keyof T]: T[K] extends (...args: infer A) => unknown
+    ? (...args: A) => SheetStyle
+    : SheetStyle;
+};
+
+export const StyleSheet = {
+  /**
+   * Styles by name, as an object or as a function of the runtime:
+   *
+   * ```ts
+   * const styles = StyleSheet.create((runtime) => ({
+   *   main: { backgroundColor: runtime.theme === 'dark' ? 'black' : 'white' },
+   *   button: (selected: boolean) => ({ opacity: selected ? 1 : 0.5 }),
+   * }))
+   *
+   * <View style={styles.main} />
+   * <View style={styles.button(true)} />
+   * ```
+   *
+   * When the runtime changes, say the system turns dark, the styles follow without the
+   * components that use them rendering again. For the window's width, a breakpoint condition
+   * such as `{ default: 8, md: 16 }` is cheaper: it never runs JavaScript.
+   */
+  create<T extends Sheet>(styles: T | ((runtime: Runtime) => T)): Styles<T> {
+    // A window gets a new runtime object whenever its runtime changes, so one sheet per object.
+    const made = new WeakMap<Runtime, T>();
+
+    const at = (runtime: Runtime) => {
+      if (typeof styles !== "function") {
+        return styles;
+      }
+
+      let sheet = made.get(runtime);
+
+      if (!sheet) {
+        sheet = styles(runtime);
+        made.set(runtime, sheet);
+      }
+
+      return sheet;
+    };
+
+    const pick = (key: string, args: never[]): SheetStyle => ({
+      [RESOLVE]: (runtime) => {
+        const entry = at(runtime)[key];
+
+        return typeof entry === "function" ? entry(...args) : entry;
+      },
+    });
+
+    // The names are not known until the function has run, so each is looked up when it is used.
+    return new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          typeof key === "string"
+            ? Object.assign(
+                (...args: never[]) => pick(key, args),
+                pick(key, [])
+              )
+            : undefined,
+      }
+    ) as Styles<T>;
+  },
+};
 
 // --- Normalising for the host ---
 
@@ -325,15 +430,23 @@ const colors = new Set([
   "textDecorationColor",
 ]);
 
-function flatten(style: StyleProp, into: Record<string, unknown>) {
+function flatten(
+  style: StyleProp,
+  into: Record<string, unknown>,
+  runtime: () => Runtime
+) {
   if (!style) {
     return;
   }
 
   if (Array.isArray(style)) {
     for (const item of style) {
-      flatten(item, into);
+      flatten(item, into, runtime);
     }
+  } else if (RESOLVE in style) {
+    const resolved = style[RESOLVE](runtime());
+
+    flatten(resolved, into, runtime);
   } else {
     Object.assign(into, style);
   }
@@ -450,11 +563,15 @@ function narrow(
   return [state, Number(media.width)];
 }
 
-export function normalizeStyle(style: StyleProp): Rule[] {
+/** `runtime` is asked for only when the style has a `StyleSheet` style in it. */
+export function normalizeStyle(
+  style: StyleProp,
+  runtime: () => Runtime
+): Rule[] {
   const flat: Record<string, unknown> = {};
   const rules = new Map<string, Rule>();
 
-  flatten(style, flat);
+  flatten(style, flat, runtime);
 
   const add = (
     property: string,

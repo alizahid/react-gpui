@@ -9,16 +9,22 @@ import {
 import type { Application } from "./app";
 import { windowApp } from "./app";
 import { call, on } from "./host";
+import type { Runtime } from "./style";
 import { normalizeStyle } from "./style";
+import { currentTheme, setSystemTheme, subscribe } from "./theme";
 
 type Props = Record<string, unknown>;
 
 interface Instance {
   /** Only on a window: what its ref and the handlers of events inside it receive. */
   app?: Application;
+  /** Whether its style has a `StyleSheet` style in it, which follows the window's runtime. */
+  dynamic?: boolean;
   id: number;
   parent?: Instance;
   props: Props;
+  /** Only on a window: what the `StyleSheet` styles inside it depend on. */
+  runtime?: Runtime;
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string;
   type: string;
@@ -27,13 +33,15 @@ interface Instance {
 const ROOT = 0;
 
 const instances = new Map<number, Instance>();
+/** Instances with new props. They are sent as a commit ends, when each one's window is known. */
+const stale = new Set<Instance>();
 let nextId = 1;
 let commands: unknown[][] = [];
 let priority: number = NoEventPriority;
 let dispatching = false;
 
 /** Strips what the host cannot use: functions become a list of event names, styles are normalised. */
-function hostProps(props: Props) {
+function hostProps(props: Props, runtime: () => Runtime) {
   const out: Props = {};
   const events: string[] = [];
 
@@ -43,7 +51,7 @@ function hostProps(props: Props) {
     }
 
     if (key === "style") {
-      out.style = normalizeStyle(prop as never);
+      out.style = normalizeStyle(prop as never, runtime);
     } else if (typeof prop === "function") {
       events.push(key[2].toLowerCase() + key.slice(3));
     } else {
@@ -69,10 +77,65 @@ function create(type: string, props: Props): Instance {
 }
 
 function update(instance: Instance, props: Props) {
-  const next = hostProps(props);
-  const sent = JSON.stringify(next);
-
   instance.props = props;
+  stale.add(instance);
+}
+
+function windowOf(instance?: Instance) {
+  let window = instance;
+
+  while (window && window.type !== "window") {
+    window = window.parent;
+  }
+
+  return window;
+}
+
+/** The runtime of a window that has not reported its own yet: the size is the one it asked for. */
+function initial({ width = 800, height = 600 }: Props = {}): Runtime {
+  return {
+    platform: call<Pick<Runtime, "platform">>("runtime").platform,
+    theme: currentTheme(),
+    window: {
+      width: width as number,
+      height: height as number,
+      active: true,
+      fullscreen: false,
+    },
+  };
+}
+
+function runtimeOf(instance: Instance) {
+  const window = windowOf(instance);
+
+  if (!window) {
+    return initial();
+  }
+
+  window.runtime ??= initial(window.props);
+
+  return window.runtime;
+}
+
+function send(instance: Instance) {
+  let next: Props;
+
+  instance.dynamic = false;
+
+  try {
+    next = hostProps(instance.props, () => {
+      instance.dynamic = true;
+
+      return runtimeOf(instance);
+    });
+  } catch (error) {
+    // A style that cannot be read is reported, and the element keeps the props it had.
+    console.error(error);
+
+    return;
+  }
+
+  const sent = JSON.stringify(next);
 
   if (sent === instance.sent) {
     return;
@@ -81,6 +144,42 @@ function update(instance: Instance, props: Props) {
   instance.sent = sent;
   commands.push(["props", instance.id, next]);
 }
+
+/**
+ * The theme, or a window's size or focus, changed. The `StyleSheet` styles inside the window
+ * are worked out again and sent to the host; React renders nothing.
+ */
+function restyle(window: Instance, state = runtimeOf(window).window) {
+  const runtime = {
+    ...runtimeOf(window),
+    theme: currentTheme(),
+    window: state,
+  };
+
+  if (JSON.stringify(runtime) === JSON.stringify(window.runtime)) {
+    return;
+  }
+
+  window.runtime = runtime;
+
+  // ponytail: looks at every instance in the app; index them by window if a large tree resizes slowly.
+  for (const instance of instances.values()) {
+    if (instance.dynamic && windowOf(instance) === window) {
+      send(instance);
+    }
+  }
+
+  flush();
+}
+
+// The theme is the app's, so every window follows it.
+subscribe(() => {
+  for (const instance of instances.values()) {
+    if (instance.type === "window") {
+      restyle(instance);
+    }
+  }
+});
 
 function attach(parent: Instance, child: Instance, before?: Instance) {
   child.parent = parent;
@@ -92,6 +191,12 @@ function attach(parent: Instance, child: Instance, before?: Instance) {
 }
 
 function flush() {
+  for (const instance of stale) {
+    send(instance);
+  }
+
+  stale.clear();
+
   if (!commands.length) {
     return;
   }
@@ -116,18 +221,31 @@ on(
     type: string;
     window?: number;
   }) => {
-    const handler =
-      instances.get(id)?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];
+    const target = instances.get(id);
+
+    if (type === "runtime") {
+      if (target) {
+        // The host leaves the theme out while the app forces one, when it is not the system's.
+        const { theme, ...state } = event as unknown as Runtime["window"] &
+          Partial<Pick<Runtime, "theme">>;
+
+        if (theme) {
+          setSystemTheme(theme);
+        }
+
+        restyle(target, state);
+      }
+
+      return;
+    }
+
+    const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];
 
     if (typeof handler !== "function") {
       return;
     }
 
-    let window = instances.get(front ?? id);
-
-    while (window && window.type !== "window") {
-      window = window.parent;
-    }
+    const window = windowOf(instances.get(front ?? id));
 
     // Updates made in an event handler render before the next frame, as in React DOM.
     dispatching = true;

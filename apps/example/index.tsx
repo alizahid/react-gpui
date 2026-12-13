@@ -1,13 +1,15 @@
 import "react-gpui/polyfills";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
-import type { Application, Color, Style } from "react-gpui";
+import type { Application, Color, Style, Theme } from "react-gpui";
 import {
   App,
   Image,
   Menu,
   render,
+  StyleSheet,
   Text,
+  useTheme,
   useWindowSize,
   View,
   Window,
@@ -40,8 +42,6 @@ const themes: Record<
 };
 
 const spacing = { sm: 8, md: 16, lg: 24 };
-
-type Theme = keyof typeof themes;
 
 const Colors = createContext(themes.dark);
 
@@ -174,6 +174,8 @@ function Fetch() {
 }
 
 function Actions() {
+  // The theme is the app's, so any component can read and change it.
+  const { theme, setTheme } = useTheme();
   const [pasted, setPasted] = useState("Nothing pasted yet");
 
   return (
@@ -190,12 +192,65 @@ function Actions() {
         />
         <Button label="Minimize" onPress={(app) => app.window.minimize()} />
         <Button label="Quit" onPress={(app) => app.quit()} />
+        <Button
+          label="Toggle theme"
+          onPress={() => setTheme(theme === "dark" ? "light" : "dark")}
+        />
       </View>
     </Card>
   );
 }
 
 const swatch: Style = { width: 96, height: 48, borderRadius: 8 };
+
+// A StyleSheet's styles can depend on the window they are in. They follow it without the
+// components that use them rendering again, so this needs no hook and no context.
+const sheet = StyleSheet.create((runtime) => ({
+  // Black or white with the theme, and outlined while the window is in front.
+  system: {
+    paddingInline: spacing.md,
+    paddingBlock: spacing.sm,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: runtime.window.active ? "#6366f1" : "transparent",
+    backgroundColor: runtime.theme === "dark" ? "black" : "white",
+    color: runtime.theme === "dark" ? "white" : "black",
+  },
+  // A style can also be a function of your own arguments.
+  chip: (selected: boolean) => ({
+    paddingInline: spacing.md,
+    paddingBlock: spacing.sm,
+    borderRadius: 8,
+    cursor: "pointer",
+    backgroundColor: selected ? "magenta" : "cyan",
+    color: selected ? "white" : "black",
+  }),
+}));
+
+const chips = ["one", "two", "three"];
+
+function Sheet() {
+  const [picked, setPicked] = useState(chips[0]);
+
+  return (
+    <View
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+    >
+      <View style={sheet.system}>
+        <Text>theme</Text>
+      </View>
+      {chips.map((chip) => (
+        <View
+          key={chip}
+          onClick={() => setPicked(chip)}
+          style={sheet.chip(chip === picked)}
+        >
+          <Text>{chip}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 const weights = [200, 400, 600, 800] as const;
 
@@ -320,6 +375,7 @@ function Styles() {
           A long line of text that is cut in the middle
         </Text>
       </View>
+      <Sheet />
     </Card>
   );
 }
@@ -370,7 +426,7 @@ interface MenusProps {
   count: number;
   onCount: (count: number) => void;
   onStep: (step: number) => void;
-  onTheme: (theme: Theme) => void;
+  onTheme: (theme: Theme | "system") => void;
   step: number;
   theme: Theme;
 }
@@ -424,13 +480,15 @@ function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
           label="Dark"
           onClick={() => onTheme("dark")}
         />
+        <Menu.Item label="Follow System" onClick={() => onTheme("system")} />
       </Menu.Main>
     </Menu.Root>
   );
 }
 
 function Example() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  // The theme is the system's until the app chooses one, as in next-themes.
+  const { theme, setTheme } = useTheme();
   const [count, setCount] = useState(0);
   const [step, setStep] = useState(1);
 
@@ -446,7 +504,7 @@ function Example() {
           theme={theme}
         />
         <Window
-          height={860}
+          height={960}
           minHeight={360}
           minWidth={360}
           title="react-gpui example"

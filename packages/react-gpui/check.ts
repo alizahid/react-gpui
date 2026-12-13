@@ -13,7 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "bun";
 import { parseColor } from "./src/colors";
-import { normalizeStyle } from "./src/style";
+import type { Runtime } from "./src/style";
+import { normalizeStyle, StyleSheet } from "./src/style";
+import { currentTheme, setSystemTheme, setTheme, subscribe } from "./src/theme";
 
 assert.equal(parseColor("transparent"), 0);
 assert.equal(parseColor("white"), 0xff_ff_ff_ff);
@@ -111,6 +113,80 @@ const response = new Response("héllo", { status: 201 });
 assert.equal(response.ok, true);
 assert.equal(await response.text(), "héllo");
 await assert.rejects(response.text(), /already been read/u);
+
+// A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.
+const dark: Runtime = {
+  platform: "macos",
+  theme: "dark",
+  window: { width: 800, height: 600, active: true, fullscreen: false },
+};
+const light: Runtime = { ...dark, theme: "light" };
+let made = 0;
+const sheet = StyleSheet.create((runtime) => {
+  made += 1;
+
+  return {
+    main: { backgroundColor: runtime.theme === "dark" ? "black" : "white" },
+    button: (selected: boolean) => ({
+      backgroundColor: selected ? "magenta" : "cyan",
+      padding: runtime.window.width / 100,
+    }),
+  };
+});
+const declarations = (
+  style: Parameters<typeof normalizeStyle>[0],
+  runtime: Runtime
+) => normalizeStyle(style, () => runtime)[0].d;
+
+assert.deepEqual(declarations(sheet.main, dark), {
+  backgroundColor: 0x00_00_00_ff,
+});
+assert.deepEqual(declarations(sheet.main, light), {
+  backgroundColor: 0xff_ff_ff_ff,
+});
+assert.deepEqual(declarations(sheet.button(true), dark), {
+  backgroundColor: 0xff_00_ff_ff,
+  padding: 8,
+});
+// In a list a sheet's style merges like any other, and what comes after it wins.
+assert.deepEqual(declarations([sheet.button(false), { padding: 2 }], dark), {
+  backgroundColor: 0x00_ff_ff_ff,
+  padding: 2,
+});
+assert.equal(made, 2);
+// A sheet can be a plain object, and a style without one never asks for the runtime.
+assert.deepEqual(declarations(StyleSheet.create({ a: { gap: 4 } }).a, dark), {
+  gap: 4,
+});
+normalizeStyle({ gap: 4 }, () => assert.fail("asked for the runtime"));
+
+// The theme is the system's until the app chooses one, and the host is told of the choice.
+const calls: string[] = [];
+let changes = 0;
+
+Object.assign(globalThis, {
+  __host: (op: string, payload?: string) => {
+    calls.push(`${op} ${payload}`);
+
+    return op === "runtime" ? '{"theme":"dark","platform":"macos"}' : undefined;
+  },
+});
+subscribe(() => {
+  changes += 1;
+});
+assert.equal(currentTheme(), "dark");
+setTheme("light");
+setTheme("light");
+assert.equal(currentTheme(), "light");
+setSystemTheme("light");
+setTheme("system");
+assert.equal(currentTheme(), "light");
+assert.deepEqual(calls, [
+  "runtime undefined",
+  'theme "light"',
+  'theme "system"',
+]);
+assert.equal(changes, 3);
 
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(normalizeStyle({ zIndex: { default: 2, md: "auto" } }), [
