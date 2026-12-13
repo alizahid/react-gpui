@@ -1,0 +1,193 @@
+//! The retained copy of React's host tree, and the effects a commit asks for.
+
+use std::collections::{HashMap, HashSet};
+
+use gpui::AnyWindowHandle;
+use serde_json::{Map, Value as Json};
+
+pub const ROOT: u32 = 0;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Pseudo {
+    Hover,
+    Active,
+    Focus,
+    FocusVisible,
+    FocusWithin,
+}
+
+/// Declarations and the condition they apply under, as `style.ts` normalises them.
+pub struct Rule {
+    pub pseudo: Option<Pseudo>,
+    pub min_width: f32,
+    pub declarations: Vec<(String, Json)>,
+}
+
+#[derive(Default)]
+pub struct Node {
+    pub kind: String,
+    pub parent: Option<u32>,
+    pub children: Vec<u32>,
+    pub text: String,
+    pub hidden: bool,
+    pub rules: Vec<Rule>,
+    pub events: HashSet<String>,
+    /// Every other prop, as sent.
+    pub props: Map<String, Json>,
+}
+
+impl Node {
+    pub fn flag(&self, name: &str) -> bool {
+        self.props.get(name).and_then(Json::as_bool).unwrap_or(false)
+    }
+
+    fn set_props(&mut self, mut props: Map<String, Json>) {
+        self.events = strings(props.remove("events"));
+        self.rules = rules(props.remove("style"));
+        self.props = props;
+    }
+}
+
+/// Work the host does after JavaScript returns. Host functions cannot reach GPUI's context,
+/// so they queue what they need and [`crate::host::Host`] carries it out.
+pub enum Effect {
+    OpenWindow(u32),
+    CloseWindow(AnyWindowHandle),
+    SetTitle(AnyWindowHandle, String),
+    Timer { id: u32, ms: f64 },
+    QuitMode(String),
+    Fetch(Json),
+    Quit,
+}
+
+pub struct State {
+    pub nodes: HashMap<u32, Node>,
+    pub windows: HashMap<u32, AnyWindowHandle>,
+    pub effects: Vec<Effect>,
+    /// Set when the tree changed and the windows need another frame.
+    pub dirty: bool,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            nodes: HashMap::from([(ROOT, Node::default())]),
+            windows: HashMap::new(),
+            effects: Vec::new(),
+            dirty: false,
+        }
+    }
+}
+
+impl State {
+    /// Applies one commit from the reconciler: a list of `[op, id, ...args]`.
+    pub fn commit(&mut self, commands: Json) {
+        for command in commands.as_array().into_iter().flatten() {
+            let id = |index: usize| command[index].as_u64().unwrap_or(0) as u32;
+
+            match command[0].as_str().unwrap_or_default() {
+                "create" => {
+                    let kind = command[2].as_str().unwrap_or_default().to_owned();
+                    self.nodes.insert(id(1), Node { kind, ..Default::default() });
+                }
+                "props" => self.set_props(id(1), command[2].clone()),
+                "text" => self.update(id(1), |node| node.text = command[2].as_str().unwrap_or_default().to_owned()),
+                "hidden" => self.update(id(1), |node| node.hidden = command[2].as_bool().unwrap_or(false)),
+                "append" => self.insert(id(1), id(2), None),
+                "insert" => self.insert(id(1), id(2), Some(id(3))),
+                "remove" => self.remove(id(2)),
+                _ => {}
+            }
+        }
+
+        self.dirty = true;
+    }
+
+    fn update(&mut self, id: u32, change: impl FnOnce(&mut Node)) {
+        if let Some(node) = self.nodes.get_mut(&id) {
+            change(node);
+        }
+    }
+
+    fn set_props(&mut self, id: u32, props: Json) {
+        let Json::Object(props) = props else { return };
+
+        self.update(id, |node| node.set_props(props));
+
+        if let (Some(window), Some(node)) = (self.windows.get(&id), self.nodes.get(&id)) {
+            let title = node.props.get("title").and_then(Json::as_str).unwrap_or_default();
+            self.effects.push(Effect::SetTitle(*window, title.to_owned()));
+        }
+    }
+
+    /// Appends, or inserts before a sibling. React moves a child by inserting it again.
+    fn insert(&mut self, parent: u32, child: u32, before: Option<u32>) {
+        let attached = self.nodes.get(&child).is_some_and(|node| node.parent.is_some());
+
+        self.detach(child);
+        self.update(child, |node| node.parent = Some(parent));
+        self.update(parent, |node| {
+            let index = before.and_then(|before| node.children.iter().position(|&id| id == before));
+            node.children.insert(index.unwrap_or(node.children.len()), child);
+        });
+
+        if parent == ROOT && !attached {
+            self.effects.push(Effect::OpenWindow(child));
+        }
+    }
+
+    fn detach(&mut self, child: u32) {
+        if let Some(parent) = self.nodes.get_mut(&child).and_then(|node| node.parent.take()) {
+            self.update(parent, |node| node.children.retain(|&id| id != child));
+        }
+    }
+
+    /// React removes only the top of a deleted subtree, so the rest is freed here.
+    fn remove(&mut self, id: u32) {
+        self.detach(id);
+
+        if let Some(window) = self.windows.remove(&id) {
+            self.effects.push(Effect::CloseWindow(window));
+        }
+
+        let mut pending = vec![id];
+
+        while let Some(id) = pending.pop() {
+            pending.extend(self.nodes.remove(&id).map(|node| node.children).unwrap_or_default());
+        }
+    }
+}
+
+fn strings(value: Option<Json>) -> HashSet<String> {
+    let Some(Json::Array(items)) = value else { return HashSet::new() };
+
+    items.into_iter().filter_map(|item| item.as_str().map(str::to_owned)).collect()
+}
+
+fn rules(value: Option<Json>) -> Vec<Rule> {
+    let Some(Json::Array(items)) = value else { return Vec::new() };
+
+    items
+        .into_iter()
+        .map(|mut item| Rule {
+            pseudo: match item["s"].as_str() {
+                Some("hover") => Some(Pseudo::Hover),
+                Some("active") => Some(Pseudo::Active),
+                Some("focus") => Some(Pseudo::Focus),
+                Some("focusVisible") => Some(Pseudo::FocusVisible),
+                Some("focusWithin") => Some(Pseudo::FocusWithin),
+                _ => None,
+            },
+            min_width: item["w"].as_f64().unwrap_or(0.) as f32,
+            declarations: match item["d"].take() {
+                Json::Object(declarations) => {
+                    let mut declarations: Vec<_> = declarations.into_iter().collect();
+                    // Longhands beat shorthands whatever order they were written in, as in StyleX.
+                    declarations.sort_by_key(|(property, _)| crate::style::specificity(property));
+                    declarations
+                }
+                _ => Vec::new(),
+            },
+        })
+        .collect()
+}

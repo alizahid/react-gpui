@@ -1,0 +1,273 @@
+//! The JavaScript engine and the two functions that join it to GPUI: `__host`, which JavaScript
+//! calls, and `__dispatch`, which the host calls. `host.ts` is the other end of both.
+
+use std::{cell::RefCell, rc::Rc, time::Duration, time::Instant};
+
+use gpui::{
+    App, AppContext, Bounds, Global, QuitMode, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowKind,
+    WindowOptions, point, px, size,
+};
+use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
+use serde_json::{Value as Json, json};
+
+use crate::{
+    tree::{Effect, State},
+    view::RootView,
+};
+
+pub struct Host {
+    runtime: Runtime,
+    pub state: Rc<RefCell<State>>,
+}
+
+/// How GPUI callbacks reach the host.
+pub struct HostHandle(pub Rc<Host>);
+
+impl Global for HostHandle {}
+
+/// Sends a message to JavaScript from anywhere that has GPUI's context.
+pub fn emit(cx: &mut App, kind: &str, payload: Json) {
+    let host = cx.global::<HostHandle>().0.clone();
+
+    host.dispatch(cx, kind, payload);
+}
+
+impl Host {
+    pub fn new() -> rusty_hermes::Result<Rc<Self>> {
+        // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
+        let runtime = Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
+        let state = Rc::new(RefCell::new(State::default()));
+        let started = Instant::now();
+
+        let function = Function::from_closure(&runtime, "__host", 2, {
+            let state = state.clone();
+
+            move |runtime, _this, arguments| {
+                let op = arguments.first().map(Value::to_rust_string).transpose()?.unwrap_or_default();
+                let payload = match arguments.get(1) {
+                    Some(value) if value.is_string() => serde_json::from_str(&value.to_rust_string()?).unwrap_or(Json::Null),
+                    _ => Json::Null,
+                };
+
+                match call(&mut state.borrow_mut(), started, &op, payload) {
+                    Some(result) => Ok(JsString::new(runtime, &result.to_string())?.into()),
+                    None => Ok(Value::undefined(runtime)),
+                }
+            }
+        })?;
+
+        runtime.global().set("__host", function)?;
+
+        Ok(Rc::new(Self { runtime, state }))
+    }
+
+    /// Compiles the bundle to Hermes bytecode and runs it.
+    /// ponytail: compiles on every launch; compile at build time and embed the bytecode to ship.
+    pub fn eval(&self, cx: &mut App, source: &str, name: &str) {
+        let result = match compile(source, name, &CompileOptions::default().es6_block_scoping(true)) {
+            Ok(bytecode) => self
+                .runtime
+                .prepare_javascript_bytes(&bytecode, name)
+                .and_then(|prepared| self.runtime.evaluate_prepared_javascript(&prepared).map(drop)),
+            Err(error) => {
+                eprintln!("{error}");
+                Ok(())
+            }
+        };
+
+        self.finish(cx, result);
+    }
+
+    fn dispatch(&self, cx: &mut App, kind: &str, payload: Json) {
+        let result = (|| {
+            let dispatch = self.runtime.global().get("__dispatch")?.into_function()?;
+            let kind = JsString::new(&self.runtime, kind)?;
+            let payload = JsString::new(&self.runtime, &payload.to_string())?;
+
+            dispatch.call(&[kind.into(), payload.into()]).map(drop)
+        })();
+
+        self.finish(cx, result);
+    }
+
+    /// Runs after every entry into JavaScript: promise callbacks first, then whatever it asked for.
+    fn finish(&self, cx: &mut App, result: rusty_hermes::Result<()>) {
+        if let Err(error) = result.and_then(|()| self.runtime.drain_microtasks().map(drop)) {
+            eprintln!("[js] {error}");
+        }
+
+        let (effects, dirty) = {
+            let mut state = self.state.borrow_mut();
+            (std::mem::take(&mut state.effects), std::mem::take(&mut state.dirty))
+        };
+
+        for effect in effects {
+            self.perform(cx, effect);
+        }
+
+        if dirty {
+            cx.refresh_windows();
+        }
+    }
+
+    fn perform(&self, cx: &mut App, effect: Effect) {
+        match effect {
+            Effect::Timer { id, ms } => {
+                let timer = cx.background_executor().timer(Duration::from_secs_f64(ms.max(0.) / 1000.));
+
+                cx.spawn(async move |cx| {
+                    timer.await;
+                    cx.update(|cx| emit(cx, "timer", json!(id)));
+                })
+                .detach();
+            }
+            Effect::OpenWindow(id) => self.open_window(cx, id),
+            Effect::CloseWindow(window) => {
+                let _ = window.update(cx, |_, window, _| window.remove_window());
+            }
+            Effect::SetTitle(window, title) => {
+                let _ = window.update(cx, |_, window, _| window.set_window_title(&title));
+            }
+            Effect::QuitMode(mode) => cx.set_quit_mode(match mode.as_str() {
+                "lastWindowClosed" => QuitMode::LastWindowClosed,
+                "explicit" => QuitMode::Explicit,
+                _ => QuitMode::Default,
+            }),
+            Effect::Quit => cx.quit(),
+            #[cfg(feature = "fetch")]
+            Effect::Fetch(request) => {
+                // ponytail: one blocking request per background thread; fine until an app makes many at once.
+                let response = cx.background_executor().spawn(async move { crate::fetch::run(&request) });
+
+                cx.spawn(async move |cx| {
+                    let response = response.await;
+                    cx.update(|cx| emit(cx, "fetch", response));
+                })
+                .detach();
+            }
+            #[cfg(not(feature = "fetch"))]
+            Effect::Fetch(request) => {
+                let error = "this build of react-gpui was compiled without the `fetch` feature";
+
+                cx.defer(move |cx| emit(cx, "fetch", json!({ "id": request["id"], "error": error })));
+            }
+        }
+    }
+
+    fn open_window(&self, cx: &mut App, id: u32) {
+        let Some(props) = self.state.borrow().nodes.get(&id).map(|node| node.props.clone()) else { return };
+        let number = |name: &str| props.get(name).and_then(Json::as_f64).map(|value| value as f32);
+        let flag = |name: &str, default: bool| props.get(name).and_then(Json::as_bool).unwrap_or(default);
+        let text = |name: &str| props.get(name).and_then(Json::as_str).unwrap_or_default();
+
+        let extent = size(px(number("width").unwrap_or(800.)), px(number("height").unwrap_or(600.)));
+        let bounds = match (number("x"), number("y")) {
+            (Some(x), Some(y)) => Bounds::new(point(px(x), px(y)), extent),
+            _ => Bounds::centered(None, extent, cx),
+        };
+        let min_size = (number("minWidth").is_some() || number("minHeight").is_some())
+            .then(|| size(px(number("minWidth").unwrap_or(0.)), px(number("minHeight").unwrap_or(0.))));
+
+        let options = WindowOptions {
+            window_bounds: Some(match text("state") {
+                "maximized" => WindowBounds::Maximized(bounds),
+                "fullscreen" => WindowBounds::Fullscreen(bounds),
+                _ => WindowBounds::Windowed(bounds),
+            }),
+            titlebar: Some(TitlebarOptions {
+                title: props.get("title").and_then(Json::as_str).map(|title| title.to_owned().into()),
+                appears_transparent: flag("titlebarTransparent", false),
+                traffic_light_position: None,
+            }),
+            kind: match text("kind") {
+                "popUp" => WindowKind::PopUp,
+                "floating" => WindowKind::Floating,
+                "dialog" => WindowKind::Dialog,
+                _ => WindowKind::Normal,
+            },
+            window_background: match text("background") {
+                "transparent" => WindowBackgroundAppearance::Transparent,
+                "blurred" => WindowBackgroundAppearance::Blurred,
+                "mica" => WindowBackgroundAppearance::MicaBackdrop,
+                "micaAlt" => WindowBackgroundAppearance::MicaAltBackdrop,
+                _ => WindowBackgroundAppearance::Opaque,
+            },
+            window_min_size: min_size,
+            is_resizable: flag("resizable", true),
+            is_minimizable: flag("minimizable", true),
+            is_movable: flag("movable", true),
+            focus: flag("focus", true),
+            show: flag("show", true),
+            ..Default::default()
+        };
+
+        let window = cx.open_window(options, move |window, cx| cx.new(|cx| RootView::new(id, window, cx)));
+        let state = self.state.clone();
+
+        cx.spawn(async move |_| match window.await {
+            Ok(window) => {
+                state.borrow_mut().windows.insert(id, window.into());
+            }
+            Err(error) => eprintln!("could not open the window: {error}"),
+        })
+        .detach();
+    }
+}
+
+/// Handles one `__host(op, payload)` call. It may only touch `state`: GPUI's context is borrowed
+/// by whoever called into JavaScript, so anything that needs it is queued as an [`Effect`].
+fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<Json> {
+    match op {
+        "commit" => state.commit(payload),
+        "timer" => state.effects.push(Effect::Timer {
+            id: payload["id"].as_u64().unwrap_or(0) as u32,
+            ms: payload["ms"].as_f64().unwrap_or(0.),
+        }),
+        "app" => state.effects.push(Effect::QuitMode(payload["quitMode"].as_str().unwrap_or_default().to_owned())),
+        "quit" => state.effects.push(Effect::Quit),
+        "fetch" => state.effects.push(Effect::Fetch(payload)),
+        "log" => {
+            let message = payload["message"].as_str().unwrap_or_default();
+
+            match payload["level"].as_str() {
+                Some("warn" | "error") => eprintln!("{message}"),
+                _ => println!("{message}"),
+            }
+        }
+        "now" => return Some(json!(started.elapsed().as_secs_f64() * 1000.)),
+        "random" => {
+            let mut bytes = vec![0u8; payload.as_u64().unwrap_or(0).min(65536) as usize];
+
+            getrandom::fill(&mut bytes).expect("the operating system's random number generator failed");
+
+            return Some(json!(bytes));
+        }
+        #[cfg(feature = "url")]
+        "url" => return Some(parse_url(&payload).unwrap_or(Json::Null)),
+        _ => eprintln!("[host] unknown op {op:?}"),
+    }
+
+    None
+}
+
+#[cfg(feature = "url")]
+fn parse_url(payload: &Json) -> Option<Json> {
+    let base = payload["base"].as_str().map(url::Url::parse).transpose().ok()?;
+    let url = url::Url::options().base_url(base.as_ref()).parse(payload["input"].as_str()?).ok()?;
+    let port = url.port().map(|port| port.to_string()).unwrap_or_default();
+    let hostname = url.host_str().unwrap_or_default();
+
+    Some(json!({
+        "href": url.as_str(),
+        "origin": url.origin().ascii_serialization(),
+        "protocol": format!("{}:", url.scheme()),
+        "username": url.username(),
+        "password": url.password().unwrap_or_default(),
+        "host": if port.is_empty() { hostname.to_owned() } else { format!("{hostname}:{port}") },
+        "hostname": hostname,
+        "port": port,
+        "pathname": url.path(),
+        "search": url.query().filter(|query| !query.is_empty()).map(|query| format!("?{query}")).unwrap_or_default(),
+        "hash": url.fragment().filter(|hash| !hash.is_empty()).map(|hash| format!("#{hash}")).unwrap_or_default(),
+    }))
+}

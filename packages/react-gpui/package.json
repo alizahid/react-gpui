@@ -1,0 +1,23 @@
+{
+  "name": "react-gpui",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./polyfills": "./src/polyfills/index.ts",
+    "./polyfills/*": "./src/polyfills/*.ts"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "dependencies": {
+    "@ungap/structured-clone": "^1",
+    "event-target-shim": "^5",
+    "react-reconciler": "^0.34"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-reconciler": "^0.32",
+    "@types/ungap__structured-clone": "^1"
+  }
+}

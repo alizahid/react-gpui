@@ -1,0 +1,13 @@
+{
+  "name": "react-gpui-workspace",
+  "private": true,
+  "workspaces": ["packages/*", "example"],
+  "scripts": {
+    "bundle": "bun build example/index.tsx --outfile example/dist/index.js --format iife --target browser --define process.env.NODE_ENV='\"production\"'",
+    "example": "bun run bundle && cargo run -- example/dist/index.js",
+    "typecheck": "tsc -p example"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,199 @@
+import { createContext, type ReactNode } from 'react'
+import Reconciler from 'react-reconciler'
+import { DefaultEventPriority, DiscreteEventPriority, NoEventPriority } from 'react-reconciler/constants'
+
+import { call, on } from './host'
+import { normalizeStyle } from './style'
+
+type Props = Record<string, unknown>
+
+type Instance = {
+  id: number
+  type: string
+  props: Props
+  /** The last props sent to the host, serialised, so unchanged props are not sent again. */
+  sent: string
+}
+
+const ROOT = 0
+
+const instances = new Map<number, Instance>()
+let nextId = 1
+let commands: unknown[][] = []
+let priority: number = NoEventPriority
+let dispatching = false
+
+/** Strips what the host cannot use: functions become a list of event names, styles are normalised. */
+function hostProps(props: Props) {
+  const out: Props = {}
+  const events: string[] = []
+
+  for (const [key, prop] of Object.entries(props)) {
+    if (key === 'children' || key === 'ref' || prop === undefined) continue
+
+    if (key === 'style') out.style = normalizeStyle(prop as never)
+    else if (typeof prop === 'function') events.push(key[2].toLowerCase() + key.slice(3))
+    else out[key] = prop
+  }
+
+  out.events = events
+
+  return out
+}
+
+function create(type: string, props: Props): Instance {
+  const instance = { id: nextId++, type, props, sent: '' }
+
+  instances.set(instance.id, instance)
+  commands.push(['create', instance.id, type])
+  update(instance, props)
+
+  return instance
+}
+
+function update(instance: Instance, props: Props) {
+  const next = hostProps(props)
+  const sent = JSON.stringify(next)
+
+  instance.props = props
+
+  if (sent === instance.sent) return
+
+  instance.sent = sent
+  commands.push(['props', instance.id, next])
+}
+
+function flush() {
+  if (!commands.length) return
+
+  const batch = commands
+
+  commands = []
+  call('commit', batch)
+}
+
+// The host reports an event as { id, type, ...data }; the handler is the matching `on*` prop.
+on('event', ({ id, type, ...event }: { id: number; type: string }) => {
+  const handler = instances.get(id)?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
+
+  if (typeof handler !== 'function') return
+
+  // Updates made in an event handler render before the next frame, as in React DOM.
+  dispatching = true
+
+  try {
+    handler({ type, ...event })
+  } finally {
+    dispatching = false
+  }
+})
+
+const noop = () => {}
+
+const reconciler = Reconciler({
+  supportsMutation: true,
+  supportsPersistence: false,
+  supportsHydration: false,
+  supportsMicrotasks: true,
+  isPrimaryRenderer: true,
+  noTimeout: -1,
+  rendererPackageName: 'react-gpui',
+  rendererVersion: '0.1.0',
+
+  createInstance: (type: string, props: Props) => create(type, props),
+  createTextInstance: (text: string) => {
+    const instance = create('raw', {})
+
+    commands.push(['text', instance.id, text])
+
+    return instance
+  },
+
+  appendInitialChild: (parent: Instance, child: Instance) => commands.push(['append', parent.id, child.id]),
+  appendChild: (parent: Instance, child: Instance) => commands.push(['append', parent.id, child.id]),
+  appendChildToContainer: (_: unknown, child: Instance) => commands.push(['append', ROOT, child.id]),
+  insertBefore: (parent: Instance, child: Instance, before: Instance) =>
+    commands.push(['insert', parent.id, child.id, before.id]),
+  insertInContainerBefore: (_: unknown, child: Instance, before: Instance) =>
+    commands.push(['insert', ROOT, child.id, before.id]),
+  removeChild: (parent: Instance, child: Instance) => commands.push(['remove', parent.id, child.id]),
+  removeChildFromContainer: (_: unknown, child: Instance) => commands.push(['remove', ROOT, child.id]),
+  clearContainer: noop,
+
+  commitUpdate: (instance: Instance, _type: string, _old: Props, props: Props) => update(instance, props),
+  commitTextUpdate: (instance: Instance, _old: string, text: string) => commands.push(['text', instance.id, text]),
+  detachDeletedInstance: (instance: Instance) => instances.delete(instance.id),
+
+  hideInstance: (instance: Instance) => commands.push(['hidden', instance.id, true]),
+  hideTextInstance: (instance: Instance) => commands.push(['hidden', instance.id, true]),
+  unhideInstance: (instance: Instance) => commands.push(['hidden', instance.id, false]),
+  unhideTextInstance: (instance: Instance) => commands.push(['hidden', instance.id, false]),
+  resetTextContent: noop,
+  commitMount: noop,
+
+  finalizeInitialChildren: () => false,
+  shouldSetTextContent: () => false,
+  getRootHostContext: () => ({}),
+  getChildHostContext: (context: unknown) => context,
+  getPublicInstance: (instance: Instance) => instance,
+  prepareForCommit: () => null,
+  resetAfterCommit: flush,
+  preparePortalMount: noop,
+
+  scheduleTimeout: setTimeout,
+  cancelTimeout: clearTimeout,
+  scheduleMicrotask: queueMicrotask,
+
+  getCurrentUpdatePriority: () => priority,
+  setCurrentUpdatePriority: (next: number) => {
+    priority = next
+  },
+  resolveUpdatePriority: () => priority || (dispatching ? DiscreteEventPriority : DefaultEventPriority),
+  shouldAttemptEagerTransition: () => false,
+  trackSchedulerEvent: noop,
+  resolveEventType: () => null,
+  resolveEventTimeStamp: () => -1.1,
+
+  maySuspendCommit: () => false,
+  maySuspendCommitOnUpdate: () => false,
+  maySuspendCommitInSyncRender: () => false,
+  preloadInstance: () => true,
+  startSuspendingCommit: noop,
+  suspendInstance: noop,
+  waitForCommitToBeReady: () => null,
+  requestPostPaintCallback: noop,
+
+  NotPendingTransition: null,
+  HostTransitionContext: createContext(null),
+  resetFormInstance: noop,
+
+  getInstanceFromNode: () => null,
+  beforeActiveInstanceBlur: noop,
+  afterActiveInstanceBlur: noop,
+  prepareScopeUpdate: noop,
+  getInstanceFromScope: () => null,
+  // The host-config type lags the reconciler, and only the public API of this package needs to be typed.
+} as any)
+
+const report = (kind: string) => (error: unknown) => console.error(`${kind}:`, error)
+
+let container: unknown
+
+/** Mounts the app. Call it once, with an `<App>` at the root. */
+export function render(element: ReactNode) {
+  container ??= reconciler.createContainer(
+    {},
+    1, // ConcurrentRoot
+    null,
+    false,
+    null,
+    '',
+    report('Uncaught error'),
+    report('Error'),
+    report('Recoverable error'),
+    noop,
+    null,
+  )
+
+  reconciler.updateContainer(element, container, null, null)
+}

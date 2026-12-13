@@ -1,0 +1,12 @@
+{
+  "name": "example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19",
+    "react-gpui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19"
+  }
+}
