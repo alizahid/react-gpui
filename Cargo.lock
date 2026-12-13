@@ -4150,6 +4150,7 @@ dependencies = [
  "rusty_hermes",
  "serde",
  "serde_json",
+ "unicode-segmentation",
  "ureq",
  "url",
 ]

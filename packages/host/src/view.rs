@@ -9,11 +9,13 @@ use gpui::{
     Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Window, WindowAppearance, deferred, div, img,
 };
+use gpui::{AppContext, CursorStyle};
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
     style,
+    textbox::{TextBox, TextBoxElement},
     tree::{Node, Pseudo, State},
 };
 
@@ -89,7 +91,15 @@ impl Render for RootView {
         let host = cx.global::<HostHandle>().0.clone();
         let state = host.state.borrow();
         let width = f32::from(window.viewport_size().width);
-        let root = div().size_full();
+        // A press on something that takes focus is marked as handled by GPUI. Any other press
+        // lands here unmarked, and takes the keyboard away from whatever had it, as in a browser.
+        let root = div()
+            .size_full()
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                if !window.default_prevented() {
+                    window.blur(cx);
+                }
+            });
 
         let Some(node) = state.nodes.get(&self.node) else {
             return root;
@@ -97,12 +107,14 @@ impl Render for RootView {
         // Parsed by `components.tsx`, like every colour in a style.
         let background = node.props.get("backgroundColor").and_then(style::color);
 
+        let children: Vec<_> = node
+            .children
+            .iter()
+            .filter_map(|&child| build(&state, child, width, window, cx))
+            .collect();
+
         root.when_some(background, |root, color| root.bg(color))
-            .children(
-                node.children
-                    .iter()
-                    .filter_map(|&child| build(&state, child, width)),
-            )
+            .children(children)
     }
 }
 
@@ -121,7 +133,13 @@ fn z_index(node: &Node, width: f32) -> Option<usize> {
         .map(|index| index as usize)
 }
 
-fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
+fn build(
+    state: &State,
+    id: u32,
+    width: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
     let node = state.nodes.get(&id)?;
 
     if node.hidden {
@@ -131,10 +149,11 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
     let element = match node.kind.as_str() {
         "raw" => SharedString::from(node.text.clone()).into_any_element(),
         "view" => {
-            let children = node
+            let children: Vec<_> = node
                 .children
                 .iter()
-                .filter_map(|&child| build(state, child, width));
+                .filter_map(|&child| build(state, child, width, window, cx))
+                .collect();
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
             decorate(div().flex().flex_col().id(id as usize), node, id, width)
                 .children(children)
@@ -151,6 +170,64 @@ fn build(state: &State, id: u32, width: f32) -> Option<AnyElement> {
         }
         "image" => {
             decorate(img(state.image(node)).id(id as usize), node, id, width).into_any_element()
+        }
+        "textbox" => {
+            let input = state
+                .inputs
+                .borrow_mut()
+                .entry(id)
+                .or_insert_with(|| cx.new(|cx| TextBox::new(id, node, window, cx)))
+                .clone();
+
+            input.update(cx, |input, _| input.sync(node));
+
+            let focus = input.read(cx).focus.clone();
+            let multiline = node.flag("multiline");
+            let (keys, down, moved, up, out, wheel) = (
+                input.clone(),
+                input.clone(),
+                input.clone(),
+                input.clone(),
+                input.clone(),
+                input.clone(),
+            );
+            // One line sits in the middle of a field that is taller than it, and many start at its
+            // top, as in a browser. The I-beam goes on first, so a `cursor` in the field's own
+            // style replaces it.
+            let field = div()
+                .flex()
+                .flex_col()
+                .when(!multiline, Styled::justify_center)
+                .id(id as usize)
+                .cursor(CursorStyle::IBeam)
+                .track_focus(&focus);
+
+            decorate(field, node, id, width)
+                .on_key_down(move |event, window, cx| {
+                    // A key the field does not use is left to the system, which types it.
+                    if keys.update(cx, |input, cx| input.key(event, window, cx)) {
+                        cx.stop_propagation();
+                    }
+                })
+                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                    down.update(cx, |input, _| input.mouse_down(event, window));
+                })
+                .on_mouse_move(move |event, window, cx| {
+                    moved.update(cx, |input, _| input.mouse_move(event.position, window));
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    up.update(cx, |input, _| input.mouse_up());
+                })
+                .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                    out.update(cx, |input, _| input.mouse_up());
+                })
+                .on_scroll(move |event, window, cx| {
+                    if wheel.update(cx, |input, _| input.wheel(event, window)) {
+                        cx.stop_propagation();
+                    }
+                })
+                .child(TextBoxElement(input))
+                .into_any_element()
         }
         _ => return None,
     };

@@ -178,6 +178,61 @@ export function Text(props: TextProps) {
   return createElement("paragraph", props);
 }
 
+// --- TextBox ---
+
+export interface TextEvent {
+  type: "change" | "submit" | "focus" | "blur";
+  /** The field's text, after the change. */
+  value: string;
+}
+
+export interface TextBoxProps {
+  /** Takes the keyboard when it first appears. */
+  autoFocus?: boolean;
+  /**
+   * Makes a `multiline` field as tall as its text, growing and shrinking as that changes. A
+   * `maxHeight` stops it growing, from where it scrolls.
+   */
+  autoResize?: boolean;
+  /** The text a field starts with when it has no `value`. */
+  defaultValue?: string;
+  /**
+   * Many lines rather than one. The text wraps, Return starts a line, and text that does not fit
+   * scrolls. The field is two rows tall unless its style gives it a `height`, or `autoResize`
+   * sizes it to its text.
+   */
+  multiline?: boolean;
+  onBlur?: (event: TextEvent, app: Application) => void;
+  /** After every edit, with the new text as `event.value`. */
+  onChange?: (event: TextEvent, app: Application) => void;
+  onFocus?: (event: TextEvent, app: Application) => void;
+  /** When Return is pressed; in a `multiline` field, Return with Command or Control. */
+  onSubmit?: (event: TextEvent, app: Application) => void;
+  /** Shown, dimmed, while the field is empty. */
+  placeholder?: string;
+  ref?: Ref<NodeHandle>;
+  /**
+   * Shows a bullet for each character and keeps the text off the clipboard, for a password. A
+   * `multiline` field is never secure.
+   */
+  secure?: boolean;
+  /** The box and the text in it. The `:focus` condition applies while the field has the keyboard. */
+  style?: StyleProp;
+  /**
+   * The field's text. With it the field is controlled, as in React DOM: it shows `value`, so an
+   * edit stays only if `onChange` stores it. Leave it out and the field keeps its own text.
+   */
+  value?: string;
+}
+
+/**
+ * A single-line text field. It is unstyled, like a `<View>`: give it a border and padding.
+ * Tab and Shift-Tab move between fields.
+ */
+export function TextBox(props: TextBoxProps) {
+  return createElement("textbox", props);
+}
+
 // --- Image ---
 
 export type ImageProps = Interactions & {

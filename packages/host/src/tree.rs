@@ -1,12 +1,15 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
 };
 
-use gpui::AnyWindowHandle;
+use gpui::{AnyWindowHandle, Entity};
 use serde_json::{Map, Value as Json};
+
+use crate::textbox::TextBox;
 
 pub const ROOT: u32 = 0;
 
@@ -92,6 +95,9 @@ pub struct State {
     pub dirty: bool,
     /// The app's bundled `assets` directory. Relative paths, such as an image's, start here.
     pub assets: PathBuf,
+    /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
+    /// `RefCell` because that happens while the tree is borrowed for a frame.
+    pub inputs: RefCell<HashMap<u32, Entity<TextBox>>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -107,6 +113,7 @@ impl Default for State {
             effects: Vec::new(),
             dirty: false,
             assets: PathBuf::new(),
+            inputs: RefCell::default(),
             theme: "light",
             forced: false,
         }
@@ -240,6 +247,7 @@ impl State {
         let mut pending = vec![id];
 
         while let Some(id) = pending.pop() {
+            self.inputs.get_mut().remove(&id);
             pending.extend(
                 self.nodes
                     .remove(&id)

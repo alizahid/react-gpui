@@ -9,6 +9,7 @@ import {
   render,
   StyleSheet,
   Text,
+  TextBox,
   useTheme,
   useWindowSize,
   View,
@@ -249,6 +250,71 @@ function Sheet() {
         </View>
       ))}
     </View>
+  );
+}
+
+const field: Style = {
+  width: 220,
+  paddingInline: 12,
+  paddingBlock: spacing.sm,
+  borderRadius: 8,
+  borderWidth: 1,
+};
+
+function Fields() {
+  const colors = useContext(Colors);
+  // A field with a `value` is controlled: it shows what the state says, so `onChange` can
+  // rewrite what was typed. This one keeps to twelve characters.
+  const [name, setName] = useState("");
+  const [sent, setSent] = useState("Press Return in a field");
+  const style: Style = {
+    ...field,
+    backgroundColor: colors.background,
+    borderColor: { default: colors.border, ":focus": colors.brand },
+  };
+
+  return (
+    <Card title="text box" wide>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <TextBox
+          onChange={(event) => setName(event.value.slice(0, 12))}
+          onSubmit={(event) => setSent(`Sent the name ${event.value}`)}
+          placeholder="Name, up to 12 letters"
+          style={style}
+          value={name}
+        />
+        {/* Without a `value` a field keeps its own text. */}
+        <TextBox
+          onSubmit={(event) =>
+            setSent(`Sent a password of ${event.value.length} characters`)
+          }
+          placeholder="Password"
+          secure
+          style={style}
+        />
+        <Text>Hello, {name || "stranger"}</Text>
+        <Text style={{ color: colors.muted }}>{sent}</Text>
+      </View>
+      {/* With `autoResize` a multi-line field grows with its text, here up to a height. */}
+      <TextBox
+        autoResize
+        defaultValue={
+          "Return starts a new line here.\nCommand and Return sends it."
+        }
+        multiline
+        onSubmit={(event) =>
+          setSent(`Sent ${event.value.split("\n").length} lines`)
+        }
+        placeholder="Notes"
+        style={{
+          ...style,
+          fontSize: 14,
+          width: 460,
+          maxHeight: 120,
+          lineHeight: 20,
+        }}
+      />
+    </Card>
   );
 }
 
@@ -516,6 +582,7 @@ function Example() {
             <Fetch />
             <Actions />
             <Styles />
+            <Fields />
             <Fonts />
           </Home>
         </Window>

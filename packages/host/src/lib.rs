@@ -9,6 +9,7 @@ mod fetch;
 mod host;
 mod menu;
 mod style;
+mod textbox;
 mod tree;
 mod view;
 
