@@ -1,6 +1,4 @@
-import "react-gpui/polyfills";
-import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import "@react-gpui/core/polyfills";
 import type {
   Application,
   Color,
@@ -8,7 +6,7 @@ import type {
   Style,
   Theme,
   ViewHandle,
-} from "react-gpui";
+} from "@react-gpui/core";
 import {
   App,
   Image,
@@ -21,7 +19,9 @@ import {
   useWindowSize,
   View,
   Window,
-} from "react-gpui";
+} from "@react-gpui/core";
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 // A design system is plain data, and a theme is a choice between two sets of it.
 const themes: Record<

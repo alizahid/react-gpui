@@ -1,5 +1,5 @@
 {
-  "name": "react-gpui-host",
+  "name": "@react-gpui/host",
   "private": true,
   "scripts": {
     "build": "cargo build",

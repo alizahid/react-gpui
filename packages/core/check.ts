@@ -205,9 +205,9 @@ for (const folder of ["src", "."]) {
   const app = mkdtempSync(join(tmpdir(), "react-gpui-"));
 
   mkdirSync(join(app, folder, "assets"), { recursive: true });
-  // The bundle loads react-gpui before the app, so the app must have it installed.
-  mkdirSync(join(app, "node_modules"));
-  symlinkSync(import.meta.dir, join(app, "node_modules/react-gpui"));
+  // The bundle loads @react-gpui/core before the app, so the app must have it installed.
+  mkdirSync(join(app, "node_modules/@react-gpui"), { recursive: true });
+  symlinkSync(import.meta.dir, join(app, "node_modules/@react-gpui/core"));
   writeFileSync(join(app, folder, "index.ts"), "globalThis.ran = true;");
   writeFileSync(join(app, folder, "assets", "logo.txt"), "logo");
 

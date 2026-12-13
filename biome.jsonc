@@ -13,9 +13,9 @@
     {
       // Colour packing, base64 and UUID bits are bitwise by nature.
       "includes": [
-        "packages/react-gpui/src/colors.ts",
-        "packages/react-gpui/src/polyfills/base64.ts",
-        "packages/react-gpui/src/polyfills/crypto.ts"
+        "packages/core/src/colors.ts",
+        "packages/core/src/polyfills/base64.ts",
+        "packages/core/src/polyfills/crypto.ts"
       ],
       "linter": {
         "rules": { "suspicious": { "noBitwiseOperators": "off" } }
@@ -24,8 +24,8 @@
     {
       // A web API's classes belong together: Headers with Response, URL with URLSearchParams.
       "includes": [
-        "packages/react-gpui/src/polyfills/**",
-        "packages/react-gpui/src/globals.d.ts"
+        "packages/core/src/polyfills/**",
+        "packages/core/src/globals.d.ts"
       ],
       "linter": {
         "rules": { "style": { "noExcessiveClassesPerFile": "off" } }

@@ -251,7 +251,7 @@ export interface StyleProperties {
  * and passing the same names to `<App breakpoints>`:
  *
  * ```ts
- * declare module 'react-gpui' {
+ * declare module '@react-gpui/core' {
  *   interface Breakpoints { tablet: number }
  * }
  * ```

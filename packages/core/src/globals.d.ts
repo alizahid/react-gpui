@@ -52,23 +52,23 @@ declare class TextDecoder {
   decode(input?: ArrayBuffer | ArrayBufferView): string;
 }
 
-// --- react-gpui/polyfills/base64 ---
+// --- @react-gpui/core/polyfills/base64 ---
 
 declare function atob(data: string): string;
 declare function btoa(data: string): string;
 
-// --- react-gpui/polyfills/crypto ---
+// --- @react-gpui/core/polyfills/crypto ---
 
 declare const crypto: {
   getRandomValues: <T extends ArrayBufferView>(array: T) => T;
   randomUUID: () => `${string}-${string}-${string}-${string}-${string}`;
 };
 
-// --- react-gpui/polyfills/structured-clone ---
+// --- @react-gpui/core/polyfills/structured-clone ---
 
 declare function structuredClone<T>(value: T): T;
 
-// --- react-gpui/polyfills/abort ---
+// --- @react-gpui/core/polyfills/abort ---
 
 declare class Event {
   constructor(type: string, init?: { cancelable?: boolean });
@@ -104,7 +104,7 @@ declare class AbortController {
   abort(reason?: unknown): void;
 }
 
-// --- react-gpui/polyfills/url ---
+// --- @react-gpui/core/polyfills/url ---
 
 declare class URLSearchParams {
   constructor(
@@ -147,7 +147,7 @@ declare class URL {
   toJSON(): string;
 }
 
-// --- react-gpui/polyfills/fetch ---
+// --- @react-gpui/core/polyfills/fetch ---
 
 type HeadersInit =
   | Headers

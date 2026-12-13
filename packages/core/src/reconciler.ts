@@ -298,7 +298,7 @@ const reconciler = Reconciler({
   supportsMicrotasks: true,
   isPrimaryRenderer: true,
   noTimeout: -1,
-  rendererPackageName: "react-gpui",
+  rendererPackageName: "@react-gpui/core",
   rendererVersion: "0.1.0",
 
   createInstance: (type: string, props: Props) => create(type, props),

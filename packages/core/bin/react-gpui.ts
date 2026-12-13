@@ -62,13 +62,13 @@ async function bundle(mode: "production" | "development") {
   // Start clean, so an asset deleted from the app is not left behind in the bundle.
   rmSync(out, { recursive: true, force: true });
 
-  // The bundle starts from a file that exists only here. It loads react-gpui first, whatever
+  // The bundle starts from a file that exists only here. It loads @react-gpui/core first, whatever
   // order the app imports things in: the globals it sets up must be there before React runs.
   const start = join(root, "react-gpui-entry.ts");
   const result = await build({
     entrypoints: [start],
     files: {
-      [start]: `import "react-gpui";\nimport ${JSON.stringify(entry)};\n`,
+      [start]: `import "@react-gpui/core";\nimport ${JSON.stringify(entry)};\n`,
     },
     outdir: out,
     naming: "index.js",

@@ -8,12 +8,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "react": "^19",
-    "react-gpui": "workspace:*"
+    "@react-gpui/core": "workspace:*",
+    "react": "^19"
   },
   "devDependencies": {
+    "@react-gpui/host": "workspace:*",
     "@types/react": "^19",
-    "react-gpui-host": "workspace:*",
     "typescript": "^5"
   }
 }
