@@ -181,6 +181,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     width: f32,
 ) -> E {
     let mut conditional: HashMap<Pseudo, Vec<(String, Json)>> = HashMap::new();
+    let mut adjusted = Vec::new();
 
     // Rules are ordered narrowest breakpoint first, so a wider one that matches overrides it.
     for rule in node.rules.iter().filter(|rule| rule.min_width <= width) {
@@ -192,6 +193,10 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             None => {
                 for (property, value) in &rule.declarations {
                     style::apply(element.style(), property, value);
+
+                    if style::adjusts(property) {
+                        adjusted.push((property.clone(), value.clone()));
+                    }
                 }
             }
         }
@@ -202,8 +207,10 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     for (pseudo, declarations) in conditional {
+        let adjusted = adjusted.clone();
+        // The base style's underline or truncation goes in first, so that `:hover` can adjust it.
         let refine = move |mut style: StyleRefinement| {
-            for (property, value) in &declarations {
+            for (property, value) in adjusted.iter().chain(&declarations) {
                 style::apply(&mut style, property, value);
             }
 

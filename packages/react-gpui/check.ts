@@ -38,6 +38,44 @@ assert.deepEqual(
     [undefined, 900, 0x00_00_ff_ff],
   ]
 );
+// Values the host cannot parse itself arrive ready-made; a gradient is a value, not conditions.
+const [converted] = normalizeStyle({
+  backgroundImage: {
+    default: { type: "linear-gradient", colors: ["#f00", "blue"], angle: 90 },
+  },
+  boxShadow: { color: "#000", blur: 4, inset: true },
+  fontFamily: "Inter, 'Apple Color Emoji',\"Menlo\"",
+  fontFeatureSettings: '"tnum", "liga" 0, "ss01" on, "kern" off, "cv01" 2',
+});
+
+assert.deepEqual(converted.d, {
+  backgroundImage: {
+    type: "linear-gradient",
+    colors: [0xff_00_00_ff, 0x00_00_ff_ff],
+    angle: 90,
+  },
+  boxShadow: [{ color: 0x00_00_00_ff, blur: 4, inset: true }],
+  fontFamily: ["Inter", "Apple Color Emoji", "Menlo"],
+  fontFeatureSettings: [
+    ["tnum", 1],
+    ["liga", 0],
+    ["ss01", 1],
+    ["kern", 0],
+    ["cv01", 2],
+  ],
+});
+assert.deepEqual(
+  normalizeStyle({ backgroundImage: { type: "slash", color: "#fff" } })[0].d,
+  { backgroundImage: { type: "slash", color: 0xff_ff_ff_ff } }
+);
+assert.deepEqual(
+  normalizeStyle({ fontFeatureSettings: "normal" })[0].d.fontFeatureSettings,
+  []
+);
+assert.throws(
+  () => normalizeStyle({ fontFeatureSettings: "tnum" }),
+  /is not a fontFeatureSettings value/u
+);
 assert.throws(
   () => normalizeStyle({ color: { nope: "#fff" } } as never),
   /unknown style condition "nope" on color/u

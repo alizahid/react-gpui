@@ -1,21 +1,36 @@
 //! CSS property names to GPUI style fields. `style.ts` holds the matching TypeScript types.
 
+use std::{ops::Range, sync::Arc};
+
 use gpui::{
-    AbsoluteLength, AlignContent, AlignItems, BorderStyle, BoxShadow, CursorStyle, DefiniteLength,
-    Display, FlexDirection, FlexWrap, FontStyle, FontWeight, Hsla, Length, Overflow, Position,
-    StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow, UnderlineStyle, Visibility,
-    WhiteSpace, point, px, relative, rems, rgba,
+    AbsoluteLength, AlignContent, AlignItems, Background, BorderStyle, BoxShadow, ColorSpace,
+    CursorStyle, DefiniteLength, Display, FlexDirection, FlexWrap, FontFallbacks, FontFeatures,
+    FontStyle, FontWeight, GridPlacement, GridTemplate, GridTemplateMinSize, Hsla, Length,
+    Overflow, Position, StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow,
+    UnderlineStyle, Visibility, WhiteSpace, checkerboard, linear_color_stop, linear_gradient,
+    pattern_slash, point, px, relative, rems, rgba,
 };
 use serde_json::Value as Json;
 
-/// Shorthands apply first, so a longhand in the same style always wins.
+/// The order declarations apply in, whatever order they were written in. Shorthands go first, so
+/// a longhand in the same style always wins. So do `textDecorationLine` and `textOverflow`, which
+/// create the value that their sibling properties then adjust.
 pub fn specificity(property: &str) -> u8 {
     match property {
         "padding" | "margin" | "inset" | "borderWidth" | "borderRadius" | "gap" | "overflow"
-        | "flex" => 0,
-        "paddingInline" | "paddingBlock" | "marginInline" | "marginBlock" => 1,
+        | "flex" | "gridColumn" | "gridRow" => 0,
+        "paddingInline" | "paddingBlock" | "marginInline" | "marginBlock"
+        | "textDecorationLine" | "textOverflow" => 1,
+        // GPUI has one fill per element, so an image replaces the colour.
+        "backgroundImage" => 3,
         _ => 2,
     }
+}
+
+/// Properties that only adjust a value another property creates. A `:hover` style that sets one
+/// of them needs the base style's values to adjust, so `view.rs` applies those first.
+pub fn adjusts(property: &str) -> bool {
+    property.starts_with("textDecoration") || property.starts_with("textOverflow")
 }
 
 fn absolute(value: &Json) -> Option<AbsoluteLength> {
@@ -129,10 +144,88 @@ fn shadows(value: &Json) -> Option<Vec<BoxShadow>> {
                 offset: point(field(shadow, "offsetX"), field(shadow, "offsetY")),
                 blur_radius: field(shadow, "blur"),
                 spread_radius: field(shadow, "spread"),
-                inset: false,
+                inset: shadow["inset"].as_bool().unwrap_or(false),
             })
         })
         .collect()
+}
+
+/// A gradient or a pattern. `style.ts` has already parsed its colours.
+fn background(value: &Json) -> Option<Background> {
+    let number = |name: &str, default: f32| value[name].as_f64().map_or(default, |n| n as f32);
+
+    Some(match value["type"].as_str()? {
+        "linear-gradient" => linear_gradient(
+            number("angle", 180.),
+            linear_color_stop(color(&value["colors"][0])?, number("from", 0.)),
+            linear_color_stop(color(&value["colors"][1])?, number("to", 1.)),
+        )
+        .color_space(match value["colorSpace"].as_str() {
+            Some("oklab") => ColorSpace::Oklab,
+            _ => ColorSpace::Srgb,
+        }),
+        "slash" => pattern_slash(
+            color(&value["color"])?,
+            number("width", 2.),
+            number("interval", 8.),
+        ),
+        "checkerboard" => checkerboard(color(&value["color"])?, number("size", 8.)),
+        _ => return None,
+    })
+}
+
+/// A number of equal tracks, or the CSS that means the same: `repeat(3, minmax(0, 1fr))`.
+fn template(value: &Json) -> Option<GridTemplate> {
+    let equal = |repeat: u64, min_size| {
+        Some(GridTemplate {
+            repeat: u16::try_from(repeat).ok()?,
+            min_size,
+        })
+    };
+
+    if let Some(repeat) = value.as_u64() {
+        return equal(repeat, GridTemplateMinSize::Zero);
+    }
+
+    let css = value.as_str()?.replace(' ', "");
+    let (repeat, track) = css
+        .strip_prefix("repeat(")?
+        .strip_suffix(')')?
+        .split_once(',')?;
+
+    equal(
+        repeat.parse().ok()?,
+        match track {
+            "minmax(0,1fr)" => GridTemplateMinSize::Zero,
+            "minmax(min-content,1fr)" => GridTemplateMinSize::MinContent,
+            "minmax(max-content,1fr)" => GridTemplateMinSize::MaxContent,
+            _ => return None,
+        },
+    )
+}
+
+/// A grid line: a line number, `span 2` or `auto`.
+fn placement(value: &Json) -> Option<GridPlacement> {
+    if let Some(line) = value.as_i64() {
+        return Some(GridPlacement::Line(i16::try_from(line).ok()?));
+    }
+
+    let text = value.as_str()?.trim();
+
+    Some(match text.strip_prefix("span") {
+        Some(span) => GridPlacement::Span(span.trim().parse().ok()?),
+        None if text == "auto" => GridPlacement::Auto,
+        None => GridPlacement::Line(text.parse().ok()?),
+    })
+}
+
+/// `gridColumn` and `gridRow`: `start / end`, or a start alone, which leaves the end `auto`.
+fn placements(value: &Json) -> Option<Range<GridPlacement>> {
+    let Some((start, end)) = value.as_str().and_then(|text| text.split_once('/')) else {
+        return Some(placement(value)?..GridPlacement::Auto);
+    };
+
+    Some(placement(&start.into())?..placement(&end.into())?)
 }
 
 /// Sets each listed field to the value, if the value parsed.
@@ -152,6 +245,7 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
     match property {
         "display" => set!(match keyword {
             "flex" => Some(Display::Flex),
+            "grid" => Some(Display::Grid),
             "block" => Some(Display::Block),
             "none" => Some(Display::None),
             _ => None,
@@ -174,6 +268,40 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "overflow" => set!(overflow(v) => s.overflow.x, s.overflow.y),
         "overflowX" => set!(overflow(v) => s.overflow.x),
         "overflowY" => set!(overflow(v) => s.overflow.y),
+        "scrollbarWidth" => set!(absolute(v) => s.scrollbar_width),
+
+        "gridTemplateColumns" => set!(template(v) => s.grid_cols),
+        "gridTemplateRows" => set!(template(v) => s.grid_rows),
+        "gridColumn" => {
+            if let Some(lines) = placements(v) {
+                s.grid_location_mut().column = lines;
+            }
+        }
+        "gridRow" => {
+            if let Some(lines) = placements(v) {
+                s.grid_location_mut().row = lines;
+            }
+        }
+        "gridColumnStart" => {
+            if let Some(line) = placement(v) {
+                s.grid_location_mut().column.start = line;
+            }
+        }
+        "gridColumnEnd" => {
+            if let Some(line) = placement(v) {
+                s.grid_location_mut().column.end = line;
+            }
+        }
+        "gridRowStart" => {
+            if let Some(line) = placement(v) {
+                s.grid_location_mut().row.start = line;
+            }
+        }
+        "gridRowEnd" => {
+            if let Some(line) = placement(v) {
+                s.grid_location_mut().row.end = line;
+            }
+        }
 
         "flex" => {
             set!(number(v) => s.flex_grow);
@@ -253,13 +381,33 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "borderBottomLeftRadius" => set!(absolute(v) => s.corner_radii.bottom_left),
 
         "backgroundColor" => set!(color(v).map(gpui::Fill::from) => s.background),
+        "backgroundImage" => set!(background(v).map(gpui::Fill::from) => s.background),
         "opacity" => set!(number(v) => s.opacity),
         "boxShadow" => set!(shadows(v) => s.box_shadow),
         "cursor" => set!(cursor(v) => s.mouse_cursor),
 
         "color" => set!(color(v) => s.text.color),
+        // A list: the family, then the fonts to fall back on for glyphs it lacks.
         "fontFamily" => {
-            set!(v.as_str().map(|family| gpui::SharedString::from(family.to_owned())) => s.text.font_family)
+            let mut families = v
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Json::as_str)
+                .map(str::to_owned);
+
+            if let Some(family) = families.next() {
+                s.text.font_family = Some(family.into());
+                s.text.font_fallbacks = Some(FontFallbacks::from_fonts(families.collect()));
+            }
+        }
+        // A list of `[tag, value]` pairs.
+        "fontFeatureSettings" => {
+            let features = v.as_array().into_iter().flatten().filter_map(|feature| {
+                Some((feature[0].as_str()?.to_owned(), feature[1].as_u64()? as u32))
+            });
+
+            s.text.font_features = Some(FontFeatures(Arc::new(features.collect())));
         }
         "fontSize" => set!(absolute(v) => s.text.font_size),
         "fontWeight" => set!(match keyword {
@@ -270,6 +418,7 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
         "fontStyle" => set!(match keyword {
             "normal" => Some(FontStyle::Normal),
             "italic" => Some(FontStyle::Italic),
+            "oblique" => Some(FontStyle::Oblique),
             _ => None,
         } => s.text.font_style),
         "lineHeight" => set!(definite(v) => s.text.line_height),
@@ -279,17 +428,15 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
             "right" => Some(TextAlign::Right),
             _ => None,
         } => s.text.text_align),
+        // Applies before the other textDecoration properties, which adjust the line it draws.
         "textDecorationLine" => {
-            let color = s.text.underline.as_ref().and_then(|line| line.color);
-
             s.text.underline = (keyword == "underline").then(|| UnderlineStyle {
                 thickness: px(1.),
-                color,
-                wavy: false,
+                ..Default::default()
             });
             s.text.strikethrough = (keyword == "line-through").then(|| StrikethroughStyle {
                 thickness: px(1.),
-                color,
+                ..Default::default()
             });
         }
         "textDecorationColor" => {
@@ -300,16 +447,138 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
                 line.color = color(v);
             }
         }
+        "textDecorationStyle" => {
+            if let Some(line) = &mut s.text.underline {
+                line.wavy = keyword == "wavy";
+            }
+        }
+        "textDecorationThickness" => {
+            if let Some(thickness) = number(v).map(px) {
+                if let Some(line) = &mut s.text.underline {
+                    line.thickness = thickness;
+                }
+                if let Some(line) = &mut s.text.strikethrough {
+                    line.thickness = thickness;
+                }
+            }
+        }
         "whiteSpace" => set!(match keyword {
             "normal" => Some(WhiteSpace::Normal),
             "nowrap" => Some(WhiteSpace::Nowrap),
             _ => None,
         } => s.text.white_space),
+        // `clip`, `ellipsis`, or the text to show where the line is cut.
         "textOverflow" => {
-            s.text.text_overflow =
-                (keyword == "ellipsis").then(|| TextOverflow::Truncate("…".into()))
+            s.text.text_overflow = match keyword {
+                "" | "clip" => None,
+                "ellipsis" => Some(TextOverflow::Truncate("…".into())),
+                text => Some(TextOverflow::Truncate(text.to_owned().into())),
+            }
+        }
+        "textOverflowPosition" => {
+            s.text.text_overflow = s.text.text_overflow.take().map(|overflow| {
+                let (TextOverflow::Truncate(text)
+                | TextOverflow::TruncateStart(text)
+                | TextOverflow::TruncateMiddle(text)) = overflow;
+
+                match keyword {
+                    "start" => TextOverflow::TruncateStart(text),
+                    "middle" => TextOverflow::TruncateMiddle(text),
+                    _ => TextOverflow::Truncate(text),
+                }
+            })
         }
         "lineClamp" => set!(v.as_u64().map(|lines| lines as usize) => s.text.line_clamp),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// Applies declarations the way `tree.rs` orders them.
+    fn style(declarations: &[(&str, Json)]) -> StyleRefinement {
+        let mut declarations = declarations.to_vec();
+        let mut style = StyleRefinement::default();
+
+        declarations.sort_by_key(|(property, _)| specificity(property));
+
+        for (property, value) in &declarations {
+            apply(&mut style, property, value);
+        }
+
+        style
+    }
+
+    #[test]
+    fn decoration_does_not_depend_on_the_order_written() {
+        let underline = style(&[
+            ("textDecorationColor", json!(0xff0000ffu32)),
+            ("textDecorationStyle", json!("wavy")),
+            ("textDecorationThickness", json!(3)),
+            ("textDecorationLine", json!("underline")),
+        ])
+        .text
+        .underline
+        .unwrap();
+
+        assert_eq!(underline.color, color(&json!(0xff0000ffu32)));
+        assert_eq!(underline.thickness, px(3.));
+        assert!(underline.wavy);
+    }
+
+    #[test]
+    fn truncation_keeps_its_text_when_moved() {
+        let overflow = style(&[
+            ("textOverflowPosition", json!("middle")),
+            ("textOverflow", json!(" [more]")),
+        ])
+        .text
+        .text_overflow;
+
+        assert_eq!(
+            overflow,
+            Some(TextOverflow::TruncateMiddle(" [more]".into()))
+        );
+        assert_eq!(
+            style(&[("textOverflow", json!("clip"))]).text.text_overflow,
+            None
+        );
+    }
+
+    #[test]
+    fn grid_values_parse() {
+        let tracks = |value| template(&value).map(|template| (template.repeat, template.min_size));
+
+        assert_eq!(tracks(json!(3)), Some((3, GridTemplateMinSize::Zero)));
+        assert_eq!(
+            tracks(json!("repeat(2, minmax(min-content, 1fr))")),
+            Some((2, GridTemplateMinSize::MinContent))
+        );
+        assert_eq!(tracks(json!("1fr 2fr")), None);
+
+        assert_eq!(
+            placements(&json!("1 / -1")),
+            Some(GridPlacement::Line(1)..GridPlacement::Line(-1))
+        );
+        assert_eq!(
+            placements(&json!("span 2")),
+            Some(GridPlacement::Span(2)..GridPlacement::Auto)
+        );
+        assert_eq!(
+            placements(&json!(2)),
+            Some(GridPlacement::Line(2)..GridPlacement::Auto)
+        );
+        assert_eq!(placements(&json!("nope")), None);
+
+        let mut longhand = style(&[("gridColumnEnd", json!(4)), ("gridColumn", json!("span 2"))]);
+
+        assert_eq!(
+            longhand.grid_location_mut().column,
+            GridPlacement::Span(2)..GridPlacement::Line(4)
+        );
     }
 }

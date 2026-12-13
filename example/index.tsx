@@ -1,7 +1,7 @@
 import "react-gpui/polyfills";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
-import type { Application, Color } from "react-gpui";
+import type { Application, Color, Style } from "react-gpui";
 import {
   App,
   Menu,
@@ -44,19 +44,28 @@ type Theme = keyof typeof themes;
 
 const Colors = createContext(themes.dark);
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({
+  title,
+  wide,
+  children,
+}: {
+  title: string;
+  /** Takes the whole row of the grid the cards are in. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const colors = useContext(Colors);
 
   return (
     <View
       style={{
-        flex: 1,
         gap: spacing.md,
         padding: spacing.lg,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: { default: colors.border, ":hover": colors.brand },
         borderRadius: 12,
+        gridColumn: wide ? "1 / -1" : "auto",
       }}
     >
       <Text style={{ color: colors.muted }}>{title}</Text>
@@ -185,6 +194,88 @@ function Actions() {
   );
 }
 
+const swatch: Style = { width: 96, height: 48, borderRadius: 8 };
+
+// Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
+function Styles() {
+  const colors = useContext(Colors);
+
+  return (
+    <Card title="styles" wide>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: spacing.md,
+        }}
+      >
+        <View
+          style={[
+            swatch,
+            {
+              backgroundImage: {
+                type: "linear-gradient",
+                colors: [colors.brand, "#ec4899"],
+                angle: 90,
+                colorSpace: "oklab",
+              },
+            },
+          ]}
+        />
+        <View
+          style={[
+            swatch,
+            { backgroundImage: { type: "slash", color: colors.muted } },
+          ]}
+        />
+        <View
+          style={[
+            swatch,
+            { backgroundImage: { type: "checkerboard", color: colors.border } },
+          ]}
+        />
+        <View
+          style={[
+            swatch,
+            {
+              backgroundColor: colors.background,
+              boxShadow: {
+                color: "#00000066",
+                blur: 8,
+                offsetY: 2,
+                inset: true,
+              },
+            },
+          ]}
+        />
+        <Text
+          style={{
+            textDecorationLine: "underline",
+            textDecorationStyle: "wavy",
+            textDecorationColor: "#ef4444",
+            textDecorationThickness: 2,
+          }}
+        >
+          wavy underline
+        </Text>
+        <Text style={{ fontFeatureSettings: '"tnum"' }}>tabular 1111</Text>
+        <Text
+          style={{
+            width: 190,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            textOverflowPosition: "middle",
+          }}
+        >
+          A long line of text that is cut in the middle
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
 function Home({ children }: { children: ReactNode }) {
   const { width, height } = useWindowSize();
   const colors = useContext(Colors);
@@ -209,11 +300,12 @@ function Home({ children }: { children: ReactNode }) {
         {width} × {height}. The cards sit side by side from the md breakpoint
         (768px) up.
       </Text>
-      {/* A column by default, a row once the window is at least 768px wide. */}
+      {/* A grid of one column, or four once the window is at least 768px wide. */}
       <View
         style={{
+          display: "grid",
           gap: spacing.md,
-          flexDirection: { default: "column", md: "row" },
+          gridTemplateColumns: { default: 1, md: 4 },
         }}
       >
         {children}
@@ -302,7 +394,7 @@ function Example() {
           theme={theme}
         />
         <Window
-          height={520}
+          height={680}
           minHeight={360}
           minWidth={360}
           title="react-gpui example"
@@ -313,6 +405,7 @@ function Example() {
             <Clock />
             <Fetch />
             <Actions />
+            <Styles />
           </Home>
         </Window>
       </App>

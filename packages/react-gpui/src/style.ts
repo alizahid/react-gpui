@@ -10,10 +10,64 @@ export type AbsoluteLength = number | `${number}px` | `${number}rem`;
 export interface Shadow {
   blur?: number;
   color: Color;
+  /** Draws the shadow inside the box instead of around it. */
+  inset?: boolean;
   offsetX?: number;
   offsetY?: number;
   spread?: number;
 }
+
+/** A gradient between two colours, which is as many as GPUI draws. */
+export interface LinearGradient {
+  /** Degrees, clockwise from pointing up, as in CSS. Defaults to 180: top to bottom. */
+  angle?: number;
+  /** Mixing in `oklab` avoids the muddy middle that `srgb`, the default, can give. */
+  colorSpace?: "srgb" | "oklab";
+  colors: [Color, Color];
+  /** Where along the line the first colour ends, from 0 to 1. Defaults to 0. */
+  from?: number;
+  /** Where along the line the second colour starts, from 0 to 1. Defaults to 1. */
+  to?: number;
+  type: "linear-gradient";
+}
+
+/** Diagonal stripes. */
+export interface SlashPattern {
+  color: Color;
+  /** The gap between stripes, in pixels. Defaults to 8. */
+  interval?: number;
+  type: "slash";
+  /** The width of a stripe, in pixels. Defaults to 2. */
+  width?: number;
+}
+
+export interface CheckerboardPattern {
+  color: Color;
+  /** The side of a square, in pixels. Defaults to 8. */
+  size?: number;
+  type: "checkerboard";
+}
+
+export type BackgroundImage =
+  | LinearGradient
+  | SlashPattern
+  | CheckerboardPattern;
+
+type GridTrackMinimum = "0" | "min-content" | "max-content";
+
+/**
+ * GPUI's grids have equal tracks. A number is that many: `3` is `repeat(3, minmax(0, 1fr))`.
+ * The CSS form lets the tracks be at least as wide as their content instead.
+ */
+export type GridTemplate =
+  | number
+  | `repeat(${number}, minmax(${GridTrackMinimum}, 1fr))`;
+
+/** A grid line number (negative counts from the end), a span, or `auto`. */
+export type GridLine = number | "auto" | `span ${number}`;
+
+/** `start / end`, or a start alone, which leaves the end `auto`. */
+export type GridLines = GridLine | `${GridLine} / ${GridLine}`;
 
 type Align =
   | "flex-start"
@@ -60,15 +114,18 @@ export type Cursor =
   | "e-resize"
   | "w-resize";
 
-/** Every style property the host understands. The names are CSS's; the values are what GPUI can draw. */
+/**
+ * Every style property the host understands. The names are CSS's; the values are what GPUI can draw.
+ * The text properties are inherited by children, as in CSS.
+ */
 export interface StyleProperties {
   alignContent: Distribute;
   alignItems: Align;
   alignSelf: Align;
   aspectRatio: number;
-
-  // Paint
   backgroundColor: Color;
+  /** Replaces `backgroundColor` rather than sitting on top of it: GPUI has one fill per element. */
+  backgroundImage: BackgroundImage;
   borderBottomLeftRadius: AbsoluteLength;
   borderBottomRightRadius: AbsoluteLength;
   borderBottomWidth: AbsoluteLength;
@@ -80,21 +137,14 @@ export interface StyleProperties {
   borderTopLeftRadius: AbsoluteLength;
   borderTopRightRadius: AbsoluteLength;
   borderTopWidth: AbsoluteLength;
-
-  // Border
   borderWidth: AbsoluteLength;
   bottom: Length | "auto";
   boxShadow: Shadow | Shadow[];
-
-  // Text. These are inherited by children, as in CSS.
   color: Color;
   columnGap: Length;
   cursor: Cursor;
-  // Layout
   /** A `<View>` is `flex` with `flexDirection: 'column'` unless told otherwise. */
-  display: "flex" | "block" | "none";
-
-  // Flexbox
+  display: "flex" | "grid" | "block" | "none";
   /** `flex: 1` is grow 1, shrink 1, basis 0. */
   flex: number;
   flexBasis: Length | "auto";
@@ -102,9 +152,12 @@ export interface StyleProperties {
   flexGrow: number;
   flexShrink: number;
   flexWrap: "nowrap" | "wrap" | "wrap-reverse";
+  /** A font, then any to fall back on for characters it lacks: `'Inter, "Apple Color Emoji"'`. */
   fontFamily: string;
+  /** OpenType features in CSS syntax: `'"tnum", "liga" 0'`. */
+  fontFeatureSettings: string;
   fontSize: AbsoluteLength;
-  fontStyle: "normal" | "italic";
+  fontStyle: "normal" | "italic" | "oblique";
   fontWeight:
     | "normal"
     | "bold"
@@ -118,6 +171,14 @@ export interface StyleProperties {
     | 800
     | 900;
   gap: Length;
+  gridColumn: GridLines;
+  gridColumnEnd: GridLine;
+  gridColumnStart: GridLine;
+  gridRow: GridLines;
+  gridRowEnd: GridLine;
+  gridRowStart: GridLine;
+  gridTemplateColumns: GridTemplate;
+  gridTemplateRows: GridTemplate;
   height: Length | "auto";
   inset: Length | "auto";
   justifyContent: Distribute;
@@ -125,8 +186,6 @@ export interface StyleProperties {
   lineClamp: number;
   /** A number is pixels, not a multiplier. Use a percentage (`'150%'`) for a multiple of the font size. */
   lineHeight: Length;
-
-  // Spacing
   margin: Length | "auto";
   marginBlock: Length | "auto";
   marginBottom: Length | "auto";
@@ -152,15 +211,22 @@ export interface StyleProperties {
   position: "relative" | "absolute";
   right: Length | "auto";
   rowGap: Length;
+  /** Space kept free for a scrollbar in a scrolling view. GPUI does not draw the scrollbar itself. */
+  scrollbarWidth: AbsoluteLength;
   textAlign: "left" | "center" | "right";
   textDecorationColor: Color;
   textDecorationLine: "none" | "underline" | "line-through";
-  textOverflow: "clip" | "ellipsis";
+  /** `wavy` applies to underlines only. */
+  textDecorationStyle: "solid" | "wavy";
+  /** In pixels. */
+  textDecorationThickness: number;
+  /** `ellipsis` cuts with "…". Any other string is the text to cut with, as in CSS. */
+  textOverflow: "clip" | "ellipsis" | (string & {});
+  /** Which part of the text is cut. Not in CSS. Defaults to `end`. */
+  textOverflowPosition: "start" | "middle" | "end";
   top: Length | "auto";
   visibility: "visible" | "hidden";
   whiteSpace: "normal" | "nowrap";
-
-  // Size
   width: Length | "auto";
 }
 
@@ -272,7 +338,47 @@ function value(property: string, input: unknown): unknown {
     }));
   }
 
+  if (property === "backgroundImage") {
+    const image = input as BackgroundImage;
+
+    return image.type === "linear-gradient"
+      ? { ...image, colors: image.colors.map(parseColor) }
+      : { ...image, color: parseColor(image.color) };
+  }
+
+  if (property === "fontFamily") {
+    return (input as string)
+      .split(",")
+      .map((family) => family.replace(QUOTES, ""));
+  }
+
+  if (property === "fontFeatureSettings") {
+    return fontFeatures(input as string);
+  }
+
   return input;
+}
+
+const QUOTES = /^\s*["']?|["']?\s*$/gu;
+const FEATURE = /^["'](?<tag>[\w ]{4})["'](?:\s+(?<setting>on|off|\d+))?$/u;
+
+/** `'"tnum", "liga" 0'` as `[["tnum", 1], ["liga", 0]]`. */
+function fontFeatures(input: string): [string, number][] {
+  if (input.trim() === "normal") {
+    return [];
+  }
+
+  return input.split(",").map((feature) => {
+    const { tag, setting = "on" } = FEATURE.exec(feature.trim())?.groups ?? {};
+
+    if (!tag) {
+      throw new Error(
+        `react-gpui: "${input}" is not a fontFeatureSettings value`
+      );
+    }
+
+    return [tag, { on: 1, off: 0 }[setting] ?? Number(setting)];
+  });
 }
 
 function isConditions(
@@ -283,7 +389,8 @@ function isConditions(
     typeof input === "object" &&
     input !== null &&
     !Array.isArray(input) &&
-    !(property === "boxShadow" && "color" in input)
+    !(property === "boxShadow" && "color" in input) &&
+    !(property === "backgroundImage" && "type" in input)
   );
 }
 

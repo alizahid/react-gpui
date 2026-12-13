@@ -11,7 +11,7 @@
     "example": "bun run bundle && cargo run -- example/dist/index.js",
     "fix": "ultracite fix && cargo fmt",
     "prepare": "husky",
-    "test": "bun packages/react-gpui/check.ts",
+    "test": "bun packages/react-gpui/check.ts && cargo test",
     "typecheck": "tsc -p example"
   },
   "devDependencies": {
