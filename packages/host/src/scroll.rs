@@ -74,11 +74,10 @@ impl Scroll {
         }
     }
 
-    /// Takes a move under way as far as it has got by now.
-    fn step(&self) {
-        let Some((from, to, began)) = self.glide.get() else {
-            return;
-        };
+    /// Takes a move under way as far as it has got by now. It says when the move began if that
+    /// is all of it, and leaves the move in place for JavaScript to be told of this last step.
+    fn step(&self) -> Option<Instant> {
+        let (from, to, began) = self.glide.get()?;
         let max = self.handle.max_offset();
         let to = point(to.x.clamp(-max.x, px(0.)), to.y.clamp(-max.y, px(0.)));
         let done = (began.elapsed().as_secs_f32() / GLIDE.as_secs_f32()).min(1.);
@@ -90,9 +89,7 @@ impl Scroll {
             from.y + (to.y - from.y) * eased,
         ));
 
-        if done >= 1. {
-            self.glide.set(None);
-        }
+        (done >= 1.).then_some(began)
     }
 
     /// Sets the view off towards the snap offset nearest to where it is.
@@ -121,6 +118,7 @@ impl Scroll {
         json!({
             "id": id,
             "type": "scroll",
+            "animated": self.glide.get().is_some(),
             "x": f32::from(-at.x),
             "y": f32::from(-at.y),
             "maxX": f32::from(max.x),
@@ -386,8 +384,15 @@ impl Element for Scrolled {
             let (scroll, id, listens) = (scroll.clone(), self.id, *listens);
 
             window.on_next_frame(move |window, cx| {
-                scroll.step();
+                let ended = scroll.step();
+
                 scroll.tell(id, listens, cx);
+
+                // Unless JavaScript answered with another move.
+                if scroll.glide.get().map(|glide| glide.2) == ended {
+                    scroll.glide.set(None);
+                }
+
                 window.refresh();
             });
         }

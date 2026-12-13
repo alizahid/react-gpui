@@ -38,7 +38,11 @@ export interface ScrollOptions {
   offset?: number;
 }
 
-/** What a `ref` on a `<List>` gives you. */
+/**
+ * What a `ref` on a `<List>` gives you. A list sent to an item or to its end stays on it while
+ * its items are measured, until it is scrolled. A call before the list is first drawn is kept
+ * for then, and one made as the data changes is for the new data.
+ */
 export interface ListHandle {
   /** Scrolls as little as shows the item, or not at all if it shows. */
   scrollIndexIntoView: (to: { index: number } & ScrollOptions) => void;
@@ -120,7 +124,11 @@ export interface ListProps<T> {
   data: readonly T[];
   /** Scrolls sideways, with the items in a row. */
   horizontal?: boolean;
-  /** Opens at the end. It wins over `initialScrollIndex` and `initialScrollOffset`. */
+  /**
+   * Opens at the end, and stays there until it is scrolled or its data changes. It wins over
+   * `initialScrollIndex` and `initialScrollOffset`. All three wait for the first items, if the
+   * list opens with none.
+   */
   initialScrollAtEnd?: boolean;
   /** Opens with this item at the start. It wins over `initialScrollOffset`. */
   initialScrollIndex?: number;
@@ -135,9 +143,12 @@ export interface ListProps<T> {
    * function from render to render.
    */
   itemSize?: number | ((item: T, index: number) => number);
-  /** While the list is at its end, it stays there as items are added or change size. */
+  /**
+   * A list at its end stays there as its items change size, and one near its end goes to the
+   * new end when its data changes.
+   */
   maintainScrollAtEnd?: boolean;
-  /** How near its end counts as at it, as a fraction of the list's length. Defaults to 0.1. */
+  /** How near its end counts as near it, as a fraction of the list's length. Defaults to 0.1. */
   maintainScrollAtEndThreshold?: number;
   /**
    * Keeps what is in view where it is when items are added before it. It is kept there when
@@ -211,12 +222,32 @@ interface Frame<T> {
 }
 
 /**
+ * Somewhere the list stays once it is sent there, wherever that turns out to be as its items
+ * are measured: the end of the list, or an item. The item's start is put at the start of the
+ * list, or with `trailing` its end at the end. `offset` is how far short of that, in pixels.
+ */
+interface Goal {
+  index?: number;
+  offset: number;
+  trailing?: boolean;
+}
+
+const END: Goal = { offset: 0 };
+
+/** A scroll asked for from the ref: to a goal, or to a place in the content in pixels. */
+interface Going {
+  animated?: boolean;
+  goal?: Goal;
+  /** Only as far as shows the goal's item. */
+  nearest?: boolean;
+  offset?: number;
+}
+
+/**
  * What the list keeps from render to render. None of it is rendered from, so a change to it
  * alone draws nothing.
  */
 interface Memory<T> {
-  /** The first item in view when the list was last drawn, and where it started. */
-  anchor?: { index: number; key: Key; start: number };
   /** Where the list is, in pixels from the start of its content. */
   at: number;
   data: readonly T[];
@@ -224,18 +255,23 @@ interface Memory<T> {
   edges: { end: number; start: number };
   /** The frame last drawn. */
   frame?: Frame<T>;
+  /** Whether the host is taking the list to its goal over a few frames. */
+  gliding: boolean;
+  /** What the list was last sent to, until it is scrolled away from it. */
+  goal?: Goal;
+  /** A scroll asked for from the ref, until the list is next drawn. */
+  going?: Going;
   /** Where the host has its view, as far as the list knows. */
   host: number;
   /** Whether the list has been scrolled by anything but itself. */
   interacted: boolean;
-  /** Whether the list is holding its end. */
-  pinned: boolean;
   /** When each item that is viewable now became so. */
   seen: Map<Key, number>;
   /** The items last drawn: the first, and one past the last. */
   shown: number[];
   /** The sizes of the items that have been measured, and their sum. */
   sizes: Map<Key, number>;
+  /** Whether the list has been drawn with items in it. */
   started: boolean;
   timer?: ReturnType<typeof setTimeout>;
   total: number;
@@ -262,7 +298,7 @@ function usePlaced<T>(
   measured: number
 ) {
   const { data, horizontal, itemSize, contentStyle: gaps } = props;
-  const columns = Math.max(1, Math.floor(props.masonryColumns ?? 1));
+  const columns = Math.max(1, Math.floor(props.masonryColumns ?? 1)) || 1;
   const gap = (horizontal ? gaps?.columnGap : gaps?.rowGap) ?? gaps?.gap ?? 0;
   const estimate = memory.sizes.size
     ? memory.total / memory.sizes.size
@@ -292,32 +328,141 @@ function usePlaced<T>(
 }
 
 /**
+ * Where a goal is in a frame, in pixels from the start of the content, if its item is there.
+ * It can be further than the list scrolls.
+ */
+function spot<T>(goal: Goal, { layout, max, pad, viewport }: Frame<T>) {
+  const start = layout.starts[goal.index ?? -1];
+
+  if (goal.index === undefined) {
+    return max - goal.offset;
+  }
+
+  if (start === undefined) {
+    return;
+  }
+
+  return goal.trailing
+    ? start + pad + layout.sizes[goal.index] + goal.offset - viewport.along
+    : start + pad - goal.offset;
+}
+
+/** Where the list is when it is on a goal: as near it as the list scrolls. */
+function aim<T>(goal: Goal, frame: Frame<T>) {
+  const to = spot(goal, frame);
+
+  return to === undefined ? to : Math.min(Math.max(to, 0), frame.max);
+}
+
+/**
+ * The first item in view, as something to stay on: it is kept as far from the start of the list
+ * as it is, wherever it is in the frame to come.
+ */
+function anchor<T>(memory: Memory<T>, last: Frame<T>, keys: Key[]) {
+  const [head] = range(last.layout, memory.at - last.pad, memory.at - last.pad);
+  const index = keys === last.keys ? head : keys.indexOf(last.keys[head]);
+
+  return index >= 0 && head < last.keys.length
+    ? { index, offset: last.layout.starts[head] + last.pad - memory.at }
+    : undefined;
+}
+
+/** Where a scroll asked for from the ref goes, and what the list stays on after it. */
+function send<T>({ nearest, ...going }: Going, frame: Frame<T>, from: number) {
+  const { layout, pad, viewport } = frame;
+  let { goal } = going;
+
+  if (!goal) {
+    return going.offset === undefined ? undefined : { to: going.offset };
+  }
+
+  const start = layout.starts[goal.index ?? -1];
+
+  if (nearest && start !== undefined) {
+    const end = start + pad + layout.sizes[goal.index ?? -1];
+    const to = reveal(start + pad, end, from, viewport.along, goal.offset);
+
+    // It shows as it is.
+    if (to === from) {
+      return;
+    }
+
+    goal = { ...goal, trailing: to !== start + pad - goal.offset };
+  }
+
+  const to = aim(goal, frame);
+
+  return to === undefined ? undefined : { goal, to };
+}
+
+/** Where the list is to be for a frame, and what it is to stay on. */
+interface Settled {
+  /** Where the host is to take it over a few frames. */
+  glide?: number;
+  goal?: Goal;
+  offset: number;
+}
+
+/** Where a list that has been drawn with items stays, and on what, with nothing asked of it. */
+function stay<T>(memory: Memory<T>, last: Frame<T>, frame: Frame<T>): Settled {
+  const { props } = frame;
+  const { at, goal } = memory;
+
+  if (props.data !== memory.data) {
+    // The items are others now. A list that holds its end goes to the new one from anywhere
+    // near it. Any other stays where it is, or on the first item it shows if it is asked to.
+    const held = props.maintainVisibleContentPosition
+      ? anchor(memory, last, frame.keys)
+      : undefined;
+    const next =
+      props.maintainScrollAtEnd && last.max - at <= slack(last) ? END : held;
+
+    return { goal: next, offset: (next && aim(next, frame)) ?? at };
+  }
+
+  // On its way to its goal, it is moved by as far as the goal has.
+  if (goal && memory.gliding) {
+    const by = (aim(goal, frame) ?? 0) - (aim(goal, last) ?? 0);
+
+    return { goal, offset: at + by };
+  }
+
+  // It stays on its goal, or else on the first item in view, whatever happened before it.
+  const on = goal ?? anchor(memory, last, last.keys);
+
+  return { goal, offset: (on && aim(on, frame)) ?? at };
+}
+
+/**
  * Where the list is to be for this frame. It is worked out as the frame is rendered and the
  * host is told once it is drawn, so the items and the place they are seen from change together.
  */
-function settle<T>(memory: Memory<T>, frame: Frame<T>) {
-  const { keys, layout, max, props } = frame;
-  const same = props.data === memory.data;
-  let offset = memory.at;
+function settle<T>(memory: Memory<T>, frame: Frame<T>): Settled {
+  const { max, props } = frame;
+  const { frame: last, goal, going } = memory;
+  const within = (to: number) => Math.min(Math.max(to, 0), max);
+  // Until items have been shown, this is where the list opens.
+  const stays: Settled =
+    last && memory.started
+      ? stay(memory, last, frame)
+      : {
+          goal,
+          offset: (goal && aim(goal, frame)) ?? props.initialScrollOffset ?? 0,
+        };
+  const sent = going && send(going, frame, stays.offset);
 
-  if (!memory.started) {
-    const start = layout.starts[props.initialScrollIndex ?? -1];
-
-    offset = start === undefined ? offset : start + frame.pad;
-  } else if (memory.anchor && (same || props.maintainVisibleContentPosition)) {
-    // The first item in view stays where it is, whatever happened before it.
-    const { index, key, start } = memory.anchor;
-
-    offset +=
-      (layout.starts[same ? index : keys.indexOf(key)] ?? start) - start;
+  if (!sent) {
+    return { ...stays, offset: within(stays.offset) };
   }
 
-  // `initialScrollAtEnd` alone holds the end only until the data changes.
-  if (memory.pinned && (props.maintainScrollAtEnd || same)) {
-    offset = max;
-  }
+  // The host is asked for a move over a few frames only if there is somewhere to go.
+  const glides = going.animated && Math.abs(sent.to - stays.offset) >= 1;
 
-  return Math.min(Math.max(offset, 0), max);
+  return {
+    glide: glides ? within(sent.to) : undefined,
+    goal: sent.goal,
+    offset: within(glides ? stays.offset : sent.to),
+  };
 }
 
 /** The items to draw when the list is at `at`: the first, and one past the last. */
@@ -330,6 +475,11 @@ const slack = <T,>({ props, viewport }: Frame<T>) =>
 
 /** Tells `onStartReached` and `onEndReached`. */
 function edges<T>(memory: Memory<T>, { max, props, viewport }: Frame<T>) {
+  // A list with nothing in it has reached nothing.
+  if (!props.data.length) {
+    return;
+  }
+
   const both = [
     ["start", memory.at, props.onStartThreshold],
     ["end", max - memory.at, props.onEndThreshold],
@@ -423,36 +573,63 @@ function report<T>(memory: Memory<T>) {
   }
 }
 
-/** The frame has been drawn with the list at `offset`: the host is told, and the app. */
+/** The frame has been drawn with the list where it settled: the host is told, and the app. */
 function drawn<T>(
   memory: Memory<T>,
   frame: Frame<T>,
-  offset: number,
+  { glide, goal, offset }: Settled,
   scroller: ViewHandle | null
 ) {
-  const { keys, layout, pad, props } = frame;
+  const { props } = frame;
+  const before = memory.frame?.props;
+
+  // The host starts at the start along a way it has not scrolled.
+  if (before && Boolean(before.horizontal) !== Boolean(props.horizontal)) {
+    memory.host = 0;
+  }
 
   // By a distance, so that an animated scroll that is under way goes on.
   if (offset !== memory.host) {
     scroller?.scrollBy({ [axis(props)]: offset - memory.host });
   }
 
-  if (!(props.data === memory.data || props.maintainScrollAtEnd)) {
-    memory.pinned = false;
+  // The host says where it is as it goes, and the list follows.
+  if (glide !== undefined) {
+    scroller?.scrollTo({ [axis(props)]: glide, animated: true });
+    memory.gliding = true;
   }
 
-  const [head] = range(layout, offset - pad, offset - pad);
+  const [first, last] = near(frame, offset);
+  const to = goal && spot(goal, frame);
+  // A goal the list stops short of, at one of its ends, is kept only while the list is on its
+  // way there or its items are still being measured, which may yet let it reach the goal.
+  // Otherwise the list would go there whenever it later could.
+  const reachable =
+    to !== undefined &&
+    (Math.abs(to - offset) < 1 ||
+      memory.gliding ||
+      !(
+        props.itemSize !== undefined ||
+        frame.keys.slice(first, last).every((key) => memory.sizes.has(key))
+      ));
 
-  memory.anchor =
-    head < keys.length
-      ? { index: head, key: keys[head], start: layout.starts[head] }
-      : undefined;
+  memory.started ||= frame.keys.length > 0;
+  memory.goal = goal;
+
+  // With nothing else to stay on, a list that holds its end stays on it once it is there.
+  if (memory.started && !reachable) {
+    memory.goal =
+      props.maintainScrollAtEnd && frame.max - offset < 1 && !memory.gliding
+        ? END
+        : undefined;
+  }
+
+  memory.going = undefined;
   memory.at = offset;
   memory.host = offset;
   memory.data = props.data;
   memory.frame = frame;
-  memory.shown = near(frame, offset);
-  memory.started = true;
+  memory.shown = [first, last];
   report(memory);
 }
 
@@ -470,8 +647,13 @@ function scrolled<T>(
 
   frame?.props.onScroll?.(event, app);
 
-  // Anywhere the list did not put it is somewhere it was scrolled to.
-  memory.interacted ||= to !== memory.host;
+  const aimed = frame && memory.goal && aim(memory.goal, frame);
+  // The host goes no further than its own end, which is not quite the list's.
+  const there = aimed !== undefined && Math.abs(to - Math.min(aimed, end)) < 1;
+
+  // Anywhere the list did not put it is somewhere it was scrolled to. The host rounds, so what
+  // comes back is not quite what was sent.
+  memory.interacted ||= !event.animated && Math.abs(to - memory.host) >= 1;
   memory.at = to;
   memory.host = to;
 
@@ -479,9 +661,15 @@ function scrolled<T>(
     return;
   }
 
-  memory.pinned =
-    end - to <= slack(frame) &&
-    (Boolean(frame.props.maintainScrollAtEnd) || memory.pinned);
+  // The list stays on its goal while it is on its way there and once it is there. Anywhere
+  // else is somewhere it was scrolled to, and it has no goal: unless it holds its end and that
+  // is where it was scrolled to.
+  memory.gliding &&= event.animated && !there;
+
+  if (!(memory.gliding || there)) {
+    memory.goal =
+      frame.props.maintainScrollAtEnd && end - to < 1 ? END : undefined;
+  }
 
   const [first, last] = near(frame, to);
 
@@ -498,69 +686,21 @@ function scrolled<T>(
   }
 }
 
-/** What a ref on the list can do. It acts on the frame last drawn. */
-function handle<T>(
-  memory: Memory<T>,
-  scroller: { current: ViewHandle | null },
-  redraw: () => void
-): ListHandle {
-  const go = (frame: Frame<T>, to: number, animated?: boolean) => {
-    const target = Math.min(Math.max(to, 0), frame.max);
-
-    memory.pinned =
-      Boolean(frame.props.maintainScrollAtEnd) &&
-      frame.max - target <= slack(frame);
-
-    if (animated) {
-      // The host says where it is as it goes, and the list follows.
-      scroller.current?.scrollTo({ [axis(frame.props)]: target, animated });
-    } else {
-      memory.at = target;
-      redraw();
-    }
-  };
-  /** Where an item starts, if the list has been drawn and has it. */
-  const item = (index: number) => {
-    const { frame } = memory;
-    const start = frame?.layout.starts[index];
-
-    return frame && start !== undefined
-      ? { frame, start: start + frame.pad, size: frame.layout.sizes[index] }
-      : undefined;
+/** What a ref on the list can do: each is kept for when the list is next drawn. */
+function handle<T>(memory: Memory<T>, redraw: () => void): ListHandle {
+  const go = (going: Going) => {
+    memory.going = going;
+    redraw();
   };
 
   return {
-    scrollIndexIntoView: ({ index, animated, offset }) => {
-      const found = item(index);
-
-      if (found) {
-        const { frame, size, start } = found;
-        const { along } = frame.viewport;
-
-        go(
-          frame,
-          reveal(start, start + size, memory.at, along, offset),
-          animated
-        );
-      }
-    },
-    scrollToEnd: ({ animated, offset = 0 } = {}) => {
-      if (memory.frame) {
-        go(memory.frame, memory.frame.max - offset, animated);
-      }
-    },
-    scrollToIndex: ({ index, animated, offset = 0 }) => {
-      const found = item(index);
-
-      if (found) {
-        go(found.frame, found.start - offset, animated);
-      }
-    },
-    scrollToOffset: ({ animated, offset }) => {
-      if (memory.frame) {
-        go(memory.frame, offset, animated);
-      }
-    },
+    scrollIndexIntoView: ({ index, animated, offset = 0 }) =>
+      go({ animated, goal: { index, offset }, nearest: true }),
+    scrollToEnd: ({ animated, offset = 0 } = {}) =>
+      go({ animated, goal: { offset } }),
+    scrollToIndex: ({ index, animated, offset = 0 }) =>
+      go({ animated, goal: { index, offset } }),
+    scrollToOffset: ({ animated, offset }) => go({ animated, offset }),
   };
 }
 
@@ -633,7 +773,11 @@ function cells<T>(
   const gutter =
     (horizontal ? gaps?.rowGap : gaps?.columnGap) ?? gaps?.gap ?? 0;
   const extent = (frame.across - (columns - 1) * gutter) / columns;
-  const sticky = [...(props.stickyItemIndices ?? [])].sort((a, b) => a - b);
+  // An index with no item is left out: it would be taken for the last one.
+  const sticky = (props.stickyItemIndices ?? [])
+    .filter((index) => index in layout.starts)
+    .sort((a, b) => a - b);
+  const given = itemSize !== undefined;
   const held = stuck(
     layout,
     sticky,
@@ -644,15 +788,15 @@ function cells<T>(
       across={layout.columns[index] * (extent + gutter)}
       extent={extent}
       // Until one item has been measured they are all drawn on top of each other.
-      hidden={!(itemSize || memory.sizes.size)}
+      hidden={!(given || memory.sizes.size)}
       horizontal={horizontal}
       id={keys[index]}
       index={index}
       item={props.data[index]}
       key={keys[index]}
-      measure={itemSize ? undefined : measure}
+      measure={given ? undefined : measure}
       renderItem={props.renderItem}
-      size={itemSize ? layout.sizes[index] : undefined}
+      size={given ? layout.sizes[index] : undefined}
       // The items are in a view of their own, inside the content's padding and border.
       start={start + pad - frame.lead}
     />
@@ -723,16 +867,19 @@ function framed<T>(
 export function List<T>(props: ListProps<T>) {
   const { horizontal = false } = props;
   const scroller = useRef<ViewHandle>(null);
-  const [viewport, setViewport] = useState<Frame<T>["viewport"]>();
+  const [box, resized] = useState<{ height: number; width: number }>();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [measured, remeasured] = useReducer((count: number) => count + 1, 0);
   const memory = useRef<Memory<T>>({
-    at: props.initialScrollOffset ?? 0,
+    at: 0,
     data: props.data,
     edges: { end: -1, start: -1 },
+    gliding: false,
+    goal: props.initialScrollAtEnd
+      ? END
+      : { index: props.initialScrollIndex ?? -1, offset: 0 },
     host: 0,
     interacted: false,
-    pinned: Boolean(props.initialScrollAtEnd),
     seen: new Map(),
     shown: [0, 0],
     sizes: new Map(),
@@ -750,29 +897,24 @@ export function List<T>(props: ListProps<T>) {
     }
   }).current;
   const placed = usePlaced(props, memory, measured);
+  const viewport =
+    box &&
+    (horizontal
+      ? { across: box.height, along: box.width }
+      : { across: box.width, along: box.height });
   // Nothing is drawn until the list knows its own size, a frame after it first appears.
   const frame = viewport && framed(props, placed, viewport);
-  const offset = frame ? settle(memory, frame) : 0;
+  const settled = frame && settle(memory, frame);
+  const offset = settled?.offset ?? 0;
 
   useLayoutEffect(() => {
-    if (frame) {
-      drawn(memory, frame, offset, scroller.current);
+    if (frame && settled) {
+      drawn(memory, frame, settled, scroller.current);
     }
   });
   useEffect(() => () => clearTimeout(memory.timer), [memory]);
-  useImperativeHandle(props.ref, () => handle(memory, scroller, redraw), [
-    memory,
-  ]);
+  useImperativeHandle(props.ref, () => handle(memory, redraw), [memory]);
 
-  const onLayout = useCallback(
-    ({ height, width }: LayoutEvent) =>
-      setViewport(
-        horizontal
-          ? { across: height, along: width }
-          : { across: width, along: height }
-      ),
-    [horizontal]
-  );
   const onScroll = useCallback(
     (event: ScrollEvent, app: Application) =>
       scrolled(memory, event, app, redraw),
@@ -784,7 +926,7 @@ export function List<T>(props: ListProps<T>) {
   return (
     <View style={[shrinks, props.style]}>
       <View
-        onLayout={onLayout}
+        onLayout={resized}
         onScroll={onScroll}
         ref={scroller}
         snapToOffsets={frame && snaps(frame)}

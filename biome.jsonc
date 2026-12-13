@@ -32,6 +32,13 @@
       }
     },
     {
+      // The list's check takes one list through frame after frame, each after the last.
+      "includes": ["packages/core/check-list.ts"],
+      "linter": {
+        "rules": { "performance": { "noAwaitInLoops": "off" } }
+      }
+    },
+    {
       // The example shows handlers inline, where they are easiest to read.
       "includes": ["apps/example/**"],
       "linter": {

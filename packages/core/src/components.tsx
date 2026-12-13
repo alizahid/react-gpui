@@ -46,6 +46,8 @@ export interface FocusEvent {
 
 /** Where a scrolling view is in its content, and the furthest it can go, in pixels. */
 export interface ScrollEvent {
+  /** Whether the view is on its way somewhere: an animated `scrollTo`, or a snap offset. */
+  animated: boolean;
   maxX: number;
   maxY: number;
   type: "scroll";
