@@ -79,7 +79,8 @@ impl Scroll {
     }
 
     /// Takes a move under way as far as it has got by now. It says when the move began if that
-    /// is all of it, and leaves the move in place for JavaScript to be told of this last step.
+    /// is all of it, and leaves the move in place: JavaScript is told of this last step as one
+    /// of the move's, and then that the move is over.
     fn step(&self) -> Option<Instant> {
         let (from, to, began) = self.glide.get()?;
         let max = self.handle.max_offset();
@@ -398,9 +399,14 @@ impl Element for Scrolled {
 
                 scroll.tell(id, listens, cx);
 
-                // Unless JavaScript answered with another move.
-                if scroll.glide.get().map(|glide| glide.2) == ended {
+                // The move is over, unless JavaScript answered its last step with another.
+                // JavaScript is told so, where the view stopped, even if it never moved.
+                if ended.is_some() && scroll.glide.get().map(|glide| glide.2) == ended {
                     scroll.glide.set(None);
+
+                    if listens {
+                        emit(cx, "event", scroll.moved(id, scroll.at()));
+                    }
                 }
 
                 window.refresh();

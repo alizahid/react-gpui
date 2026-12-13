@@ -252,8 +252,10 @@ function advance() {
 
   tell(scroller.id);
 
+  // The move is over, and JavaScript is told so, where the view stopped.
   if (done) {
     host.glide = undefined;
+    dispatch(moved(scroller.id));
   }
 
   return true;
@@ -1799,6 +1801,35 @@ async function timing() {
 }
 
 /** Every prop that says how the list is laid out, changed while the list is up. */
+/** An animated move says when it is over: one last event, where it stopped, not animated. */
+async function ending() {
+  const told: { animated: boolean; y: number }[] = [];
+  const run = await scene("an animated move ends", {
+    onScroll: (event: { animated: boolean; y: number }) => told.push(event),
+    snapToOffsets: [1000],
+  });
+  const ended = (step: string) => {
+    const [before, last] = told.slice(-2);
+
+    assert.ok(
+      told.length > 2 && told.slice(0, -1).every((event) => event.animated),
+      run.fail(step, "was not animated all the way")
+    );
+    assert.ok(
+      !last.animated && last.y === before.y,
+      run.fail(step, "did not say it was over, where it stopped")
+    );
+    told.length = 0;
+  };
+
+  await run.toIndex(60, 0, true);
+  ended("scrollToIndex");
+  await run.wheel(40);
+  told.length = 0;
+  await run.rest();
+  ended("rest on a snap offset");
+}
+
 async function changes() {
   for (const itemSize of [50, sizeA, undefined]) {
     const run = await scene("props change", {
@@ -1904,6 +1935,7 @@ if (!(Number(only) >= 0)) {
   await viewability();
   await reaching();
   await timing();
+  await ending();
   await changes();
   await inline();
 }
