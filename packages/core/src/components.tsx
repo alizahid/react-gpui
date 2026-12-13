@@ -256,7 +256,8 @@ export type ViewProps = Interactions & {
   ref?: Ref<ViewHandle>;
   /**
    * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
-   * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one.
+   * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one, or
+   * to its start or its end if that is nearer.
    * They are along the vertical axis if the view scrolls that way, the horizontal if not.
    */
   snapToOffsets?: number[];

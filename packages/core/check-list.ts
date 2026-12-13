@@ -319,7 +319,9 @@ function wheel(by: number) {
 
 /** The wheel has gone quiet: the host sets off for the nearest snap offset. */
 function rest() {
-  const snaps = parts().scroller?.props.snapToOffsets ?? [];
+  const listed = parts().scroller?.props.snapToOffsets ?? [];
+  // A view that snaps can rest at its start and at its end too.
+  const snaps = listed.length ? [...listed, 0, reach()] : [];
   const to = snaps.reduce<number | undefined>(
     (best, snap) =>
       best === undefined ||

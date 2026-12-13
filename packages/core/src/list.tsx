@@ -180,9 +180,12 @@ export interface ListProps<T> {
   ref?: Ref<ListHandle>;
   /** Called for each item that is in or near view. */
   renderItem: (info: { index: number; item: T }) => ReactNode;
-  /** The list comes to rest with one of these items at its start. */
+  /** The list comes to rest with one of these items at its start, or at its own start or end. */
   snapToIndices?: number[];
-  /** The list comes to rest at one of these places, in pixels from the start of its content. */
+  /**
+   * The list comes to rest at one of these places, in pixels from the start of its content, or
+   * at its start or end.
+   */
   snapToOffsets?: number[];
   /**
    * Items that stay at the start of the list once they reach it, each until the next one

@@ -37,6 +37,10 @@ pub struct Scroll {
     glide: Rc<Cell<Option<Glide>>>,
     /// How many wheel events have moved the view, so that a pause after one can be told.
     wheeled: Rc<Cell<u64>>,
+    /// `snapToOffsets`: where it comes to rest, along the axis it scrolls. They are kept here
+    /// and not with the frame that heard the wheel, since by the time the view comes to rest
+    /// JavaScript may have measured what the wheel brought into view and moved them.
+    pub snaps: Rc<RefCell<Vec<f32>>>,
 }
 
 type Glide = (Point<Pixels>, Point<Pixels>, Instant);
@@ -93,10 +97,12 @@ impl Scroll {
     }
 
     /// Sets the view off towards the snap offset nearest to where it is.
-    fn settle(&self, snaps: &[f32], axis: Axis) {
+    fn settle(&self, axis: Axis) {
         let at = -f32::from(self.at().along(axis));
+        let max = f32::from(self.handle.max_offset().along(axis));
 
-        if let Some(to) = nearest(snaps, at).filter(|to| (to - at).abs() > 0.5) {
+        if let Some(to) = nearest(&self.snaps.borrow(), at, max).filter(|to| (to - at).abs() > 0.5)
+        {
             self.go(self.handle.offset().apply_along(axis, |_| px(-to)), true);
         }
     }
@@ -127,11 +133,17 @@ impl Scroll {
     }
 }
 
-/// The snap offset nearest to `at`.
-fn nearest(snaps: &[f32], at: f32) -> Option<f32> {
+/// The snap offset nearest to `at`. A view that snaps can always rest at its start and at its
+/// end, `max`, or the content before the first offset and after the last would be out of reach.
+fn nearest(snaps: &[f32], at: f32, max: f32) -> Option<f32> {
+    if snaps.is_empty() {
+        return None;
+    }
+
     snaps
         .iter()
         .copied()
+        .chain([0., max])
         .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
 }
 
@@ -144,8 +156,6 @@ pub struct Scroller {
     pub bars: bool,
     /// Whether JavaScript listens to it.
     pub listens: bool,
-    /// `snapToOffsets`: where it comes to rest, along the axis it scrolls.
-    pub snaps: Rc<[f32]>,
 }
 
 impl Scroller {
@@ -414,7 +424,7 @@ impl Element for Scrolled {
         // not hold the gesture is put back where it was.
         if let Some(scroller) = &self.scroll {
             let (id, scroll, listens) = (self.id, scroller.scroll.clone(), scroller.listens);
-            let (snaps, axis) = (scroller.snaps.clone(), scroller.axis());
+            let axis = scroller.axis();
             let before = Cell::new(Point::default());
 
             window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
@@ -445,14 +455,14 @@ impl Element for Scrolled {
                     scroll.tell(id, listens, cx);
                 }
 
-                if snaps.is_empty() {
+                if scroll.snaps.borrow().is_empty() {
                     return;
                 }
 
                 // ponytail: the view snaps once the gesture has gone quiet, glide and all. Cut
                 // the glide short when fingers lift if a paged view should turn on the flick.
                 let count = scroll.wheeled.get() + 1;
-                let (scroll, snaps) = (scroll.clone(), snaps.clone());
+                let scroll = scroll.clone();
                 let pause = cx.background_executor().timer(IDLE);
 
                 scroll.wheeled.set(count);
@@ -461,7 +471,7 @@ impl Element for Scrolled {
                     cx.update(|cx| {
                         // Fingers resting on the trackpad are still scrolling.
                         if scroll.wheeled.get() == count && !GESTURE.get().touching {
-                            scroll.settle(&snaps, axis);
+                            scroll.settle(axis);
                             cx.refresh_windows();
                         }
                     });
@@ -502,11 +512,11 @@ impl Element for Scrolled {
             }
         });
         window.on_mouse_event({
-            let (scroll, snaps, snap) = (scroll.clone(), scroller.snaps.clone(), scroller.axis());
+            let (scroll, snap) = (scroll.clone(), scroller.axis());
 
             move |_: &MouseUpEvent, _, window, _| {
                 if scroll.drag.take().is_some() {
-                    scroll.settle(&snaps, snap);
+                    scroll.settle(snap);
                     window.refresh();
                 }
             }
@@ -640,10 +650,13 @@ mod tests {
 
     #[test]
     fn snaps_to_the_nearest_offset() {
-        assert_eq!(nearest(&[0., 100., 250.], 60.), Some(100.));
-        assert_eq!(nearest(&[0., 100., 250.], 180.), Some(250.));
-        assert_eq!(nearest(&[0., 100., 250.], -20.), Some(0.));
-        assert_eq!(nearest(&[], 60.), None);
+        assert_eq!(nearest(&[0., 100., 250.], 60., 400.), Some(100.));
+        assert_eq!(nearest(&[0., 100., 250.], 180., 400.), Some(250.));
+        assert_eq!(nearest(&[0., 100., 250.], -20., 400.), Some(0.));
+        // Its start and its end are places to rest too.
+        assert_eq!(nearest(&[100., 250.], 30., 400.), Some(0.));
+        assert_eq!(nearest(&[100., 250.], 380., 400.), Some(400.));
+        assert_eq!(nearest(&[], 60., 400.), None);
     }
 
     #[test]

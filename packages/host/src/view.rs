@@ -223,20 +223,25 @@ fn build(
                 overflow.x == Some(Overflow::Scroll),
                 overflow.y == Some(Overflow::Scroll),
             );
-            let scroll = (axes.x || axes.y).then(|| scroll::Scroller {
-                scroll: state.scrolls.borrow_mut().entry(id).or_default().clone(),
-                axes,
-                bars: declared(node, width, "scrollbarWidth").and_then(Json::as_str)
-                    != Some("none"),
-                listens: node.events.contains("scroll"),
-                snaps: node
+            let scroll = (axes.x || axes.y).then(|| {
+                let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
+
+                *scroll.snaps.borrow_mut() = node
                     .props
                     .get("snapToOffsets")
                     .and_then(Json::as_array)
                     .into_iter()
                     .flatten()
                     .filter_map(|offset| offset.as_f64().map(|offset| offset as f32))
-                    .collect(),
+                    .collect();
+
+                scroll::Scroller {
+                    scroll,
+                    axes,
+                    bars: declared(node, width, "scrollbarWidth").and_then(Json::as_str)
+                        != Some("none"),
+                    listens: node.events.contains("scroll"),
+                }
             });
 
             if let Some(scroller) = &scroll {
