@@ -77,9 +77,11 @@ function Card({
 }
 
 function Button({
+  disabled,
   label,
   onPress,
 }: {
+  disabled?: boolean;
   label: string;
   onPress: (app: Application) => void;
 }) {
@@ -87,13 +89,16 @@ function Button({
 
   return (
     <View
+      // A disabled view fires no events, and of its style conditions only `:disabled` applies.
+      disabled={disabled}
       // Every handler gets the app as its second argument, with the window the event came from.
       onClick={(_event, app) => onPress(app)}
       style={{
         paddingInline: spacing.md,
         paddingBlock: spacing.sm,
         borderRadius: 8,
-        cursor: "pointer",
+        cursor: { default: "pointer", ":disabled": "default" },
+        opacity: { ":disabled": 0.5 },
         backgroundColor: {
           default: colors.brand,
           ":hover": "#818cf8",
@@ -122,6 +127,11 @@ function Counter({
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         <Button label="−" onPress={() => onCount(count - step)} />
         <Button label="+" onPress={() => onCount(count + step)} />
+        <Button
+          disabled={count === 0}
+          label="Reset"
+          onPress={() => onCount(0)}
+        />
       </View>
     </Card>
   );
@@ -296,7 +306,7 @@ function Fields() {
         <TextBox
           defaultValue="Disabled"
           disabled
-          style={{ ...style, width: 120, opacity: 0.5 }}
+          style={{ ...style, width: 120, opacity: { ":disabled": 0.5 } }}
         />
         <Text>Hello, {name || "stranger"}</Text>
         <Text style={{ color: colors.muted }}>{sent}</Text>

@@ -350,6 +350,18 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         }
     }
 
+    // A disabled element wears its `:disabled` styles over its own and nothing else: it takes no
+    // focus, has no other states and hears no events.
+    let disabled = conditional.remove(&Pseudo::Disabled).unwrap_or_default();
+
+    if node.flag("disabled") {
+        for (property, value) in &disabled {
+            style::apply(element.style(), property, value);
+        }
+
+        return element;
+    }
+
     if node.flag("focusable") {
         element = element.focusable();
     }
@@ -371,6 +383,8 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::Focus => element.focus(refine),
             Pseudo::FocusVisible => element.focus_visible(refine),
             Pseudo::FocusWithin => element.in_focus(refine),
+            // Taken out above.
+            Pseudo::Disabled => element,
         };
     }
 

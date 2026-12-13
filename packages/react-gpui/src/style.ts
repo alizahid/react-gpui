@@ -267,6 +267,7 @@ const pseudo = {
   ":focus": "focus",
   ":focus-visible": "focusVisible",
   ":focus-within": "focusWithin",
+  ":disabled": "disabled",
 } as const;
 
 export type PseudoClass = keyof typeof pseudo;

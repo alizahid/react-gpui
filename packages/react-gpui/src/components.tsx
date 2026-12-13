@@ -150,6 +150,12 @@ export function useWindowSize(): Size {
 
 export type ViewProps = Interactions & {
   style?: StyleProp;
+  /**
+   * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
+   * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are
+   * not turned off with it.
+   */
+  disabled?: boolean;
   /** Lets the view take keyboard focus, which is what the `:focus` style conditions respond to. */
   focusable?: boolean;
   ref?: Ref<NodeHandle>;
@@ -198,7 +204,7 @@ export interface TextBoxProps {
   defaultValue?: string;
   /**
    * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its
-   * style makes it.
+   * style says so under the `:disabled` condition, which is then the only one that applies.
    */
   disabled?: boolean;
   /**

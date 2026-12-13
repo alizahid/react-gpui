@@ -20,6 +20,7 @@ pub enum Pseudo {
     Focus,
     FocusVisible,
     FocusWithin,
+    Disabled,
 }
 
 /// Declarations and the condition they apply under, as `style.ts` normalises them.
@@ -283,6 +284,7 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                 Some("focus") => Some(Pseudo::Focus),
                 Some("focusVisible") => Some(Pseudo::FocusVisible),
                 Some("focusWithin") => Some(Pseudo::FocusWithin),
+                Some("disabled") => Some(Pseudo::Disabled),
                 _ => None,
             },
             min_width: item["w"].as_f64().unwrap_or(0.) as f32,
