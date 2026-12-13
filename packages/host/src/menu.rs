@@ -1,10 +1,12 @@
-//! The menu bar: the app menu, then the menus of the `<Menu.Root>` in the tree, then the Window menu.
+//! The menu bar: the app menu, the Edit menu, the menus of the `<Menu.Root>` in the tree, then the
+//! Window menu.
 
-use gpui::{Action, AnyWindowHandle, App, KeyBinding, Menu, MenuItem, Window, actions};
+use gpui::{Action, AnyWindowHandle, App, KeyBinding, Menu, MenuItem, OsAction, Window, actions};
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{self, HostHandle, emit},
+    textbox::{Copy, Cut, Paste, Redo, SelectAll, Undo},
     tree::{Node, ROOT, State},
 };
 
@@ -94,7 +96,8 @@ pub fn update(cx: &mut App) {
             .find(|node| node.kind == "menubar");
         let own = bar.map(|bar| bar.children.as_slice()).unwrap_or_default();
 
-        // The app and Window menus are the host's, so an app only describes what is particular to it.
+        // The app, Edit and Window menus are the host's, so an app only describes what is
+        // particular to it.
         // ponytail: they cannot be changed or left out; add a prop on <Menu.Root> when an app needs to.
         let mut menus = vec![app_menu(&mut bindings)];
 
@@ -107,6 +110,11 @@ pub fn update(cx: &mut App) {
                 })
                 .map(|node| menu(&state, node, cx, &mut bindings)),
         );
+        // Edit goes where apps have it: after File if that is the app's first menu, and
+        // otherwise first.
+        let file = menus.get(1).is_some_and(|menu| menu.name == "File");
+
+        menus.insert(1 + usize::from(file), edit_menu(&mut bindings));
         menus.push(window_menu(&mut bindings));
         menus
     };
@@ -185,6 +193,48 @@ fn app_menu(bindings: &mut Vec<KeyBinding>) -> Menu {
         MenuItem::action("Show All", ShowAll),
         MenuItem::separator(),
         MenuItem::action("Quit", Quit),
+    ])
+}
+
+/// What a text field does with its text. The items reach whichever field has the keyboard, and
+/// are greyed out while none does.
+fn edit_menu(bindings: &mut Vec<KeyBinding>) -> Menu {
+    // Command on macOS, Control elsewhere.
+    let [undo, redo, cut, copy, paste, all] = if cfg!(target_os = "macos") {
+        ["cmd-z", "cmd-shift-z", "cmd-x", "cmd-c", "cmd-v", "cmd-a"]
+    } else {
+        [
+            "ctrl-z",
+            "ctrl-shift-z",
+            "ctrl-x",
+            "ctrl-c",
+            "ctrl-v",
+            "ctrl-a",
+        ]
+    };
+
+    bindings.extend([
+        KeyBinding::new(undo, Undo, None),
+        KeyBinding::new(redo, Redo, None),
+        KeyBinding::new(cut, Cut, None),
+        KeyBinding::new(copy, Copy, None),
+        KeyBinding::new(paste, Paste, None),
+        KeyBinding::new(all, SelectAll, None),
+    ]);
+
+    // Redo is also Control-Y where that is what people expect.
+    if !cfg!(target_os = "macos") {
+        bindings.push(KeyBinding::new("ctrl-y", Redo, None));
+    }
+
+    Menu::new("Edit").items([
+        MenuItem::os_action("Undo", Undo, OsAction::Undo),
+        MenuItem::os_action("Redo", Redo, OsAction::Redo),
+        MenuItem::separator(),
+        MenuItem::os_action("Cut", Cut, OsAction::Cut),
+        MenuItem::os_action("Copy", Copy, OsAction::Copy),
+        MenuItem::os_action("Paste", Paste, OsAction::Paste),
+        MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
     ])
 }
 

@@ -37,8 +37,10 @@ export interface MenuItemProps {
 
 /**
  * The app's own menus: render one inside `<App>`, with `<Menu.Main>`s as its children. They go
- * between the two menus every app gets: the app menu (Hide, Quit) and the Window menu (Minimize,
- * Zoom, Close, plus what macOS adds).
+ * among the three menus every app gets: the app menu (Hide, Quit), the Edit menu (Undo, Redo, Cut,
+ * Copy, Paste and Select All, for the text field that has the keyboard) and the Window menu
+ * (Minimize, Zoom, Close, plus what macOS adds). Edit comes first, or second if the app's first
+ * menu is called File.
  */
 function Root({ children }: MenuRootProps) {
   return createElement("menubar", null, children);

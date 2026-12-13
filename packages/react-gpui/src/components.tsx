@@ -197,6 +197,11 @@ export interface TextBoxProps {
   /** The text a field starts with when it has no `value`. */
   defaultValue?: string;
   /**
+   * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its
+   * style makes it.
+   */
+  disabled?: boolean;
+  /**
    * Many lines rather than one. The text wraps, Return starts a line, and text that does not fit
    * scrolls. The field is two rows tall unless its style gives it a `height`, or `autoResize`
    * sizes it to its text.

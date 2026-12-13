@@ -2,14 +2,18 @@
 //! JavaScript, which hears of each change afterwards. If its `value` prop then disagrees, the prop
 //! wins, and that is what makes a field controlled. Adapted from GPUI's `input` example.
 
-use std::ops::Range;
+use std::{
+    mem,
+    ops::Range,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     App, AvailableSpace, Bounds, ClipboardItem, ContentMask, Context, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, FocusHandle, GlobalElementId,
     InspectorElementId, KeyDownEvent, LayoutId, MouseDownEvent, Pixels, Point, ScrollEvent,
-    SharedString, Style, Subscription, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
-    WrappedLine, fill, point, px, relative, rgba, size,
+    SharedString, Style, Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle,
+    Window, WrappedLine, actions, fill, point, px, relative, rgba, size,
 };
 use serde_json::{Value as Json, json};
 use unicode_segmentation::UnicodeSegmentation;
@@ -21,6 +25,17 @@ const BULLET: char = '•';
 const CARET: Pixels = px(1.5);
 /// How much of a row's end is painted as selected when the line break after it is.
 const BREAK: Pixels = px(4.);
+/// How long the caret is lit and then dark, and how long it stays lit after it moves.
+const BLINK: Duration = Duration::from_millis(500);
+/// How many edits a field can undo.
+const HISTORY: usize = 100;
+
+// What the Edit menu and its shortcuts ask of the field that has the keyboard.
+actions!(react_gpui, [Undo, Redo, Cut, Copy, Paste, SelectAll]);
+
+/// A field's text and selection at a moment an edit can go back to.
+// ponytail: a whole copy of the text for each step; store the edits themselves if fields get long.
+type Snapshot = (String, Range<usize>, bool);
 
 pub struct TextBox {
     node: u32,
@@ -46,6 +61,19 @@ pub struct TextBox {
     /// Whether the caret has moved since the last frame, and is to be scrolled into view.
     reveal: bool,
     laid: Laid,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
+    /// The run of typing or of deleting that the last edit was part of, and where it left off: an
+    /// edit that carries on from there is undone together with it.
+    run: Option<(bool, usize)>,
+    /// Whether the caret is in the lit half of its blink, and when it last moved: it stays lit
+    /// for a moment after that.
+    lit: bool,
+    moved: Instant,
+    /// Turns `lit` over and repaints, for as long as the field has the keyboard.
+    // ponytail: that repaints the whole window twice a second; give the caret a layer of its own
+    // if that ever shows up in a profile.
+    blinking: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -77,10 +105,34 @@ impl TextBox {
             // A field starts at the top left of its text, wherever its caret is.
             reveal: false,
             laid: Laid::default(),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            run: None,
+            lit: true,
+            moved: Instant::now(),
+            blinking: None,
             _subscriptions: [
-                cx.on_focus(&focus, window, |this, _, cx| this.emit(cx, "focus")),
+                cx.on_focus(&focus, window, |this, window, cx| {
+                    this.moved = Instant::now();
+                    this.blinking = Some(cx.spawn_in(window, async move |this, cx| {
+                        loop {
+                            cx.background_executor().timer(BLINK).await;
+
+                            let blinked = cx.update(|window, cx| {
+                                window.refresh();
+                                this.update(cx, |this, _| this.lit = !this.lit).is_ok()
+                            });
+
+                            if !matches!(blinked, Ok(true)) {
+                                break;
+                            }
+                        }
+                    }));
+                    this.emit(cx, "focus");
+                }),
                 cx.on_blur(&focus, window, |this, window, cx| {
                     this.selecting = None;
+                    this.blinking = None;
                     this.emit(cx, "blur");
                     window.refresh();
                 }),
@@ -123,6 +175,90 @@ impl TextBox {
         cx.defer(move |cx| crate::host::emit(cx, "event", event));
     }
 
+    /// Notes that the caret has moved: it is scrolled into view and stays lit for a moment.
+    fn touch(&mut self) {
+        self.reveal = true;
+        self.moved = Instant::now();
+    }
+
+    /// Keeps the text and selection as they are, for undo to come back to.
+    fn checkpoint(&mut self) {
+        self.undo
+            .push((self.content.clone(), self.selected.clone(), self.reversed));
+        self.redo.clear();
+
+        if self.undo.len() > HISTORY {
+            self.undo.remove(0);
+        }
+    }
+
+    /// Goes back to before the last edit, or forward again to after it.
+    fn step(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let (from, to) = if back {
+            (&mut self.undo, &mut self.redo)
+        } else {
+            (&mut self.redo, &mut self.undo)
+        };
+        let Some((content, selected, reversed)) = from.pop() else {
+            return;
+        };
+
+        to.push((
+            mem::replace(&mut self.content, content),
+            mem::replace(&mut self.selected, selected),
+            mem::replace(&mut self.reversed, reversed),
+        ));
+        self.marked = None;
+        self.run = None;
+        self.column = None;
+        self.touch();
+        self.emit(cx, "change");
+        window.notify_text_input_changed(&self.focus);
+        window.refresh();
+    }
+
+    pub fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(true, window, cx);
+    }
+
+    pub fn redo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(false, window, cx);
+    }
+
+    pub fn select_all(&mut self, window: &mut Window, _: &mut Context<Self>) {
+        self.move_to(0, window);
+        self.select_to(self.content.len(), window);
+    }
+
+    // A secure field is not copied from.
+    pub fn copy(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.secure && !self.selected.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(
+                self.content[self.selected.clone()].to_owned(),
+            ));
+        }
+    }
+
+    pub fn cut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.secure && !self.selected.is_empty() {
+            self.copy(window, cx);
+            self.insert("", window, cx);
+        }
+    }
+
+    pub fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+            let text = text.replace("\r\n", "\n").replace('\r', "\n");
+            let text = if self.multiline {
+                text
+            } else {
+                text.replace('\n', " ")
+            };
+
+            self.insert(&text, window, cx);
+        }
+    }
+
     fn caret(&self) -> usize {
         if self.reversed {
             self.selected.start
@@ -132,14 +268,18 @@ impl TextBox {
     }
 
     fn move_to(&mut self, offset: usize, window: &mut Window) {
+        // Moving the caret ends a run of typing, even when it comes back to where it was.
+        self.run = None;
         self.selected = offset..offset;
         self.reversed = false;
-        self.reveal = true;
+        self.touch();
         window.notify_text_selection_changed(&self.focus);
         window.refresh();
     }
 
     fn select_to(&mut self, offset: usize, window: &mut Window) {
+        self.run = None;
+
         if self.reversed {
             self.selected.start = offset;
         } else {
@@ -151,7 +291,7 @@ impl TextBox {
             self.selected = self.selected.end..self.selected.start;
         }
 
-        self.reveal = true;
+        self.touch();
         window.notify_text_selection_changed(&self.focus);
         window.refresh();
     }
@@ -266,42 +406,18 @@ impl TextBox {
                 }
             }
             "backspace" | "delete" => {
-                if self.selected.is_empty() {
+                // With nothing selected, what goes is what lies between the caret and where the
+                // key would take it. It is not selected first, so that undo brings the caret back.
+                let range = if self.selected.is_empty() {
                     let direction = if key == "backspace" { "left" } else { "right" };
-                    let target = self.target(direction, word, line);
+                    let (caret, target) = (self.caret(), self.target(direction, word, line));
 
-                    self.select_to(target, window);
-                }
+                    caret.min(target)..caret.max(target)
+                } else {
+                    self.selected.clone()
+                };
 
-                self.insert("", window, cx);
-            }
-            "a" if command => {
-                self.move_to(0, window);
-                self.select_to(self.content.len(), window);
-            }
-            // A secure field is not copied from.
-            "c" | "x" if command => {
-                if !self.secure && !self.selected.is_empty() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(
-                        self.content[self.selected.clone()].to_owned(),
-                    ));
-
-                    if key == "x" {
-                        self.insert("", window, cx);
-                    }
-                }
-            }
-            "v" if command => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    let text = text.replace("\r\n", "\n").replace('\r', "\n");
-                    let text = if self.multiline {
-                        text
-                    } else {
-                        text.replace('\n', " ")
-                    };
-
-                    self.insert(&text, window, cx);
-                }
+                self.replace_text_in_range(Some(self.to_utf16(&range)), "", window, cx);
             }
             // In a multi-line field Return starts a line, and submits with Command or Control.
             "enter" if self.multiline && !command => self.insert("\n", window, cx),
@@ -359,7 +475,7 @@ impl TextBox {
         if let Some(anchor) = &self.selecting {
             (self.selected, self.reversed) =
                 dragged(&self.content, anchor, self.offset_at(position));
-            self.reveal = true;
+            self.touch();
             window.notify_text_selection_changed(&self.focus);
             window.refresh();
         }
@@ -488,6 +604,17 @@ fn next_word(text: &str, offset: usize) -> usize {
         .unwrap_or(text.len())
 }
 
+/// Whether an edit carries on a run of typing or of deleting, so that undo takes them together.
+/// Typing carries on from where the last character went, up to a line break; deleting from where
+/// the last deletion was, in either direction.
+fn continues(run: Option<(bool, usize)>, range: &Range<usize>, text: &str) -> bool {
+    match run {
+        Some((true, at)) => range.is_empty() && range.start == at && !text.contains('\n'),
+        Some((false, at)) => text.is_empty() && (range.end == at || range.start == at),
+        None => false,
+    }
+}
+
 /// The word at `offset`, or the one before it if that is between words.
 fn word_at(text: &str, offset: usize) -> Range<usize> {
     let start = previous_word(text, next_grapheme(text, offset));
@@ -575,12 +702,22 @@ impl EntityInputHandler for TextBox {
         let range = self.range(range_utf16);
         let end = range.start + text.len();
 
+        // What an input method was composing has its checkpoint from before it began.
+        if self.marked.is_none() && !continues(self.run, &range, text) {
+            self.checkpoint();
+        }
+
+        self.run = Some(if text.is_empty() {
+            (false, range.start)
+        } else {
+            (true, end)
+        });
         self.content.replace_range(range, text);
         self.selected = end..end;
         self.reversed = false;
         self.marked = None;
         self.column = None;
-        self.reveal = true;
+        self.touch();
         self.emit(cx, "change");
         window.notify_text_input_changed(&self.focus);
         window.refresh();
@@ -597,6 +734,11 @@ impl EntityInputHandler for TextBox {
         let range = self.range(range_utf16);
         let (start, end) = (range.start, range.start + text.len());
 
+        if self.marked.is_none() {
+            self.checkpoint();
+        }
+
+        self.run = None;
         self.content.replace_range(range, text);
         self.marked = (!text.is_empty()).then_some(start..end);
         // The selection it asks for is counted from the start of the text it is composing.
@@ -605,7 +747,7 @@ impl EntityInputHandler for TextBox {
         });
         self.reversed = false;
         self.column = None;
-        self.reveal = true;
+        self.touch();
         self.emit(cx, "change");
         window.notify_text_input_changed(&self.focus);
         window.refresh();
@@ -983,6 +1125,9 @@ impl Element for TextBoxElement {
             input.shown_offset(input.selected.end),
             input.shown_offset(input.caret()),
         );
+        // The caret shows in the window that has the keyboard only, as the blink runs there only:
+        // GPUI counts a field in a window behind another as blurred.
+        let lit = window.is_window_active() && (input.lit || input.moved.elapsed() < BLINK);
         let origin = bounds.origin - laid.scroll;
         let line_height = laid.line_height;
         // Rows are aligned within the same width they were wrapped to.
@@ -1034,8 +1179,7 @@ impl Element for TextBoxElement {
                 top += line_height * (line.wrap_boundaries().len() + 1) as f32;
             }
 
-            // ponytail: the caret does not blink; that takes a timer that repaints the window.
-            if focused && start == end {
+            if focused && start == end && lit {
                 window.paint_quad(fill(
                     Bounds::new(
                         bounds.origin + laid.position(caret),
@@ -1060,9 +1204,29 @@ mod tests {
     use gpui::px;
 
     use super::{
-        Laid, dragged, from_utf16, next_grapheme, next_word, previous_grapheme, previous_word,
-        rows, to_utf16,
+        Laid, continues, dragged, from_utf16, next_grapheme, next_word, previous_grapheme,
+        previous_word, rows, to_utf16,
     };
+
+    #[test]
+    fn typing_and_deleting_run_on_into_one_step_of_undo() {
+        // Typing left off at 5: the next character there carries on, one elsewhere does not,
+        // nor does a line break, nor typing over a selection.
+        assert!(continues(Some((true, 5)), &(5..5), "a"));
+        assert!(!continues(Some((true, 5)), &(2..2), "a"));
+        assert!(!continues(Some((true, 5)), &(5..5), "\n"));
+        assert!(!continues(Some((true, 5)), &(3..5), "a"));
+
+        // Deleting left off at 5: Backspace takes what ends there, Delete what starts there.
+        assert!(continues(Some((false, 5)), &(4..5), ""));
+        assert!(continues(Some((false, 5)), &(5..6), ""));
+        assert!(!continues(Some((false, 5)), &(1..2), ""));
+
+        // A deletion does not carry on typing, nor typing a deletion, nor anything the first edit.
+        assert!(!continues(Some((true, 5)), &(4..5), ""));
+        assert!(!continues(Some((false, 5)), &(5..5), "a"));
+        assert!(!continues(None, &(0..0), "a"));
+    }
 
     #[test]
     fn a_drag_extends_the_selection_by_characters_or_by_words() {

@@ -9,13 +9,13 @@ use gpui::{
     Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Window, WindowAppearance, deferred, div, img,
 };
-use gpui::{AppContext, CursorStyle};
+use gpui::{AppContext, CursorStyle, Entity};
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
     style,
-    textbox::{TextBox, TextBoxElement},
+    textbox::{self, TextBox, TextBoxElement},
     tree::{Node, Pseudo, State},
 };
 
@@ -183,7 +183,17 @@ fn build(
 
             let focus = input.read(cx).focus.clone();
             let multiline = node.flag("multiline");
-            let (keys, down, moved, up, out, wheel) = (
+
+            // A disabled field is not in the window's focus order and listens to nothing but the
+            // wheel, so neither a click nor Tab reaches it. It gives the keyboard up if it had it.
+            let enabled = !node.flag("disabled");
+
+            if !enabled && focus.is_focused(window) {
+                window.blur(cx);
+            }
+
+            let (keys, down, moved, up, out, wheel, edits) = (
+                input.clone(),
                 input.clone(),
                 input.clone(),
                 input.clone(),
@@ -199,27 +209,38 @@ fn build(
                 .flex_col()
                 .when(!multiline, Styled::justify_center)
                 .id(id as usize)
-                .cursor(CursorStyle::IBeam)
-                .track_focus(&focus);
+                .when(enabled, |field| {
+                    field.cursor(CursorStyle::IBeam).track_focus(&focus)
+                });
 
             decorate(field, node, id, width)
-                .on_key_down(move |event, window, cx| {
-                    // A key the field does not use is left to the system, which types it.
-                    if keys.update(cx, |input, cx| input.key(event, window, cx)) {
-                        cx.stop_propagation();
-                    }
-                })
-                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                    down.update(cx, |input, _| input.mouse_down(event, window));
-                })
-                .on_mouse_move(move |event, window, cx| {
-                    moved.update(cx, |input, _| input.mouse_move(event.position, window));
-                })
-                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                    up.update(cx, |input, _| input.mouse_up());
-                })
-                .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                    out.update(cx, |input, _| input.mouse_up());
+                .when(enabled, move |field| {
+                    field
+                        .on_key_down(move |event, window, cx| {
+                            // A key the field does not use is left to the system, which types it.
+                            if keys.update(cx, |input, cx| input.key(event, window, cx)) {
+                                cx.stop_propagation();
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                            down.update(cx, |input, _| input.mouse_down(event, window));
+                        })
+                        .on_mouse_move(move |event, window, cx| {
+                            moved.update(cx, |input, _| input.mouse_move(event.position, window));
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                            up.update(cx, |input, _| input.mouse_up());
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                            out.update(cx, |input, _| input.mouse_up());
+                        })
+                        // What the Edit menu and its shortcuts do, while this field has the keyboard.
+                        .on_action(edit::<textbox::Undo>(&edits, TextBox::undo))
+                        .on_action(edit::<textbox::Redo>(&edits, TextBox::redo))
+                        .on_action(edit::<textbox::Cut>(&edits, TextBox::cut))
+                        .on_action(edit::<textbox::Copy>(&edits, TextBox::copy))
+                        .on_action(edit::<textbox::Paste>(&edits, TextBox::paste))
+                        .on_action(edit::<textbox::SelectAll>(&edits, TextBox::select_all))
                 })
                 .on_scroll(move |event, window, cx| {
                     if wheel.update(cx, |input, _| input.wheel(event, window)) {
@@ -238,6 +259,16 @@ fn build(
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
+}
+
+/// A listener that has a text box do something when an action reaches it.
+fn edit<A>(
+    input: &Entity<TextBox>,
+    act: fn(&mut TextBox, &mut Window, &mut Context<TextBox>),
+) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+    let input = input.clone();
+
+    move |_, window, cx| input.update(cx, |input, cx| act(input, window, cx))
 }
 
 /// Flattens a `<Text>` and the `<Text>`s nested in it into one string plus styled ranges.

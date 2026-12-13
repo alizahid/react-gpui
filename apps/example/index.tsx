@@ -292,6 +292,12 @@ function Fields() {
           secure
           style={style}
         />
+        {/* A disabled field takes no typing or clicks, and Tab passes over it. */}
+        <TextBox
+          defaultValue="Disabled"
+          disabled
+          style={{ ...style, width: 120, opacity: 0.5 }}
+        />
         <Text>Hello, {name || "stranger"}</Text>
         <Text style={{ color: colors.muted }}>{sent}</Text>
       </View>
