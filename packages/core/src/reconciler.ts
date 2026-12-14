@@ -9,8 +9,8 @@ import {
 import type { Application } from './app'
 import { windowApp } from './app'
 import { call, on } from './host'
-import type { Runtime } from './style'
-import { normalizeStyle } from './style'
+import type { Motion, Runtime } from './style'
+import { normalizeMotion, normalizeStyle } from './style'
 import { currentTheme, setSystemTheme, subscribe } from './theme'
 
 type Props = Record<string, unknown>
@@ -54,6 +54,35 @@ let priority: number = NoEventPriority
 let dispatching = false
 
 /**
+ * An `animation` and a `spring` go between two styles, and the view's own is what either end
+ * leaves out. A spring's `phase` is a number to the host: `true` is 1.
+ */
+function motions(out: Props, runtime: () => Runtime) {
+  for (const name of ['animation', 'spring']) {
+    const motion = out[name] as
+      | (Motion & {
+          phase?: unknown
+        })
+      | Motion[]
+      | undefined
+
+    if (motion) {
+      out[name] = normalizeMotion(
+        name,
+        Array.isArray(motion) || motion.phase === undefined
+          ? motion
+          : {
+              ...motion,
+              phase: Number(motion.phase),
+            },
+        (out.style as never) ?? [],
+        runtime
+      )
+    }
+  }
+}
+
+/**
  * Strips what the host cannot use: functions become a list of event names, styles are normalised.
  * Inside an `<svg>` a `style` is not one of ours, and is left out.
  */
@@ -78,6 +107,10 @@ function hostProps(props: Props, runtime: () => Runtime, svg?: boolean) {
     } else {
       out[key] = prop
     }
+  }
+
+  if (!svg) {
+    motions(out, runtime)
   }
 
   out.events = events

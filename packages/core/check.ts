@@ -23,7 +23,7 @@ import {
   viewable,
 } from './src/list-layout'
 import type { Runtime } from './src/style'
-import { normalizeStyle, StyleSheet } from './src/style'
+import { normalizeMotion, normalizeStyle, StyleSheet } from './src/style'
 import { currentTheme, setSystemTheme, setTheme, subscribe } from './src/theme'
 
 assert.equal(parseColor('transparent'), 0)
@@ -549,6 +549,207 @@ assert.equal(changes, 3)
   })
   assert.equal(dropped[0], task)
   assert.deepEqual(dropped.slice(1), ['task', 12, ['/tmp/a.png']])
+  render(null)
+}
+
+// An `animation` and a `spring` reach the host with two ends that name the same properties: the
+// view's own style is what an end leaves out, and a spring's `phase` is a number.
+{
+  const { createElement } = await import('react')
+  const { View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const none = (() => {
+    throw new Error('no runtime needed')
+  }) as never
+  const own = normalizeStyle(
+    {
+      backgroundColor: {
+        default: 'white',
+        ':hover': 'black',
+      },
+      opacity: 1,
+    },
+    none
+  )
+
+  assert.deepEqual(
+    normalizeMotion(
+      'animation',
+      {
+        duration: 200,
+        from: {
+          opacity: 0,
+          width: 10,
+        },
+        to: {
+          backgroundColor: 'red',
+          width: '50%',
+        },
+      },
+      own,
+      none
+    ),
+    {
+      duration: 200,
+      from: {
+        backgroundColor: 0xff_ff_ff_ff,
+        opacity: 0,
+        width: 10,
+      },
+      to: {
+        backgroundColor: 0xff_00_00_ff,
+        opacity: 1,
+        width: '50%',
+      },
+    }
+  )
+  assert.throws(
+    () =>
+      normalizeMotion(
+        'spring',
+        {
+          to: {
+            height: 40,
+          },
+        },
+        own,
+        none
+      ),
+    /`spring` has nothing to take height from/u
+  )
+  assert.throws(
+    () =>
+      normalizeMotion(
+        'animation',
+        {
+          to: {
+            opacity: {
+              ':hover': 0,
+            },
+          },
+        },
+        own,
+        none
+      ),
+    /take no conditions/u
+  )
+
+  // A list is a chain: a step starts where the one before went to, and keeps what it moved.
+  assert.deepEqual(
+    normalizeMotion(
+      'animation',
+      [
+        {
+          duration: 100,
+          to: {
+            width: 200,
+          },
+        },
+        {
+          duration: 50,
+          from: {
+            opacity: 0,
+          },
+        },
+        {
+          duration: 25,
+          repeat: true,
+          to: {
+            width: 20,
+          },
+        },
+      ],
+      normalizeStyle(
+        {
+          opacity: 1,
+          width: 10,
+        },
+        none
+      ),
+      none
+    ),
+    [
+      {
+        duration: 100,
+        from: {
+          width: 10,
+        },
+        to: {
+          width: 200,
+        },
+      },
+      {
+        duration: 50,
+        from: {
+          opacity: 0,
+          width: 200,
+        },
+        to: {
+          opacity: 1,
+          width: 200,
+        },
+      },
+      {
+        duration: 25,
+        from: {
+          opacity: 1,
+          width: 200,
+        },
+        repeat: true,
+        to: {
+          opacity: 1,
+          width: 20,
+        },
+      },
+    ]
+  )
+
+  const from = calls.length
+
+  render(
+    createElement(
+      Window,
+      null,
+      createElement(View, {
+        animation: {
+          duration: 300,
+          easing: 'ease-in-out',
+          from: {
+            opacity: 0,
+          },
+          repeat: 'synced',
+        },
+        spring: {
+          damping: 20,
+          phase: true,
+          stiffness: 200,
+          to: {
+            height: 80,
+          },
+        },
+        style: {
+          height: 40,
+          opacity: 1,
+        },
+      })
+    )
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const sent = calls.slice(from).join('\n')
+
+  assert.ok(
+    sent.includes(
+      '"animation":{"duration":300,"easing":"ease-in-out","repeat":"synced","from":{"opacity":0},"to":{"opacity":1}}'
+    ),
+    sent
+  )
+  assert.ok(
+    sent.includes(
+      '"spring":{"damping":20,"phase":1,"stiffness":200,"from":{"height":40},"to":{"height":80}}'
+    ),
+    sent
+  )
   render(null)
 }
 

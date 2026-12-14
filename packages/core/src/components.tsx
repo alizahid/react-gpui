@@ -11,8 +11,84 @@ import type { Application, WindowHandle } from './app'
 import type { Color } from './colors'
 import { parseColor } from './colors'
 import { call } from './host'
-import type { Breakpoints, Runtime, StyleProp } from './style'
+import type { Breakpoints, Motion, Runtime, StyleProp } from './style'
 import { setBreakpoints } from './style'
+
+// --- Motion ---
+
+/** GPUI's easings: how far along an animation is for how much of its time has gone. */
+export type Easing =
+  | 'ease-in-out'
+  | 'ease-out-quint'
+  | 'heartbeat'
+  | 'linear'
+  | 'pulsating'
+  | 'quadratic'
+
+/**
+ * GPUI's `Animation`: a run from one style to another that takes a set time. It starts when
+ * the view is first drawn, and again when the view is made anew, as a new `key` does.
+ */
+export interface Animation extends Motion {
+  /** There and back in the one run, by GPUI's `bounce`: it ends where it started. */
+  bounce?: boolean
+  /** How long one run takes, in milliseconds. */
+  duration: number
+  /** `linear` unless said. `heartbeat` and `pulsating` end where they start, for a repeat. */
+  easing?: Easing
+  /** The most frames a second it is drawn at. Every frame unless said. */
+  maxFps?: number
+  /**
+   * Whether it runs again when it ends, for as long as the view is there. `synced` keeps it
+   * in step with every other synced animation of the same duration in the app.
+   */
+  repeat?: boolean | 'synced'
+  /** Goes in this many equal jumps, as CSS's `steps()` does. */
+  steps?: number
+}
+
+/**
+ * GPUI's spring: the view is between its two styles by a `phase`, and when the `phase`
+ * changes it is pulled to the new one from where it is, keeping the speed it has. So it can
+ * be turned round halfway. It goes past its ends when it is not damped enough, and numbers
+ * and lengths go with it; a colour stops at its ends.
+ */
+export interface Spring extends Motion {
+  /** What slows it. Less than critical and it goes past and comes back. */
+  damping: number
+  /** What it moves. 1 unless said. */
+  mass?: number
+  /**
+   * Where between the two styles it is to be: 0 or `false` is `from`, 1 or `true` is `to`,
+   * and a number between or beyond them is that. A view first drawn starts there.
+   */
+  phase: boolean | number
+  /** How hard it is pulled. */
+  stiffness: number
+}
+
+/**
+ * What a `<View>`, a `<Text>` and an `<Image>` take to move. A `<Text>` inside a `<Text>` takes
+ * neither. GPUI stills both where its `reduce_motion` is set: what runs once is at its end, and
+ * what repeats is at its start.
+ */
+interface Moves {
+  /**
+   * Runs its styles from one to another over a time, once or again and again. Text is laid
+   * out anew for each frame, so its colour and size run too.
+   *
+   * A list of them is GPUI's chain: each runs when the one before is done, from where that
+   * one went to unless its `from` says, and what one has moved stays where it was left. Only
+   * the last can `repeat`: one that repeats sooner holds the chain there, and a chain does
+   * not start over.
+   */
+  animation?: Animation | Animation[]
+  /**
+   * Keeps its styles between two by a `phase`, and springs to a new one. Where it and an
+   * `animation` set the same property, the spring has it.
+   */
+  spring?: Spring
+}
 
 // --- Events ---
 
@@ -400,171 +476,172 @@ export function useTrafficLights() {
 
 // --- View ---
 
-export type ViewProps = Interactions & {
-  /**
-   * A press of the right mouse button on this, or of what the system counts as one: a click
-   * with Control held, on macOS. It is where a menu for this view opens, and the event says
-   * where: `<Anchored position={{ x, y }}>`.
-   *
-   * Of the views under the pointer that have one, only the innermost is called. `onClick`,
-   * `onMouseDown` and `onMouseUp` are for the left button alone.
-   *
-   * The view that was called wears its `:context-menu` styles while its menu is open. The
-   * menu is the first `<Anchored>` rendered, or moved, after the press, and the styles last
-   * until that is gone. If the press opens none, they last until the next press.
-   */
-  onContextMenu?: (event: MouseEvent, app: Application) => void
-  /**
-   * Makes the view one that can be dragged, and is what it carries: what a view it is dropped
-   * on gets as the `value` of its `onDrop`. It can be anything, and `undefined` is no drag.
-   * GPUI's `on_drag`: the drag starts when the pointer has moved a little with the left button
-   * held on the view, and ends where the button is let go, on a view that takes it or not.
-   */
-  drag?: unknown
-  /**
-   * Files this is dragged as once the pointer leaves the window, to the file manager or to
-   * another app: their paths, found as an `<Image>`'s `src` is. Until then it is a drag like
-   * any other, and it is one without a `drag` too, carrying no value. GPUI's
-   * `external_drag_payload`, which is on macOS and on Wayland.
-   */
-  dragFiles?: string[]
-  /**
-   * A drag of this view started: the pointer has moved a little with the button held on it.
-   * What follows the pointer without a `dragPreview` is this view as it is drawn, so a style
-   * that changes for the drag changes that too. GPUI does not say when a drag is over: a drop
-   * on a view is its `onDrop`, and one let go over nothing is told to no one.
-   */
-  onDragStart?: (event: DragEvent, app: Application) => void
-  /**
-   * What follows the pointer while this is dragged, in place of a copy of the view. It is
-   * placed as if the view had been picked up where it was pressed, so one that looks like the
-   * view sits where the view was. Like a tooltip, it takes no colour or font from the view.
-   *
-   * Without one, what follows the pointer is the view drawn again: as big as it is and as it
-   * looks at rest, without its `:hover` or other states. The view itself stays where it is.
-   */
-  dragPreview?: ReactNode
-  /** What kind of thing `drag` is, for the views that `accept` only some. */
-  dragType?: string
-  /**
-   * The kinds of drag this takes: the `dragType` of one, or of several. Without it, every
-   * drag. A drag it does not take gives it no `onDrop`, and its `:drag-reject` styles.
-   */
-  accept?: string | string[]
-  /**
-   * Something dragged from a `<View drag>` was dropped on this. GPUI's `on_drop`. Of the
-   * views under the pointer that would take it, only the innermost is called.
-   *
-   * While something is dragged over it, the view wears its `:drag-accept` styles if it would
-   * take what that is, and its `:drag-reject` styles if it would not: a drag of a kind it does
-   * not `accept`, or files when it has no `onDropFiles`. Its `:drag-over` styles it wears either
-   * way, under those two, as does a view that takes no drops at all.
-   *
-   * None of the drag styles, `:group-drag-over` among them, changes text: its colour, size,
-   * weight and the rest. GPUI lays text out before it knows where the pointer is, and those
-   * are settled by then. Change the box instead: its background, border, opacity.
-   */
-  onDrop?: (event: DropEvent, app: Application) => void
-  /**
-   * The pointer moved while something from a `<View drag>` is dragged, of a kind this
-   * `accept`s. GPUI's `on_drag_move`, which is not only for moves over this view: it is called
-   * for every one, wherever in the window the pointer is, and says where this view is. So a
-   * list can show where a drop would go, and the view dragged can follow its own drag.
-   */
-  onDragMove?: (event: DragMoveEvent, app: Application) => void
-  /**
-   * Files dragged in from outside the app, from the file manager say, were dropped on this.
-   * `:drag-accept` is for these too, and `:drag-reject` for a `<View drag>` over a view that
-   * takes files alone.
-   */
-  onDropFiles?: (event: FileDropEvent, app: Application) => void
-  style?: StyleProp
-  /**
-   * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
-   * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are
-   * not turned off with it.
-   */
-  disabled?: boolean
-  /**
-   * Lets the view take keyboard focus, by a click or by Tab, which is what the `:focus` style
-   * conditions respond to. While it has focus, Return and Space click it: `onClick` is called.
-   *
-   * Defaults to true for a view with an `onClick`, so that what can be clicked with the mouse
-   * can be with the keyboard, and for one with a `tabIndex`. For any other it is false.
-   */
-  focusable?: boolean
-  /**
-   * Makes the view a group: what is inside it can be styled by what the pointer does to all
-   * of it, with `:group-hover` and `:group-active` in its own styles. So a row can show a
-   * button of its own only while the pointer is somewhere on the row:
-   *
-   * ```tsx
-   * <View group>
-   *   <View style={{ opacity: { default: 0, ':group-hover': 1 } }} />
-   * </View>
-   * ```
-   *
-   * Inside a group that is inside another, they are about the inner one. To be about an outer
-   * one, give that a name and use the name: `group="card"`, then `:group-hover(card)` and
-   * `:group-active(card)`. Those are about the nearest group of that name, and the plain two
-   * about the nearest group without one.
-   *
-   * `:group-drag-over` and `:group-drag-over(card)` are the same while something is dragged
-   * over the group, whether or not anything in it takes drops.
-   *
-   * One view follows one group for its hover, one for its press and one for a drag: a style
-   * with both `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view
-   * inside it.
-   */
-  group?: boolean | string
-  /**
-   * Pressing the view and dragging moves the window, and a double click does what one does on
-   * the system's title bar. It is for a title bar of your own, in a window with
-   * `titlebarTransparent`.
-   *
-   * A press on something inside it that takes presses is not one on it: a view with `onClick`
-   * or `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
-   */
-  dragWindow?: boolean
-  /** When the view gives the keyboard up, or its window stops being the one in front. */
-  onBlur?: (event: FocusEvent, app: Application) => void
-  /** When the view takes the keyboard, or its window comes to the front while it has it. */
-  onFocus?: (event: FocusEvent, app: Application) => void
-  /**
-   * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
-   * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
-   * what a key does besides, such as Tab moving on, cannot be stopped from here.
-   */
-  onKeyDown?: (event: KeyEvent, app: Application) => void
-  onKeyUp?: (event: KeyEvent, app: Application) => void
-  /**
-   * When the view is first laid out, and whenever its size changes after that. It is called
-   * after the frame that has the new size, so what it renders shows a frame later.
-   */
-  onLayout?: (event: LayoutEvent, app: Application) => void
-  /**
-   * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
-   * `scrollTo`. For the wheel, the scrollbar and an animated `scrollTo` it is called before the
-   * frame that shows the move, so what it renders is in that frame.
-   */
-  onScroll?: (event: ScrollEvent, app: Application) => void
-  ref?: Ref<ViewHandle>
-  /**
-   * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
-   * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one, or
-   * to its start or its end if that is nearer.
-   * They are along the vertical axis if the view scrolls that way, the horizontal if not.
-   */
-  snapToOffsets?: number[]
-  /**
-   * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
-   * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.
-   * Above zero comes before everything at zero, lowest first. Setting it makes the view
-   * `focusable`.
-   */
-  tabIndex?: number
-  children?: ReactNode
-}
+export type ViewProps = Interactions &
+  Moves & {
+    /**
+     * A press of the right mouse button on this, or of what the system counts as one: a click
+     * with Control held, on macOS. It is where a menu for this view opens, and the event says
+     * where: `<Anchored position={{ x, y }}>`.
+     *
+     * Of the views under the pointer that have one, only the innermost is called. `onClick`,
+     * `onMouseDown` and `onMouseUp` are for the left button alone.
+     *
+     * The view that was called wears its `:context-menu` styles while its menu is open. The
+     * menu is the first `<Anchored>` rendered, or moved, after the press, and the styles last
+     * until that is gone. If the press opens none, they last until the next press.
+     */
+    onContextMenu?: (event: MouseEvent, app: Application) => void
+    /**
+     * Makes the view one that can be dragged, and is what it carries: what a view it is dropped
+     * on gets as the `value` of its `onDrop`. It can be anything, and `undefined` is no drag.
+     * GPUI's `on_drag`: the drag starts when the pointer has moved a little with the left button
+     * held on the view, and ends where the button is let go, on a view that takes it or not.
+     */
+    drag?: unknown
+    /**
+     * Files this is dragged as once the pointer leaves the window, to the file manager or to
+     * another app: their paths, found as an `<Image>`'s `src` is. Until then it is a drag like
+     * any other, and it is one without a `drag` too, carrying no value. GPUI's
+     * `external_drag_payload`, which is on macOS and on Wayland.
+     */
+    dragFiles?: string[]
+    /**
+     * A drag of this view started: the pointer has moved a little with the button held on it.
+     * What follows the pointer without a `dragPreview` is this view as it is drawn, so a style
+     * that changes for the drag changes that too. GPUI does not say when a drag is over: a drop
+     * on a view is its `onDrop`, and one let go over nothing is told to no one.
+     */
+    onDragStart?: (event: DragEvent, app: Application) => void
+    /**
+     * What follows the pointer while this is dragged, in place of a copy of the view. It is
+     * placed as if the view had been picked up where it was pressed, so one that looks like the
+     * view sits where the view was. Like a tooltip, it takes no colour or font from the view.
+     *
+     * Without one, what follows the pointer is the view drawn again: as big as it is and as it
+     * looks at rest, without its `:hover` or other states. The view itself stays where it is.
+     */
+    dragPreview?: ReactNode
+    /** What kind of thing `drag` is, for the views that `accept` only some. */
+    dragType?: string
+    /**
+     * The kinds of drag this takes: the `dragType` of one, or of several. Without it, every
+     * drag. A drag it does not take gives it no `onDrop`, and its `:drag-reject` styles.
+     */
+    accept?: string | string[]
+    /**
+     * Something dragged from a `<View drag>` was dropped on this. GPUI's `on_drop`. Of the
+     * views under the pointer that would take it, only the innermost is called.
+     *
+     * While something is dragged over it, the view wears its `:drag-accept` styles if it would
+     * take what that is, and its `:drag-reject` styles if it would not: a drag of a kind it does
+     * not `accept`, or files when it has no `onDropFiles`. Its `:drag-over` styles it wears either
+     * way, under those two, as does a view that takes no drops at all.
+     *
+     * None of the drag styles, `:group-drag-over` among them, changes text: its colour, size,
+     * weight and the rest. GPUI lays text out before it knows where the pointer is, and those
+     * are settled by then. Change the box instead: its background, border, opacity.
+     */
+    onDrop?: (event: DropEvent, app: Application) => void
+    /**
+     * The pointer moved while something from a `<View drag>` is dragged, of a kind this
+     * `accept`s. GPUI's `on_drag_move`, which is not only for moves over this view: it is called
+     * for every one, wherever in the window the pointer is, and says where this view is. So a
+     * list can show where a drop would go, and the view dragged can follow its own drag.
+     */
+    onDragMove?: (event: DragMoveEvent, app: Application) => void
+    /**
+     * Files dragged in from outside the app, from the file manager say, were dropped on this.
+     * `:drag-accept` is for these too, and `:drag-reject` for a `<View drag>` over a view that
+     * takes files alone.
+     */
+    onDropFiles?: (event: FileDropEvent, app: Application) => void
+    style?: StyleProp
+    /**
+     * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
+     * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are
+     * not turned off with it.
+     */
+    disabled?: boolean
+    /**
+     * Lets the view take keyboard focus, by a click or by Tab, which is what the `:focus` style
+     * conditions respond to. While it has focus, Return and Space click it: `onClick` is called.
+     *
+     * Defaults to true for a view with an `onClick`, so that what can be clicked with the mouse
+     * can be with the keyboard, and for one with a `tabIndex`. For any other it is false.
+     */
+    focusable?: boolean
+    /**
+     * Makes the view a group: what is inside it can be styled by what the pointer does to all
+     * of it, with `:group-hover` and `:group-active` in its own styles. So a row can show a
+     * button of its own only while the pointer is somewhere on the row:
+     *
+     * ```tsx
+     * <View group>
+     *   <View style={{ opacity: { default: 0, ':group-hover': 1 } }} />
+     * </View>
+     * ```
+     *
+     * Inside a group that is inside another, they are about the inner one. To be about an outer
+     * one, give that a name and use the name: `group="card"`, then `:group-hover(card)` and
+     * `:group-active(card)`. Those are about the nearest group of that name, and the plain two
+     * about the nearest group without one.
+     *
+     * `:group-drag-over` and `:group-drag-over(card)` are the same while something is dragged
+     * over the group, whether or not anything in it takes drops.
+     *
+     * One view follows one group for its hover, one for its press and one for a drag: a style
+     * with both `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view
+     * inside it.
+     */
+    group?: boolean | string
+    /**
+     * Pressing the view and dragging moves the window, and a double click does what one does on
+     * the system's title bar. It is for a title bar of your own, in a window with
+     * `titlebarTransparent`.
+     *
+     * A press on something inside it that takes presses is not one on it: a view with `onClick`
+     * or `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
+     */
+    dragWindow?: boolean
+    /** When the view gives the keyboard up, or its window stops being the one in front. */
+    onBlur?: (event: FocusEvent, app: Application) => void
+    /** When the view takes the keyboard, or its window comes to the front while it has it. */
+    onFocus?: (event: FocusEvent, app: Application) => void
+    /**
+     * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
+     * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
+     * what a key does besides, such as Tab moving on, cannot be stopped from here.
+     */
+    onKeyDown?: (event: KeyEvent, app: Application) => void
+    onKeyUp?: (event: KeyEvent, app: Application) => void
+    /**
+     * When the view is first laid out, and whenever its size changes after that. It is called
+     * after the frame that has the new size, so what it renders shows a frame later.
+     */
+    onLayout?: (event: LayoutEvent, app: Application) => void
+    /**
+     * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
+     * `scrollTo`. For the wheel, the scrollbar and an animated `scrollTo` it is called before the
+     * frame that shows the move, so what it renders is in that frame.
+     */
+    onScroll?: (event: ScrollEvent, app: Application) => void
+    ref?: Ref<ViewHandle>
+    /**
+     * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
+     * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one, or
+     * to its start or its end if that is nearer.
+     * They are along the vertical axis if the view scrolls that way, the horizontal if not.
+     */
+    snapToOffsets?: number[]
+    /**
+     * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
+     * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.
+     * Above zero comes before everything at zero, lowest first. Setting it makes the view
+     * `focusable`.
+     */
+    tabIndex?: number
+    children?: ReactNode
+  }
 
 /** The building block: a box with styles and events. GPUI's `div`, but a flex column by default, as in React Native. */
 export function View(props: ViewProps) {
@@ -637,15 +714,16 @@ export function Anchored(props: AnchoredProps) {
 
 // --- Text ---
 
-export type TextProps = Interactions & {
-  /**
-   * On a `<Text>` nested in another `<Text>`, only `color`, `backgroundColor`, `fontWeight`,
-   * `fontStyle` and `textDecorationLine` apply, and events are ignored.
-   */
-  style?: StyleProp
-  ref?: Ref<NodeHandle>
-  children?: ReactNode
-}
+export type TextProps = Interactions &
+  Moves & {
+    /**
+     * On a `<Text>` nested in another `<Text>`, only `color`, `backgroundColor`, `fontWeight`,
+     * `fontStyle` and `textDecorationLine` apply, and events are ignored.
+     */
+    style?: StyleProp
+    ref?: Ref<NodeHandle>
+    children?: ReactNode
+  }
 
 /** Text. Nest `<Text>` inside `<Text>` to style part of a paragraph. */
 export function Text(props: TextProps) {
@@ -716,26 +794,27 @@ export function TextBox(props: TextBoxProps) {
 
 // --- Image ---
 
-export type ImageProps = Interactions & {
-  /**
-   * When the image could not be shown: the file is not there, the URL did not answer with an
-   * image, or it is over 32 MB. It is not tried again until the app is reloaded.
-   */
-  onError?: (event: ImageErrorEvent, app: Application) => void
-  /** When the image is ready to show, once for each `src`. */
-  onLoad?: (event: ImageLoadEvent, app: Application) => void
-  /**
-   * What to show, which is one of:
-   * - an imported file, `import logo from "./logo.png"`, found the way any import is, so through
-   *   the `paths` of `tsconfig.json` too;
-   * - a path from the app's root into its `assets` directory, such as `assets/logo.png`;
-   * - an `http` or `https` URL, fetched once and kept while the app runs;
-   * - an absolute path on disk.
-   */
-  src: string
-  style?: StyleProp
-  ref?: Ref<NodeHandle>
-}
+export type ImageProps = Interactions &
+  Moves & {
+    /**
+     * When the image could not be shown: the file is not there, the URL did not answer with an
+     * image, or it is over 32 MB. It is not tried again until the app is reloaded.
+     */
+    onError?: (event: ImageErrorEvent, app: Application) => void
+    /** When the image is ready to show, once for each `src`. */
+    onLoad?: (event: ImageLoadEvent, app: Application) => void
+    /**
+     * What to show, which is one of:
+     * - an imported file, `import logo from "./logo.png"`, found the way any import is, so through
+     *   the `paths` of `tsconfig.json` too;
+     * - a path from the app's root into its `assets` directory, such as `assets/logo.png`;
+     * - an `http` or `https` URL, fetched once and kept while the app runs;
+     * - an absolute path on disk.
+     */
+    src: string
+    style?: StyleProp
+    ref?: Ref<NodeHandle>
+  }
 
 export type SvgProps = Interactions &
   // SVG's own attributes, as React spells them: `viewBox`, `fill`, `strokeWidth`.

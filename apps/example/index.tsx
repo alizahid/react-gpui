@@ -1010,6 +1010,81 @@ function Clock() {
   )
 }
 
+function Motion() {
+  const [open, setOpen] = useState(false)
+  const [run, setRun] = useState(0)
+  const colors = useContext(Colors)
+
+  return (
+    <Card title="animation">
+      {/* An `animation` runs when the view is first drawn. A new `key` makes the view anew, so
+          it runs again. What `to` leaves out is the view's own style. */}
+      <View
+        animation={{
+          duration: 600,
+          easing: 'ease-out-quint',
+          from: {
+            opacity: 0,
+            width: 24,
+          },
+        }}
+        key={run}
+        style={{
+          height: 24,
+          width: 200,
+          opacity: 1,
+          borderRadius: 6,
+          backgroundColor: colors.brand,
+        }}
+      />
+      {/* One that repeats, there and back. */}
+      <Text
+        animation={{
+          bounce: true,
+          duration: 2000,
+          easing: 'ease-in-out',
+          from: {
+            color: colors.muted,
+          },
+          repeat: true,
+          to: {
+            color: colors.brand,
+          },
+        }}
+      >
+        Text can run too
+      </Text>
+      {/* A `spring` follows its `phase`, and turns round from wherever it is. */}
+      <View
+        spring={{
+          damping: 12,
+          phase: open,
+          stiffness: 170,
+          to: {
+            width: 200,
+            backgroundColor: colors.brand,
+          },
+        }}
+        style={{
+          height: 24,
+          width: 48,
+          borderRadius: 6,
+          backgroundColor: colors.border,
+        }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
+      >
+        <Button label="Replay" onPress={() => setRun(run + 1)} />
+        <Button label="Spring" onPress={() => setOpen(!open)} />
+      </View>
+    </Card>
+  )
+}
+
 function Fetch() {
   const [result, setResult] = useState('Nothing fetched yet')
 
@@ -1921,6 +1996,7 @@ function Example() {
             <Counter count={count} onCount={setCount} step={step} />
             <Clock />
             <Fetch />
+            <Motion />
             <Actions />
             <Tooltips />
             <Popovers />

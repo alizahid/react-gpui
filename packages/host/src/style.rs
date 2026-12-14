@@ -5,12 +5,12 @@ use std::{ops::Range, sync::Arc};
 use gpui::{
     AbsoluteLength, AlignContent, AlignItems, Background, BorderStyle, BoxShadow, ColorSpace,
     CursorStyle, DefiniteLength, Display, FlexDirection, FlexWrap, FontFallbacks, FontFeatures,
-    FontStyle, FontWeight, GridPlacement, GridTemplate, GridTemplateMinSize, Hsla, Length,
-    Overflow, Position, StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow,
+    FontStyle, FontWeight, GridPlacement, GridTemplate, GridTemplateMinSize, Hsla, Interpolate,
+    Length, Overflow, Position, Rgba, StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow,
     UnderlineStyle, Visibility, WhiteSpace, checkerboard, linear_color_stop, linear_gradient,
     pattern_slash, point, px, relative, rems, rgba,
 };
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 
 /// The order declarations apply in, whatever order they were written in. Shorthands go first, so
 /// a longhand in the same style always wins. So do `textDecorationLine` and `textOverflow`, which
@@ -226,6 +226,50 @@ fn placements(value: &Json) -> Option<Range<GridPlacement>> {
     };
 
     Some(placement(&start.into())?..placement(&end.into())?)
+}
+
+/// A length as its number and its unit: `12` has none, `"50%"` has `%`.
+fn measure(value: &Json) -> Option<(f32, &str)> {
+    match value {
+        Json::Number(number) => Some((number.as_f64()? as f32, "")),
+        Json::String(text) => {
+            let unit = text.find(|letter: char| letter.is_alphabetic() || letter == '%')?;
+
+            Some((text[..unit].trim().parse().ok()?, &text[unit..]))
+        }
+        _ => None,
+    }
+}
+
+/// What a property is at `phase` on its way from one value to another, by GPUI's `Interpolate`:
+/// a colour by its channels, a number or a length by itself. A spring goes past its ends, and
+/// so does a number; a colour stops at them. What cannot be between two values, a keyword or
+/// lengths in two units, is the one until halfway and then the other.
+pub fn mix(property: &str, from: &Json, to: &Json, phase: f32) -> Json {
+    let colored = property == "color" || property.ends_with("Color");
+
+    if let (true, Some(start), Some(end)) = (colored, from.as_u64(), to.as_u64()) {
+        let mixed = Rgba::interpolate(rgba(start as u32), rgba(end as u32), phase.clamp(0., 1.));
+        let byte = |channel: f32| (channel.clamp(0., 1.) * 255.).round() as u32;
+
+        return json!(
+            byte(mixed.r) << 24 | byte(mixed.g) << 16 | byte(mixed.b) << 8 | byte(mixed.a)
+        );
+    }
+
+    match (measure(from), measure(to)) {
+        (Some((start, unit)), Some((end, other))) if unit == other && !colored => {
+            let value = f32::interpolate(start, end, phase);
+
+            if unit.is_empty() {
+                json!(value)
+            } else {
+                json!(format!("{value}{unit}"))
+            }
+        }
+        _ if phase < 0.5 => from.clone(),
+        _ => to.clone(),
+    }
 }
 
 /// Sets each listed field to the value, if the value parsed.
@@ -495,9 +539,38 @@ pub fn apply(s: &mut StyleRefinement, property: &str, v: &Json) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
+
+    #[test]
+    fn a_value_between_two_is_mixed_as_what_it_is() {
+        assert_eq!(mix("opacity", &json!(0), &json!(1), 0.25), json!(0.25));
+        // Past its end, as a spring goes.
+        assert_eq!(mix("width", &json!(10), &json!(20), 1.5), json!(25.0));
+        assert_eq!(
+            mix("width", &json!("10%"), &json!("30%"), 0.5),
+            json!("20%")
+        );
+        // A colour is four channels and not one number, and stops at its ends.
+        assert_eq!(
+            mix(
+                "backgroundColor",
+                &json!(0xff0000ffu32),
+                &json!(0x0000ffffu32),
+                0.5
+            ),
+            json!(0x800080ffu32)
+        );
+        assert_eq!(
+            mix("color", &json!(0x000000ffu32), &json!(0xffffffffu32), 2.),
+            json!(0xffffffffu32)
+        );
+        // What nothing is between.
+        assert_eq!(mix("width", &json!(10), &json!("50%"), 0.4), json!(10));
+        assert_eq!(
+            mix("display", &json!("flex"), &json!("none"), 0.6),
+            json!("none")
+        );
+    }
 
     /// Applies declarations the way `tree.rs` orders them.
     fn style(declarations: &[(&str, Json)]) -> StyleRefinement {

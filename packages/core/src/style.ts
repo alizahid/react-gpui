@@ -712,3 +712,83 @@ export function normalizeStyle(
   // The host applies rules in order, so narrower breakpoints go first and wider ones override them.
   return [...rules.values()].sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
 }
+
+/** The two ends of an `animation` or a `spring`. */
+export interface Motion {
+  /**
+   * The styles it starts from. A property only `to` names starts from the view's own style.
+   * Plain values: no `:hover`, no breakpoints.
+   */
+  from?: Style
+  /** The styles it goes to. A property only `from` names goes to the view's own style. */
+  to?: Style
+}
+
+/** What a style says with no state and at any width. */
+const plain = (rules: Rule[]) =>
+  Object.assign(
+    {},
+    ...rules.filter((rule) => !(rule.s || rule.w)).map((rule) => rule.d)
+  ) as Rule['d']
+
+/**
+ * An `animation` or a `spring` as the host takes it: both ends naming the same properties, each
+ * with a value. An end that leaves a property out has what the view was left with: its own
+ * style, or in a list of animations what the one before went to, which is kept by the ones
+ * after. A property that is then still on one side alone is an error, as nothing can be gone
+ * to or from.
+ */
+export function normalizeMotion<M extends Motion>(
+  name: string,
+  motion: M | M[],
+  own: Rule[],
+  runtime: () => Runtime
+) {
+  const held = plain(own)
+  const moved = new Set<string>()
+  const step = ({ from, to, ...rest }: M) => {
+    const [start, end] = [from, to].map((side) => {
+      const rules = normalizeStyle(side, runtime)
+
+      if (rules.some((rule) => rule.s || rule.w)) {
+        throw new Error(
+          `react-gpui: the styles of \`${name}\` take no conditions. Give each property one value.`
+        )
+      }
+
+      return plain(rules)
+    })
+    const ends = {
+      from: {} as Rule['d'],
+      to: {} as Rule['d'],
+    }
+
+    for (const property of new Set([
+      ...moved,
+      ...Object.keys(start),
+      ...Object.keys(end),
+    ])) {
+      ends.from[property] = start[property] ?? held[property]
+      ends.to[property] = end[property] ?? held[property]
+
+      if (
+        ends.from[property] === undefined ||
+        ends.to[property] === undefined
+      ) {
+        throw new Error(
+          `react-gpui: \`${name}\` has nothing to take ${property} ${ends.from[property] === undefined ? 'from' : 'to'}. Give it in the view's own style, or on both sides.`
+        )
+      }
+
+      held[property] = ends.to[property]
+      moved.add(property)
+    }
+
+    return {
+      ...rest,
+      ...ends,
+    }
+  }
+
+  return Array.isArray(motion) ? motion.map(step) : step(motion)
+}

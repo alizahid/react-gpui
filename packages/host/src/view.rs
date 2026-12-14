@@ -10,10 +10,12 @@ use std::{
 };
 
 use gpui::{
-    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, DragMoveEvent, Edges, Entity,
-    ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle, ImageSource, ImgResourceLoader,
-    KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent, StyledImage,
-    WindowControlArea, anchored, px,
+    Anchor, Animation, AnimationExt, AnyView, AppContext, CursorStyle, DispatchPhase,
+    DragMoveEvent, Edges, Entity, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
+    ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource,
+    ScrollEvent, SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage,
+    WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear,
+    pulsating_between, px, quadratic,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -415,7 +417,7 @@ fn build(
                 .then(|| state.laid.borrow_mut().entry(id).or_default().clone());
 
             scroll::wrap(
-                view.children(children).into_any_element(),
+                animated(view.children(children), state, node, id),
                 id,
                 scroll,
                 reveal,
@@ -506,9 +508,10 @@ fn build(
 
             collect_text(state, node, width, &mut text, &mut highlights);
 
-            decorate(div().id(id as usize), state, node, id, width)
-                .child(StyledText::new(text).with_highlights(highlights))
-                .into_any_element()
+            let paragraph = decorate(div().id(id as usize), state, node, id, width)
+                .child(StyledText::new(text).with_highlights(highlights));
+
+            animated(paragraph, state, node, id)
         }
         "image" => {
             let fit = match declared(node, width, "objectFit").and_then(Json::as_str) {
@@ -532,7 +535,9 @@ fn build(
             }
             .object_fit(fit);
 
-            decorate(image.id(id as usize), state, node, id, width).into_any_element()
+            let image = decorate(image.id(id as usize), state, node, id, width);
+
+            animated(image, state, node, id)
         }
         // GPUI's `svg`: a drawing in one colour, which is the text colour where it is. That is
         // the node's own or, as for text, that of what it is inside, a button's `:hover` too.
@@ -1171,6 +1176,128 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     element
+}
+
+/// Sets what an `animation` or a `spring` has for `phase`: each property it names, between its
+/// two ends. `reconciler.ts` sees to it that both ends name the same ones.
+fn tween<E: Styled>(mut element: E, motion: &Json, phase: f32) -> E {
+    let ends = (motion["from"].as_object(), motion["to"].as_object());
+
+    if let (Some(from), Some(to)) = ends {
+        for (property, start) in from {
+            if let Some(end) = to.get(property) {
+                let value = style::mix(property, start, end, phase);
+
+                style::apply(element.style(), property, &value);
+            }
+        }
+    }
+
+    element
+}
+
+/// GPUI's `Animation` for an `animation`: how long, how often and by which of GPUI's easings.
+fn timed(motion: &Json) -> Animation {
+    // No time at all would divide by none.
+    let duration = motion["duration"].as_f64().unwrap_or(0.).max(1.);
+    let mut animation = Animation::new(Duration::from_secs_f64(duration / 1000.));
+
+    animation = match &motion["repeat"] {
+        Json::Bool(true) => animation.repeat(),
+        Json::String(how) if how == "synced" => animation.repeat_synced(),
+        _ => animation,
+    };
+
+    if let Some(steps) = motion["steps"].as_u64() {
+        animation = animation.with_steps(steps as usize);
+    }
+    if let Some(fps) = motion["maxFps"].as_f64() {
+        animation = animation.with_max_fps(fps as f32);
+    }
+
+    let easing: Box<dyn Fn(f32) -> f32> = match motion["easing"].as_str() {
+        Some("quadratic") => Box::new(quadratic),
+        Some("ease-in-out") => Box::new(ease_in_out),
+        Some("ease-out-quint") => Box::new(ease_out_quint()),
+        Some("heartbeat") => Box::new(heartbeat),
+        Some("pulsating") => Box::new(pulsating_between(0., 1.)),
+        _ => Box::new(linear),
+    };
+
+    // There and back in the one run.
+    if motion["bounce"] == true {
+        animation.with_easing(bounce(easing))
+    } else {
+        animation.with_easing(easing)
+    }
+}
+
+/// GPUI's `with_spring` for a `spring`. GPUI keeps where the spring is and how fast it moves
+/// by the element's id, so a new `phase` is gone to from there.
+fn sprung<E: Styled + IntoElement + 'static>(
+    element: E,
+    id: u32,
+    spring: Json,
+) -> SpringAnimationElement<E> {
+    let number = |name: &str, least: f32, unsaid: f32| {
+        spring[name]
+            .as_f64()
+            .map_or(unsaid, |number| (number as f32).max(least))
+    };
+    // GPUI's arithmetic needs some stiffness and some mass.
+    let config = SpringConfig::new(
+        number("stiffness", 0.001, 170.),
+        number("damping", 0., 26.),
+        number("mass", 0.001, 1.),
+    );
+    let phase = number("phase", f32::MIN, 0.);
+
+    element.with_spring(
+        ("spring", id),
+        SpringAnimation::new(config).to(phase),
+        move |element, phase: f32| tween(element, &spring, phase),
+    )
+}
+
+/// The element with its `animation` and its `spring`, if it has them: GPUI's `with_animations`
+/// and `with_spring`, which restyle it for each frame until they are done. An `animation` is
+/// one or a list, each run when the one before is done. Where an `animation` and a `spring`
+/// set the same property the spring has it. A copy is the view at rest and has neither.
+fn animated<E: Styled + IntoElement + 'static>(
+    element: E,
+    state: &State,
+    node: &Node,
+    id: u32,
+) -> AnyElement {
+    let motion = |name: &str| {
+        node.props
+            .get(name)
+            .filter(|_| state.copying.get().is_none())
+    };
+    let spring = motion("spring")
+        .filter(|spring| spring.is_object())
+        .cloned();
+    let steps = match motion("animation") {
+        Some(Json::Array(steps)) => steps.clone(),
+        Some(step @ Json::Object(_)) => vec![step.clone()],
+        _ => Vec::new(),
+    };
+    let chain: Vec<_> = steps.iter().map(timed).collect();
+
+    match (spring, chain.is_empty()) {
+        (None, true) => element.into_any_element(),
+        (Some(spring), true) => sprung(element, id, spring).into_any_element(),
+        (None, false) => element
+            .with_animations(("animation", id), chain, move |element, step, phase| {
+                tween(element, &steps[step], phase)
+            })
+            .into_any_element(),
+        (Some(spring), false) => sprung(element, id, spring)
+            .with_animations(("animation", id), chain, move |element, step, phase| {
+                element.map_element(|element| tween(element, &steps[step], phase))
+            })
+            .into_any_element(),
+    }
 }
 
 /// Makes a `<View drag>` something to drag. `sized` is told how big the view is each time it is
