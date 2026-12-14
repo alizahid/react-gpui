@@ -26,6 +26,18 @@
         "typescript": "^5",
       },
     },
+    "apps/stocks": {
+      "name": "stocks",
+      "dependencies": {
+        "@react-gpui/core": "workspace:*",
+        "react": "^19",
+      },
+      "devDependencies": {
+        "@react-gpui/host": "workspace:*",
+        "@types/react": "^19",
+        "typescript": "^5",
+      },
+    },
     "packages/core": {
       "name": "@react-gpui/core",
       "version": "0.1.0",
@@ -269,6 +281,8 @@
     "slice-ansi": ["slice-ansi@10.0.1", "", { "dependencies": { "ansi-styles": "^7.0.0", "string-width": "^8.3.0" } }, "sha512-CJKEH3zwVX4bOnE+bFbmh+JK/YMT9VAazqBsVBTesnYKXlNtz6oVmrhNp1jHrxHzscuUkWiKZpzNzFraZcrorg=="],
 
     "source-map-js": ["source-map-js@1.3.0", "", {}, "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=="],
+
+    "stocks": ["stocks@workspace:apps/stocks"],
 
     "string-argv": ["string-argv@0.4.0", "", {}, "sha512-UOtaksJ3SK3KLHba2i9I27fvuZNfBlImDP5wKsCOxCDMRDNxlipCe8rmnUAaDpqlQ93upnA0SzF2pjWhttozSA=="],
 
