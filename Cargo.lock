@@ -4158,6 +4158,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "react-gpui-storage"
+version = "0.1.0"
+dependencies = [
+ "react-gpui",
+ "serde_json",
+]
+
+[[package]]
 name = "read-fonts"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

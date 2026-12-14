@@ -17,6 +17,7 @@
       "name": "example",
       "dependencies": {
         "@react-gpui/core": "workspace:*",
+        "@react-gpui/storage": "workspace:*",
         "react": "^19",
       },
       "devDependencies": {
@@ -48,6 +49,20 @@
     },
     "packages/host": {
       "name": "@react-gpui/host",
+    },
+    "packages/storage": {
+      "name": "@react-gpui/storage",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@react-gpui/core": "workspace:*",
+        "@types/react": "^19",
+        "react": "^19",
+        "typescript": "^5",
+      },
+      "peerDependencies": {
+        "@react-gpui/core": "workspace:*",
+        "react": "^19",
+      },
     },
   },
   "packages": {
@@ -94,6 +109,8 @@
     "@react-gpui/core": ["@react-gpui/core@workspace:packages/core"],
 
     "@react-gpui/host": ["@react-gpui/host@workspace:packages/host"],
+
+    "@react-gpui/storage": ["@react-gpui/storage@workspace:packages/storage"],
 
     "@sec-ant/readable-stream": ["@sec-ant/readable-stream@0.4.1", "", {}, "sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg=="],
 

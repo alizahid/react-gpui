@@ -25,6 +25,7 @@ import {
   View,
   Window,
 } from '@react-gpui/core'
+import { storage, useStorage } from '@react-gpui/storage'
 import type { ReactNode } from 'react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import logo from '~/assets/logo.svg'
@@ -453,6 +454,41 @@ function Counter({
           disabled={count === 0}
           label="Reset"
           onPress={() => onCount(0)}
+        />
+      </View>
+    </Card>
+  )
+}
+
+// `@react-gpui/storage` keeps values for the next time the app runs. It is a package with a
+// Rust half, which `react-gpui start` builds into this app's host.
+function Stored() {
+  const colors = useContext(Colors)
+  // State that is read from the store and written to it. Quit the app and start it again:
+  // the count is where it was.
+  const [presses, setPresses] = useStorage('presses', 0)
+
+  return (
+    <Card title="storage">
+      <Text
+        style={{
+          color: colors.text,
+        }}
+      >
+        {`Pressed ${presses} times, over every run of the app`}
+      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
+      >
+        <Button label="Press" onPress={() => setPresses((last) => last + 1)} />
+        {/* A change made through `storage` reaches every component that uses the key. */}
+        <Button
+          disabled={presses === 0}
+          label="Forget"
+          onPress={() => storage.delete('presses')}
         />
       </View>
     </Card>
@@ -1339,6 +1375,7 @@ function Example() {
             <Actions />
             <Tooltips />
             <Popovers />
+            <Stored />
             <Scrolling />
             <Lists />
             <Styles />

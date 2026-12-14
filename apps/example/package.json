@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@react-gpui/core": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
     "react": "^19"
   },
   "devDependencies": {

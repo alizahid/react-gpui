@@ -1,0 +1,28 @@
+{
+  "name": "@react-gpui/storage",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "cargo build -p react-gpui-storage",
+    "format": "cargo fmt -p react-gpui-storage",
+    "lint": "cargo fmt -p react-gpui-storage --check && cargo clippy -p react-gpui-storage --all-targets -- -D warnings",
+    "test": "cargo test -p react-gpui-storage && bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@types/react": "^19",
+    "react": "^19",
+    "typescript": "^5"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "react": "^19"
+  },
+  "react-gpui": {
+    "crate": "native"
+  }
+}
