@@ -1,38 +1,38 @@
-import type { ReactNode } from "react";
-import { createElement } from "react";
+import type { ReactNode } from 'react'
+import { createElement } from 'react'
 
-import type { Application } from "./app";
+import type { Application } from './app'
 
 export interface MenuEvent {
-  type: "click";
+  type: 'click'
 }
 
 export interface MenuRootProps {
-  children?: ReactNode;
+  children?: ReactNode
 }
 
 export interface MenuMainProps {
-  children?: ReactNode;
-  disabled?: boolean;
-  label: string;
+  children?: ReactNode
+  disabled?: boolean
+  label: string
 }
 
-export type MenuSubProps = MenuMainProps;
+export type MenuSubProps = MenuMainProps
 
 export interface MenuItemProps {
-  alt?: boolean;
+  alt?: boolean
   /** Shows a tick beside the item. */
-  checked?: boolean;
-  control?: boolean;
-  disabled?: boolean;
-  label: string;
+  checked?: boolean
+  control?: boolean
+  disabled?: boolean
+  label: string
   /** Command on macOS, Control on Windows and Linux. */
-  meta?: boolean;
+  meta?: boolean
   /** `app.window` is the window in front when the item was chosen. */
-  onClick?: (event: MenuEvent, app: Application) => void;
-  shift?: boolean;
+  onClick?: (event: MenuEvent, app: Application) => void
+  shift?: boolean
   /** The key that triggers the item: a letter or digit, or a name such as `enter`, `f1` or `left`. */
-  shortcut?: string;
+  shortcut?: string
 }
 
 /**
@@ -43,17 +43,17 @@ export interface MenuItemProps {
  * menu is called File.
  */
 function Root({ children }: MenuRootProps) {
-  return createElement("menubar", null, children);
+  return createElement('menubar', null, children)
 }
 
 /** One of the app's menus; it goes directly inside `<Menu.Root>`. */
 function Main(props: MenuMainProps) {
-  return createElement("menu", props);
+  return createElement('menu', props)
 }
 
 /** A menu inside a `<Menu.Main>` or another `<Menu.Sub>`. */
 function Sub(props: MenuSubProps) {
-  return createElement("submenu", props);
+  return createElement('submenu', props)
 }
 
 function Item({
@@ -66,21 +66,27 @@ function Item({
 }: MenuItemProps) {
   // GPUI's keystroke syntax; `secondary` is the modifier that differs by platform.
   const keys = [
-    control && "ctrl",
-    alt && "alt",
-    shift && "shift",
-    meta && "secondary",
+    control && 'ctrl',
+    alt && 'alt',
+    shift && 'shift',
+    meta && 'secondary',
     shortcut?.toLowerCase(),
-  ];
+  ]
 
-  return createElement("menuitem", {
+  return createElement('menuitem', {
     ...props,
-    shortcut: shortcut ? keys.filter(Boolean).join("-") : undefined,
-  });
+    shortcut: shortcut ? keys.filter(Boolean).join('-') : undefined,
+  })
 }
 
 function Separator() {
-  return createElement("menuseparator");
+  return createElement('menuseparator')
 }
 
-export const Menu = { Root, Main, Sub, Item, Separator };
+export const Menu = {
+  Root,
+  Main,
+  Sub,
+  Item,
+  Separator,
+}

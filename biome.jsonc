@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
   "linter": {
     "rules": {
       "suspicious": {
@@ -18,7 +24,11 @@
         "packages/core/src/polyfills/crypto.ts"
       ],
       "linter": {
-        "rules": { "suspicious": { "noBitwiseOperators": "off" } }
+        "rules": {
+          "suspicious": {
+            "noBitwiseOperators": "off"
+          }
+        }
       }
     },
     {
@@ -28,21 +38,33 @@
         "packages/core/src/globals.d.ts"
       ],
       "linter": {
-        "rules": { "style": { "noExcessiveClassesPerFile": "off" } }
+        "rules": {
+          "style": {
+            "noExcessiveClassesPerFile": "off"
+          }
+        }
       }
     },
     {
       // The list's check takes one list through frame after frame, each after the last.
       "includes": ["packages/core/check-list.ts"],
       "linter": {
-        "rules": { "performance": { "noAwaitInLoops": "off" } }
+        "rules": {
+          "performance": {
+            "noAwaitInLoops": "off"
+          }
+        }
       }
     },
     {
       // The example shows handlers inline, where they are easiest to read.
       "includes": ["apps/example/**"],
       "linter": {
-        "rules": { "performance": { "noJsxPropsBind": "off" } }
+        "rules": {
+          "performance": {
+            "noJsxPropsBind": "off"
+          }
+        }
       }
     }
   ]

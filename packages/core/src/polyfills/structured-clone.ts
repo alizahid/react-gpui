@@ -1,4 +1,4 @@
-import structuredClone from "@ungap/structured-clone";
-import { globals } from "../host";
+import structuredClone from '@ungap/structured-clone'
+import { globals } from '../host'
 
-globals.structuredClone ??= structuredClone;
+globals.structuredClone ??= structuredClone

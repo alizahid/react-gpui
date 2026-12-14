@@ -1,4 +1,4 @@
-import "@react-gpui/core/polyfills";
+import '@react-gpui/core/polyfills'
 import type {
   Application,
   Color,
@@ -7,7 +7,7 @@ import type {
   Style,
   Theme,
   ViewHandle,
-} from "@react-gpui/core";
+} from '@react-gpui/core'
 import {
   App,
   Image,
@@ -22,52 +22,56 @@ import {
   useWindowSize,
   View,
   Window,
-} from "@react-gpui/core";
-import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import logo from "~/assets/logo.svg";
+} from '@react-gpui/core'
+import type { ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import logo from '~/assets/logo.svg'
 
 // A design system is plain data, and a theme is a choice between two sets of it.
 const themes: Record<
-  "dark" | "light",
+  'dark' | 'light',
   Record<
-    "background" | "surface" | "border" | "text" | "muted" | "brand",
+    'background' | 'surface' | 'border' | 'text' | 'muted' | 'brand',
     Color
   >
 > = {
   dark: {
-    background: "#0f172a",
-    surface: "#1e293b",
-    border: "#334155",
-    text: "#e2e8f0",
-    muted: "#94a3b8",
-    brand: "#6366f1",
+    background: '#0f172a',
+    surface: '#1e293b',
+    border: '#334155',
+    text: '#e2e8f0',
+    muted: '#94a3b8',
+    brand: '#6366f1',
   },
   light: {
-    background: "#f1f5f9",
-    surface: "#ffffff",
-    border: "#cbd5e1",
-    text: "#0f172a",
-    muted: "#64748b",
-    brand: "#6366f1",
+    background: '#f1f5f9',
+    surface: '#ffffff',
+    border: '#cbd5e1',
+    text: '#0f172a',
+    muted: '#64748b',
+    brand: '#6366f1',
   },
-};
+}
 
-const spacing = { sm: 8, md: 16, lg: 24 };
+const spacing = {
+  sm: 8,
+  md: 16,
+  lg: 24,
+}
 
-const Colors = createContext(themes.dark);
+const Colors = createContext(themes.dark)
 
 function Card({
   title,
   wide,
   children,
 }: {
-  title: string;
+  title: string
   /** Takes the whole row of the grid the cards are in. */
-  wide?: boolean;
-  children: ReactNode;
+  wide?: boolean
+  children: ReactNode
 }) {
-  const colors = useContext(Colors);
+  const colors = useContext(Colors)
 
   return (
     <View
@@ -76,15 +80,24 @@ function Card({
         padding: spacing.lg,
         backgroundColor: colors.surface,
         borderWidth: 1,
-        borderColor: { default: colors.border, ":hover": colors.brand },
+        borderColor: {
+          default: colors.border,
+          ':hover': colors.brand,
+        },
         borderRadius: 12,
-        gridColumn: wide ? "1 / -1" : "auto",
+        gridColumn: wide ? '1 / -1' : 'auto',
       }}
     >
-      <Text style={{ color: colors.muted }}>{title}</Text>
+      <Text
+        style={{
+          color: colors.muted,
+        }}
+      >
+        {title}
+      </Text>
       {children}
     </View>
-  );
+  )
 }
 
 function Button({
@@ -92,11 +105,11 @@ function Button({
   label,
   onPress,
 }: {
-  disabled?: boolean;
-  label: string;
-  onPress: (app: Application) => void;
+  disabled?: boolean
+  label: string
+  onPress: (app: Application) => void
 }) {
-  const colors = useContext(Colors);
+  const colors = useContext(Colors)
 
   return (
     <View
@@ -112,19 +125,34 @@ function Button({
         borderRadius: 8,
         borderWidth: 2,
         // A ring only when the keyboard brought the focus, not a click.
-        borderColor: { default: "transparent", ":focus-visible": colors.text },
-        cursor: { default: "pointer", ":disabled": "default" },
-        opacity: { ":disabled": 0.5 },
+        borderColor: {
+          default: 'transparent',
+          ':focus-visible': colors.text,
+        },
+        cursor: {
+          default: 'pointer',
+          ':disabled': 'default',
+        },
+        opacity: {
+          ':disabled': 0.5,
+        },
         backgroundColor: {
           default: colors.brand,
-          ":hover": "#818cf8",
-          ":active": "#4f46e5",
+          ':hover': '#818cf8',
+          ':active': '#4f46e5',
         },
       }}
     >
-      <Text style={{ color: "white", fontWeight: 600 }}>{label}</Text>
+      <Text
+        style={{
+          color: 'white',
+          fontWeight: 600,
+        }}
+      >
+        {label}
+      </Text>
     </View>
-  );
+  )
 }
 
 // The count and step live in <Example>, because the Counter menu changes them too.
@@ -133,24 +161,34 @@ function Counter({
   step,
   onCount,
 }: {
-  count: number;
-  step: number;
-  onCount: (count: number) => void;
+  count: number
+  step: number
+  onCount: (count: number) => void
 }) {
   return (
     <Card title={`Counter, in steps of ${step}`}>
-      <Text style={{ fontSize: 40, fontWeight: "bold" }}>{count}</Text>
+      <Text
+        style={{
+          fontSize: 40,
+          fontWeight: 'bold',
+        }}
+      >
+        {count}
+      </Text>
       <View
         // A view hears the keys pressed while the keyboard is in it or in something inside it:
         // here, while one of the buttons has it.
         onKeyDown={(event) => {
-          if (event.key === "up") {
-            onCount(count + step);
-          } else if (event.key === "down") {
-            onCount(count - step);
+          if (event.key === 'up') {
+            onCount(count + step)
+          } else if (event.key === 'down') {
+            onCount(count - step)
           }
         }}
-        style={{ flexDirection: "row", gap: spacing.sm }}
+        style={{
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
       >
         <Button label="−" onPress={() => onCount(count - step)} />
         <Button label="+" onPress={() => onCount(count + step)} />
@@ -161,65 +199,100 @@ function Counter({
         />
       </View>
     </Card>
-  );
+  )
 }
 
 function Clock() {
-  const [seconds, setSeconds] = useState(0);
-  const [id] = useState(() => crypto.randomUUID().slice(0, 8));
-  const colors = useContext(Colors);
+  const [seconds, setSeconds] = useState(0)
+  const [id] = useState(() => crypto.randomUUID().slice(0, 8))
+  const colors = useContext(Colors)
 
   useEffect(() => {
-    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000)
 
-    return () => clearInterval(timer);
-  }, []);
+    return () => clearInterval(timer)
+  }, [])
 
   return (
     <Card title="setInterval">
-      <Text style={{ fontSize: 40, fontWeight: "bold" }}>{seconds}s</Text>
-      <Text style={{ color: colors.muted }}>
-        id <Text style={{ color: colors.text, fontStyle: "italic" }}>{id}</Text>{" "}
+      <Text
+        style={{
+          fontSize: 40,
+          fontWeight: 'bold',
+        }}
+      >
+        {seconds}s
+      </Text>
+      <Text
+        style={{
+          color: colors.muted,
+        }}
+      >
+        id{' '}
+        <Text
+          style={{
+            color: colors.text,
+            fontStyle: 'italic',
+          }}
+        >
+          {id}
+        </Text>{' '}
         from crypto
       </Text>
     </Card>
-  );
+  )
 }
 
 function Fetch() {
-  const [result, setResult] = useState("Nothing fetched yet");
+  const [result, setResult] = useState('Nothing fetched yet')
 
   const load = async () => {
-    setResult("Loading…");
+    setResult('Loading…')
 
     try {
-      const response = await fetch("https://api.github.com/zen");
+      const response = await fetch('https://api.github.com/zen')
 
-      setResult(`${response.status}: ${await response.text()}`);
+      setResult(`${response.status}: ${await response.text()}`)
     } catch (error) {
-      setResult(String(error));
+      setResult(String(error))
     }
-  };
+  }
 
   return (
     <Card title="fetch">
       <Text>{result}</Text>
-      <View style={{ flexDirection: "row" }}>
+      <View
+        style={{
+          flexDirection: 'row',
+        }}
+      >
         <Button label="Fetch" onPress={load} />
       </View>
     </Card>
-  );
+  )
 }
 
 function Actions() {
   // The theme is the app's, so any component can read and change it.
-  const { theme, setTheme } = useTheme();
-  const [pasted, setPasted] = useState("Nothing pasted yet");
+  const { theme, setTheme } = useTheme()
+  const [pasted, setPasted] = useState('Nothing pasted yet')
 
   return (
     <Card title="app">
-      <Text style={{ lineClamp: 2 }}>{pasted}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+      <Text
+        style={{
+          lineClamp: 2,
+        }}
+      >
+        {pasted}
+      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.sm,
+        }}
+      >
         <Button
           label="Copy time"
           onPress={(app) => app.clipboard.write(new Date().toISOString())}
@@ -232,14 +305,18 @@ function Actions() {
         <Button label="Quit" onPress={(app) => app.quit()} />
         <Button
           label="Toggle theme"
-          onPress={() => setTheme(theme === "dark" ? "light" : "dark")}
+          onPress={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         />
       </View>
     </Card>
-  );
+  )
 }
 
-const swatch: Style = { width: 96, height: 48, borderRadius: 8 };
+const swatch: Style = {
+  width: 96,
+  height: 48,
+  borderRadius: 8,
+}
 
 // A StyleSheet's styles can depend on the window they are in. They follow it without the
 // components that use them rendering again, so this needs no hook and no context.
@@ -250,9 +327,9 @@ const sheet = StyleSheet.create((runtime) => ({
     paddingBlock: spacing.sm,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: runtime.window.active ? "#6366f1" : "transparent",
-    backgroundColor: runtime.theme === "dark" ? "black" : "white",
-    color: runtime.theme === "dark" ? "white" : "black",
+    borderColor: runtime.window.active ? '#6366f1' : 'transparent',
+    backgroundColor: runtime.theme === 'dark' ? 'black' : 'white',
+    color: runtime.theme === 'dark' ? 'white' : 'black',
   },
   // A style can also be a function of your own arguments.
   chip: (selected: boolean) => ({
@@ -262,23 +339,27 @@ const sheet = StyleSheet.create((runtime) => ({
     borderWidth: 2,
     // State conditions work in a StyleSheet too.
     borderColor: {
-      default: "transparent",
-      ":focus-visible": runtime.theme === "dark" ? "white" : "black",
+      default: 'transparent',
+      ':focus-visible': runtime.theme === 'dark' ? 'white' : 'black',
     },
-    cursor: "pointer",
-    backgroundColor: selected ? "magenta" : "cyan",
-    color: selected ? "white" : "black",
+    cursor: 'pointer',
+    backgroundColor: selected ? 'magenta' : 'cyan',
+    color: selected ? 'white' : 'black',
   }),
-}));
+}))
 
-const chips = ["one", "two", "three"];
+const chips = ['one', 'two', 'three']
 
 function Sheet() {
-  const [picked, setPicked] = useState(chips[0]);
+  const [picked, setPicked] = useState(chips[0])
 
   return (
     <View
-      style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+      }}
     >
       <View style={sheet.system}>
         <Text>theme</Text>
@@ -293,7 +374,7 @@ function Sheet() {
         </View>
       ))}
     </View>
-  );
+  )
 }
 
 const field: Style = {
@@ -302,30 +383,39 @@ const field: Style = {
   paddingBlock: spacing.sm,
   borderRadius: 8,
   borderWidth: 1,
-};
+}
 
 function Fields() {
-  const colors = useContext(Colors);
+  const colors = useContext(Colors)
   // A field with a `value` is controlled: it shows what the state says, so `onChange` can
   // rewrite what was typed. This one keeps to twelve characters.
-  const [name, setName] = useState("");
-  const [sent, setSent] = useState("Press Return in a field");
-  const password = useRef<FocusHandle>(null);
+  const [name, setName] = useState('')
+  const [sent, setSent] = useState('Press Return in a field')
+  const password = useRef<FocusHandle>(null)
   const style: Style = {
     ...field,
     backgroundColor: colors.background,
-    borderColor: { default: colors.border, ":focus": colors.brand },
-  };
+    borderColor: {
+      default: colors.border,
+      ':focus': colors.brand,
+    },
+  }
 
   return (
     <Card title="text box" wide>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
         <TextBox
           onChange={(event) => setName(event.value.slice(0, 12))}
           // A ref on a field or a view can move the keyboard: Return here sends it on.
           onSubmit={(event) => {
-            setSent(`Sent the name ${event.value}`);
-            password.current?.focus();
+            setSent(`Sent the name ${event.value}`)
+            password.current?.focus()
           }}
           placeholder="Name, up to 12 letters"
           style={style}
@@ -345,20 +435,32 @@ function Fields() {
         <TextBox
           defaultValue="Disabled"
           disabled
-          style={{ ...style, width: 120, opacity: { ":disabled": 0.5 } }}
+          style={{
+            ...style,
+            width: 120,
+            opacity: {
+              ':disabled': 0.5,
+            },
+          }}
         />
-        <Text>Hello, {name || "stranger"}</Text>
-        <Text style={{ color: colors.muted }}>{sent}</Text>
+        <Text>Hello, {name || 'stranger'}</Text>
+        <Text
+          style={{
+            color: colors.muted,
+          }}
+        >
+          {sent}
+        </Text>
       </View>
       {/* With `autoResize` a multi-line field grows with its text, here up to a height. */}
       <TextBox
         autoResize
         defaultValue={
-          "Return starts a new line here.\nCommand and Return sends it."
+          'Return starts a new line here.\nCommand and Return sends it.'
         }
         multiline
         onSubmit={(event) =>
-          setSent(`Sent ${event.value.split("\n").length} lines`)
+          setSent(`Sent ${event.value.split('\n').length} lines`)
         }
         placeholder="Notes"
         style={{
@@ -370,16 +472,21 @@ function Fields() {
         }}
       />
     </Card>
-  );
+  )
 }
 
-const rows = Array.from({ length: 30 }, (_, index) => index + 1);
+const rows = Array.from(
+  {
+    length: 30,
+  },
+  (_, index) => index + 1
+)
 
 function Scrolling() {
-  const [place, setPlace] = useState("At the top");
-  const list = useRef<ViewHandle>(null);
-  const twentieth = useRef<ViewHandle>(null);
-  const colors = useContext(Colors);
+  const [place, setPlace] = useState('At the top')
+  const list = useRef<ViewHandle>(null)
+  const twentieth = useRef<ViewHandle>(null)
+  const colors = useContext(Colors)
 
   return (
     <Card title="scrolling">
@@ -391,7 +498,7 @@ function Scrolling() {
         ref={list}
         style={{
           height: 140,
-          overflowY: "scroll",
+          overflowY: 'scroll',
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 8,
@@ -407,9 +514,9 @@ function Scrolling() {
               paddingInline: 12,
               paddingBlock: 6,
               backgroundColor: {
-                default: "transparent",
-                ":hover": colors.border,
-                ":focus-visible": colors.brand,
+                default: 'transparent',
+                ':hover': colors.border,
+                ':focus-visible': colors.brand,
               },
             }}
           >
@@ -417,51 +524,91 @@ function Scrolling() {
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Button label="Top" onPress={() => list.current?.scrollTo({ y: 0 })} />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <Button
+          label="Top"
+          onPress={() =>
+            list.current?.scrollTo({
+              y: 0,
+            })
+          }
+        />
         <Button
           label="End"
           onPress={() =>
-            list.current?.scrollTo({ y: Number.POSITIVE_INFINITY })
+            list.current?.scrollTo({
+              y: Number.POSITIVE_INFINITY,
+            })
           }
         />
         <Button
           label="Row 20"
           onPress={() => twentieth.current?.scrollIntoView()}
         />
-        <Text style={{ color: colors.muted }}>{place}</Text>
+        <Text
+          style={{
+            color: colors.muted,
+          }}
+        >
+          {place}
+        </Text>
       </View>
     </Card>
-  );
+  )
 }
 
-const people = Array.from({ length: 10_000 }, (_, id) => ({ id }));
+const people = Array.from(
+  {
+    length: 10_000,
+  },
+  (_, id) => ({
+    id,
+  })
+)
 // Every 25th row is a heading, which stays at the top until the next one pushes it off.
-const headings = people.flatMap(({ id }) => (id % 25 === 0 ? [id] : []));
+const headings = people.flatMap(({ id }) => (id % 25 === 0 ? [id] : []))
 
 const lines = [
-  "Hello",
-  "How is the list going?",
-  "It renders only the rows in view, so ten thousand of them cost what ten do.",
-];
+  'Hello',
+  'How is the list going?',
+  'It renders only the rows in view, so ten thousand of them cost what ten do.',
+]
 
 function Lists() {
-  const [seen, setSeen] = useState("");
+  const [seen, setSeen] = useState('')
   const [messages, setMessages] = useState(() =>
-    Array.from({ length: 20 }, (_, id) => ({ id }))
-  );
-  const list = useRef<ListHandle>(null);
-  const colors = useContext(Colors);
+    Array.from(
+      {
+        length: 20,
+      },
+      (_, id) => ({
+        id,
+      })
+    )
+  )
+  const list = useRef<ListHandle>(null)
+  const colors = useContext(Colors)
   const box: Style = {
     flex: 1,
     height: 260,
     borderWidth: 1,
     borderColor: colors.border,
-  };
+  }
 
   return (
     <Card title="list" wide>
-      <View style={{ flexDirection: "row", gap: spacing.md }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.md,
+        }}
+      >
         {/* Rows of a known size: `itemSize` is a number, or a function of the item. */}
         <List
           data={people}
@@ -476,10 +623,10 @@ function Lists() {
             <View
               style={{
                 height: 32,
-                justifyContent: "center",
+                justifyContent: 'center',
                 paddingInline: 12,
                 backgroundColor:
-                  item.id % 25 === 0 ? colors.border : "transparent",
+                  item.id % 25 === 0 ? colors.border : 'transparent',
               }}
             >
               <Text>
@@ -495,22 +642,29 @@ function Lists() {
         <List
           alignItemsAtEnd
           // Padding, a border and gaps on the content are worked into where the items go.
-          contentStyle={{ gap: 8, padding: 12 }}
+          contentStyle={{
+            gap: 8,
+            padding: 12,
+          }}
           data={messages}
           initialScrollAtEnd
           maintainScrollAtEnd
           renderItem={({ item }) => (
             <View
               style={{
-                alignSelf: item.id % 2 ? "flex-end" : "flex-start",
-                maxWidth: "80%",
+                alignSelf: item.id % 2 ? 'flex-end' : 'flex-start',
+                maxWidth: '80%',
                 paddingInline: 12,
                 paddingBlock: 8,
                 borderRadius: 12,
                 backgroundColor: item.id % 2 ? colors.brand : colors.border,
               }}
             >
-              <Text style={{ color: item.id % 2 ? "white" : colors.text }}>
+              <Text
+                style={{
+                  color: item.id % 2 ? 'white' : colors.text,
+                }}
+              >
                 {lines[item.id % lines.length]}
               </Text>
             </View>
@@ -518,39 +672,65 @@ function Lists() {
           style={box}
         />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
         <Button
           label="Top"
-          onPress={() => list.current?.scrollToOffset({ offset: 0 })}
+          onPress={() =>
+            list.current?.scrollToOffset({
+              offset: 0,
+            })
+          }
         />
         <Button
           label="Row 5000"
           onPress={() =>
-            list.current?.scrollToIndex({ index: 5000, animated: true })
+            list.current?.scrollToIndex({
+              index: 5000,
+              animated: true,
+            })
           }
         />
         <Button label="End" onPress={() => list.current?.scrollToEnd()} />
         <Button
           label="Send"
-          onPress={() => setMessages((sent) => [...sent, { id: sent.length }])}
+          onPress={() =>
+            setMessages((sent) => [
+              ...sent,
+              {
+                id: sent.length,
+              },
+            ])
+          }
         />
-        <Text style={{ color: colors.muted }}>{seen}</Text>
+        <Text
+          style={{
+            color: colors.muted,
+          }}
+        >
+          {seen}
+        </Text>
       </View>
     </Card>
-  );
+  )
 }
 
-const weights = [200, 400, 600, 800] as const;
+const weights = [200, 400, 600, 800] as const
 
 function Fonts() {
-  const colors = useContext(Colors);
+  const colors = useContext(Colors)
 
   return (
     <Card title="fonts" wide>
       {/* Font files in `assets` are loaded when the app starts, and named by their family. */}
       <Text
         style={{
-          fontFamily: "Allo Variable",
+          fontFamily: 'Allo Variable',
           fontSize: 40,
           fontWeight: 900,
           color: colors.brand,
@@ -558,16 +738,31 @@ function Fonts() {
       >
         Allo says hello
       </Text>
-      <Text style={{ fontFamily: "Paper Mono", color: colors.muted }}>
+      <Text
+        style={{
+          fontFamily: 'Paper Mono',
+          color: colors.muted,
+        }}
+      >
         $ react-gpui start --platform macos
       </Text>
       {/* A variable font is one file with every weight in it. */}
-      {(["Allo Variable", "Paper Mono"] as const).map((family) => (
-        <View key={family} style={{ flexDirection: "row", gap: spacing.lg }}>
+      {(['Allo Variable', 'Paper Mono'] as const).map((family) => (
+        <View
+          key={family}
+          style={{
+            flexDirection: 'row',
+            gap: spacing.lg,
+          }}
+        >
           {weights.map((weight) => (
             <Text
               key={weight}
-              style={{ fontFamily: family, fontSize: 18, fontWeight: weight }}
+              style={{
+                fontFamily: family,
+                fontSize: 18,
+                fontWeight: weight,
+              }}
             >
               {family} {weight}
             </Text>
@@ -575,20 +770,20 @@ function Fonts() {
         </View>
       ))}
     </Card>
-  );
+  )
 }
 
 // Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
 function Styles() {
-  const colors = useContext(Colors);
+  const colors = useContext(Colors)
 
   return (
     <Card title="styles" wide>
       <View
         style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
           gap: spacing.md,
         }}
       >
@@ -597,10 +792,10 @@ function Styles() {
             swatch,
             {
               backgroundImage: {
-                type: "linear-gradient",
-                colors: [colors.brand, "#ec4899"],
+                type: 'linear-gradient',
+                colors: [colors.brand, '#ec4899'],
                 angle: 90,
-                colorSpace: "oklab",
+                colorSpace: 'oklab',
               },
             },
           ]}
@@ -608,13 +803,23 @@ function Styles() {
         <View
           style={[
             swatch,
-            { backgroundImage: { type: "slash", color: colors.muted } },
+            {
+              backgroundImage: {
+                type: 'slash',
+                color: colors.muted,
+              },
+            },
           ]}
         />
         <View
           style={[
             swatch,
-            { backgroundImage: { type: "checkerboard", color: colors.border } },
+            {
+              backgroundImage: {
+                type: 'checkerboard',
+                color: colors.border,
+              },
+            },
           ]}
         />
         <View
@@ -623,7 +828,7 @@ function Styles() {
             {
               backgroundColor: colors.background,
               boxShadow: {
-                color: "#00000066",
+                color: '#00000066',
                 blur: 8,
                 offsetY: 2,
                 inset: true,
@@ -632,32 +837,54 @@ function Styles() {
           ]}
         />
         {/* The first square comes first in the tree, and its zIndex paints it over the second. */}
-        <View style={{ flexDirection: "row" }}>
+        <View
+          style={{
+            flexDirection: 'row',
+          }}
+        >
           <View
-            style={[swatch, { backgroundColor: colors.brand, zIndex: 1 }]}
+            style={[
+              swatch,
+              {
+                backgroundColor: colors.brand,
+                zIndex: 1,
+              },
+            ]}
           />
           <View
-            style={[swatch, { marginLeft: -48, backgroundColor: "#ec4899" }]}
+            style={[
+              swatch,
+              {
+                marginLeft: -48,
+                backgroundColor: '#ec4899',
+              },
+            ]}
           />
         </View>
         <Text
           style={{
-            textDecorationLine: "underline",
-            textDecorationStyle: "wavy",
-            textDecorationColor: "#ef4444",
+            textDecorationLine: 'underline',
+            textDecorationStyle: 'wavy',
+            textDecorationColor: '#ef4444',
             textDecorationThickness: 2,
           }}
         >
           wavy underline
         </Text>
-        <Text style={{ fontFeatureSettings: '"tnum"' }}>tabular 1111</Text>
+        <Text
+          style={{
+            fontFeatureSettings: '"tnum"',
+          }}
+        >
+          tabular 1111
+        </Text>
         <Text
           style={{
             width: 190,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            textOverflowPosition: "middle",
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            textOverflowPosition: 'middle',
           }}
         >
           A long line of text that is cut in the middle
@@ -665,19 +892,19 @@ function Styles() {
       </View>
       <Sheet />
     </Card>
-  );
+  )
 }
 
 function Home({ children }: { children: ReactNode }) {
-  const { width, height } = useWindowSize();
-  const colors = useContext(Colors);
-  const lights = useTrafficLights();
+  const { width, height } = useWindowSize()
+  const colors = useContext(Colors)
+  const lights = useTrafficLights()
 
   return (
     <View
       style={{
-        width: "100%",
-        height: "100%",
+        width: '100%',
+        height: '100%',
         gap: spacing.md,
         backgroundColor: colors.background,
         color: colors.text,
@@ -691,50 +918,77 @@ function Home({ children }: { children: ReactNode }) {
           paddingLeft: lights ? lights.x * 2 + lights.width : undefined,
           height: lights ? lights.y * 2 + lights.height : undefined,
           flexShrink: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          position: "absolute",
+          flexDirection: 'row',
+          alignItems: 'center',
+          position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
-          justifyContent: "center",
+          justifyContent: 'center',
           gap: 12,
-          backgroundColor: "rgba(0, 0, 0, 0.5)",
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
         }}
       >
         {/* An imported image is bundled with the app. `src` also takes a URL, or a path. */}
-        <Image src={logo} style={{ width: 16, height: 16 }} />
-        <Text style={{ fontSize: 16, fontWeight: "bold" }}>
-          Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
+        <Image
+          src={logo}
+          style={{
+            width: 16,
+            height: 16,
+          }}
+        />
+        <Text
+          style={{
+            fontSize: 16,
+            fontWeight: 'bold',
+          }}
+        >
+          Hello from{' '}
+          <Text
+            style={{
+              color: colors.brand,
+            }}
+          >
+            React
+          </Text>{' '}
+          on GPUI
         </Text>
       </View>
-      <Text style={{ color: colors.muted }}>
+      <Text
+        style={{
+          color: colors.muted,
+        }}
+      >
         {width} × {height}. The cards sit side by side from the md breakpoint
         (768px) up.
       </Text>
       {/* A grid of one column, or four once the window is at least 768px wide. */}
       <View
         style={{
-          overflowY: "scroll",
-          display: "grid",
+          overflowY: 'scroll',
+          display: 'grid',
           gap: spacing.md,
-          gridTemplateColumns: { default: 1, sm: 2, md: 3 },
+          gridTemplateColumns: {
+            default: 1,
+            sm: 2,
+            md: 3,
+          },
           padding: spacing.lg,
         }}
       >
         {children}
       </View>
     </View>
-  );
+  )
 }
 
 interface MenusProps {
-  count: number;
-  onCount: (count: number) => void;
-  onStep: (step: number) => void;
-  onTheme: (theme: Theme | "system") => void;
-  step: number;
-  theme: Theme;
+  count: number
+  onCount: (count: number) => void
+  onStep: (step: number) => void
+  onTheme: (theme: Theme | 'system') => void
+  step: number
+  theme: Theme
 }
 
 // The app's own menus; the app menu (Quit, Hide) and the Window menu come with every app.
@@ -777,26 +1031,26 @@ function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
       </Menu.Main>
       <Menu.Main label="Theme">
         <Menu.Item
-          checked={theme === "light"}
+          checked={theme === 'light'}
           label="Light"
-          onClick={() => onTheme("light")}
+          onClick={() => onTheme('light')}
         />
         <Menu.Item
-          checked={theme === "dark"}
+          checked={theme === 'dark'}
           label="Dark"
-          onClick={() => onTheme("dark")}
+          onClick={() => onTheme('dark')}
         />
-        <Menu.Item label="Follow System" onClick={() => onTheme("system")} />
+        <Menu.Item label="Follow System" onClick={() => onTheme('system')} />
       </Menu.Main>
     </Menu.Root>
-  );
+  )
 }
 
 function Example() {
   // The theme is the system's until the app chooses one, as in next-themes.
-  const { theme, setTheme } = useTheme();
-  const [count, setCount] = useState(0);
-  const [step, setStep] = useState(1);
+  const { theme, setTheme } = useTheme()
+  const [count, setCount] = useState(0)
+  const [step, setStep] = useState(1)
 
   return (
     <Colors value={themes[theme]}>
@@ -835,7 +1089,7 @@ function Example() {
         </Window>
       </App>
     </Colors>
-  );
+  )
 }
 
-render(<Example />);
+render(<Example />)

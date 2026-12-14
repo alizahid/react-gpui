@@ -1,38 +1,38 @@
 // The app's theme, after next-themes: `light` or `dark`, the system's until the app chooses.
 
-import { useSyncExternalStore } from "react";
-import { call } from "./host";
-import type { Runtime } from "./style";
+import { useSyncExternalStore } from 'react'
+import { call } from './host'
+import type { Runtime } from './style'
 
-export type Theme = Runtime["theme"];
+export type Theme = Runtime['theme']
 
-let chosen: Theme | "system" = "system";
-let system: Theme | undefined;
+let chosen: Theme | 'system' = 'system'
+let system: Theme | undefined
 
-const listeners = new Set<() => void>();
+const listeners = new Set<() => void>()
 
 function notify() {
   for (const listener of listeners) {
-    listener();
+    listener()
   }
 }
 
 /** The theme in use: the chosen one, or the system's when the choice is `system`. */
 export function currentTheme(): Theme {
-  if (chosen !== "system") {
-    return chosen;
+  if (chosen !== 'system') {
+    return chosen
   }
 
-  system ??= call<Pick<Runtime, "theme">>("runtime").theme;
+  system ??= call<Pick<Runtime, 'theme'>>('runtime').theme
 
-  return system;
+  return system
 }
 
 /** The host saw the system's appearance change. */
 export function setSystemTheme(next: Theme) {
   if (next !== system) {
-    system = next;
-    notify();
+    system = next
+    notify()
   }
 }
 
@@ -40,22 +40,22 @@ export function setSystemTheme(next: Theme) {
  * Chooses the app's theme. `system` follows the system's appearance, which is where an app
  * starts. On macOS the windows' own titlebars follow the choice too.
  */
-export function setTheme(next: Theme | "system") {
+export function setTheme(next: Theme | 'system') {
   if (next === chosen) {
-    return;
+    return
   }
 
-  chosen = next;
-  call("theme", next);
-  notify();
+  chosen = next
+  call('theme', next)
+  notify()
 }
 
 export function subscribe(listener: () => void) {
-  listeners.add(listener);
+  listeners.add(listener)
 
   return () => {
-    listeners.delete(listener);
-  };
+    listeners.delete(listener)
+  }
 }
 
 /**
@@ -64,5 +64,8 @@ export function subscribe(listener: () => void) {
  * system again.
  */
 export function useTheme() {
-  return { theme: useSyncExternalStore(subscribe, currentTheme), setTheme };
+  return {
+    theme: useSyncExternalStore(subscribe, currentTheme),
+    setTheme,
+  }
 }

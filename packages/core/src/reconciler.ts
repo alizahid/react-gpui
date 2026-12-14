@@ -1,124 +1,142 @@
-import type { ReactNode } from "react";
-import { createContext } from "react";
-import Reconciler from "react-reconciler";
+import type { ReactNode } from 'react'
+import { createContext } from 'react'
+import Reconciler from 'react-reconciler'
 import {
   DefaultEventPriority,
   DiscreteEventPriority,
   NoEventPriority,
-} from "react-reconciler/constants";
-import type { Application } from "./app";
-import { windowApp } from "./app";
-import { call, on } from "./host";
-import type { Runtime } from "./style";
-import { normalizeStyle } from "./style";
-import { currentTheme, setSystemTheme, subscribe } from "./theme";
+} from 'react-reconciler/constants'
+import type { Application } from './app'
+import { windowApp } from './app'
+import { call, on } from './host'
+import type { Runtime } from './style'
+import { normalizeStyle } from './style'
+import { currentTheme, setSystemTheme, subscribe } from './theme'
 
-type Props = Record<string, unknown>;
+type Props = Record<string, unknown>
 
 interface Instance {
   /** Only on a window: what its ref and the handlers of events inside it receive. */
-  app?: Application;
+  app?: Application
   /** What a ref can do. The host ignores them for a node that cannot take the keyboard. */
-  blur: () => void;
+  blur: () => void
   /** Whether its style has a `StyleSheet` style in it, which follows the window's runtime. */
-  dynamic?: boolean;
-  focus: () => void;
-  id: number;
-  parent?: Instance;
-  props: Props;
+  dynamic?: boolean
+  focus: () => void
+  id: number
+  parent?: Instance
+  props: Props
   /** Only on a window: what the `StyleSheet` styles inside it depend on. */
-  runtime?: Runtime;
-  scrollBy: (by: { x?: number; y?: number }) => void;
-  scrollIntoView: () => void;
-  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void;
+  runtime?: Runtime
+  scrollBy: (by: { x?: number; y?: number }) => void
+  scrollIntoView: () => void
+  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
-  sent: string;
-  type: string;
+  sent: string
+  type: string
 }
 
-const ROOT = 0;
+const ROOT = 0
 
-const instances = new Map<number, Instance>();
+const instances = new Map<number, Instance>()
 /** Instances with new props. They are sent as a commit ends, when each one's window is known. */
-const stale = new Set<Instance>();
-let nextId = 1;
-let commands: unknown[][] = [];
-let priority: number = NoEventPriority;
-let dispatching = false;
+const stale = new Set<Instance>()
+let nextId = 1
+let commands: unknown[][] = []
+let priority: number = NoEventPriority
+let dispatching = false
 
 /** Strips what the host cannot use: functions become a list of event names, styles are normalised. */
 function hostProps(props: Props, runtime: () => Runtime) {
-  const out: Props = {};
-  const events: string[] = [];
+  const out: Props = {}
+  const events: string[] = []
 
   for (const [key, prop] of Object.entries(props)) {
-    if (key === "children" || key === "ref" || prop === undefined) {
-      continue;
+    if (key === 'children' || key === 'ref' || prop === undefined) {
+      continue
     }
 
-    if (key === "style") {
-      out.style = normalizeStyle(prop as never, runtime);
-    } else if (typeof prop === "function") {
-      events.push(key[2].toLowerCase() + key.slice(3));
+    if (key === 'style') {
+      out.style = normalizeStyle(prop as never, runtime)
+    } else if (typeof prop === 'function') {
+      events.push(key[2].toLowerCase() + key.slice(3))
     } else {
-      out[key] = prop;
+      out[key] = prop
     }
   }
 
-  out.events = events;
+  out.events = events
 
-  return out;
+  return out
 }
 
 function create(type: string, props: Props): Instance {
-  const id = nextId;
+  const id = nextId
   const instance: Instance = {
     id,
     type,
     props,
-    sent: "",
-    blur: () => call("focus", { id, focus: false }),
-    focus: () => call("focus", { id, focus: true }),
-    scrollBy: ({ x, y }) => call("scroll", { id, by: true, x, y }),
-    scrollIntoView: () => call("scroll", { id, show: true }),
+    sent: '',
+    blur: () =>
+      call('focus', {
+        id,
+        focus: false,
+      }),
+    focus: () =>
+      call('focus', {
+        id,
+        focus: true,
+      }),
+    scrollBy: ({ x, y }) =>
+      call('scroll', {
+        id,
+        by: true,
+        x,
+        y,
+      }),
+    scrollIntoView: () =>
+      call('scroll', {
+        id,
+        show: true,
+      }),
     // JSON has no Infinity, which is how the end is asked for. The host stops at the end.
     scrollTo: ({ animated, x, y }) =>
-      call("scroll", {
+      call('scroll', {
         id,
         animated,
         x: x && Math.min(x, 1e9),
         y: y && Math.min(y, 1e9),
       }),
-  };
+  }
 
-  nextId += 1;
+  nextId += 1
 
-  instances.set(instance.id, instance);
-  commands.push(["create", instance.id, type]);
-  update(instance, props);
+  instances.set(instance.id, instance)
+  commands.push(['create', instance.id, type])
+  update(instance, props)
 
-  return instance;
+  return instance
 }
 
 function update(instance: Instance, props: Props) {
-  instance.props = props;
-  stale.add(instance);
+  instance.props = props
+  stale.add(instance)
 }
 
 function windowOf(instance?: Instance) {
-  let window = instance;
+  let window = instance
 
-  while (window && window.type !== "window") {
-    window = window.parent;
+  while (window && window.type !== 'window') {
+    window = window.parent
   }
 
-  return window;
+  return window
 }
 
 /** The runtime of a window that has not reported its own yet: the size is the one it asked for. */
 function initial({ width = 800, height = 600 }: Props = {}): Runtime {
   return {
-    platform: call<Pick<Runtime, "platform">>("runtime").platform,
+    platform: call<Pick<Runtime, 'platform'>>('runtime').platform,
     theme: currentTheme(),
     window: {
       width: width as number,
@@ -127,47 +145,47 @@ function initial({ width = 800, height = 600 }: Props = {}): Runtime {
       fullscreen: false,
       trafficLights: null,
     },
-  };
+  }
 }
 
 function runtimeOf(instance: Instance) {
-  const window = windowOf(instance);
+  const window = windowOf(instance)
 
   if (!window) {
-    return initial();
+    return initial()
   }
 
-  window.runtime ??= initial(window.props);
+  window.runtime ??= initial(window.props)
 
-  return window.runtime;
+  return window.runtime
 }
 
 function send(instance: Instance) {
-  let next: Props;
+  let next: Props
 
-  instance.dynamic = false;
+  instance.dynamic = false
 
   try {
     next = hostProps(instance.props, () => {
-      instance.dynamic = true;
+      instance.dynamic = true
 
-      return runtimeOf(instance);
-    });
+      return runtimeOf(instance)
+    })
   } catch (error) {
     // A style that cannot be read is reported, and the element keeps the props it had.
-    console.error(error);
+    console.error(error)
 
-    return;
+    return
   }
 
-  const sent = JSON.stringify(next);
+  const sent = JSON.stringify(next)
 
   if (sent === instance.sent) {
-    return;
+    return
   }
 
-  instance.sent = sent;
-  commands.push(["props", instance.id, next]);
+  instance.sent = sent
+  commands.push(['props', instance.id, next])
 }
 
 /**
@@ -179,119 +197,125 @@ function restyle(window: Instance, state = runtimeOf(window).window) {
     ...runtimeOf(window),
     theme: currentTheme(),
     window: state,
-  };
-
-  if (JSON.stringify(runtime) === JSON.stringify(window.runtime)) {
-    return;
   }
 
-  window.runtime = runtime;
+  if (JSON.stringify(runtime) === JSON.stringify(window.runtime)) {
+    return
+  }
+
+  window.runtime = runtime
 
   // ponytail: looks at every instance in the app; index them by window if a large tree resizes slowly.
   for (const instance of instances.values()) {
     if (instance.dynamic && windowOf(instance) === window) {
-      send(instance);
+      send(instance)
     }
   }
 
-  flush();
+  flush()
 }
 
 // The theme is the app's, so every window follows it.
 subscribe(() => {
   for (const instance of instances.values()) {
-    if (instance.type === "window") {
-      restyle(instance);
+    if (instance.type === 'window') {
+      restyle(instance)
     }
   }
-});
+})
 
 function attach(parent: Instance, child: Instance, before?: Instance) {
-  child.parent = parent;
+  child.parent = parent
   commands.push(
     before
-      ? ["insert", parent.id, child.id, before.id]
-      : ["append", parent.id, child.id]
-  );
+      ? ['insert', parent.id, child.id, before.id]
+      : ['append', parent.id, child.id]
+  )
 }
 
 function flush() {
   for (const instance of stale) {
-    send(instance);
+    send(instance)
   }
 
-  stale.clear();
+  stale.clear()
 
   if (!commands.length) {
-    return;
+    return
   }
 
-  const batch = commands;
+  const batch = commands
 
-  commands = [];
-  call("commit", batch);
+  commands = []
+  call('commit', batch)
 }
 
 interface HostEvent {
-  id: number;
-  type: string;
-  window?: number;
+  id: number
+  type: string
+  window?: number
 }
 
 // The host reports an event as { id, type, ...data }; the handler is the matching `on*` prop.
 // A menu item is in no window, so the host names the one in front as `window` (0 when there is none).
 // What a frame found out, such as the sizes of views, comes as a list: React renders once for it.
-on("event", (events: HostEvent | HostEvent[]) => {
+on('event', (events: HostEvent | HostEvent[]) => {
   for (const event of [events].flat()) {
-    handle(event);
+    handle(event)
   }
-});
+})
 
 function handle({ id, type, window: front, ...event }: HostEvent) {
-  const target = instances.get(id);
+  const target = instances.get(id)
 
   // The styles follow a window's runtime here. Its `<Window>` hears of it too, as of any event.
-  if (type === "runtime" && target) {
+  if (type === 'runtime' && target) {
     // The host leaves the theme out while the app forces one, when it is not the system's.
-    const { theme, ...state } = event as unknown as Runtime["window"] &
-      Partial<Pick<Runtime, "theme">>;
+    const { theme, ...state } = event as unknown as Runtime['window'] &
+      Partial<Pick<Runtime, 'theme'>>
 
     if (theme) {
-      setSystemTheme(theme);
+      setSystemTheme(theme)
     }
 
-    restyle(target, state);
+    restyle(target, state)
   }
 
-  const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];
+  const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
 
-  if (typeof handler !== "function") {
-    return;
+  if (typeof handler !== 'function') {
+    return
   }
 
-  const window = windowOf(instances.get(front ?? id));
+  const window = windowOf(instances.get(front ?? id))
 
   // Updates made in an event handler render before the next frame, as in React DOM.
-  dispatching = true;
+  dispatching = true
 
   try {
-    handler({ type, ...event }, window ? appOf(window) : noWindow);
+    handler(
+      {
+        type,
+        ...event,
+      },
+      window ? appOf(window) : noWindow
+    )
   } finally {
-    dispatching = false;
+    dispatching = false
   }
 }
 
 /** For a menu item chosen with no window open: its window actions do nothing but log. */
-const noWindow = windowApp(0);
+const noWindow = windowApp(0)
 
 /** A window's app handle, made the first time it is asked for so that it stays the same object. */
 function appOf(window: Instance) {
-  window.app ??= windowApp(window.id);
+  window.app ??= windowApp(window.id)
 
-  return window.app;
+  return window.app
 }
 
-const noop = () => undefined;
+const noop = () => undefined
 
 const reconciler = Reconciler({
   supportsMutation: true,
@@ -300,29 +324,29 @@ const reconciler = Reconciler({
   supportsMicrotasks: true,
   isPrimaryRenderer: true,
   noTimeout: -1,
-  rendererPackageName: "@react-gpui/core",
-  rendererVersion: "0.1.0",
+  rendererPackageName: '@react-gpui/core',
+  rendererVersion: '0.1.0',
 
   createInstance: (type: string, props: Props) => create(type, props),
   createTextInstance: (text: string) => {
-    const instance = create("raw", {});
+    const instance = create('raw', {})
 
-    commands.push(["text", instance.id, text]);
+    commands.push(['text', instance.id, text])
 
-    return instance;
+    return instance
   },
 
   appendInitialChild: attach,
   appendChild: attach,
   appendChildToContainer: (_: unknown, child: Instance) =>
-    commands.push(["append", ROOT, child.id]),
+    commands.push(['append', ROOT, child.id]),
   insertBefore: attach,
   insertInContainerBefore: (_: unknown, child: Instance, before: Instance) =>
-    commands.push(["insert", ROOT, child.id, before.id]),
+    commands.push(['insert', ROOT, child.id, before.id]),
   removeChild: (parent: Instance, child: Instance) =>
-    commands.push(["remove", parent.id, child.id]),
+    commands.push(['remove', parent.id, child.id]),
   removeChildFromContainer: (_: unknown, child: Instance) =>
-    commands.push(["remove", ROOT, child.id]),
+    commands.push(['remove', ROOT, child.id]),
   clearContainer: noop,
 
   commitUpdate: (
@@ -332,17 +356,17 @@ const reconciler = Reconciler({
     props: Props
   ) => update(instance, props),
   commitTextUpdate: (instance: Instance, _old: string, text: string) =>
-    commands.push(["text", instance.id, text]),
+    commands.push(['text', instance.id, text]),
   detachDeletedInstance: (instance: Instance) => instances.delete(instance.id),
 
   hideInstance: (instance: Instance) =>
-    commands.push(["hidden", instance.id, true]),
+    commands.push(['hidden', instance.id, true]),
   hideTextInstance: (instance: Instance) =>
-    commands.push(["hidden", instance.id, true]),
+    commands.push(['hidden', instance.id, true]),
   unhideInstance: (instance: Instance) =>
-    commands.push(["hidden", instance.id, false]),
+    commands.push(['hidden', instance.id, false]),
   unhideTextInstance: (instance: Instance) =>
-    commands.push(["hidden", instance.id, false]),
+    commands.push(['hidden', instance.id, false]),
   resetTextContent: noop,
   commitMount: noop,
 
@@ -351,7 +375,7 @@ const reconciler = Reconciler({
   getRootHostContext: () => ({}),
   getChildHostContext: (context: unknown) => context,
   getPublicInstance: (instance: Instance) =>
-    instance.type === "window" ? appOf(instance).window : instance,
+    instance.type === 'window' ? appOf(instance).window : instance,
   prepareForCommit: () => null,
   resetAfterCommit: flush,
   preparePortalMount: noop,
@@ -362,7 +386,7 @@ const reconciler = Reconciler({
 
   getCurrentUpdatePriority: () => priority,
   setCurrentUpdatePriority: (next: number) => {
-    priority = next;
+    priority = next
   },
   resolveUpdatePriority: () =>
     priority || (dispatching ? DiscreteEventPriority : DefaultEventPriority),
@@ -390,12 +414,12 @@ const reconciler = Reconciler({
   prepareScopeUpdate: noop,
   getInstanceFromScope: () => null,
   // biome-ignore lint/suspicious/noExplicitAny: the host-config type lags the reconciler, and only this package's public API needs types
-} as any);
+} as any)
 
 const report = (kind: string) => (error: unknown) =>
-  console.error(`${kind}:`, error);
+  console.error(`${kind}:`, error)
 
-let container: unknown;
+let container: unknown
 
 /** Mounts the app. Call it once, with an `<App>` at the root. */
 export function render(element: ReactNode) {
@@ -405,13 +429,13 @@ export function render(element: ReactNode) {
     null,
     false,
     null,
-    "",
-    report("Uncaught error"),
-    report("Error"),
-    report("Recoverable error"),
+    '',
+    report('Uncaught error'),
+    report('Error'),
+    report('Recoverable error'),
     noop,
     null
-  );
+  )
 
-  reconciler.updateContainer(element, container, null, null);
+  reconciler.updateContainer(element, container, null, null)
 }

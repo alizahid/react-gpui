@@ -1,30 +1,35 @@
-import type { ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from 'react'
 import {
   createContext,
   createElement,
   useContext,
   useEffect,
   useState,
-} from "react";
+} from 'react'
 
-import type { Application, WindowHandle } from "./app";
-import type { Color } from "./colors";
-import { parseColor } from "./colors";
-import { call } from "./host";
-import type { Breakpoints, Runtime, StyleProp } from "./style";
-import { setBreakpoints } from "./style";
+import type { Application, WindowHandle } from './app'
+import type { Color } from './colors'
+import { parseColor } from './colors'
+import { call } from './host'
+import type { Breakpoints, Runtime, StyleProp } from './style'
+import { setBreakpoints } from './style'
 
 // --- Events ---
 
 export interface MouseEvent {
   /** Only on `click`. */
-  clickCount?: number;
+  clickCount?: number
   /** `meta` is Command on macOS and Control on Windows and Linux. */
-  modifiers: { shift: boolean; control: boolean; alt: boolean; meta: boolean };
-  type: "click" | "mouseDown" | "mouseUp" | "mouseMove";
+  modifiers: {
+    shift: boolean
+    control: boolean
+    alt: boolean
+    meta: boolean
+  }
+  type: 'click' | 'mouseDown' | 'mouseUp' | 'mouseMove'
   /** Position in the window, in pixels. */
-  x: number;
-  y: number;
+  x: number
+  y: number
 }
 
 export interface KeyEvent {
@@ -32,16 +37,21 @@ export interface KeyEvent {
    * The key, named as in a menu's `shortcut`: `a`, `1`, `enter`, `escape`, `space`, `tab`,
    * `backspace`, `up`, `f1`. A letter is lower case whether or not Shift is held.
    */
-  key: string;
+  key: string
   /** `meta` is Command on macOS and Control on Windows and Linux. */
-  modifiers: { shift: boolean; control: boolean; alt: boolean; meta: boolean };
+  modifiers: {
+    shift: boolean
+    control: boolean
+    alt: boolean
+    meta: boolean
+  }
   /** Only on `keyDown`: whether the key is being held down, and this is it repeating. */
-  repeat?: boolean;
-  type: "keyDown" | "keyUp";
+  repeat?: boolean
+  type: 'keyDown' | 'keyUp'
 }
 
 export interface FocusEvent {
-  type: "focus" | "blur";
+  type: 'focus' | 'blur'
 }
 
 /** Where a scrolling view is in its content, and the furthest it can go, in pixels. */
@@ -50,62 +60,62 @@ export interface ScrollEvent {
    * Whether the view is on its way somewhere: an animated `scrollTo`, or a snap offset. When it
    * arrives, `onScroll` is called once more, where it stopped, with this `false`.
    */
-  animated: boolean;
-  maxX: number;
-  maxY: number;
-  type: "scroll";
-  x: number;
-  y: number;
+  animated: boolean
+  maxX: number
+  maxY: number
+  type: 'scroll'
+  x: number
+  y: number
 }
 
 /** The size a view has been laid out at, in pixels. */
 export interface LayoutEvent {
-  height: number;
-  type: "layout";
-  width: number;
+  height: number
+  type: 'layout'
+  width: number
 }
 
 /** An image that is ready to show, and its own size in pixels. */
 export interface ImageLoadEvent {
-  height: number;
-  type: "load";
-  width: number;
+  height: number
+  type: 'load'
+  width: number
 }
 
 /** An image that could not be read, fetched or decoded, and why. */
 export interface ImageErrorEvent {
-  message: string;
-  type: "error";
+  message: string
+  type: 'error'
 }
 
 export interface HoverEvent {
-  type: "mouseEnter" | "mouseLeave";
+  type: 'mouseEnter' | 'mouseLeave'
 }
 
 export interface Size {
-  height: number;
-  width: number;
+  height: number
+  width: number
 }
 
 /** What a `ref` on a host component gives you. */
 export interface NodeHandle {
-  readonly id: number;
+  readonly id: number
 }
 
 /** What a `ref` on a `<View>` or a `<TextBox>` gives you. */
 export interface FocusHandle extends NodeHandle {
   /** Gives the keyboard up, if it has it. */
-  blur: () => void;
+  blur: () => void
   /**
    * Takes the keyboard. It does nothing on a view that is not `focusable`, or on anything
    * `disabled`.
    */
-  focus: () => void;
+  focus: () => void
   /**
    * Scrolls the views around it, the nearest first, as little as shows it. `focus()` does the
    * same, and so does Tab when it moves the keyboard here.
    */
-  scrollIntoView: () => void;
+  scrollIntoView: () => void
 }
 
 /** What a `ref` on a `<View>` gives you. */
@@ -115,75 +125,77 @@ export interface ViewHandle extends FocusHandle {
    * still under way goes on, to a place moved by the same distance: this is for keeping what is
    * in view where it is when the content before it changes size.
    */
-  scrollBy: (by: { x?: number; y?: number }) => void;
+  scrollBy: (by: { x?: number; y?: number }) => void
   /**
    * Scrolls a view whose `overflow` is `scroll` to a place in its content, in pixels from its
    * start. An axis left out stays where it is, and a place past the end is the end, so
    * `scrollTo({ y: Infinity })` is the bottom. `animated` takes it there over a few frames.
    */
-  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void;
+  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
 }
 
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
 interface Interactions {
-  onClick?: (event: MouseEvent, app: Application) => void;
-  onMouseDown?: (event: MouseEvent, app: Application) => void;
-  onMouseEnter?: (event: HoverEvent, app: Application) => void;
-  onMouseLeave?: (event: HoverEvent, app: Application) => void;
-  onMouseMove?: (event: MouseEvent, app: Application) => void;
-  onMouseUp?: (event: MouseEvent, app: Application) => void;
+  onClick?: (event: MouseEvent, app: Application) => void
+  onMouseDown?: (event: MouseEvent, app: Application) => void
+  onMouseEnter?: (event: HoverEvent, app: Application) => void
+  onMouseLeave?: (event: HoverEvent, app: Application) => void
+  onMouseMove?: (event: MouseEvent, app: Application) => void
+  onMouseUp?: (event: MouseEvent, app: Application) => void
 }
 
 // --- App ---
 
 export interface AppProps {
   /** Extra or replacement window-width breakpoints for styles, in pixels. */
-  breakpoints?: Partial<Breakpoints>;
-  children?: ReactNode;
+  breakpoints?: Partial<Breakpoints>
+  children?: ReactNode
   /**
    * When the app quits. `default` follows the platform: macOS apps stay open with no windows,
    * Windows and Linux apps quit with their last one.
    */
-  quitMode?: "default" | "lastWindowClosed" | "explicit";
+  quitMode?: 'default' | 'lastWindowClosed' | 'explicit'
 }
 
 /** The root of every app. Its children are `<Window>`s. */
-export function App({ quitMode = "default", breakpoints, children }: AppProps) {
+export function App({ quitMode = 'default', breakpoints, children }: AppProps) {
   // Styles are normalised when React commits, which is after this runs.
-  setBreakpoints(breakpoints);
+  setBreakpoints(breakpoints)
 
   useEffect(() => {
-    call("app", { quitMode });
-  }, [quitMode]);
+    call('app', {
+      quitMode,
+    })
+  }, [quitMode])
 
-  return children;
+  return children
 }
 
 // --- Window ---
 
 export interface WindowProps {
   /** `mica` and `micaAlt` are Windows 11 only. */
-  background?: "opaque" | "transparent" | "blurred" | "mica" | "micaAlt";
+  background?: 'opaque' | 'transparent' | 'blurred' | 'mica' | 'micaAlt'
   /** Painted behind the window's content. */
-  backgroundColor?: Color;
-  children?: ReactNode;
+  backgroundColor?: Color
+  children?: ReactNode
   /** Whether the window takes focus when it opens. */
-  focus?: boolean;
-  height?: number;
-  kind?: "normal" | "popUp" | "floating" | "dialog";
-  minHeight?: number;
-  minimizable?: boolean;
-  minWidth?: number;
-  movable?: boolean;
-  onResize?: (size: Size, app: Application) => void;
+  focus?: boolean
+  height?: number
+  kind?: 'normal' | 'popUp' | 'floating' | 'dialog'
+  minHeight?: number
+  minimizable?: boolean
+  minWidth?: number
+  movable?: boolean
+  onResize?: (size: Size, app: Application) => void
   /** The window's actions, for code that is not an event handler. */
-  ref?: Ref<WindowHandle>;
-  resizable?: boolean;
+  ref?: Ref<WindowHandle>
+  resizable?: boolean
   /** Whether the window is visible when it opens. */
-  show?: boolean;
+  show?: boolean
   /** The state the window opens in. */
-  state?: "windowed" | "maximized" | "fullscreen";
-  title?: string;
+  state?: 'windowed' | 'maximized' | 'fullscreen'
+  title?: string
   /**
    * Hides the system titlebar so the app can draw its own (macOS and Windows). The window's
    * content then starts at its top edge, and nothing moves the window but a view with
@@ -193,68 +205,79 @@ export interface WindowProps {
    * says where, and the room they take is `useTrafficLights()` in a component and
    * `runtime.window.trafficLights` in a `StyleSheet`.
    */
-  titlebarTransparent?: boolean;
+  titlebarTransparent?: boolean
   /**
    * Where the close, minimize and zoom buttons go in a window with `titlebarTransparent`: the
    * top left corner of the first, in pixels from the window's (macOS). They are where the
    * system puts them unless this is set.
    */
-  trafficLights?: { x: number; y: number };
+  trafficLights?: {
+    x: number
+    y: number
+  }
   /** Initial size, in pixels. Defaults to 800 × 600. */
-  width?: number;
+  width?: number
   /** Initial position. The window is centred on the main display unless both are set. */
-  x?: number;
-  y?: number;
+  x?: number
+  y?: number
 }
 
-type TrafficLights = Runtime["window"]["trafficLights"];
+type TrafficLights = Runtime['window']['trafficLights']
 
-const WindowSize = createContext<Size | null>(null);
+const WindowSize = createContext<Size | null>(null)
 // Null is an answer here, so a component outside a window gets undefined.
-const Lights = createContext<TrafficLights | undefined>(undefined);
+const Lights = createContext<TrafficLights | undefined>(undefined)
 
 /** A native window. Only `title` can change after it opens; the other props are read once. */
 export function Window({ children, onResize, ...props }: WindowProps) {
   const [size, setSize] = useState<Size>({
     width: props.width ?? 800,
     height: props.height ?? 600,
-  });
-  const [lights, setLights] = useState<TrafficLights>(null);
+  })
+  const [lights, setLights] = useState<TrafficLights>(null)
 
   return createElement(
-    "window",
+    'window',
     {
       ...props,
       // The host takes colours as numbers; styles get the same treatment in `style.ts`.
       backgroundColor:
         props.backgroundColor && parseColor(props.backgroundColor),
       onResize: (next: Size, app: Application) => {
-        setSize(next);
-        onResize?.(next, app);
+        setSize(next)
+        onResize?.(next, app)
       },
       // The host says how the window is whenever any of it changes, and this is one part.
-      onRuntime: ({ trafficLights: next }: Runtime["window"]) =>
+      onRuntime: ({ trafficLights: next }: Runtime['window']) =>
         setLights((last) =>
           JSON.stringify(last) === JSON.stringify(next) ? last : next
         ),
     },
     createElement(
       WindowSize.Provider,
-      { value: size },
-      createElement(Lights.Provider, { value: lights }, children)
+      {
+        value: size,
+      },
+      createElement(
+        Lights.Provider,
+        {
+          value: lights,
+        },
+        children
+      )
     )
-  );
+  )
 }
 
 /** The size of the window this component is in. Re-renders on every resize. */
 export function useWindowSize(): Size {
-  const size = useContext(WindowSize);
+  const size = useContext(WindowSize)
 
   if (!size) {
-    throw new Error("react-gpui: useWindowSize must be used inside a <Window>");
+    throw new Error('react-gpui: useWindowSize must be used inside a <Window>')
   }
 
-  return size;
+  return size
 }
 
 /**
@@ -265,27 +288,27 @@ export function useWindowSize(): Size {
  * which has not opened yet. The same as `runtime.window.trafficLights` in a `StyleSheet`.
  */
 export function useTrafficLights() {
-  const lights = useContext(Lights);
+  const lights = useContext(Lights)
 
   if (lights === undefined) {
     throw new Error(
-      "react-gpui: useTrafficLights must be used inside a <Window>"
-    );
+      'react-gpui: useTrafficLights must be used inside a <Window>'
+    )
   }
 
-  return lights;
+  return lights
 }
 
 // --- View ---
 
 export type ViewProps = Interactions & {
-  style?: StyleProp;
+  style?: StyleProp
   /**
    * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
    * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are
    * not turned off with it.
    */
-  disabled?: boolean;
+  disabled?: boolean
   /**
    * Lets the view take keyboard focus, by a click or by Tab, which is what the `:focus` style
    * conditions respond to. While it has focus, Return and Space click it: `onClick` is called.
@@ -293,7 +316,7 @@ export type ViewProps = Interactions & {
    * Defaults to true for a view with an `onClick`, so that what can be clicked with the mouse
    * can be with the keyboard, and for one with a `tabIndex`. For any other it is false.
    */
-  focusable?: boolean;
+  focusable?: boolean
   /**
    * Pressing the view and dragging moves the window, and a double click does what one does on
    * the system's title bar. It is for a title bar of your own, in a window with
@@ -302,55 +325,55 @@ export type ViewProps = Interactions & {
    * A press on something inside it that takes presses is not one on it: a view with `onClick`
    * or `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
    */
-  dragWindow?: boolean;
+  dragWindow?: boolean
   /** When the view gives the keyboard up, or its window stops being the one in front. */
-  onBlur?: (event: FocusEvent, app: Application) => void;
+  onBlur?: (event: FocusEvent, app: Application) => void
   /** When the view takes the keyboard, or its window comes to the front while it has it. */
-  onFocus?: (event: FocusEvent, app: Application) => void;
+  onFocus?: (event: FocusEvent, app: Application) => void
   /**
    * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
    * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
    * what a key does besides, such as Tab moving on, cannot be stopped from here.
    */
-  onKeyDown?: (event: KeyEvent, app: Application) => void;
-  onKeyUp?: (event: KeyEvent, app: Application) => void;
+  onKeyDown?: (event: KeyEvent, app: Application) => void
+  onKeyUp?: (event: KeyEvent, app: Application) => void
   /**
    * When the view is first laid out, and whenever its size changes after that. It is called
    * after the frame that has the new size, so what it renders shows a frame later.
    */
-  onLayout?: (event: LayoutEvent, app: Application) => void;
+  onLayout?: (event: LayoutEvent, app: Application) => void
   /**
    * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
    * `scrollTo`. For the wheel, the scrollbar and an animated `scrollTo` it is called before the
    * frame that shows the move, so what it renders is in that frame.
    */
-  onScroll?: (event: ScrollEvent, app: Application) => void;
-  ref?: Ref<ViewHandle>;
+  onScroll?: (event: ScrollEvent, app: Application) => void
+  ref?: Ref<ViewHandle>
   /**
    * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
    * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one, or
    * to its start or its end if that is nearer.
    * They are along the vertical axis if the view scrolls that way, the horizontal if not.
    */
-  snapToOffsets?: number[];
+  snapToOffsets?: number[]
   /**
    * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
    * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.
    * Above zero comes before everything at zero, lowest first. Setting it makes the view
    * `focusable`.
    */
-  tabIndex?: number;
-  children?: ReactNode;
-};
+  tabIndex?: number
+  children?: ReactNode
+}
 
 /** The building block: a box with styles and events. GPUI's `div`, but a flex column by default, as in React Native. */
 export function View(props: ViewProps) {
-  return createElement("view", {
+  return createElement('view', {
     ...props,
     focusable:
       props.focusable ??
       (Boolean(props.onClick) || props.tabIndex !== undefined),
-  });
+  })
 }
 
 // --- Text ---
@@ -360,68 +383,68 @@ export type TextProps = Interactions & {
    * On a `<Text>` nested in another `<Text>`, only `color`, `backgroundColor`, `fontWeight`,
    * `fontStyle` and `textDecorationLine` apply, and events are ignored.
    */
-  style?: StyleProp;
-  ref?: Ref<NodeHandle>;
-  children?: ReactNode;
-};
+  style?: StyleProp
+  ref?: Ref<NodeHandle>
+  children?: ReactNode
+}
 
 /** Text. Nest `<Text>` inside `<Text>` to style part of a paragraph. */
 export function Text(props: TextProps) {
-  return createElement("paragraph", props);
+  return createElement('paragraph', props)
 }
 
 // --- TextBox ---
 
 export interface TextEvent {
-  type: "change" | "submit" | "focus" | "blur";
+  type: 'change' | 'submit' | 'focus' | 'blur'
   /** The field's text, after the change. */
-  value: string;
+  value: string
 }
 
 export interface TextBoxProps {
   /** Takes the keyboard when it first appears. */
-  autoFocus?: boolean;
+  autoFocus?: boolean
   /**
    * Makes a `multiline` field as tall as its text, growing and shrinking as that changes. A
    * `maxHeight` stops it growing, from where it scrolls.
    */
-  autoResize?: boolean;
+  autoResize?: boolean
   /** The text a field starts with when it has no `value`. */
-  defaultValue?: string;
+  defaultValue?: string
   /**
    * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its
    * style says so under the `:disabled` condition, which is then the only one that applies.
    */
-  disabled?: boolean;
+  disabled?: boolean
   /**
    * Many lines rather than one. The text wraps, Return starts a line, and text that does not fit
    * scrolls. The field is two rows tall unless its style gives it a `height`, or `autoResize`
    * sizes it to its text.
    */
-  multiline?: boolean;
-  onBlur?: (event: TextEvent, app: Application) => void;
+  multiline?: boolean
+  onBlur?: (event: TextEvent, app: Application) => void
   /** After every edit, with the new text as `event.value`. */
-  onChange?: (event: TextEvent, app: Application) => void;
-  onFocus?: (event: TextEvent, app: Application) => void;
+  onChange?: (event: TextEvent, app: Application) => void
+  onFocus?: (event: TextEvent, app: Application) => void
   /** When Return is pressed; in a `multiline` field, Return with Command or Control. */
-  onSubmit?: (event: TextEvent, app: Application) => void;
+  onSubmit?: (event: TextEvent, app: Application) => void
   /** Shown, dimmed, while the field is empty. */
-  placeholder?: string;
-  ref?: Ref<FocusHandle>;
+  placeholder?: string
+  ref?: Ref<FocusHandle>
   /**
    * Shows a bullet for each character and keeps the text off the clipboard, for a password. A
    * `multiline` field is never secure.
    */
-  secure?: boolean;
+  secure?: boolean
   /** The box and the text in it. The `:focus` condition applies while the field has the keyboard. */
-  style?: StyleProp;
+  style?: StyleProp
   /** Where the field comes as Tab moves through the window. See `tabIndex` on `<View>`. */
-  tabIndex?: number;
+  tabIndex?: number
   /**
    * The field's text. With it the field is controlled, as in React DOM: it shows `value`, so an
    * edit stays only if `onChange` stores it. Leave it out and the field keeps its own text.
    */
-  value?: string;
+  value?: string
 }
 
 /**
@@ -429,7 +452,7 @@ export interface TextBoxProps {
  * Tab and Shift-Tab move between fields.
  */
 export function TextBox(props: TextBoxProps) {
-  return createElement("textbox", props);
+  return createElement('textbox', props)
 }
 
 // --- Image ---
@@ -439,9 +462,9 @@ export type ImageProps = Interactions & {
    * When the image could not be shown: the file is not there, the URL did not answer with an
    * image, or it is over 32 MB. It is not tried again until the app is reloaded.
    */
-  onError?: (event: ImageErrorEvent, app: Application) => void;
+  onError?: (event: ImageErrorEvent, app: Application) => void
   /** When the image is ready to show, once for each `src`. */
-  onLoad?: (event: ImageLoadEvent, app: Application) => void;
+  onLoad?: (event: ImageLoadEvent, app: Application) => void
   /**
    * What to show, which is one of:
    * - an imported file, `import logo from "./logo.png"`, found the way any import is, so through
@@ -450,15 +473,15 @@ export type ImageProps = Interactions & {
    * - an `http` or `https` URL, fetched once and kept while the app runs;
    * - an absolute path on disk.
    */
-  src: string;
-  style?: StyleProp;
-  ref?: Ref<NodeHandle>;
-};
+  src: string
+  style?: StyleProp
+  ref?: Ref<NodeHandle>
+}
 
 /**
  * An image: PNG, JPEG, GIF, WebP, SVG and more. It is as big as its `style` says, and
  * `objectFit` there says how it fills that.
  */
 export function Image(props: ImageProps) {
-  return createElement("image", props);
+  return createElement('image', props)
 }

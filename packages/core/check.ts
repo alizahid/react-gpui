@@ -1,6 +1,6 @@
 // The package's self-check: `bun run test`. It runs in Bun, so it covers the logic, not the host.
 
-import assert from "node:assert/strict";
+import assert from 'node:assert/strict'
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,11 +8,11 @@ import {
   rmSync,
   symlinkSync,
   writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { spawnSync } from "bun";
-import { parseColor } from "./src/colors";
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'bun'
+import { parseColor } from './src/colors'
 import {
   insets,
   place,
@@ -20,287 +20,426 @@ import {
   reveal,
   stuck,
   viewable,
-} from "./src/list-layout";
-import type { Runtime } from "./src/style";
-import { normalizeStyle, StyleSheet } from "./src/style";
-import { currentTheme, setSystemTheme, setTheme, subscribe } from "./src/theme";
+} from './src/list-layout'
+import type { Runtime } from './src/style'
+import { normalizeStyle, StyleSheet } from './src/style'
+import { currentTheme, setSystemTheme, setTheme, subscribe } from './src/theme'
 
-assert.equal(parseColor("transparent"), 0);
-assert.equal(parseColor("white"), 0xff_ff_ff_ff);
-assert.equal(parseColor("#fff"), 0xff_ff_ff_ff);
-assert.equal(parseColor("#0f172a"), 0x0f_17_2a_ff);
-assert.equal(parseColor("#0f172a80"), 0x0f_17_2a_80);
-assert.equal(parseColor("rgb(255, 0, 0)"), 0xff_00_00_ff);
-assert.equal(parseColor("rgba(0 0 255 / 50%)"), 0x00_00_ff_80);
-assert.equal(parseColor("hsl(120, 100%, 50%)"), 0x00_ff_00_ff);
-assert.equal(parseColor("hsl(-240, 100%, 50%)"), 0x00_ff_00_ff);
+assert.equal(parseColor('transparent'), 0)
+assert.equal(parseColor('white'), 0xff_ff_ff_ff)
+assert.equal(parseColor('#fff'), 0xff_ff_ff_ff)
+assert.equal(parseColor('#0f172a'), 0x0f_17_2a_ff)
+assert.equal(parseColor('#0f172a80'), 0x0f_17_2a_80)
+assert.equal(parseColor('rgb(255, 0, 0)'), 0xff_00_00_ff)
+assert.equal(parseColor('rgba(0 0 255 / 50%)'), 0x00_00_ff_80)
+assert.equal(parseColor('hsl(120, 100%, 50%)'), 0x00_ff_00_ff)
+assert.equal(parseColor('hsl(-240, 100%, 50%)'), 0x00_ff_00_ff)
 
-for (const bad of ["nope", "#12", "#ggg", "rgb(1, 2)"]) {
-  assert.throws(() => parseColor(bad as never), /is not a colour/u);
+for (const bad of ['nope', '#12', '#ggg', 'rgb(1, 2)']) {
+  assert.throws(() => parseColor(bad as never), /is not a colour/u)
 }
 
 // Conditions nest, and rules come out narrowest breakpoint first.
 const rules = normalizeStyle({
   color: {
-    default: "#fff",
-    ":hover": "#000",
-    md: { default: "#f00", ":hover": "#0f0" },
-    "@media (min-width: 900px)": "#00f",
+    default: '#fff',
+    ':hover': '#000',
+    md: {
+      default: '#f00',
+      ':hover': '#0f0',
+    },
+    '@media (min-width: 900px)': '#00f',
   },
-} as never);
+} as never)
 
 assert.deepEqual(
   rules.map((rule) => [rule.s, rule.w, rule.d.color]),
   [
     [undefined, undefined, 0xff_ff_ff_ff],
-    ["hover", undefined, 0x00_00_00_ff],
+    ['hover', undefined, 0x00_00_00_ff],
     [undefined, 768, 0xff_00_00_ff],
-    ["hover", 768, 0x00_ff_00_ff],
+    ['hover', 768, 0x00_ff_00_ff],
     [undefined, 900, 0x00_00_ff_ff],
   ]
-);
+)
 // Values the host cannot parse itself arrive ready-made; a gradient is a value, not conditions.
 const [converted] = normalizeStyle({
   backgroundImage: {
-    default: { type: "linear-gradient", colors: ["#f00", "blue"], angle: 90 },
+    default: {
+      type: 'linear-gradient',
+      colors: ['#f00', 'blue'],
+      angle: 90,
+    },
   },
-  boxShadow: { color: "#000", blur: 4, inset: true },
-  fontFamily: "Inter, 'Apple Color Emoji',\"Menlo\"",
+  boxShadow: {
+    color: '#000',
+    blur: 4,
+    inset: true,
+  },
+  fontFamily: 'Inter, \'Apple Color Emoji\',"Menlo"',
   fontFeatureSettings: '"tnum", "liga" 0, "ss01" on, "kern" off, "cv01" 2',
-});
+})
 
 assert.deepEqual(converted.d, {
   backgroundImage: {
-    type: "linear-gradient",
+    type: 'linear-gradient',
     colors: [0xff_00_00_ff, 0x00_00_ff_ff],
     angle: 90,
   },
-  boxShadow: [{ color: 0x00_00_00_ff, blur: 4, inset: true }],
-  fontFamily: ["Inter", "Apple Color Emoji", "Menlo"],
-  fontFeatureSettings: [
-    ["tnum", 1],
-    ["liga", 0],
-    ["ss01", 1],
-    ["kern", 0],
-    ["cv01", 2],
+  boxShadow: [
+    {
+      color: 0x00_00_00_ff,
+      blur: 4,
+      inset: true,
+    },
   ],
-});
+  fontFamily: ['Inter', 'Apple Color Emoji', 'Menlo'],
+  fontFeatureSettings: [
+    ['tnum', 1],
+    ['liga', 0],
+    ['ss01', 1],
+    ['kern', 0],
+    ['cv01', 2],
+  ],
+})
 assert.deepEqual(
-  normalizeStyle({ backgroundImage: { type: "slash", color: "#fff" } })[0].d,
-  { backgroundImage: { type: "slash", color: 0xff_ff_ff_ff } }
-);
+  normalizeStyle({
+    backgroundImage: {
+      type: 'slash',
+      color: '#fff',
+    },
+  })[0].d,
+  {
+    backgroundImage: {
+      type: 'slash',
+      color: 0xff_ff_ff_ff,
+    },
+  }
+)
 assert.deepEqual(
-  normalizeStyle({ fontFeatureSettings: "normal" })[0].d.fontFeatureSettings,
+  normalizeStyle({
+    fontFeatureSettings: 'normal',
+  })[0].d.fontFeatureSettings,
   []
-);
+)
 assert.throws(
-  () => normalizeStyle({ fontFeatureSettings: "tnum" }),
+  () =>
+    normalizeStyle({
+      fontFeatureSettings: 'tnum',
+    }),
   /is not a fontFeatureSettings value/u
-);
+)
 assert.throws(
-  () => normalizeStyle({ color: { nope: "#fff" } } as never),
+  () =>
+    normalizeStyle({
+      color: {
+        nope: '#fff',
+      },
+    } as never),
   /unknown style condition "nope" on color/u
-);
+)
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
 // URL itself is parsed by the host, so it is not covered here.
-for (const name of ["URL", "URLSearchParams", "Headers", "Response", "fetch"]) {
-  Reflect.deleteProperty(globalThis, name);
+for (const name of ['URL', 'URLSearchParams', 'Headers', 'Response', 'fetch']) {
+  Reflect.deleteProperty(globalThis, name)
 }
 
-await import("./src/polyfills/url");
-await import("./src/polyfills/fetch");
+await import('./src/polyfills/url')
+await import('./src/polyfills/fetch')
 
-const params = new URLSearchParams("?b=2&a=1&B=3&a=0");
+const params = new URLSearchParams('?b=2&a=1&B=3&a=0')
 
-params.sort();
-assert.equal(params.toString(), "B=3&a=1&a=0&b=2");
+params.sort()
+assert.equal(params.toString(), 'B=3&a=1&a=0&b=2')
 
-const response = new Response("héllo", { status: 201 });
+const response = new Response('héllo', {
+  status: 201,
+})
 
-assert.equal(response.ok, true);
-assert.equal(await response.text(), "héllo");
-await assert.rejects(response.text(), /already been read/u);
+assert.equal(response.ok, true)
+assert.equal(await response.text(), 'héllo')
+await assert.rejects(response.text(), /already been read/u)
 
 // A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.
 const dark: Runtime = {
-  platform: "macos",
-  theme: "dark",
-  window: { width: 800, height: 600, active: true, fullscreen: false },
-};
-const light: Runtime = { ...dark, theme: "light" };
-let made = 0;
+  platform: 'macos',
+  theme: 'dark',
+  window: {
+    width: 800,
+    height: 600,
+    active: true,
+    fullscreen: false,
+  },
+}
+const light: Runtime = {
+  ...dark,
+  theme: 'light',
+}
+let made = 0
 const sheet = StyleSheet.create((runtime) => {
-  made += 1;
+  made += 1
 
   return {
-    main: { backgroundColor: runtime.theme === "dark" ? "black" : "white" },
+    main: {
+      backgroundColor: runtime.theme === 'dark' ? 'black' : 'white',
+    },
     button: (selected: boolean) => ({
-      backgroundColor: selected ? "magenta" : "cyan",
+      backgroundColor: selected ? 'magenta' : 'cyan',
       padding: runtime.window.width / 100,
     }),
-  };
-});
+  }
+})
 const declarations = (
   style: Parameters<typeof normalizeStyle>[0],
   runtime: Runtime
-) => normalizeStyle(style, () => runtime)[0].d;
+) => normalizeStyle(style, () => runtime)[0].d
 
 assert.deepEqual(declarations(sheet.main, dark), {
   backgroundColor: 0x00_00_00_ff,
-});
+})
 assert.deepEqual(declarations(sheet.main, light), {
   backgroundColor: 0xff_ff_ff_ff,
-});
+})
 assert.deepEqual(declarations(sheet.button(true), dark), {
   backgroundColor: 0xff_00_ff_ff,
   padding: 8,
-});
+})
 // In a list a sheet's style merges like any other, and what comes after it wins.
-assert.deepEqual(declarations([sheet.button(false), { padding: 2 }], dark), {
-  backgroundColor: 0x00_ff_ff_ff,
-  padding: 2,
-});
-assert.equal(made, 2);
+assert.deepEqual(
+  declarations(
+    [
+      sheet.button(false),
+      {
+        padding: 2,
+      },
+    ],
+    dark
+  ),
+  {
+    backgroundColor: 0x00_ff_ff_ff,
+    padding: 2,
+  }
+)
+assert.equal(made, 2)
 // A sheet can be a plain object, and a style without one never asks for the runtime.
-assert.deepEqual(declarations(StyleSheet.create({ a: { gap: 4 } }).a, dark), {
-  gap: 4,
-});
-normalizeStyle({ gap: 4 }, () => assert.fail("asked for the runtime"));
+assert.deepEqual(
+  declarations(
+    StyleSheet.create({
+      a: {
+        gap: 4,
+      },
+    }).a,
+    dark
+  ),
+  {
+    gap: 4,
+  }
+)
+normalizeStyle(
+  {
+    gap: 4,
+  },
+  () => assert.fail('asked for the runtime')
+)
 
 // The theme is the system's until the app chooses one, and the host is told of the choice.
-const calls: string[] = [];
-let changes = 0;
+const calls: string[] = []
+let changes = 0
 
 Object.assign(globalThis, {
   __host: (op: string, payload?: string) => {
-    calls.push(`${op} ${payload}`);
+    calls.push(`${op} ${payload}`)
 
-    return op === "runtime" ? '{"theme":"dark","platform":"macos"}' : undefined;
+    return op === 'runtime' ? '{"theme":"dark","platform":"macos"}' : undefined
   },
-});
+})
 subscribe(() => {
-  changes += 1;
-});
-assert.equal(currentTheme(), "dark");
-setTheme("light");
-setTheme("light");
-assert.equal(currentTheme(), "light");
-setSystemTheme("light");
-setTheme("system");
-assert.equal(currentTheme(), "light");
+  changes += 1
+})
+assert.equal(currentTheme(), 'dark')
+setTheme('light')
+setTheme('light')
+assert.equal(currentTheme(), 'light')
+setSystemTheme('light')
+setTheme('system')
+assert.equal(currentTheme(), 'light')
 assert.deepEqual(calls, [
-  "runtime undefined",
+  'runtime undefined',
   'theme "light"',
   'theme "system"',
-]);
-assert.equal(changes, 3);
+])
+assert.equal(changes, 3)
 
 // A component in a window hears where the host says its traffic lights are, once per change.
 {
-  const { createElement } = await import("react");
-  const { useTrafficLights, Window } = await import("./src/components");
-  const { render } = await import("./src/reconciler");
-  const seen: unknown[] = [];
-  const lights = { height: 14, width: 60, x: 18, y: 20 };
+  const { createElement } = await import('react')
+  const { useTrafficLights, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const seen: unknown[] = []
+  const lights = {
+    height: 14,
+    width: 60,
+    x: 18,
+    y: 20,
+  }
   const say = async (trafficLights: object | null) => {
-    (
-      globalThis as unknown as { __dispatch: (...args: string[]) => void }
+    ;(
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
     ).__dispatch(
-      "event",
+      'event',
       // The window is the first thing made, and the only one.
-      JSON.stringify({ id: 1, trafficLights, type: "runtime" })
-    );
+      JSON.stringify({
+        id: 1,
+        trafficLights,
+        type: 'runtime',
+      })
+    )
 
     // Long enough for React to render what the event changed.
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  };
-
-  function Probe() {
-    seen.push(useTrafficLights());
-
-    return null;
+    await new Promise((resolve) => setTimeout(resolve, 10))
   }
 
-  render(createElement(Window, null, createElement(Probe)));
-  await say(null);
-  assert.match(calls.at(-1) ?? "", /^commit .*"window"/u);
-  await say(lights);
-  await say({ ...lights });
-  await say(null);
-  assert.deepEqual(seen, [null, lights, null]);
-  render(null);
-  await say(null);
+  function Probe() {
+    seen.push(useTrafficLights())
+
+    return null
+  }
+
+  render(createElement(Window, null, createElement(Probe)))
+  await say(null)
+  assert.match(calls.at(-1) ?? '', /^commit .*"window"/u)
+  await say(lights)
+  await say({
+    ...lights,
+  })
+  await say(null)
+  assert.deepEqual(seen, [null, lights, null])
+  render(null)
+  await say(null)
 }
 
 // zIndex is a whole number or "auto", and cannot sit under a state.
-assert.deepEqual(normalizeStyle({ zIndex: { default: 2, md: "auto" } }), [
-  { s: undefined, w: undefined, d: { zIndex: 2 } },
-  { s: undefined, w: 768, d: { zIndex: "auto" } },
-]);
-assert.throws(() => normalizeStyle({ zIndex: -1 }), /zIndex must be/u);
-assert.throws(() => normalizeStyle({ zIndex: 1.5 }), /zIndex must be/u);
+assert.deepEqual(
+  normalizeStyle({
+    zIndex: {
+      default: 2,
+      md: 'auto',
+    },
+  }),
+  [
+    {
+      s: undefined,
+      w: undefined,
+      d: {
+        zIndex: 2,
+      },
+    },
+    {
+      s: undefined,
+      w: 768,
+      d: {
+        zIndex: 'auto',
+      },
+    },
+  ]
+)
 assert.throws(
-  () => normalizeStyle({ zIndex: { default: 1, ":hover": 2 } }),
+  () =>
+    normalizeStyle({
+      zIndex: -1,
+    }),
+  /zIndex must be/u
+)
+assert.throws(
+  () =>
+    normalizeStyle({
+      zIndex: 1.5,
+    }),
+  /zIndex must be/u
+)
+assert.throws(
+  () =>
+    normalizeStyle({
+      zIndex: {
+        default: 1,
+        ':hover': 2,
+      },
+    }),
   /cannot depend on :hover/u
-);
+)
 
 // The build command finds the entry in `src` or in the root, and bundles the assets beside it.
-for (const folder of ["src", "."]) {
-  const app = mkdtempSync(join(tmpdir(), "react-gpui-"));
+for (const folder of ['src', '.']) {
+  const app = mkdtempSync(join(tmpdir(), 'react-gpui-'))
 
-  mkdirSync(join(app, folder, "assets"), { recursive: true });
+  mkdirSync(join(app, folder, 'assets'), {
+    recursive: true,
+  })
   // The bundle loads @react-gpui/core before the app, so the app must have it installed.
-  mkdirSync(join(app, "node_modules/@react-gpui"), { recursive: true });
-  symlinkSync(import.meta.dir, join(app, "node_modules/@react-gpui/core"));
-  writeFileSync(join(app, folder, "index.ts"), "globalThis.ran = true;");
-  writeFileSync(join(app, folder, "assets", "logo.txt"), "logo");
+  mkdirSync(join(app, 'node_modules/@react-gpui'), {
+    recursive: true,
+  })
+  symlinkSync(import.meta.dir, join(app, 'node_modules/@react-gpui/core'))
+  writeFileSync(join(app, folder, 'index.ts'), 'globalThis.ran = true;')
+  writeFileSync(join(app, folder, 'assets', 'logo.txt'), 'logo')
 
   const build = spawnSync([
-    "bun",
-    join(import.meta.dir, "bin/react-gpui.ts"),
-    "build",
+    'bun',
+    join(import.meta.dir, 'bin/react-gpui.ts'),
+    'build',
     app,
-  ]);
+  ])
 
-  assert.equal(build.exitCode, 0, build.stderr.toString());
-  assert.match(readFileSync(join(app, "dist/index.js"), "utf8"), /ran = true/u);
-  assert.equal(readFileSync(join(app, "dist/assets/logo.txt"), "utf8"), "logo");
-  rmSync(app, { recursive: true });
+  assert.equal(build.exitCode, 0, build.stderr.toString())
+  assert.match(readFileSync(join(app, 'dist/index.js'), 'utf8'), /ran = true/u)
+  assert.equal(readFileSync(join(app, 'dist/assets/logo.txt'), 'utf8'), 'logo')
+  rmSync(app, {
+    recursive: true,
+  })
 }
 
-const empty = mkdtempSync(join(tmpdir(), "react-gpui-"));
+const empty = mkdtempSync(join(tmpdir(), 'react-gpui-'))
 
 assert.equal(
-  spawnSync(["bun", join(import.meta.dir, "bin/react-gpui.ts"), "build", empty])
+  spawnSync(['bun', join(import.meta.dir, 'bin/react-gpui.ts'), 'build', empty])
     .exitCode,
   1
-);
-rmSync(empty, { recursive: true });
+)
+rmSync(empty, {
+  recursive: true,
+})
 
 // `start` refuses a platform it does not know, and one this machine is not, before opening anything.
-const other = process.platform === "linux" ? "windows" : "linux";
+const other = process.platform === 'linux' ? 'windows' : 'linux'
 
 for (const [platform, code] of [
-  ["beos", 2],
+  ['beos', 2],
   [other, 1],
 ] as const) {
   const start = spawnSync([
-    "bun",
-    join(import.meta.dir, "bin/react-gpui.ts"),
-    "start",
-    join(import.meta.dir, "../../apps/example"),
-    "--platform",
+    'bun',
+    join(import.meta.dir, 'bin/react-gpui.ts'),
+    'start',
+    join(import.meta.dir, '../../apps/example'),
+    '--platform',
     platform,
-  ]);
+  ])
 
-  assert.equal(start.exitCode, code, start.stderr.toString());
+  assert.equal(start.exitCode, code, start.stderr.toString())
 }
 
 // The list: its layout maths, not the component.
 {
   // A content's padding and border: the narrower property wins, as in a style.
-  assert.deepEqual(insets(), { bottom: 0, left: 0, right: 0, top: 0 });
+  assert.deepEqual(insets(), {
+    bottom: 0,
+    left: 0,
+    right: 0,
+    top: 0,
+  })
   assert.deepEqual(
     insets({
       borderTopWidth: 3,
@@ -309,71 +448,98 @@ for (const [platform, code] of [
       paddingBlock: 20,
       paddingLeft: 5,
     }),
-    { bottom: 21, left: 6, right: 11, top: 23 }
-  );
+    {
+      bottom: 21,
+      left: 6,
+      right: 11,
+      top: 23,
+    }
+  )
 
   // One column: a plain list, with a gap between items and none before the first.
-  const plain = place(4, (index) => [10, 20, 30, 40][index], 1, 5);
+  const plain = place(4, (index) => [10, 20, 30, 40][index], 1, 5)
 
-  assert.deepEqual([...plain.starts], [0, 15, 40, 75]);
-  assert.deepEqual([...plain.ends], [10, 35, 70, 115]);
-  assert.equal(plain.length, 115);
+  assert.deepEqual([...plain.starts], [0, 15, 40, 75])
+  assert.deepEqual([...plain.ends], [10, 35, 70, 115])
+  assert.equal(plain.length, 115)
 
   // More: each item goes in the shortest column, the first when they are as short.
-  const masonry = place(5, (index) => [30, 10, 10, 10, 50][index], 2);
+  const masonry = place(5, (index) => [30, 10, 10, 10, 50][index], 2)
 
-  assert.deepEqual([...masonry.columns], [0, 1, 1, 1, 0]);
-  assert.deepEqual([...masonry.starts], [0, 0, 10, 20, 30]);
-  assert.equal(masonry.length, 80);
+  assert.deepEqual([...masonry.columns], [0, 1, 1, 1, 0])
+  assert.deepEqual([...masonry.starts], [0, 0, 10, 20, 30])
+  assert.equal(masonry.length, 80)
 
   // The range takes in an item that is partly in view, and stops before one that starts at the end.
-  assert.deepEqual(range(plain, 0, 15), [0, 1]);
-  assert.deepEqual(range(plain, 10, 41), [1, 3]);
-  assert.deepEqual(range(plain, 200, 300), [4, 4]);
+  assert.deepEqual(range(plain, 0, 15), [0, 1])
+  assert.deepEqual(range(plain, 10, 41), [1, 3])
+  assert.deepEqual(range(plain, 200, 300), [4, 4])
   // A long item in one column keeps the range open while short ones go by in the other.
-  assert.deepEqual(range(masonry, 25, 29), [0, 4]);
+  assert.deepEqual(range(masonry, 25, 29), [0, 4])
 
   // Any part showing counts by default; the thresholds ask for more.
-  assert.equal(viewable(90, 20, 0, 100), true);
-  assert.equal(viewable(100, 20, 0, 100), false);
+  assert.equal(viewable(90, 20, 0, 100), true)
+  assert.equal(viewable(100, 20, 0, 100), false)
   assert.equal(
-    viewable(90, 20, 0, 100, { itemVisiblePercentThreshold: 60 }),
+    viewable(90, 20, 0, 100, {
+      itemVisiblePercentThreshold: 60,
+    }),
     false
-  );
+  )
   assert.equal(
-    viewable(85, 20, 0, 100, { itemVisiblePercentThreshold: 60 }),
+    viewable(85, 20, 0, 100, {
+      itemVisiblePercentThreshold: 60,
+    }),
     true
-  );
+  )
   assert.equal(
-    viewable(-150, 200, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    viewable(-150, 200, 0, 100, {
+      viewAreaCoveragePercentThreshold: 60,
+    }),
     false
-  );
+  )
   assert.equal(
-    viewable(-100, 200, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    viewable(-100, 200, 0, 100, {
+      viewAreaCoveragePercentThreshold: 60,
+    }),
     true
-  );
+  )
   // Whole in view is viewable however little of the view it covers.
   assert.equal(
-    viewable(10, 5, 0, 100, { viewAreaCoveragePercentThreshold: 60 }),
+    viewable(10, 5, 0, 100, {
+      viewAreaCoveragePercentThreshold: 60,
+    }),
     true
-  );
+  )
 
   // Items 0 and 2 are sticky. Nothing is held before the first, then each is held at the top
   // until the next one pushes it out.
-  const sticky = place(4, () => 20);
+  const sticky = place(4, () => 20)
 
-  assert.equal(stuck(sticky, [2], 10), undefined);
-  assert.deepEqual(stuck(sticky, [0, 2], 10), { index: 0, start: 10 });
-  assert.deepEqual(stuck(sticky, [0, 2], 30), { index: 0, start: 20 });
-  assert.deepEqual(stuck(sticky, [0, 2], 70), { index: 2, start: 70 });
-  assert.deepEqual(stuck(sticky, [0, 9], 70), { index: 0, start: 70 });
+  assert.equal(stuck(sticky, [2], 10), undefined)
+  assert.deepEqual(stuck(sticky, [0, 2], 10), {
+    index: 0,
+    start: 10,
+  })
+  assert.deepEqual(stuck(sticky, [0, 2], 30), {
+    index: 0,
+    start: 20,
+  })
+  assert.deepEqual(stuck(sticky, [0, 2], 70), {
+    index: 2,
+    start: 70,
+  })
+  assert.deepEqual(stuck(sticky, [0, 9], 70), {
+    index: 0,
+    start: 70,
+  })
 
   // Nowhere if it shows, the least that shows it if not, its start if it cannot fit.
-  assert.equal(reveal(120, 160, 100, 200), 100);
-  assert.equal(reveal(60, 100, 100, 200), 60);
-  assert.equal(reveal(280, 340, 100, 200), 140);
-  assert.equal(reveal(280, 340, 100, 200, 10), 150);
-  assert.equal(reveal(250, 500, 100, 200), 250);
+  assert.equal(reveal(120, 160, 100, 200), 100)
+  assert.equal(reveal(60, 100, 100, 200), 60)
+  assert.equal(reveal(280, 340, 100, 200), 140)
+  assert.equal(reveal(280, 340, 100, 200, 10), 150)
+  assert.equal(reveal(250, 500, 100, 200), 250)
 }
 
-console.log("react-gpui: all checks passed");
+console.log('react-gpui: all checks passed')

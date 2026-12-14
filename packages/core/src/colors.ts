@@ -147,119 +147,118 @@ const named = {
   whitesmoke: 0xf5_f5_f5,
   yellow: 0xff_ff_00,
   yellowgreen: 0x9a_cd_32,
-};
+}
 
-export type NamedColor = keyof typeof named;
+export type NamedColor = keyof typeof named
 
 /** A CSS colour: a name, hex, `rgb()`/`rgba()` or `hsl()`/`hsla()`. */
 export type Color =
   | NamedColor
-  | "transparent"
+  | 'transparent'
   | `#${string}`
   | `rgb(${string})`
   | `rgba(${string})`
   | `hsl(${string})`
-  | `hsla(${string})`;
+  | `hsla(${string})`
 
 const pack = (r: number, g: number, b: number, a = 1) =>
-  ((clamp(r) << 24) | (clamp(g) << 16) | (clamp(b) << 8) | clamp(a * 255)) >>>
-  0;
+  ((clamp(r) << 24) | (clamp(g) << 16) | (clamp(b) << 8) | clamp(a * 255)) >>> 0
 
-const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
+const clamp = (value: number) => Math.min(255, Math.max(0, Math.round(value)))
 
 function hue(p: number, q: number, turn: number) {
-  const t = turn - Math.floor(turn);
+  const t = turn - Math.floor(turn)
 
   if (t < 1 / 6) {
-    return p + (q - p) * 6 * t;
+    return p + (q - p) * 6 * t
   }
   if (t < 1 / 2) {
-    return q;
+    return q
   }
   if (t < 2 / 3) {
-    return p + (q - p) * (2 / 3 - t) * 6;
+    return p + (q - p) * (2 / 3 - t) * 6
   }
 
-  return p;
+  return p
 }
 
-const HEX = /^[0-9a-f]+$/u;
-const FUNCTION = /^(?<name>rgb|hsl)a?\((?<args>.+)\)$/u;
-const SEPARATORS = /[\s,/]+/u;
+const HEX = /^[0-9a-f]+$/u
+const FUNCTION = /^(?<name>rgb|hsl)a?\((?<args>.+)\)$/u
+const SEPARATORS = /[\s,/]+/u
 
 /** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, without the `#`. */
 function parseHex(digits: string): number | undefined {
-  let hex = digits;
+  let hex = digits
 
   if (hex.length === 3 || hex.length === 4) {
-    hex = [...hex].map((c) => c + c).join("");
+    hex = [...hex].map((c) => c + c).join('')
   }
   if (hex.length === 6) {
-    hex += "ff";
+    hex += 'ff'
   }
 
   return hex.length === 8 && HEX.test(hex)
     ? Number.parseInt(hex, 16) >>> 0
-    : undefined;
+    : undefined
 }
 
 /** `rgb()`, `rgba()`, `hsl()` or `hsla()`, with commas or spaces between the parts. */
 function parseFunction(color: string): number | undefined {
-  const { name, args } = FUNCTION.exec(color)?.groups ?? {};
-  const parts = args?.split(SEPARATORS).filter(Boolean) ?? [];
+  const { name, args } = FUNCTION.exec(color)?.groups ?? {}
+  const parts = args?.split(SEPARATORS).filter(Boolean) ?? []
 
   if (parts.length < 3) {
-    return;
+    return
   }
 
   const number = (part: string, scale = 1) =>
-    part.endsWith("%")
+    part.endsWith('%')
       ? (Number.parseFloat(part) / 100) * scale
-      : Number.parseFloat(part);
-  const alpha = parts[3] === undefined ? 1 : number(parts[3]);
+      : Number.parseFloat(part)
+  const alpha = parts[3] === undefined ? 1 : number(parts[3])
 
-  if (name === "rgb") {
+  if (name === 'rgb') {
     return pack(
       number(parts[0], 255),
       number(parts[1], 255),
       number(parts[2], 255),
       alpha
-    );
+    )
   }
 
-  const h = Number.parseFloat(parts[0]) / 360;
-  const s = number(parts[1]);
-  const l = number(parts[2]);
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
+  const h = Number.parseFloat(parts[0]) / 360
+  const s = number(parts[1])
+  const l = number(parts[2])
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s
+  const p = 2 * l - q
 
   return pack(
     hue(p, q, h + 1 / 3) * 255,
     hue(p, q, h) * 255,
     hue(p, q, h - 1 / 3) * 255,
     alpha
-  );
+  )
 }
 
 /** Parses a CSS colour into 0xRRGGBBAA, which is what the host takes. */
 export function parseColor(input: string): number {
-  const color = input.trim().toLowerCase();
+  const color = input.trim().toLowerCase()
 
-  if (color === "transparent") {
-    return 0;
+  if (color === 'transparent') {
+    return 0
   }
 
   if (color in named) {
-    return ((named[color as NamedColor] << 8) | 0xff) >>> 0;
+    return ((named[color as NamedColor] << 8) | 0xff) >>> 0
   }
 
-  const parsed = color.startsWith("#")
+  const parsed = color.startsWith('#')
     ? parseHex(color.slice(1))
-    : parseFunction(color);
+    : parseFunction(color)
 
   if (parsed === undefined) {
-    throw new Error(`react-gpui: "${input}" is not a colour`);
+    throw new Error(`react-gpui: "${input}" is not a colour`)
   }
 
-  return parsed;
+  return parsed
 }
