@@ -5,6 +5,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "native",
+    "src"
+  ],
   "scripts": {
     "build": "cargo build -p react-gpui-storage",
     "format": "cargo fmt -p react-gpui-storage",
@@ -19,7 +23,7 @@
     "typescript": "^5"
   },
   "peerDependencies": {
-    "@react-gpui/core": "workspace:*",
+    "@react-gpui/core": "workspace:~",
     "react": "^19"
   },
   "react-gpui": {

@@ -4,6 +4,9 @@
 // A package has a Rust half when its `package.json` says where its crate is:
 // `"react-gpui": { "crate": "native" }`. That crate has a `pub fn module(&Context)` that returns
 // its `react_gpui::Module`. The host is told the app's name, which names its data folder.
+//
+// Where a host built ahead for this system has all of that Rust in it already, the app takes
+// that one, and needs no Rust to be installed. `@react-gpui/host` brings it in.
 
 import {
   copyFileSync,
@@ -14,11 +17,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { slugOf } from './app'
 
 const NAME = /^\s*name\s*=\s*"(?<name>[^"]+)"/mu
 const CHANNEL = /^\s*channel\s*=\s*"(?<channel>[^"]+)"/mu
-const UNSAFE = /[^a-z0-9]+/giu
-const EDGES = /^-|-$/gu
 
 /** The nearest folder at or above `from` that has `file` in it, as cargo and Node look one up. */
 function above(from: string, file: string) {
@@ -51,13 +53,56 @@ function write(path: string, text: string) {
   }
 }
 
+/** Where the package is that has the host built ahead for this system, which the host's brings in. */
+export function ahead(host: string) {
+  return find(host, `@react-gpui/host-${process.platform}-${process.arch}`)
+}
+
+/** The line of releases a version is in, whose packages go together: `0.1` for `0.1.4`. */
+const line = (version: unknown) =>
+  String(version).split('.').slice(0, 2).join('.')
+
 /**
- * Writes the crate for the host of the app in `root`, into `.react-gpui` there, and says where
- * its manifest is, where cargo should build it and which Rust to build it with.
+ * The host built ahead for this system, if it has the Rust of each of these packages in it:
+ * the ones it is built with are the `devDependencies` of the host's package, and a package
+ * goes with a host of its own line of releases, whichever release in it each is.
+ */
+function prebuilt(
+  host: string,
+  natives: {
+    name: string
+    version: string
+  }[]
+) {
+  const folder = ahead(host)
+
+  // In the repository the host is written in, it is built from source: it may have changed.
+  if (!folder || above(host, 'Cargo.lock')) {
+    return
+  }
+
+  const built = JSON.parse(readFileSync(join(host, 'package.json'), 'utf8'))
+  const binary = join(folder, 'react-gpui')
+
+  return existsSync(binary) &&
+    natives.every(
+      ({ name, version }) =>
+        built.devDependencies?.[name] && line(version) === line(built.version)
+    )
+    ? binary
+    : undefined
+}
+
+/**
+ * Finds the host for the app in `root`. It is the one built ahead, as `binary`, or the crate
+ * for one, which this writes into `.react-gpui` there: then it says where its manifest is,
+ * what cargo calls what it builds, where cargo should build it and which Rust to build it with.
  */
 export function link(root: string) {
   const app = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  const host = find(root, '@react-gpui/host')
+  // The host's own package is the one a host is built ahead from, with what it depends on.
+  const host =
+    app.name === '@react-gpui/host' ? root : find(root, '@react-gpui/host')
 
   if (!host) {
     throw new Error(
@@ -71,6 +116,10 @@ export function link(root: string) {
       path: host,
     },
   ]
+  const natives: {
+    name: string
+    version: string
+  }[] = []
 
   // ponytail: only what the app itself depends on, as in React Native. A package with a Rust
   // half that comes in through another package is not built in until the app names it too.
@@ -79,23 +128,25 @@ export function link(root: string) {
     ...app.devDependencies,
   }).sort()) {
     const folder = find(root, name)
-    const crate =
-      folder &&
-      JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))[
-        'react-gpui'
-      ]?.crate
+    const manifest =
+      folder && JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
+    const crate = manifest?.['react-gpui']?.crate
 
     if (!crate) {
       continue
     }
 
+    natives.push({
+      name,
+      version: manifest.version,
+    })
+
     const path = join(folder, crate)
-    const manifest = join(path, 'Cargo.toml')
+    const cargo = join(path, 'Cargo.toml')
     // ponytail: the first name in the manifest, which is the package's. A crate whose library
     // has another name than its package is not found by it in `main.rs`.
     const named =
-      existsSync(manifest) &&
-      NAME.exec(readFileSync(manifest, 'utf8'))?.groups?.name
+      existsSync(cargo) && NAME.exec(readFileSync(cargo, 'utf8'))?.groups?.name
 
     if (!named) {
       throw new Error(`react-gpui: ${name} has no crate in ${path}`)
@@ -107,15 +158,20 @@ export function link(root: string) {
     })
   }
 
+  const binary = prebuilt(host, natives)
+
+  if (binary) {
+    return {
+      binary,
+    }
+  }
+
   const out = join(root, '.react-gpui')
   const modules = crates
     .slice(1)
     .map(({ name }) => `${name.replaceAll('-', '_')}::module`)
   // A name cargo takes, whatever the app's is: `@acme/notes` is `app-acme-notes`.
-  const slug =
-    String(app.name ?? '')
-      .replace(UNSAFE, '-')
-      .replace(EDGES, '') || 'app'
+  const slug = slugOf(app.name)
 
   write(
     join(out, 'Cargo.toml'),
@@ -162,7 +218,8 @@ fn main() {
 
   return {
     manifest: join(out, 'Cargo.toml'),
-    target: workspace && join(workspace, 'target'),
+    name: `app-${slug}`,
+    target: workspace ? join(workspace, 'target') : join(out, 'target'),
     toolchain:
       pinned &&
       CHANNEL.exec(readFileSync(join(pinned, 'rust-toolchain.toml'), 'utf8'))

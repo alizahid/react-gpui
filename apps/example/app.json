@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/@react-gpui/core/app.schema.json",
+  "name": "Example",
+  "identifier": "dev.react-gpui.example",
+  "macos": {
+    "category": "public.app-category.developer-tools"
+  }
+}

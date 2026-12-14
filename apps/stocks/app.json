@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/@react-gpui/core/app.schema.json",
+  "name": "Stocks",
+  "identifier": "dev.react-gpui.stocks",
+  "macos": {
+    "category": "public.app-category.finance"
+  }
+}

@@ -98,8 +98,10 @@ struct Modules(Context, Vec<Factory>);
 
 impl Global for Modules {}
 
-/// What a host's `main` is: `react-gpui <bundle.js> [--dev]`, for the app of this name and
-/// with the modules built into it.
+/// What a host's `main` is: `react-gpui [bundle.js] [--dev]`, for the app of this name and
+/// with the modules built into it. With no bundle it runs the one in the app it is packaged
+/// in. The name is the one in `app.json` beside the bundle, where there is one: a host built
+/// ahead of the app is not built with its name.
 ///
 /// With `--dev` it also reads standard input: every line reloads the bundle, and the app quits
 /// when the input closes. That is how `react-gpui start` drives it.
@@ -111,12 +113,38 @@ pub fn main(name: &str, modules: &[Factory]) {
         arguments.remove(index);
     }
 
-    let [path] = arguments.as_slice() else {
+    let path = match arguments.as_slice() {
+        [path] => Some(path.clone()),
+        [] => packaged(),
+        _ => None,
+    };
+    let Some(path) = path else {
         eprintln!("usage: react-gpui <bundle.js> [--dev]");
         std::process::exit(2);
     };
+    let name = named(&path).unwrap_or_else(|| name.to_owned());
 
-    run(path, dev.is_some(), name, modules);
+    run(&path, dev.is_some(), &name, modules);
+}
+
+/// The bundle in the app this host is packaged in, if it is in one.
+// ponytail: a Mac app, which has it in `Contents/Resources` beside `Contents/MacOS`. Windows
+// and Linux need theirs here once apps are packaged for them.
+fn packaged() -> Option<String> {
+    let host = std::env::current_exe().ok()?;
+    let bundle = host.parent()?.parent()?.join("Resources/index.js");
+
+    bundle
+        .is_file()
+        .then(|| bundle.to_string_lossy().into_owned())
+}
+
+/// The app's name as `app.json` beside its bundle has it, which `react-gpui` writes there.
+fn named(bundle: &str) -> Option<String> {
+    let app = std::fs::read_to_string(Path::new(bundle).with_file_name("app.json")).ok()?;
+    let app: Json = serde_json::from_str(&app).ok()?;
+
+    app.get("slug")?.as_str().map(str::to_owned)
 }
 
 /// Runs the bundle at `path` until the app quits. In `dev` mode every line on standard input

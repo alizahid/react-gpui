@@ -1,33 +1,46 @@
 #!/usr/bin/env bun
 // `react-gpui build [dir]` bundles an app for the host, into `dist`.
-// `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, builds its host, opens
+// `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, gets its host, opens
 // it, and reloads it whenever a file in it changes.
+// `react-gpui package [dir]` bundles it and makes the app its users open, in `build`.
+// `react-gpui host [dir]` is for the host's own package: it builds the host that is published
+// for this system, with the Rust of the packages that one depends on in it.
 //
-// The host is the app's own: `link.ts` writes it, with the Rust of the app's packages in it.
-// ponytail: `build` makes no host, since nothing packages an app to ship yet.
+// The host is the one built ahead for this system, or the app's own where its packages have
+// Rust that one lacks: `link.ts` finds the one and writes the other. What `app.json` says
+// goes into `dist` beside the bundle, where the host reads the app's name.
 //
 // The entry is `index` in the app's `src` directory, or in its root. The host looks up relative
 // paths, such as an image's, beside the bundle. An imported file is copied there and the import
 // is the path to it, and so is an `assets` directory beside the entry, for the fonts in it and
 // for what is named by path, as in `<Image src="assets/logo.png">`.
 
-import { cpSync, existsSync, rmSync, statSync, watch } from 'node:fs'
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  rmSync,
+  statSync,
+  watch,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { build, spawn } from 'bun'
-import { link } from './link'
+import { build, spawn, spawnSync } from 'bun'
+import { config, pack } from './app'
+import { ahead, link } from './link'
 
 const platforms = {
   macos: 'darwin',
   windows: 'win32',
   linux: 'linux',
 }
-// Not worth a rebuild: the bundle itself, dependencies, and dot files such as `.turbo`.
-const IGNORED = /^(?:dist|node_modules)(?:[\\/]|$)|(?:^|[\\/])\./u
+// Not worth a rebuild: what is built, dependencies, and dot files such as `.turbo`.
+const IGNORED = /^(?:build|dist|node_modules)(?:[\\/]|$)|(?:^|[\\/])\./u
 
 function usage(): never {
   console.error(
-    'usage: react-gpui build [dir]\n       react-gpui start [dir] [--platform macos|windows|linux]'
+    'usage: react-gpui build [dir]\n       react-gpui start [dir] [--platform macos|windows|linux]\n       react-gpui package [dir]\n       react-gpui host [dir]'
   )
   process.exit(2)
 }
@@ -49,11 +62,29 @@ const { values, positionals } = (() => {
 })()
 const [command, directory = '.'] = positionals
 
-if (command !== 'build' && command !== 'start') {
+if (!['build', 'start', 'package', 'host'].includes(command ?? '')) {
   usage()
 }
 
 const root = resolve(directory)
+
+// The host built ahead: built here, in the host's own package, with the Rust of what that
+// depends on, and put in the package that is published for this system.
+if (command === 'host') {
+  const folder = ahead(root)
+
+  if (!folder) {
+    console.error(
+      `react-gpui: ${root} has no package for a host built for ${process.platform} on ${process.arch}`
+    )
+    process.exit(1)
+  }
+
+  copyFileSync(release(), join(folder, 'react-gpui'))
+  console.log(`react-gpui: built the host ${join(folder, 'react-gpui')}`)
+  process.exit(0)
+}
+
 const entry = ['src', '.']
   .flatMap((folder) =>
     ['tsx', 'ts', 'jsx', 'js'].map((extension) =>
@@ -69,6 +100,18 @@ if (!entry) {
 
 const source = dirname(entry)
 const out = join(root, 'dist')
+
+/** Stops with what went wrong, said as this tool says things, in place of a stack. */
+function attempt<T>(work: () => T): T {
+  try {
+    return work()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    process.exit(1)
+  }
+}
+
+const app = attempt(() => config(root))
 
 /** Bundles the app into `dist`. A failed build is reported and leaves no bundle behind. */
 async function bundle(mode: 'production' | 'development') {
@@ -108,7 +151,75 @@ async function bundle(mode: 'production' | 'development') {
     })
   }
 
+  writeFileSync(join(out, 'app.json'), `${JSON.stringify(app, null, 2)}\n`)
+
   return true
+}
+
+/** What cargo is run with, for the host `link` wrote a crate for. */
+function cargo(
+  verb: string,
+  crate: {
+    manifest: string
+    target: string
+    toolchain?: string
+  }
+) {
+  return {
+    command: [
+      'cargo',
+      verb,
+      '--manifest-path',
+      crate.manifest,
+      // Unless the folder to build into is set already, by the environment.
+      ...(process.env.CARGO_TARGET_DIR ? [] : ['--target-dir', crate.target]),
+    ],
+    env: {
+      ...(crate.toolchain && {
+        RUSTUP_TOOLCHAIN: crate.toolchain,
+      }),
+      ...process.env,
+    },
+  }
+}
+
+/** The app's host as its users get it: the one built ahead, or its own built for release. */
+function release() {
+  const linked = attempt(() => link(root))
+
+  if ('binary' in linked) {
+    return linked.binary
+  }
+
+  const made = cargo('build', linked)
+  const built = spawnSync([...made.command, '--release'], {
+    cwd: root,
+    env: made.env,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+
+  if (built.exitCode !== 0) {
+    process.exit(1)
+  }
+
+  return join(
+    process.env.CARGO_TARGET_DIR ?? linked.target,
+    'release',
+    process.platform === 'win32' ? `${linked.name}.exe` : linked.name
+  )
+}
+
+if (command === 'package') {
+  if (!(await bundle('production'))) {
+    process.exit(1)
+  }
+
+  const host = release()
+
+  console.log(
+    `react-gpui: packaged ${attempt(() => pack(root, app, out, host))}`
+  )
+  process.exit(0)
 }
 
 if (command === 'build') {
@@ -142,39 +253,25 @@ if (!(await bundle('development'))) {
   process.exit(1)
 }
 
-const linked = (() => {
-  try {
-    return link(root)
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : error)
-    process.exit(1)
-  }
-})()
-
-// ponytail: the host is built from source by cargo, so starting an app needs Rust. Ship a
-// prebuilt host for each platform, for an app whose packages have no Rust of their own.
+const linked = attempt(() => link(root))
+// The host built ahead needs no Rust; the app's own is built from source by cargo, as it runs.
+const run =
+  'binary' in linked
+    ? {
+        command: [linked.binary],
+        env: process.env,
+      }
+    : cargo('run', linked)
 const host = spawn(
   [
-    'cargo',
-    'run',
-    '--manifest-path',
-    linked.manifest,
-    // Unless the folder to build into is set already, by the environment.
-    ...(linked.target && !process.env.CARGO_TARGET_DIR
-      ? ['--target-dir', linked.target]
-      : []),
-    '--',
+    ...run.command,
+    ...('binary' in linked ? [] : ['--']),
     join(out, 'index.js'),
     '--dev',
   ],
   {
     cwd: root,
-    env: {
-      ...(linked.toolchain && {
-        RUSTUP_TOOLCHAIN: linked.toolchain,
-      }),
-      ...process.env,
-    },
+    env: run.env,
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',

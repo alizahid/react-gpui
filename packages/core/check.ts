@@ -13,6 +13,8 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
+import schema from './app.schema.json' with { type: 'json' }
+import { info, plist, slugOf, wrong } from './bin/app'
 import { parseColor } from './src/colors'
 import {
   insets,
@@ -1135,19 +1137,27 @@ assert.throws(
   )
   put('node_modules/@react-gpui/host/package.json', '{}')
   put('node_modules/plain/package.json', '{}')
-  put('node_modules/greet/package.json', '{"react-gpui":{"crate":"native"}}')
+  put(
+    'node_modules/greet/package.json',
+    '{"version":"1.0.0","react-gpui":{"crate":"native"}}'
+  )
   assert.throws(() => link(app), /greet has no crate/u)
   put(
     'node_modules/greet/native/Cargo.toml',
     '[package]\nname = "greet-native"'
   )
 
-  const { manifest, target, toolchain } = link(app)
+  const linked = link(app)
+
+  assert.ok('manifest' in linked)
+
+  const { manifest, name, target, toolchain } = linked
   const written = readFileSync(manifest, 'utf8')
 
   assert.equal(manifest, join(app, '.react-gpui/Cargo.toml'))
+  assert.equal(name, 'app-acme-My-App')
   // The host is in no workspace here, so cargo builds where it would anyway.
-  assert.equal(target, undefined)
+  assert.equal(target, join(app, '.react-gpui/target'))
   assert.equal(toolchain, undefined)
   assert.match(written, /^name = "app-acme-My-App"$/mu)
   assert.ok(
@@ -1159,6 +1169,44 @@ assert.throws(
   assert.match(
     readFileSync(join(app, '.react-gpui/src/main.rs'), 'utf8'),
     /react_gpui::main\("acme-My-App", &\[greet_native::module\]\);/u
+  )
+
+  // A host built ahead for this system is the app's, once it has all of that Rust in it, from
+  // the line of releases the app's package is in. The host's package says what it was built with.
+  const ahead = `node_modules/@react-gpui/host-${process.platform}-${process.arch}`
+  const built = (described: object) => {
+    put('node_modules/@react-gpui/host/package.json', JSON.stringify(described))
+
+    return link(app)
+  }
+
+  put(`${ahead}/package.json`, '{}')
+  put(`${ahead}/react-gpui`, '')
+  assert.ok(
+    'manifest' in
+      built({
+        version: '1.0.0',
+      })
+  )
+  assert.ok(
+    'manifest' in
+      built({
+        devDependencies: {
+          greet: '*',
+        },
+        version: '1.1.0',
+      })
+  )
+  assert.deepEqual(
+    built({
+      devDependencies: {
+        greet: '*',
+      },
+      version: '1.0.5',
+    }),
+    {
+      binary: join(app, ahead, 'react-gpui'),
+    }
   )
   rmSync(app, {
     recursive: true,
@@ -1190,6 +1238,17 @@ for (const folder of ['src', '.']) {
   assert.equal(build.exitCode, 0, build.stderr.toString())
   assert.match(readFileSync(join(app, 'dist/index.js'), 'utf8'), /ran = true/u)
   assert.equal(readFileSync(join(app, 'dist/assets/logo.txt'), 'utf8'), 'logo')
+  // What `app.json` says goes beside the bundle, for the host: here, what an app with none has.
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(app, 'dist/app.json'), 'utf8')),
+    {
+      macos: {},
+      name: 'App',
+      scheme: [],
+      slug: 'app',
+      version: '1.0.0',
+    }
+  )
   rmSync(app, {
     recursive: true,
   })
@@ -1334,6 +1393,109 @@ for (const [platform, code] of [
   assert.equal(reveal(280, 340, 100, 200), 140)
   assert.equal(reveal(280, 340, 100, 200, 10), 150)
   assert.equal(reveal(250, 500, 100, 200), 250)
+}
+
+// `app.json`: what the schema lets through, and what macOS is told from it.
+{
+  assert.equal(slugOf('@acme/notes'), 'acme-notes')
+  assert.equal(slugOf(undefined), 'app')
+
+  assert.equal(
+    wrong(
+      {
+        identifier: 'com.example.notes',
+        macos: {
+          infoPlist: {
+            anything: [1, true],
+          },
+        },
+        scheme: ['notes', 'notes-dev'],
+      },
+      schema
+    ),
+    undefined
+  )
+  assert.equal(
+    wrong(
+      {
+        scheme: 'notes',
+      },
+      schema
+    ),
+    undefined
+  )
+  assert.match(
+    wrong(
+      {
+        identifer: 'com.example.notes',
+      },
+      schema
+    ) ?? '',
+    /app\.json has no identifer/u
+  )
+  assert.match(
+    wrong(
+      {
+        identifier: 'notes',
+      },
+      schema
+    ) ?? '',
+    /app\.json\.identifier cannot be "notes"/u
+  )
+  assert.match(
+    wrong(
+      {
+        scheme: ['notes', 'My App'],
+      },
+      schema
+    ) ?? '',
+    /app\.json\.scheme\[1\] cannot be "My App"/u
+  )
+  assert.match(
+    wrong(
+      {
+        macos: {
+          category: 7,
+        },
+      },
+      schema
+    ) ?? '',
+    /app\.json\.macos\.category must be string, not number/u
+  )
+
+  assert.equal(
+    plist({
+      'a<b': ['x & y', true, 2, 1.5],
+    }),
+    '<dict><key>a&#60;b</key><array><string>x &#38; y</string><true/><integer>2</integer><real>1.5</real></array></dict>'
+  )
+
+  const told = info(
+    {
+      identifier: 'com.example.notes',
+      macos: {
+        infoPlist: {
+          CFBundleName: 'Other',
+        },
+      },
+      name: 'Notes',
+      scheme: ['notes'],
+      slug: 'notes',
+      version: '1.2',
+    },
+    'Notes'
+  )
+
+  // The build is the version unless it is given, and `infoPlist` has the last word.
+  assert.equal(told.CFBundleVersion, '1.2')
+  assert.equal(told.CFBundleName, 'Other')
+  assert.deepEqual(told.CFBundleURLTypes, [
+    {
+      CFBundleURLName: 'com.example.notes',
+      CFBundleURLSchemes: ['notes'],
+    },
+  ])
+  assert.equal('CFBundleIconFile' in told, false)
 }
 
 console.log('react-gpui: all checks passed')

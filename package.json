@@ -1,5 +1,6 @@
 {
   "name": "react-gpui-workspace",
+  "version": "0.1.0",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -12,7 +13,9 @@
     "fix": "turbo run format",
     "format": "ultracite fix",
     "lint": "ultracite check",
+    "prebuilt": "turbo run prebuilt",
     "prepare": "husky",
+    "release": "GITHUB_TOKEN=${GITHUB_TOKEN:-$(gh auth token)} release-it",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },
@@ -20,6 +23,7 @@
     "@biomejs/biome": "2.6.9",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
+    "release-it": "^21.2.0",
     "turbo": "^2.11.14",
     "typescript": "^5",
     "ultracite": "8.3.2"

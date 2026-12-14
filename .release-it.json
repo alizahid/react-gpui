@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/release-it/schema/release-it.json",
+  "git": {
+    "commitMessage": "Release ${version}",
+    "tagName": "v${version}"
+  },
+  "github": {
+    "release": true
+  },
+  "npm": {
+    "publish": false
+  },
+  "hooks": {
+    "before:init": ["bun run check", "bun run typecheck", "bun run test"],
+    "after:bump": [
+      "bun scripts/version.ts ${version}",
+      "bun scripts/changelog.ts ${version}",
+      "bun install",
+      "bun run prebuilt"
+    ],
+    "after:release": "for package in packages/*/; do (cd $package && bun publish --access public) || exit 1; done"
+  }
+}

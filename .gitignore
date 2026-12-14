@@ -3,3 +3,6 @@ node_modules
 dist
 .turbo
 .DS_Store
+build
+# A host built ahead, which is made for each release.
+packages/host-*/react-gpui

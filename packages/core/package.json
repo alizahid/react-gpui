@@ -10,6 +10,11 @@
   "bin": {
     "react-gpui": "./bin/react-gpui.ts"
   },
+  "files": [
+    "app.schema.json",
+    "bin",
+    "src"
+  ],
   "scripts": {
     "test": "bun check.ts && bun check-list.ts",
     "typecheck": "tsc --noEmit"

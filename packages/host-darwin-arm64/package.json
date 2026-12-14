@@ -1,0 +1,14 @@
+{
+  "name": "@react-gpui/host-darwin-arm64",
+  "version": "0.1.0",
+  "description": "The react-gpui host built ahead for macOS on Apple silicon. @react-gpui/host brings it in.",
+  "files": [
+    "react-gpui"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ]
+}

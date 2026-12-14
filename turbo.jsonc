@@ -13,6 +13,11 @@
       // It runs cargo, which must see the same environment as the host's own tasks do.
       "passThroughEnv": ["*"]
     },
+    // Builds the host that is published for this system, for release. Cargo keeps its own cache.
+    "prebuilt": {
+      "cache": false,
+      "passThroughEnv": ["*"]
+    },
     // Matches no script. It makes a task's cache depend on the sources of the packages it imports.
     "transit": {
       "dependsOn": ["^transit"]

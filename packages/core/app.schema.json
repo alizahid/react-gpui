@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://react-gpui.dev/app.schema.json",
+  "title": "react-gpui app",
+  "description": "What an app is called and how it is packaged. It is `app.json`, beside the app's `package.json`.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Where this schema is, for an editor to check the file and complete it: `./node_modules/@react-gpui/core/app.schema.json`.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The app's name as its users see it: in the menu bar, the Dock and Finder. Without one it is the name in `package.json`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "The app's version, as one to three numbers with dots between: `1.4.2`. Without one it is the version in `package.json`, or `1.0.0`.",
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+){0,2}$"
+    },
+    "identifier": {
+      "description": "What the system knows the app by, which no other app has: a domain you own, backwards, then the app, as in `com.example.notes`. An app needs one to be packaged.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"
+    },
+    "icon": {
+      "description": "The app's icon: the path from this file to a square PNG, 1024 pixels a side.",
+      "type": "string",
+      "pattern": "\\.png$"
+    },
+    "scheme": {
+      "description": "The start of the links that open the app, without the `://`: `notes` for `notes://today`. One, or a list of them.",
+      "type": ["string", "array"],
+      "pattern": "^[a-z][a-z0-9+.-]*$",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9+.-]*$"
+      }
+    },
+    "copyright": {
+      "description": "Who the app belongs to, as its About window and Finder say: `© 2026 Example Ltd`.",
+      "type": "string"
+    },
+    "macos": {
+      "description": "What only macOS has.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "buildNumber": {
+          "description": "Which build of this version it is, counted up for each one sent to Apple. Without one it is the version.",
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+){0,2}$"
+        },
+        "category": {
+          "description": "The kind of app it is, as the App Store and Finder sort apps.",
+          "type": "string",
+          "pattern": "^public\\.app-category\\.[a-z-]+$",
+          "examples": [
+            "public.app-category.business",
+            "public.app-category.developer-tools",
+            "public.app-category.education",
+            "public.app-category.entertainment",
+            "public.app-category.finance",
+            "public.app-category.games",
+            "public.app-category.graphics-design",
+            "public.app-category.healthcare-fitness",
+            "public.app-category.lifestyle",
+            "public.app-category.medical",
+            "public.app-category.music",
+            "public.app-category.news",
+            "public.app-category.photography",
+            "public.app-category.productivity",
+            "public.app-category.reference",
+            "public.app-category.social-networking",
+            "public.app-category.sports",
+            "public.app-category.travel",
+            "public.app-category.utilities",
+            "public.app-category.video",
+            "public.app-category.weather"
+          ]
+        },
+        "minimumSystemVersion": {
+          "description": "The oldest macOS the app opens on: `13.0`.",
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+){0,2}$"
+        },
+        "infoPlist": {
+          "description": "More for the app's `Info.plist`, or other values for what is written there: a key and what it is set to.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}
