@@ -287,7 +287,10 @@ const pseudo = {
   // it is the nearest `<View group="name">`.
   ':group-hover': 'groupHover',
   ':group-active': 'groupActive',
-  // Not CSS's: any `<View>`, while something is dragged over it. GPUI's `drag_over`.
+  // The same while something is dragged over that group. GPUI's `group_drag_over`.
+  ':group-drag-over': 'groupDragOver',
+  // Not CSS's: any `<View>`, while something is dragged over it. GPUI's `drag_over`. GPUI knows
+  // of a drag over a view only once text is laid out, so no drag state here changes text.
   ':drag-over': 'dragOver',
   // The same for a `<View>` with an `onDrop` or an `onDropFiles`, told apart: something it would
   // take, or something it would not. These two override `:drag-over`, in whatever order a style
@@ -302,7 +305,7 @@ const pseudo = {
 export type PseudoClass = keyof typeof pseudo
 
 /** What the pointer does to the nearest `<View group="name">` around a view. */
-export type GroupState = `:group-${'hover' | 'active'}(${string})`
+export type GroupState = `:group-${'hover' | 'active' | 'drag-over'}(${string})`
 
 export type MediaQuery = `@media (min-width: ${number}px)`
 
@@ -603,7 +606,8 @@ function isConditions(
 }
 
 const MEDIA = /^@media \(min-width: (?<width>[\d.]+)px\)$/u
-const GROUP = /^(?<state>:group-(?:hover|active))\((?<name>[^()]+)\)$/u
+const GROUP =
+  /^(?<state>:group-(?:hover|active|drag-over))\((?<name>[^()]+)\)$/u
 
 /** The state and minimum window width that a condition narrows a declaration to. */
 function narrow(
@@ -687,7 +691,8 @@ export function normalizeStyle(
     add(property, input)
   }
 
-  // GPUI has one place on a view for a group's hover, and one for a group's press.
+  // GPUI has one place on a view for a group's hover, and one for a group's press. The host
+  // keeps one for a group's drag too.
   const followed: Record<string, string> = {}
 
   for (const { s: state } of rules.values()) {
@@ -696,7 +701,7 @@ export function normalizeStyle(
     if (kind?.startsWith('group')) {
       if ((followed[kind] ?? name) !== name) {
         throw new Error(
-          `react-gpui: one style cannot follow two groups for ${kind === 'groupHover' ? ':group-hover' : ':group-active'}. Put a view inside it for the second.`
+          `react-gpui: one style cannot follow two groups for ${Object.keys(pseudo).find((key) => pseudo[key as PseudoClass] === kind)}. Put a view inside it for the second.`
         )
       }
 

@@ -10,9 +10,10 @@ use std::{
 };
 
 use gpui::{
-    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, Edges, Entity, ExternalPaths,
-    FocusHandle, ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit,
-    Resource, ScrollEvent, StyledImage, WindowControlArea, anchored, px,
+    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, DragMoveEvent, Edges, Entity,
+    ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle, ImageSource, ImgResourceLoader,
+    KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent, StyledImage,
+    WindowControlArea, anchored, px,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -369,7 +370,8 @@ fn build(
             }
 
             let mut view = decorate(view, state, node, id, width);
-            let sized = (node.flag("drag") && !copying).then(scroll::Laid::default);
+            let drags = node.flag("drag") || node.props.contains_key("dragFiles");
+            let sized = (drags && !copying).then(scroll::Laid::default);
 
             if let Some(sized) = &sized {
                 view = draggable(view, state, node, id, sized.clone());
@@ -780,7 +782,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
 ) -> E {
     // In the order of `Pseudo`, which the styles of a drag go on in.
     let mut conditional: BTreeMap<Pseudo, Vec<(String, Json)>> = BTreeMap::new();
-    // The group each of `GroupHover` and `GroupActive` is about. `style.ts` lets a style name
+    // The group each of `GroupHover`, `GroupActive` and `GroupDragOver` is about. `style.ts` lets a style name
     // one for each.
     let mut groups: HashMap<Pseudo, &str> = HashMap::new();
     let mut adjusted = Vec::new();
@@ -918,6 +920,19 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::FocusWithin => element.in_focus(refine),
             Pseudo::GroupHover => element.group_hover(groups[&pseudo].to_owned(), refine),
             Pseudo::GroupActive => element.group_active(groups[&pseudo].to_owned(), refine),
+            // While anything is dragged over its group. GPUI styles nothing on an element
+            // without a hitbox, and gives it one for a drag style of its own but not for a
+            // group's: so it is given one of its own, that changes nothing.
+            Pseudo::GroupDragOver => {
+                let group = groups[&pseudo].to_owned();
+                let refine = Rc::new(refine);
+                let ours = refine.clone();
+
+                element
+                    .group_drag_over::<Dragged>(group.clone(), move |style| ours(style))
+                    .group_drag_over::<ExternalPaths>(group, move |style| refine(style))
+                    .drag_over::<Dragged>(|style, _, _, _| style)
+            }
             // While something is dragged over a view that takes drops: what it would take, for
             // the one, and what it would not, for the other. GPUI asks for the style of each
             // thing in the air, so one answer does for both.
@@ -965,6 +980,29 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     let has = |event: &str| node.events.contains(event);
+
+    // GPUI tells of every move of the pointer while something is dragged, wherever in the
+    // window that is, and with it where this view is.
+    if has("dragMove") {
+        let accept = accept.clone();
+
+        element = element.on_drag_move(move |event: &DragMoveEvent<Dragged>, _, cx| {
+            if !takes(&accept, &event.drag(cx).0) {
+                return;
+            }
+
+            let position = event.event.position;
+            let mut payload = mouse(id, "dragMove", position, event.event.modifiers);
+
+            payload["bounds"] = json!({
+                "x": f32::from(event.bounds.origin.x),
+                "y": f32::from(event.bounds.origin.y),
+                "width": f32::from(event.bounds.size.width),
+                "height": f32::from(event.bounds.size.height),
+            });
+            emit(cx, "event", payload);
+        });
+    }
 
     // GPUI gives a drop to the innermost view that listens for one. So a view that would not
     // take what is in the air does not listen, and the drop goes on to the views around it.
@@ -1165,7 +1203,7 @@ fn draggable<E: StatefulInteractiveElement>(
     };
 
     // GPUI draws what this gives by the pointer, and has nothing of its own to draw.
-    match preview {
+    let element = match preview {
         Some(preview) => element.on_drag(dragged, move |dragged, _, _, cx| {
             start(dragged, cx);
             cx.new(|_| Tip(preview))
@@ -1174,7 +1212,28 @@ fn draggable<E: StatefulInteractiveElement>(
             start(dragged, cx);
             cx.new(|_| Ghost(id, sized.get()))
         }),
+    };
+    // Found as an `<Image>`'s file is: beside the bundle, unless the path is whole.
+    let files: Vec<_> = node
+        .props
+        .get("dragFiles")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Json::as_str)
+        .map(|path| state.root.join(path))
+        .collect();
+
+    if files.is_empty() {
+        return element;
     }
+
+    // Once the pointer is out of the window the system has the drag, and it is of these.
+    element.external_drag_payload(move |_: &Dragged, _, _| {
+        Some(ExternalDragPayload::Files(FileDragPaths::new(
+            files.iter().map(|path| (path.clone(), path.is_dir())),
+        )))
+    })
 }
 
 /// Tells JavaScript how loading an image went, once for each thing the image shows.

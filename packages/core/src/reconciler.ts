@@ -301,15 +301,15 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
     restyle(target, state)
   }
 
-  // The host says when a drag starts and where it is dropped. What was dragged is kept here
-  // from the one to the other, whatever becomes of the view it was dragged from.
+  // The host says when a drag starts, where it goes and where it is dropped. What was dragged
+  // is kept here from the one to the other, whatever becomes of the view it was dragged from.
   if (type === 'dragStart') {
     dragged = {
       value: target?.props.drag,
       dragType: target?.props.dragType,
     }
   }
-  if (type === 'drop') {
+  if (type === 'drop' || type.startsWith('drag')) {
     Object.assign(event, dragged)
   }
 

@@ -435,6 +435,8 @@ function DragAndDrop() {
     },
   ])
   const [dropped, setDropped] = useState<string[]>([])
+  // Where over the board the pointer last had a task, from the board's `onDragMove`.
+  const [at, setAt] = useState<string>()
   const chip: Style = {
     paddingInline: spacing.sm,
     paddingBlock: 6,
@@ -445,6 +447,20 @@ function DragAndDrop() {
   return (
     <Card title="drag and drop">
       <View
+        // Called for every move of a drag, over the board or not: it says where the board is.
+        onDragMove={({ bounds, x, y }) => {
+          const inside =
+            x >= bounds.x &&
+            x < bounds.x + bounds.width &&
+            y >= bounds.y &&
+            y < bounds.y + bounds.height
+
+          setAt(
+            inside
+              ? `${Math.round(x - bounds.x)}, ${Math.round(y - bounds.y)}`
+              : undefined
+          )
+        }}
         style={{
           flexDirection: 'row',
           gap: spacing.sm,
@@ -454,6 +470,8 @@ function DragAndDrop() {
           <View
             // It takes tasks alone, and wears `:drag-accept` while one is over it.
             accept="task"
+            // A group, so its title can follow a drag over any part of it.
+            group
             key={column}
             onDrop={(event) =>
               setTasks((last) =>
@@ -480,13 +498,34 @@ function DragAndDrop() {
               },
             }}
           >
-            <Text
+            <View
               style={{
-                color: colors.muted,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
               }}
             >
-              {column}
-            </Text>
+              <View
+                // Lit while anything is dragged over its column. A drag style changes a box
+                // and not text, so it is a dot and not the title.
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: {
+                    default: colors.border,
+                    ':group-drag-over': colors.brand,
+                  },
+                }}
+              />
+              <Text
+                style={{
+                  color: colors.muted,
+                }}
+              >
+                {column}
+              </Text>
+            </View>
             {tasks
               .filter((task) => task.column === column)
               .map((task) => (
@@ -550,6 +589,30 @@ function DragAndDrop() {
           {dropped.length > 0
             ? dropped.map((path) => path.split('/').at(-1)).join(', ')
             : 'Drop files from the file manager here'}
+        </Text>
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+        }}
+      >
+        <View
+          // Out of the window it is a file, to drop on the desktop or into another app.
+          dragFiles={[logo]}
+          style={chip}
+        >
+          <Text>Drag the logo out</Text>
+        </View>
+        <Text
+          style={{
+            color: colors.muted,
+          }}
+        >
+          {at
+            ? `A task was last over the board at ${at}`
+            : 'No task over the board'}
         </Text>
       </View>
     </Card>

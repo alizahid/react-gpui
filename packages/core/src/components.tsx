@@ -16,6 +16,33 @@ import { setBreakpoints } from './style'
 
 // --- Events ---
 
+export interface DragEvent {
+  /** The `dragType` of the view, if it has one. */
+  dragType?: string
+  type: 'dragStart'
+  /** The `drag` of the view, as it was when the drag started. */
+  value: unknown
+}
+
+export interface DragMoveEvent {
+  /** Where this view is in the window, to tell where in it the pointer is, or that it is not. */
+  bounds: {
+    height: number
+    width: number
+    x: number
+    y: number
+  }
+  /** The `dragType` of the view that is dragged, if it has one. */
+  dragType?: string
+  modifiers: MouseEvent['modifiers']
+  type: 'dragMove'
+  /** The `drag` of the view that is dragged, as it was when the drag started. */
+  value: unknown
+  /** Where the pointer is, in the window. */
+  x: number
+  y: number
+}
+
 export interface DropEvent {
   /** The `dragType` of the view that was dragged, if it has one. */
   dragType?: string
@@ -395,6 +422,20 @@ export type ViewProps = Interactions & {
    */
   drag?: unknown
   /**
+   * Files this is dragged as once the pointer leaves the window, to the file manager or to
+   * another app: their paths, found as an `<Image>`'s `src` is. Until then it is a drag like
+   * any other, and it is one without a `drag` too, carrying no value. GPUI's
+   * `external_drag_payload`, which is on macOS and on Wayland.
+   */
+  dragFiles?: string[]
+  /**
+   * A drag of this view started: the pointer has moved a little with the button held on it.
+   * What follows the pointer without a `dragPreview` is this view as it is drawn, so a style
+   * that changes for the drag changes that too. GPUI does not say when a drag is over: a drop
+   * on a view is its `onDrop`, and one let go over nothing is told to no one.
+   */
+  onDragStart?: (event: DragEvent, app: Application) => void
+  /**
    * What follows the pointer while this is dragged, in place of a copy of the view. It is
    * placed as if the view had been picked up where it was pressed, so one that looks like the
    * view sits where the view was. Like a tooltip, it takes no colour or font from the view.
@@ -418,8 +459,19 @@ export type ViewProps = Interactions & {
    * take what that is, and its `:drag-reject` styles if it would not: a drag of a kind it does
    * not `accept`, or files when it has no `onDropFiles`. Its `:drag-over` styles it wears either
    * way, under those two, as does a view that takes no drops at all.
+   *
+   * None of the drag styles, `:group-drag-over` among them, changes text: its colour, size,
+   * weight and the rest. GPUI lays text out before it knows where the pointer is, and those
+   * are settled by then. Change the box instead: its background, border, opacity.
    */
   onDrop?: (event: DropEvent, app: Application) => void
+  /**
+   * The pointer moved while something from a `<View drag>` is dragged, of a kind this
+   * `accept`s. GPUI's `on_drag_move`, which is not only for moves over this view: it is called
+   * for every one, wherever in the window the pointer is, and says where this view is. So a
+   * list can show where a drop would go, and the view dragged can follow its own drag.
+   */
+  onDragMove?: (event: DragMoveEvent, app: Application) => void
   /**
    * Files dragged in from outside the app, from the file manager say, were dropped on this.
    * `:drag-accept` is for these too, and `:drag-reject` for a `<View drag>` over a view that
@@ -457,8 +509,12 @@ export type ViewProps = Interactions & {
    * `:group-active(card)`. Those are about the nearest group of that name, and the plain two
    * about the nearest group without one.
    *
-   * One view follows one group for its hover, and one for its press: a style with both
-   * `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view inside it.
+   * `:group-drag-over` and `:group-drag-over(card)` are the same while something is dragged
+   * over the group, whether or not anything in it takes drops.
+   *
+   * One view follows one group for its hover, one for its press and one for a drag: a style
+   * with both `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view
+   * inside it.
    */
   group?: boolean | string
   /**

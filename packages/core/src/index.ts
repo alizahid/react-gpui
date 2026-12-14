@@ -15,6 +15,8 @@ export {
   type AnchoredProps,
   App,
   type AppProps,
+  type DragEvent,
+  type DragMoveEvent,
   type DropEvent,
   type EdgePoint,
   type FileDropEvent,

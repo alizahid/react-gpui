@@ -480,15 +480,18 @@ assert.equal(changes, 3)
       null,
       createElement(View, {
         drag: task,
+        dragFiles: ['assets/a.png'],
         dragPreview: createElement(View, {
           style: {
             width: 7,
           },
         }),
         dragType: 'task',
+        onDragStart: (event) => dropped.push('start', event.dragType),
       }),
       createElement(View, {
         accept: ['task', 'note'],
+        onDragMove: (event) => dropped.push(event.value, event.bounds.width),
         onDrop: (event) => dropped.push(event.value, event.dragType, event.x),
         onDropFiles: (event) => dropped.push(event.paths),
         style: {
@@ -505,11 +508,12 @@ assert.equal(changes, 3)
 
   const sent = calls.slice(from).join('\n')
   const source = Number(
-    /\["props",(?<id>\d+),\{"drag":true,"dragType":"task"/u.exec(sent)?.groups
-      ?.id
+    /\["props",(?<id>\d+),\{"drag":true,"dragFiles":\["assets\/a\.png"\],"dragType":"task"/u.exec(
+      sent
+    )?.groups?.id
   )
   const target = Number(
-    /\["props",(?<id>\d+),\{"accept":\["task","note"\],"style":\[\{"s":"dragOver","d":\{"opacity":0\.8\}\},\{"s":"dragAccept","d":\{"opacity":0\.5\}\},\{"s":"dragReject","d":\{"opacity":0\.2\}\}\],.*"events":\["drop","dropFiles"\]/u.exec(
+    /\["props",(?<id>\d+),\{"accept":\["task","note"\],"style":\[\{"s":"dragOver","d":\{"opacity":0\.8\}\},\{"s":"dragAccept","d":\{"opacity":0\.5\}\},\{"s":"dragReject","d":\{"opacity":0\.2\}\}\],.*"events":\["dragMove","drop","dropFiles"\]/u.exec(
       sent
     )?.groups?.id
   )
@@ -523,6 +527,15 @@ assert.equal(changes, 3)
     id: source,
     type: 'dragStart',
   })
+  assert.deepEqual(dropped.splice(0), ['start', 'task'])
+  dispatch({
+    id: target,
+    type: 'dragMove',
+    bounds: {
+      width: 56,
+    },
+  })
+  assert.deepEqual(dropped.splice(0), [task, 56])
   dispatch({
     id: target,
     type: 'drop',
@@ -673,7 +686,28 @@ assert.throws(
         ':group-hover(card)': 'blue',
       },
     }),
-  /two groups/u
+  /two groups for :group-hover\./u
+)
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      ':group-drag-over': 0.5,
+    },
+    color: {
+      ':group-drag-over': 'red',
+    },
+  }).map((rule) => rule.s),
+  ['groupDragOver']
+)
+assert.throws(
+  () =>
+    normalizeStyle({
+      color: {
+        ':group-drag-over': 'red',
+        ':group-drag-over(card)': 'blue',
+      },
+    }),
+  /two groups for :group-drag-over\./u
 )
 
 // zIndex is a whole number or "auto", and cannot sit under a state.
