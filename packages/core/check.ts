@@ -569,7 +569,7 @@ assert.equal(changes, 3)
         __dispatch: (...args: string[]) => void
       }
     ).__dispatch(
-      'clipboard',
+      'answer',
       JSON.stringify({
         id: asked[index].id,
         value,
@@ -588,6 +588,93 @@ assert.equal(changes, 3)
   assert.equal(await text, '')
   app.clipboard.writeImage('assets/logo.png')
   assert.equal(calls.at(-1), 'clipboardWriteImage "assets/logo.png"')
+}
+
+// A dialog is asked for with its options and answered by its id: the paths chosen, nothing for
+// a save that was cancelled, the index of an alert's button, or the reason there was none.
+{
+  const { app, windowApp } = await import('./src/app')
+  const from = calls.length
+  const opened = app.dialog.open({
+    multiple: true,
+  })
+  const saved = app.dialog.save()
+  const pressed = windowApp(7).window.alert({
+    message: 'Sure?',
+  })
+  const refused = windowApp(0).window.alert({
+    buttons: [
+      'Delete',
+      {
+        label: 'Abbrechen',
+        role: 'cancel',
+      },
+    ],
+    message: 'Sure?',
+  })
+  const sent = calls.slice(from).map((call) => ({
+    op: call.slice(0, call.indexOf(' ')),
+    ...JSON.parse(call.slice(call.indexOf(' '))),
+  }))
+  const answer = (index: number, settled: object) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
+    ).__dispatch(
+      'answer',
+      JSON.stringify({
+        id: sent[index].id,
+        ...settled,
+      })
+    )
+
+  assert.deepEqual(
+    sent.map(({ id: _, ...rest }) => rest),
+    [
+      {
+        op: 'openDialog',
+        multiple: true,
+      },
+      {
+        op: 'saveDialog',
+      },
+      {
+        op: 'alert',
+        buttons: ['OK'],
+        message: 'Sure?',
+        window: 7,
+      },
+      {
+        op: 'alert',
+        buttons: [
+          'Delete',
+          {
+            label: 'Abbrechen',
+            role: 'cancel',
+          },
+        ],
+        message: 'Sure?',
+        window: 0,
+      },
+    ]
+  )
+  answer(0, {
+    value: ['/tmp/a.txt', '/tmp/b.txt'],
+  })
+  answer(1, {
+    value: null,
+  })
+  answer(2, {
+    value: 0,
+  })
+  answer(3, {
+    error: 'alert: the window is not open',
+  })
+  assert.deepEqual(await opened, ['/tmp/a.txt', '/tmp/b.txt'])
+  assert.equal(await saved, undefined)
+  assert.equal(await pressed, 0)
+  await assert.rejects(refused, /not open/u)
 }
 
 // What is inside an `<Svg>` reaches the host as it is written: SVG's elements, with SVG's

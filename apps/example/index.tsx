@@ -1108,6 +1108,41 @@ function Actions() {
             }
           }}
         />
+        {/* The platform's own dialogs. Each resolves when its user is done with it. */}
+        <Button
+          label="Open…"
+          onPress={async (app) => {
+            const paths = await app.dialog.open({
+              multiple: true,
+            })
+
+            setPasted(paths.join(', ') || 'Nothing was opened')
+          }}
+        />
+        <Button
+          label="Save…"
+          onPress={async (app) =>
+            setPasted(
+              (await app.dialog.save({
+                name: 'notes.txt',
+              })) ?? 'Nowhere to save'
+            )
+          }
+        />
+        <Button
+          label="Ask"
+          onPress={async (app) => {
+            const buttons = ['Discard', 'Cancel']
+            const pressed = await app.window.alert({
+              level: 'warning',
+              message: 'Discard your changes?',
+              detail: 'This is only an example: nothing is discarded.',
+              buttons,
+            })
+
+            setPasted(`${buttons[pressed]} was pressed`)
+          }}
+        />
         <Button label="Minimize" onPress={(app) => app.window.minimize()} />
         <Button label="Quit" onPress={(app) => app.quit()} />
         <Button

@@ -4,9 +4,12 @@
 import './runtime'
 
 export {
+  type AlertOptions,
   type AppHandle,
   type Application,
   app,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
   type WindowHandle,
 } from './app'
 export type { Color, NamedColor } from './colors'

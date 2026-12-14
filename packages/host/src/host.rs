@@ -4,14 +4,17 @@
 use std::{
     cell::RefCell,
     collections::HashMap,
+    fmt::Display,
+    path::Path,
     rc::{Rc, Weak},
     time::{Duration, Instant},
 };
 
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
-    ImageFormat, QuitMode, TitlebarOptions, Window, WindowAppearance, WindowBackgroundAppearance,
-    WindowBounds, WindowKind, WindowOptions, point, px, size,
+    ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, TitlebarOptions, Window,
+    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point,
+    px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
 use serde_json::{Value as Json, json};
@@ -76,6 +79,48 @@ fn answer(cx: &mut App, host: &Weak<Host>, kind: &str, payload: Json) {
     if let Some(host) = host.upgrade() {
         host.dispatch(cx, kind, payload);
     }
+}
+
+/// Waits for what a dialog gives and settles the promise JavaScript has for it: with what was
+/// chosen, or with the platform's reason for showing no dialog. One that went with its window
+/// gives nothing, and no one is told.
+fn settle<T, E: Display, Gone>(
+    cx: &mut App,
+    host: Weak<Host>,
+    id: Json,
+    asked: impl Future<Output = Result<Result<T, E>, Gone>> + 'static,
+    value: impl FnOnce(T) -> Json + 'static,
+) {
+    cx.spawn(async move |cx| {
+        let answered = match asked.await {
+            Ok(Ok(chosen)) => json!({ "id": id, "value": value(chosen) }),
+            Ok(Err(error)) => json!({ "id": id, "error": error.to_string() }),
+            Err(_) => return,
+        };
+
+        cx.update(|cx| answer(cx, &host, "answer", answered));
+    })
+    .detach();
+}
+
+/// An alert's buttons. To GPUI a plain "OK" or "Cancel" is that button, in any case, and
+/// Escape presses the one that cancels: a button in another language says which it is.
+fn buttons(options: &Json) -> Vec<PromptButton> {
+    options["buttons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|button| {
+            let label = button["label"].as_str().unwrap_or_default().to_owned();
+
+            match (button.as_str(), button["role"].as_str()) {
+                (Some(label), _) => label.into(),
+                (_, Some("cancel")) => PromptButton::cancel(label),
+                (_, Some("ok")) => PromptButton::ok(label),
+                _ => PromptButton::new(label),
+            }
+        })
+        .collect()
 }
 
 /// Where the answer to a [`Module::call_async`] goes. It can be kept for as long as the answer
@@ -362,9 +407,78 @@ impl Host {
                 };
 
                 cx.defer(move |cx| {
-                    answer(cx, &host, "clipboard", json!({ "id": id, "value": value }))
+                    answer(cx, &host, "answer", json!({ "id": id, "value": value }))
                 });
             }
+            Effect::OpenDialog(options) => {
+                let flag = |name: &str, default| options[name].as_bool().unwrap_or(default);
+                let asked = cx.prompt_for_paths(PathPromptOptions {
+                    files: flag("files", true),
+                    directories: flag("directories", false),
+                    multiple: flag("multiple", false),
+                    prompt: options["prompt"]
+                        .as_str()
+                        .map(|text| text.to_owned().into()),
+                });
+
+                settle(cx, host, options["id"].clone(), asked, |paths| {
+                    paths
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|path| path.to_string_lossy().into_owned())
+                        .collect()
+                });
+            }
+            Effect::SaveDialog(options) => {
+                // With no directory the platform starts where it last was.
+                let asked = cx.prompt_for_new_path(
+                    Path::new(options["directory"].as_str().unwrap_or_default()),
+                    options["name"].as_str(),
+                );
+
+                settle(cx, host, options["id"].clone(), asked, |path| {
+                    path.map(|path| path.to_string_lossy().into_owned()).into()
+                });
+            }
+            // Deferred as every use of a window is: the one that asked may be in use now.
+            Effect::Alert(window, options) => cx.defer(move |cx| {
+                let id = options["id"].clone();
+                let asked = window.and_then(|window| {
+                    window
+                        .update(cx, |_, window, cx| {
+                            let level = match options["level"].as_str() {
+                                Some("warning") => PromptLevel::Warning,
+                                Some("critical") => PromptLevel::Critical,
+                                _ => PromptLevel::Info,
+                            };
+
+                            window.prompt(
+                                level,
+                                options["message"].as_str().unwrap_or_default(),
+                                options["detail"].as_str(),
+                                &buttons(&options),
+                                cx,
+                            )
+                        })
+                        .ok()
+                });
+
+                match asked {
+                    Some(asked) => settle(
+                        cx,
+                        host,
+                        id,
+                        async move { asked.await.map(Ok::<_, String>) },
+                        Json::from,
+                    ),
+                    None => answer(
+                        cx,
+                        &host,
+                        "answer",
+                        json!({ "id": id, "error": "alert: the window is not open" }),
+                    ),
+                }
+            }),
             Effect::Window(window, action) => {
                 with_window(cx, window, move |window| match action.as_str() {
                     "close" => window.remove_window(),
@@ -603,6 +717,15 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             payload["id"].as_u64().unwrap_or(0) as u32,
             payload["what"].as_str().unwrap_or_default().to_owned(),
         )),
+        "openDialog" => state.effects.push(Effect::OpenDialog(payload)),
+        "saveDialog" => state.effects.push(Effect::SaveDialog(payload)),
+        "alert" => {
+            let window = payload["window"].as_u64().unwrap_or(0) as u32;
+
+            state
+                .effects
+                .push(Effect::Alert(state.windows.get(&window).copied(), payload));
+        }
         "window" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let action = payload["action"].as_str().unwrap_or_default();
@@ -726,6 +849,23 @@ fn parse_url(payload: &Json) -> Option<Json> {
 mod tests {
     use super::*;
     use crate::Module;
+
+    #[test]
+    fn an_alerts_buttons_say_which_cancels() {
+        let options = json!({
+            "buttons": ["Save", "cancel", { "label": "Abbrechen", "role": "cancel" }, { "label": "Ja" }],
+        });
+
+        assert_eq!(
+            buttons(&options),
+            [
+                PromptButton::new("Save"),
+                PromptButton::cancel("Cancel"),
+                PromptButton::cancel("Abbrechen"),
+                PromptButton::new("Ja"),
+            ]
+        );
+    }
 
     struct Counter(u64);
 

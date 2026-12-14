@@ -114,6 +114,12 @@ pub enum Effect {
     ClipboardRead(u32, String),
     /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
     Window(AnyWindowHandle, String),
+    /// `dialog.open(options)`, with the id JavaScript has for the answer among them.
+    OpenDialog(Json),
+    /// `dialog.save(options)`, likewise.
+    SaveDialog(Json),
+    /// `window.alert(options)`, likewise, and the window if it is open.
+    Alert(Option<AnyWindowHandle>, Json),
     HideOthers,
     ShowAll,
     /// A menu changed, so the menu bar is rebuilt.
