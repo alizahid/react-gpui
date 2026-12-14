@@ -26,7 +26,13 @@ export interface MouseEvent {
     alt: boolean
     meta: boolean
   }
-  type: 'click' | 'mouseDown' | 'mouseDownOut' | 'mouseUp' | 'mouseMove'
+  type:
+    | 'click'
+    | 'contextMenu'
+    | 'mouseDown'
+    | 'mouseDownOut'
+    | 'mouseUp'
+    | 'mouseMove'
   /** Position in the window, in pixels. */
   x: number
   y: number
@@ -342,6 +348,19 @@ export function useTrafficLights() {
 // --- View ---
 
 export type ViewProps = Interactions & {
+  /**
+   * A press of the right mouse button on this, or of what the system counts as one: a click
+   * with Control held, on macOS. It is where a menu for this view opens, and the event says
+   * where: `<Anchored position={{ x, y }}>`.
+   *
+   * Of the views under the pointer that have one, only the innermost is called. `onClick`,
+   * `onMouseDown` and `onMouseUp` are for the left button alone.
+   *
+   * The view that was called wears its `:context-menu` styles while its menu is open. The
+   * menu is the first `<Anchored>` rendered, or moved, after the press, and the styles last
+   * until that is gone. If the press opens none, they last until the next press.
+   */
+  onContextMenu?: (event: MouseEvent, app: Application) => void
   style?: StyleProp
   /**
    * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
@@ -468,7 +487,8 @@ export type AnchoredProps = Interactions & {
  * another.
  *
  * It is there while it is rendered, so what opens and closes it is state:
- * `{open ? <Anchored onMouseDownOut={() => setOpen(false)}>…</Anchored> : null}`.
+ * `{open ? <Anchored onMouseDownOut={() => setOpen(false)}>…</Anchored> : null}`. A context
+ * menu is one with the `position` an `onContextMenu` gave.
  */
 export function Anchored(props: AnchoredProps) {
   return element('anchored', props)

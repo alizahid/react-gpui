@@ -282,6 +282,9 @@ const pseudo = {
   ':focus-visible': 'focusVisible',
   ':focus-within': 'focusWithin',
   ':disabled': 'disabled',
+  // Not CSS's: a `<View>` from the right press that called its `onContextMenu`, for as long as
+  // the menu it opened is there.
+  ':context-menu': 'contextMenu',
 } as const
 
 export type PseudoClass = keyof typeof pseudo

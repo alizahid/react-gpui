@@ -1,7 +1,7 @@
 //! Builds GPUI elements from the node tree. This runs every frame a window is dirty, and never
 //! calls into JavaScript: styles, breakpoints and hover states are all resolved here.
 
-use std::{cell::Cell, collections::HashMap, ops::Range, time::Duration};
+use std::{cell::Cell, collections::HashMap, ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
     Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, Edges, Entity, FocusHandle,
@@ -162,10 +162,19 @@ impl Render for RootView {
                         scroll::gesture(event);
                     }
                 });
-                // A new press is nobody's yet.
-                window.on_mouse_event(|_: &MouseDownEvent, phase, _, _| {
+                // A new press is nobody's yet. It ends the `:context-menu` of a view that has
+                // opened no menu, which nothing else would.
+                window.on_mouse_event(|_: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture {
                         PRESSED.set(None);
+
+                        let state = cx.global::<HostHandle>().0.state.clone();
+                        let state = state.borrow();
+
+                        if let Some((_, None)) = state.menu.get() {
+                            state.menu.set(None);
+                            window.refresh();
+                        }
                     }
                 });
             },
@@ -665,11 +674,25 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         return element;
     }
 
+    // The view whose menu is open wears its `:context-menu` styles over its own, and over those
+    // of its other states: the pointer going back over it is not to undo them.
+    let menu = Rc::new(
+        conditional
+            .remove(&Pseudo::ContextMenu)
+            .filter(|_| state.menu.get().is_some_and(|(view, _)| view == id))
+            .unwrap_or_default(),
+    );
+
+    for (property, value) in menu.iter() {
+        style::apply(element.style(), property, value);
+    }
+
     for (pseudo, declarations) in conditional {
         let adjusted = adjusted.clone();
+        let menu = menu.clone();
         // The base style's underline or truncation goes in first, so that `:hover` can adjust it.
         let refine = move |mut style: StyleRefinement| {
-            for (property, value) in adjusted.iter().chain(&declarations) {
+            for (property, value) in adjusted.iter().chain(&declarations).chain(menu.iter()) {
                 style::apply(&mut style, property, value);
             }
 
@@ -683,7 +706,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::FocusVisible => element.focus_visible(refine),
             Pseudo::FocusWithin => element.in_focus(refine),
             // Taken out above.
-            Pseudo::Disabled => element,
+            Pseudo::Disabled | Pseudo::ContextMenu => element,
         };
     }
 
@@ -743,6 +766,35 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
                 mouse(id, "mouseDown", event.position, event.modifiers),
             );
         });
+    }
+
+    // A press of the right button, or of what the system counts as one: a click with Control
+    // held, on macOS. It goes to the innermost view under the pointer that asks for it and to
+    // none around that one, which would each open a menu of their own.
+    if has("contextMenu") {
+        element = element.on_mouse_down(
+            MouseButton::Right,
+            move |event: &MouseDownEvent, window, cx| {
+                if PRESSED.get().is_some() {
+                    return;
+                }
+
+                PRESSED.set(Some(id));
+                // It wears its `:context-menu` styles from now, until its menu has come and gone.
+                cx.global::<HostHandle>()
+                    .0
+                    .state
+                    .borrow()
+                    .menu
+                    .set(Some((id, None)));
+                window.refresh();
+                emit(
+                    cx,
+                    "event",
+                    mouse(id, "contextMenu", event.position, event.modifiers),
+                );
+            },
+        );
     }
 
     // A press anywhere in the window but here, with any button and on anything.

@@ -389,7 +389,16 @@ assert.equal(changes, 3)
       null,
       createElement(
         View,
-        null,
+        {
+          // The right button's press says where, for the menu that opens there.
+          onContextMenu: (event) =>
+            pressed.push(`${event.type} ${event.x},${event.y}`),
+          style: {
+            borderColor: {
+              ':context-menu': 'red',
+            },
+          },
+        },
         createElement(Anchored, {
           anchor: 'top-left',
           attach: 'bottom-left',
@@ -414,18 +423,36 @@ assert.equal(changes, 3)
     /"anchor":"top-left","attach":"bottom-left","offset":\{"y":4\}/u
   )
   assert.match(sent, /"events":\["mouseDownOut"\]/u)
-  ;(
-    globalThis as unknown as {
-      __dispatch: (...args: string[]) => void
-    }
-  ).__dispatch(
-    'event',
-    JSON.stringify({
+
+  // The view the menu is for hears the right press, and has a style for while the menu is open.
+  const view = Number(
+    /\["props",(?<id>\d+),\{"style":\[\{"s":"contextMenu","d":\{"borderColor":\d+\}\}\],"focusable":false,"events":\["contextMenu"\]/u.exec(
+      sent
+    )?.groups?.id
+  )
+
+  assert.ok(view)
+
+  for (const event of [
+    {
       id,
       type: 'mouseDownOut',
-    })
-  )
-  assert.deepEqual(pressed, ['mouseDownOut'])
+    },
+    {
+      id: view,
+      type: 'contextMenu',
+      x: 30,
+      y: 40,
+    },
+  ]) {
+    ;(
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
+    ).__dispatch('event', JSON.stringify(event))
+  }
+
+  assert.deepEqual(pressed, ['mouseDownOut', 'contextMenu 30,40'])
   render(null)
 }
 

@@ -24,6 +24,7 @@ pub enum Pseudo {
     FocusVisible,
     FocusWithin,
     Disabled,
+    ContextMenu,
 }
 
 /// Declarations and the condition they apply under, as `style.ts` normalises them.
@@ -117,6 +118,13 @@ pub struct State {
     /// `ref.scrollIntoView()`. It is done when the node is next painted.
     /// ponytail: one at a time, the last one asked. A queue if two in one frame ever matter.
     pub wanted: Cell<Option<(u32, Ask)>>,
+    /// The `<View>` that wears its `:context-menu` styles, and the menu it opened. The view is
+    /// the last one whose `onContextMenu` was called. Its menu is the first `<Anchored>` made or
+    /// changed after that: the view is this for as long as that one is there, or until the next
+    /// press if there is none by then.
+    /// ponytail: an `<Anchored>` that is not its menu and changes just then is taken for it.
+    /// Have JavaScript say which is the menu if that ever shows.
+    pub menu: Cell<Option<(u32, Option<u32>)>>,
     /// The scroll state of each `<View>` that scrolls, or that JavaScript has scrolled.
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
@@ -150,6 +158,7 @@ impl Default for State {
             inputs: RefCell::default(),
             focuses: RefCell::default(),
             wanted: Cell::new(None),
+            menu: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
             loaded: RefCell::default(),
@@ -195,6 +204,18 @@ impl State {
                     .get(id)
                     .is_some_and(|node| node.kind.contains("menu"))
             });
+
+            // What a right press opened, the first time anything is heard of one since.
+            if let Some((view, None)) = self.menu.get()
+                && matches!(command[0].as_str(), Some("create" | "props"))
+                && (command[2] == "anchored"
+                    || self
+                        .nodes
+                        .get(&id(1))
+                        .is_some_and(|node| node.kind == "anchored"))
+            {
+                self.menu.set(Some((view, Some(id(1)))));
+            }
 
             match command[0].as_str().unwrap_or_default() {
                 "create" => {
@@ -306,6 +327,14 @@ impl State {
             if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
                 self.wanted.set(None);
             }
+            // The menu closed, or the view it was for went.
+            if self
+                .menu
+                .get()
+                .is_some_and(|(view, menu)| view == id || menu == Some(id))
+            {
+                self.menu.set(None);
+            }
             pending.extend(
                 self.nodes
                     .remove(&id)
@@ -342,6 +371,7 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                 Some("focusVisible") => Some(Pseudo::FocusVisible),
                 Some("focusWithin") => Some(Pseudo::FocusWithin),
                 Some("disabled") => Some(Pseudo::Disabled),
+                Some("contextMenu") => Some(Pseudo::ContextMenu),
                 _ => None,
             },
             min_width: item["w"].as_f64().unwrap_or(0.) as f32,
@@ -360,7 +390,43 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn a_view_has_its_context_menu_while_the_menu_is_there() {
+        let mut state = State::default();
+        let menu = |state: &State| state.menu.get();
+
+        state.commit(json!([
+            ["create", 1, "view"],
+            ["append", 0, 1],
+            ["create", 2, "anchored"],
+            ["append", 0, 2],
+        ]));
+
+        // Its menu is the first one made after the press, and no other.
+        state.menu.set(Some((1, None)));
+        state.commit(json!([["create", 3, "view"], ["append", 0, 3]]));
+        assert_eq!(menu(&state), Some((1, None)));
+        state.commit(json!([["create", 4, "anchored"], ["append", 3, 4]]));
+        state.commit(json!([["create", 5, "anchored"], ["append", 0, 5]]));
+        assert_eq!(menu(&state), Some((1, Some(4))));
+        state.commit(json!([["remove", 0, 5]]));
+        assert_eq!(menu(&state), Some((1, Some(4))));
+        // It closes with whatever it is inside.
+        state.commit(json!([["remove", 0, 3]]));
+        assert_eq!(menu(&state), None);
+
+        // One that was already there and moves to the press is the menu too.
+        state.menu.set(Some((1, None)));
+        state.commit(json!([["props", 2, { "position": { "x": 1, "y": 2 } }]]));
+        assert_eq!(menu(&state), Some((1, Some(2))));
+        // And the view may go first.
+        state.commit(json!([["remove", 0, 1]]));
+        assert_eq!(menu(&state), None);
+    }
 
     #[test]
     fn finds_what_a_src_names() {

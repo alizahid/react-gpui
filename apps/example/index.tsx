@@ -254,6 +254,115 @@ const sizes = ['Small', 'Medium', 'Large']
 
 // An <Anchored> shows over the rest of the window. It is there while it is rendered, so what
 // opens and closes it is state.
+const files = ['notes.txt', 'photo.png', 'report.pdf']
+const actions = ['Open', 'Rename', 'Duplicate']
+
+// A context menu is an `<Anchored>` at the place `onContextMenu` gives: where the right button
+// was pressed, or the left one with Control held on macOS.
+function ContextMenus() {
+  const colors = useContext(Colors)
+  const [menu, setMenu] = useState<{
+    file: string
+    x: number
+    y: number
+  } | null>(null)
+  const [last, setLast] = useState('Right click a file')
+
+  return (
+    <Card title="context menu">
+      {files.map((file) => (
+        <View
+          key={file}
+          onContextMenu={({ x, y }) =>
+            setMenu({
+              file,
+              x,
+              y,
+            })
+          }
+          style={{
+            paddingInline: spacing.sm,
+            paddingBlock: 6,
+            borderWidth: 1,
+            borderRadius: 6,
+            // The row that was right clicked, for as long as its menu is open.
+            borderColor: {
+              default: 'transparent',
+              ':context-menu': colors.brand,
+            },
+            backgroundColor: {
+              ':hover': colors.border,
+            },
+          }}
+        >
+          <Text
+            style={{
+              color: colors.text,
+            }}
+          >
+            {file}
+          </Text>
+        </View>
+      ))}
+      <Text
+        style={{
+          color: colors.muted,
+        }}
+      >
+        {last}
+      </Text>
+      {/* A right press on another row is a press outside this: it closes, and that row's
+          `onContextMenu`, which comes after, opens it again there. */}
+      {menu ? (
+        <Anchored
+          onMouseDownOut={() => setMenu(null)}
+          position={menu}
+          style={{
+            padding: 4,
+            minWidth: 140,
+            backgroundColor: colors.background,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 8,
+            boxShadow: {
+              color: '#00000066',
+              blur: 12,
+              offsetY: 4,
+            },
+          }}
+        >
+          {actions.map((action) => (
+            <View
+              key={action}
+              onClick={() => {
+                setLast(`${action} ${menu.file}`)
+                setMenu(null)
+              }}
+              style={{
+                paddingInline: spacing.sm,
+                paddingBlock: 6,
+                borderRadius: 4,
+                cursor: 'pointer',
+                backgroundColor: {
+                  ':hover': colors.brand,
+                },
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.text,
+                }}
+              >
+                {action}
+              </Text>
+            </View>
+          ))}
+        </Anchored>
+      ) : null}
+    </Card>
+  )
+}
+
 function Popovers() {
   const colors = useContext(Colors)
   const [open, setOpen] = useState(false)
@@ -1375,6 +1484,7 @@ function Example() {
             <Actions />
             <Tooltips />
             <Popovers />
+            <ContextMenus />
             <Stored />
             <Scrolling />
             <Lists />
