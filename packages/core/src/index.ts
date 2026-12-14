@@ -42,6 +42,7 @@ export {
   Window,
   type WindowProps,
 } from './components'
+export { native } from './host'
 export {
   List,
   type ListContentStyle,

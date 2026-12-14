@@ -21,15 +21,94 @@ use std::{
 };
 
 use gpui::{App, Global, ImageSource};
+pub use serde_json::{Value as Json, json};
 
 use crate::host::{Host, HostHandle};
 
+/// The Rust half of a package: what its JavaScript half calls into. Its crate has a
+/// `pub fn module() -> Box<dyn Module>`, and `react-gpui` builds each app a host with the
+/// modules of the packages the app depends on.
+///
+/// ponytail: a module is called and answers, in JSON, and that is all. It has no GPUI context
+/// and cannot call JavaScript. Hand it those when a package needs them.
+pub trait Module {
+    /// What its JavaScript half asks for it by: `native("storage")`.
+    fn name(&self) -> &'static str;
+
+    /// A call from JavaScript, `native("storage").call(method, payload)`, and what that
+    /// returns. An `Err` is thrown there, as an `Error` with this message.
+    fn call(&mut self, method: &str, payload: Json) -> Result<Json, String>;
+}
+
+/// The app a module is made for.
+pub struct Context {
+    /// The app's name: the one in its `package.json`, with what a folder's name cannot have
+    /// taken out.
+    pub name: String,
+    /// The folder that is the app's to keep its data in, where the system keeps such folders:
+    /// `~/Library/Application Support/<name>` on macOS. It may not be there yet.
+    pub data: PathBuf,
+}
+
+impl Context {
+    fn new(name: &str) -> Self {
+        let folder = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
+        let home = || folder("HOME");
+        let data = if cfg!(target_os = "macos") {
+            home().map(|home| home.join("Library/Application Support"))
+        } else if cfg!(windows) {
+            folder("APPDATA")
+        } else {
+            folder("XDG_DATA_HOME").or_else(|| home().map(|home| home.join(".local/share")))
+        };
+
+        Self {
+            name: name.to_owned(),
+            // Somewhere, on a system that does not say where: what is kept there may not last.
+            data: data.unwrap_or_else(std::env::temp_dir).join(name),
+        }
+    }
+}
+
+/// Makes a package's module. The app gets a new one each time it loads, so a reload starts
+/// it from nothing, as it does the JavaScript.
+pub type Factory = fn(&Context) -> Box<dyn Module>;
+
+/// The app and the modules built into this host, for each load of the app to make its own.
+struct Modules(Context, Vec<Factory>);
+
+impl Global for Modules {}
+
+/// What a host's `main` is: `react-gpui <bundle.js> [--dev]`, for the app of this name and
+/// with the modules built into it.
+///
+/// With `--dev` it also reads standard input: every line reloads the bundle, and the app quits
+/// when the input closes. That is how `react-gpui start` drives it.
+pub fn main(name: &str, modules: &[Factory]) {
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    let dev = arguments.iter().position(|argument| argument == "--dev");
+
+    if let Some(index) = dev {
+        arguments.remove(index);
+    }
+
+    let [path] = arguments.as_slice() else {
+        eprintln!("usage: react-gpui <bundle.js> [--dev]");
+        std::process::exit(2);
+    };
+
+    run(path, dev.is_some(), name, modules);
+}
+
 /// Runs the bundle at `path` until the app quits. In `dev` mode every line on standard input
 /// reloads the bundle, and the app quits when the input closes.
-pub fn run(path: &str, dev: bool) {
+pub fn run(path: &str, dev: bool, name: &str, modules: &[Factory]) {
     let path = path.to_owned();
+    let modules = Modules(Context::new(name), modules.to_vec());
 
     gpui_platform::application().run(move |cx: &mut App| {
+        cx.set_global(modules);
+
         // GPUI fetches what it loads by URL, such as an `<Image>`, with the client `fetch` uses.
         #[cfg(feature = "fetch")]
         cx.set_http_client(std::sync::Arc::new(fetch::Client));
@@ -168,8 +247,9 @@ fn add_font(cx: &mut App, path: &Path) -> Result<(), String> {
 fn load(cx: &mut App, path: &str) -> Result<(), String> {
     let source =
         std::fs::read_to_string(path).map_err(|error| format!("could not read {path}: {error}"))?;
-    let host =
-        Host::new().map_err(|error| format!("could not start the JavaScript engine: {error}"))?;
+    let Modules(context, modules) = cx.global::<Modules>();
+    let host = Host::new(context, modules)
+        .map_err(|error| format!("could not start the JavaScript engine: {error}"))?;
     let previous = cx.try_global::<HostHandle>().map(|previous| {
         let mut previous = previous.0.state.borrow_mut();
         let mut windows: Vec<_> = previous.windows.drain().collect();

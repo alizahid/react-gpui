@@ -3,6 +3,7 @@
 
 use std::{
     cell::RefCell,
+    collections::HashMap,
     rc::{Rc, Weak},
     time::{Duration, Instant},
 };
@@ -16,6 +17,7 @@ use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, V
 use serde_json::{Value as Json, json};
 
 use crate::{
+    Context, Factory,
     tree::{Effect, State},
     view::RootView,
 };
@@ -46,12 +48,19 @@ fn answer(cx: &mut App, host: &Weak<Host>, kind: &str, payload: Json) {
 }
 
 impl Host {
-    pub fn new() -> rusty_hermes::Result<Rc<Self>> {
+    pub fn new(context: &Context, modules: &[Factory]) -> rusty_hermes::Result<Rc<Self>> {
         // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
         let runtime =
             Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
         let state = Rc::new(RefCell::new(State::default()));
         let started = Instant::now();
+        let modules: RefCell<HashMap<_, _>> = RefCell::new(
+            modules
+                .iter()
+                .map(|make| make(context))
+                .map(|module| (module.name(), module))
+                .collect(),
+        );
 
         let function = Function::from_closure(&runtime, "__host", 2, {
             let state = state.clone();
@@ -68,6 +77,25 @@ impl Host {
                     }
                     _ => Json::Null,
                 };
+
+                // A package's own module is asked for by name: `storage.get`.
+                if let Some((name, method)) = op.split_once('.') {
+                    let answer = match modules.borrow_mut().get_mut(name) {
+                        Some(module) => module.call(method, payload),
+                        None => Err(format!(
+                            "no module named {name:?} is built into this app's host"
+                        )),
+                    };
+
+                    return match answer {
+                        Ok(answer) => Ok(JsString::new(runtime, &answer.to_string())?.into()),
+                        Err(message) => Err(rusty_hermes::Error::JsException {
+                            message,
+                            name: None,
+                            stack: None,
+                        }),
+                    };
+                }
 
                 match call(&mut state.borrow_mut(), started, &op, payload) {
                     Some(result) => Ok(JsString::new(runtime, &result.to_string())?.into()),
@@ -532,4 +560,59 @@ fn parse_url(payload: &Json) -> Option<Json> {
         "search": url.query().filter(|query| !query.is_empty()).map(|query| format!("?{query}")).unwrap_or_default(),
         "hash": url.fragment().filter(|hash| !hash.is_empty()).map(|hash| format!("#{hash}")).unwrap_or_default(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Module;
+
+    struct Counter(u64);
+
+    impl Module for Counter {
+        fn name(&self) -> &'static str {
+            "counter"
+        }
+
+        fn call(&mut self, method: &str, payload: Json) -> Result<Json, String> {
+            match method {
+                "add" => {
+                    self.0 += payload.as_u64().unwrap_or(0);
+
+                    Ok(json!({ "count": self.0 }))
+                }
+                _ => Err(format!("counter has no {method}")),
+            }
+        }
+    }
+
+    #[test]
+    fn a_call_reaches_its_module() {
+        let context = Context::new("check");
+        let host = Host::new(&context, &[|_| Box::new(Counter(0))]).unwrap();
+
+        assert!(context.data.ends_with("check"));
+
+        let eval = |source: &str| {
+            host.runtime
+                .eval(source)
+                .and_then(|value| value.to_rust_string())
+                .unwrap()
+        };
+
+        // It keeps what it is told, and answers in JSON.
+        assert_eq!(
+            eval(r#"__host("counter.add", "2"); __host("counter.add", "3")"#),
+            r#"{"count":5}"#
+        );
+        // What it refuses is thrown, and so is a call to a module that is not there.
+        assert_eq!(
+            eval(r#"try { __host("counter.reset") } catch (error) { error.message }"#),
+            "counter has no reset"
+        );
+        assert_eq!(
+            eval(r#"try { __host("storage.get") } catch (error) { error.message }"#),
+            r#"no module named "storage" is built into this app's host"#
+        );
+    }
 }

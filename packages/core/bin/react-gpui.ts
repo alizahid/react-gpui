@@ -1,7 +1,10 @@
 #!/usr/bin/env bun
 // `react-gpui build [dir]` bundles an app for the host, into `dist`.
-// `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, opens it, and reloads it
-// whenever a file in it changes.
+// `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, builds its host, opens
+// it, and reloads it whenever a file in it changes.
+//
+// The host is the app's own: `link.ts` writes it, with the Rust of the app's packages in it.
+// ponytail: `build` makes no host, since nothing packages an app to ship yet.
 //
 // The entry is `index` in the app's `src` directory, or in its root. The host looks up relative
 // paths, such as an image's, beside the bundle. An imported file is copied there and the import
@@ -12,6 +15,7 @@ import { cpSync, existsSync, rmSync, statSync, watch } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn } from 'bun'
+import { link } from './link'
 
 const platforms = {
   macos: 'darwin',
@@ -138,12 +142,39 @@ if (!(await bundle('development'))) {
   process.exit(1)
 }
 
-// ponytail: the host is built from source by cargo, so this only works inside this repository.
-// Ship a prebuilt host for each platform and run that instead.
+const linked = (() => {
+  try {
+    return link(root)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    process.exit(1)
+  }
+})()
+
+// ponytail: the host is built from source by cargo, so starting an app needs Rust. Ship a
+// prebuilt host for each platform, for an app whose packages have no Rust of their own.
 const host = spawn(
-  ['cargo', 'run', '-p', 'react-gpui', '--', join(out, 'index.js'), '--dev'],
+  [
+    'cargo',
+    'run',
+    '--manifest-path',
+    linked.manifest,
+    // Unless the folder to build into is set already, by the environment.
+    ...(linked.target && !process.env.CARGO_TARGET_DIR
+      ? ['--target-dir', linked.target]
+      : []),
+    '--',
+    join(out, 'index.js'),
+    '--dev',
+  ],
   {
     cwd: root,
+    env: {
+      ...(linked.toolchain && {
+        RUSTUP_TOOLCHAIN: linked.toolchain,
+      }),
+      ...process.env,
+    },
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',

@@ -5,12 +5,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import { parseColor } from './src/colors'
 import {
@@ -477,6 +478,69 @@ assert.throws(
     }),
   /cannot depend on :hover/u
 )
+
+// A call to a package's Rust half goes to the host under the module's name.
+{
+  const { native } = await import('./src/host')
+
+  native('storage').call('set', {
+    key: 'a',
+  })
+  assert.equal(calls.at(-1), 'storage.set {"key":"a"}')
+}
+
+// An app's host is the stock one and the crate of each package it depends on that has one.
+{
+  const { link } = await import('./bin/link')
+  const app = realpathSync(mkdtempSync(join(tmpdir(), 'react-gpui-')))
+  const put = (path: string, text: string) => {
+    mkdirSync(join(app, dirname(path)), {
+      recursive: true,
+    })
+    writeFileSync(join(app, path), text)
+  }
+
+  put(
+    'package.json',
+    JSON.stringify({
+      name: '@acme/My App',
+      dependencies: {
+        greet: '1',
+        plain: '1',
+      },
+    })
+  )
+  put('node_modules/@react-gpui/host/package.json', '{}')
+  put('node_modules/plain/package.json', '{}')
+  put('node_modules/greet/package.json', '{"react-gpui":{"crate":"native"}}')
+  assert.throws(() => link(app), /greet has no crate/u)
+  put(
+    'node_modules/greet/native/Cargo.toml',
+    '[package]\nname = "greet-native"'
+  )
+
+  const { manifest, target, toolchain } = link(app)
+  const written = readFileSync(manifest, 'utf8')
+
+  assert.equal(manifest, join(app, '.react-gpui/Cargo.toml'))
+  // The host is in no workspace here, so cargo builds where it would anyway.
+  assert.equal(target, undefined)
+  assert.equal(toolchain, undefined)
+  assert.match(written, /^name = "app-acme-My-App"$/mu)
+  assert.ok(
+    written.includes(
+      `react-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\ngreet-native = { path = ${JSON.stringify(join(app, 'node_modules/greet/native'))} }\n`
+    )
+  )
+  assert.doesNotMatch(written, /plain/u)
+  assert.match(
+    readFileSync(join(app, '.react-gpui/src/main.rs'), 'utf8'),
+    /react_gpui::main\("acme-My-App", &\[greet_native::module\]\);/u
+  )
+  rmSync(app, {
+    recursive: true,
+  })
+}
 
 // The build command finds the entry in `src` or in the root, and bundles the assets beside it.
 for (const folder of ['src', '.']) {
