@@ -20,7 +20,7 @@ use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, V
 use serde_json::{Value as Json, json};
 
 use crate::{
-    Context, Factory, Module,
+    Context, Factory, Module, stats,
     tree::{Effect, State},
     view::RootView,
 };
@@ -266,6 +266,7 @@ impl Host {
     }
 
     fn dispatch(self: &Rc<Self>, cx: &mut App, kind: &str, payload: Json) {
+        let started = Instant::now();
         let result = (|| {
             let dispatch = self.runtime.global().get("__dispatch")?.into_function()?;
             let kind = JsString::new(&self.runtime, kind)?;
@@ -274,12 +275,18 @@ impl Host {
             dispatch.call(&[kind.into(), payload.into()]).map(drop)
         })();
 
+        stats::js(started.elapsed());
         self.finish(cx, result);
     }
 
     /// Runs after every entry into JavaScript: promise callbacks first, then whatever it asked for.
     fn finish(self: &Rc<Self>, cx: &mut App, result: rusty_hermes::Result<()>) {
-        if let Err(error) = result.and_then(|()| self.runtime.drain_microtasks().map(drop)) {
+        let started = Instant::now();
+        let result = result.and_then(|()| self.runtime.drain_microtasks().map(drop));
+
+        stats::js(started.elapsed());
+
+        if let Err(error) = result {
             eprintln!("[js] {error}");
         }
 

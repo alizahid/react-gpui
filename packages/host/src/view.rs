@@ -6,7 +6,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     ops::Range,
     rc::Rc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use gpui::{
@@ -27,7 +27,7 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
-    scroll, style,
+    scroll, stats, style,
     textbox::{self, TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
 };
@@ -154,11 +154,30 @@ impl Render for RootView {
         // Parsed by `components.tsx`, like every colour in a style.
         let background = node.props.get("backgroundColor").and_then(style::color);
 
+        let started = Instant::now();
         let children: Vec<_> = node
             .children
             .iter()
             .filter_map(|&child| build(&state, child, width, window, cx))
             .collect();
+        // What the main thread has been doing, in the corner of a `<Window stats>`.
+        let stats = node.flag("stats").then(|| {
+            div()
+                .absolute()
+                .top_2()
+                .right_2()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .bg(gpui::black().opacity(0.8))
+                .text_color(gpui::white())
+                .text_xs()
+                .children(
+                    stats::frame(started.elapsed())
+                        .lines()
+                        .map(|line| div().child(line.to_owned())),
+                )
+        });
 
         scroll::followed(window);
 
@@ -194,6 +213,7 @@ impl Render for RootView {
         root.when_some(background, |root, color| root.bg(color))
             .child(wheel)
             .children(children)
+            .children(stats)
     }
 }
 

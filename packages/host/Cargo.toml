@@ -23,6 +23,10 @@ ureq = { version = "3", optional = true }
 base64 = "0.22"
 url = { version = "2", optional = true }
 
+# For the processor time and memory a `<Window stats>` shows. GPUI's own crates build it.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 # For the size of the window's buttons, which GPUI places but does not tell. GPUI's own macOS
 # layer builds both of these, with these features among others.
 [target.'cfg(target_os = "macos")'.dependencies]
