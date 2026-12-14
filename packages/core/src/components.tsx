@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { DOMAttributes, ReactNode, Ref, SVGAttributes } from 'react'
 import {
   createContext,
   createElement,
@@ -594,6 +594,45 @@ export type ImageProps = Interactions & {
   src: string
   style?: StyleProp
   ref?: Ref<NodeHandle>
+}
+
+export type SvgProps = Interactions &
+  // SVG's own attributes, as React spells them: `viewBox`, `fill`, `strokeWidth`.
+  Omit<
+    SVGAttributes<unknown>,
+    keyof DOMAttributes<unknown> | 'className' | 'style'
+  > & {
+    /** The drawing, in SVG's elements: `<path>`, `<circle>`, `<g>` and the rest. */
+    children?: ReactNode
+    ref?: Ref<NodeHandle>
+    /**
+     * `color` is the colour of the drawing, and where there is none it is the colour text
+     * would be there. `width` and `height` are its size, in place of the attributes.
+     */
+    style?: StyleProp
+  }
+
+/**
+ * A drawing in one colour, for an icon. GPUI's `svg`. The drawing is the SVG elements
+ * inside it, written as they are in an `.svg` file with React's spelling of the attributes:
+ *
+ * ```tsx
+ * <Svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+ *   <path d="M5 12l5 5L20 7" />
+ * </Svg>
+ * ```
+ *
+ * Only the shape of the drawing is used: what it paints, and how opaque that is. Its own
+ * colours are not, and all of it is the text colour: its `color`, or that of the view it is
+ * in, so an icon in a button follows the button's `:hover`. `<Image>` shows an SVG file,
+ * in its own colours.
+ *
+ * It is as big as its `style` says, or else its `width` and `height`, or else its `viewBox`.
+ * A component may be among its children as long as what it renders is SVG. A lower case
+ * `<svg>` is the same element, which is what an icon library written for the web renders.
+ */
+export function Svg(props: SvgProps) {
+  return element('svg', props)
 }
 
 /**

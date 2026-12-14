@@ -17,6 +17,7 @@ import {
   Menu,
   render,
   StyleSheet,
+  Svg,
   Text,
   TextBox,
   useTheme,
@@ -254,6 +255,95 @@ const sizes = ['Small', 'Medium', 'Large']
 
 // An <Anchored> shows over the rest of the window. It is there while it is rendered, so what
 // opens and closes it is state.
+const icons = {
+  Add: 'M12 5v14M5 12h14',
+  Done: 'M5 12l5 5L20 7',
+  Close: 'M6 6l12 12M18 6L6 18',
+}
+
+// An icon is an `<Svg>` with SVG's own elements inside it, as they are in an `.svg` file.
+function Icon({ d, size = 16 }: { d: string; size?: number }) {
+  return (
+    <Svg
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      style={{
+        width: size,
+        height: size,
+      }}
+      viewBox="0 0 24 24"
+    >
+      <path d={d} />
+    </Svg>
+  )
+}
+
+function Icons() {
+  const colors = useContext(Colors)
+
+  return (
+    <Card title="svg">
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.sm,
+        }}
+      >
+        {Object.entries(icons).map(([label, d]) => (
+          <View
+            key={label}
+            // An `<Svg>` with no colour of its own is the colour text is there, so the icon
+            // and the label both follow this.
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingInline: spacing.sm,
+              paddingBlock: 6,
+              borderRadius: 6,
+              borderWidth: 1,
+              borderColor: colors.border,
+              color: {
+                default: colors.muted,
+                ':hover': colors.brand,
+              },
+            }}
+          >
+            <Icon d={d} />
+            <Text>{label}</Text>
+          </View>
+        ))}
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+        }}
+      >
+        {/* Without a size in its style it is as big as its `viewBox`. Only the shape of the
+            drawing is used, so the two circles are one colour whatever their `fill` says. */}
+        <Svg
+          style={{
+            color: {
+              default: colors.brand,
+              ':hover': colors.text,
+            },
+          }}
+          viewBox="0 0 32 32"
+        >
+          <circle cx="16" cy="16" fill="red" r="14" />
+          <circle cx="16" cy="16" fill="blue" fillOpacity={0.4} r="8" />
+        </Svg>
+      </View>
+    </Card>
+  )
+}
+
 const files = ['notes.txt', 'photo.png', 'report.pdf']
 const actions = ['Open', 'Rename', 'Duplicate']
 
@@ -1485,6 +1575,7 @@ function Example() {
             <Tooltips />
             <Popovers />
             <ContextMenus />
+            <Icons />
             <Stored />
             <Scrolling />
             <Lists />

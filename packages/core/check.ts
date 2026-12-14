@@ -456,6 +456,65 @@ assert.equal(changes, 3)
   render(null)
 }
 
+// What is inside an `<Svg>` reaches the host as it is written: SVG's elements, with SVG's
+// attributes. A `style` in there is not one of ours, and a tooltip's is.
+{
+  const { createElement } = await import('react')
+  const { Svg, View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const from = calls.length
+  const Tick = () =>
+    createElement('path', {
+      d: 'M5 12l5 5L20 7',
+      strokeWidth: 2,
+      style: {
+        fill: 'red',
+      },
+    })
+
+  render(
+    createElement(
+      Window,
+      null,
+      createElement(
+        Svg,
+        {
+          style: {
+            color: 'red',
+          },
+          tooltip: createElement(View, {
+            style: {
+              width: 5,
+            },
+          }),
+          viewBox: '0 0 24 24',
+        },
+        createElement('g', null, createElement(Tick), 'tick')
+      )
+    )
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const sent = calls.slice(from).join('\n')
+
+  for (const kind of ['svg', 'g', 'path', 'raw', 'tooltip', 'view']) {
+    assert.match(sent, new RegExp(`\\["create",\\d+,"${kind}"\\]`, 'u'))
+  }
+
+  assert.ok(
+    sent.includes('{"d":"M5 12l5 5L20 7","strokeWidth":2,"events":[]}'),
+    sent
+  )
+  assert.ok(
+    sent.includes(
+      '{"style":[{"d":{"color":4278190335}}],"viewBox":"0 0 24 24","events":[]}'
+    ),
+    sent
+  )
+  assert.ok(sent.includes('{"style":[{"d":{"width":5}}],'), sent)
+  render(null)
+}
+
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(
   normalizeStyle({

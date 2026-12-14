@@ -168,6 +168,91 @@ impl Default for State {
     }
 }
 
+/// The attributes SVG spells with a hyphen, which React spells with a capital: `strokeWidth`.
+/// The rest of SVG's are spelt the same in both: `viewBox`, `gradientUnits`.
+const HYPHENATED: &[&str] = &[
+    "alignment-baseline",
+    "baseline-shift",
+    "clip-path",
+    "clip-rule",
+    "color-interpolation",
+    "color-interpolation-filters",
+    "dominant-baseline",
+    "fill-opacity",
+    "fill-rule",
+    "flood-color",
+    "flood-opacity",
+    "font-family",
+    "font-size",
+    "font-size-adjust",
+    "font-stretch",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "image-rendering",
+    "letter-spacing",
+    "lighting-color",
+    "marker-end",
+    "marker-mid",
+    "marker-start",
+    "paint-order",
+    "pointer-events",
+    "shape-rendering",
+    "stop-color",
+    "stop-opacity",
+    "stroke-dasharray",
+    "stroke-dashoffset",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-opacity",
+    "stroke-width",
+    "text-anchor",
+    "text-decoration",
+    "text-rendering",
+    "transform-origin",
+    "vector-effect",
+    "word-spacing",
+    "writing-mode",
+];
+
+/// What SVG calls the attribute a prop is, or `None` for a prop that is not one.
+fn attribute(name: &str, root: bool) -> Option<String> {
+    match name {
+        // What the `<Svg>`'s tooltip is like.
+        _ if root && name.starts_with("tooltip") => return None,
+        "className" => return Some("class".to_owned()),
+        // An old spelling, which needs a namespace the document would have to declare.
+        "xlinkHref" => return Some("href".to_owned()),
+        _ if name.starts_with("xmlns") && name != "xmlns" => return None,
+        _ => {}
+    }
+
+    let mut hyphenated = String::new();
+
+    for letter in name.chars() {
+        if letter.is_ascii_uppercase() {
+            hyphenated.push('-');
+        }
+
+        hyphenated.push(letter.to_ascii_lowercase());
+    }
+
+    Some(if HYPHENATED.contains(&hyphenated.as_str()) {
+        hyphenated
+    } else {
+        name.to_owned()
+    })
+}
+
+/// Text as XML has it, in an attribute or between tags.
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 /// What a `src` names: something to fetch, or a file. A relative path is one beside the bundle,
 /// which is what importing a file gives and where the build puts `assets`. Joining an absolute
 /// path gives that path back.
@@ -189,6 +274,59 @@ impl State {
             .unwrap_or_default();
 
         source(&self.root, src)
+    }
+
+    /// The SVG document an `<svg>` node and what is inside it make: each node an element named
+    /// for its kind, its props the attributes, its text the text.
+    /// ponytail: written out again for every frame the node is in. Keep it beside the node,
+    /// and drop it when a commit touches the node or what is inside it, if that ever shows.
+    pub fn svg(&self, id: u32) -> String {
+        let mut document = String::new();
+
+        self.write_svg(id, true, &mut document);
+        document
+    }
+
+    fn write_svg(&self, id: u32, root: bool, out: &mut String) {
+        let Some(node) = self.nodes.get(&id) else {
+            return;
+        };
+
+        match node.kind.as_str() {
+            "raw" => return out.push_str(&escape(&node.text)),
+            // The `<Svg>`'s own, and no part of the drawing.
+            "tooltip" => return,
+            _ => {}
+        }
+
+        out.push('<');
+        out.push_str(&node.kind);
+
+        // Without it the document is not SVG to what draws it.
+        if root && !node.props.contains_key("xmlns") {
+            out.push_str(r#" xmlns="http://www.w3.org/2000/svg""#);
+        }
+
+        for (name, value) in &node.props {
+            let value = match value {
+                Json::String(value) => escape(value),
+                Json::Number(value) => value.to_string(),
+                // The rest are ours: the events, the style.
+                _ => continue,
+            };
+
+            if let Some(name) = attribute(name, root) {
+                out.push_str(&format!(r#" {name}="{value}""#));
+            }
+        }
+
+        out.push('>');
+
+        for &child in &node.children {
+            self.write_svg(child, false, out);
+        }
+
+        out.push_str(&format!("</{}>", node.kind));
     }
 
     /// Applies one commit from the reconciler: a list of `[op, id, ...args]`.
@@ -393,6 +531,41 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn an_svg_and_what_is_inside_it_are_one_document() {
+        let mut state = State::default();
+
+        state.commit(json!([
+            ["create", 1, "svg"],
+            ["create", 2, "g"],
+            ["create", 3, "path"],
+            ["create", 4, "title"],
+            ["create", 5, "raw"],
+            ["create", 6, "tooltip"],
+            ["text", 5, "Cut & paste <now>"],
+            ["append", 4, 5],
+            ["append", 2, 4],
+            ["append", 2, 3],
+            ["append", 1, 2],
+            ["append", 1, 6],
+            // Ours are left out.
+            ["props", 1, { "viewBox": "0 0 24 24", "tooltipDelay": 9, "style": [], "events": [] }],
+            ["props", 2, { "fill": "none", "strokeWidth": 1.5, "xlinkHref": "#a", "className": "b" }],
+            ["props", 3, { "d": "M5 12l5 5L20 7", "strokeLinecap": "round", "pathLength": 1 }],
+        ]));
+
+        assert_eq!(
+            state.svg(1),
+            concat!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">"#,
+                r##"<g fill="none" stroke-width="1.5" href="#a" class="b">"##,
+                "<title>Cut &amp; paste &lt;now&gt;</title>",
+                r#"<path d="M5 12l5 5L20 7" stroke-linecap="round" pathLength="1"></path>"#,
+                "</g></svg>"
+            )
+        );
+    }
 
     #[test]
     fn a_view_has_its_context_menu_while_the_menu_is_there() {

@@ -33,10 +33,16 @@ interface Instance {
   scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string
+  /** An element inside an `<svg>`: a part of the drawing, whose props are SVG's attributes. */
+  svg?: boolean
   type: string
 }
 
 const ROOT = 0
+const PLAIN: { svg?: boolean } = {}
+const DRAWING: typeof PLAIN = {
+  svg: true,
+}
 
 const instances = new Map<number, Instance>()
 /** Instances with new props. They are sent as a commit ends, when each one's window is known. */
@@ -46,8 +52,11 @@ let commands: unknown[][] = []
 let priority: number = NoEventPriority
 let dispatching = false
 
-/** Strips what the host cannot use: functions become a list of event names, styles are normalised. */
-function hostProps(props: Props, runtime: () => Runtime) {
+/**
+ * Strips what the host cannot use: functions become a list of event names, styles are normalised.
+ * Inside an `<svg>` a `style` is not one of ours, and is left out.
+ */
+function hostProps(props: Props, runtime: () => Runtime, svg?: boolean) {
   const out: Props = {}
   const events: string[] = []
 
@@ -57,7 +66,9 @@ function hostProps(props: Props, runtime: () => Runtime) {
     }
 
     if (key === 'style') {
-      out.style = normalizeStyle(prop as never, runtime)
+      if (!svg) {
+        out.style = normalizeStyle(prop as never, runtime)
+      }
     } else if (typeof prop === 'function') {
       events.push(key[2].toLowerCase() + key.slice(3))
     } else {
@@ -70,12 +81,13 @@ function hostProps(props: Props, runtime: () => Runtime) {
   return out
 }
 
-function create(type: string, props: Props): Instance {
+function create(type: string, props: Props, svg?: boolean): Instance {
   const id = nextId
   const instance: Instance = {
     id,
     type,
     props,
+    svg,
     sent: '',
     blur: () =>
       call('focus', {
@@ -166,11 +178,15 @@ function send(instance: Instance) {
   instance.dynamic = false
 
   try {
-    next = hostProps(instance.props, () => {
-      instance.dynamic = true
+    next = hostProps(
+      instance.props,
+      () => {
+        instance.dynamic = true
 
-      return runtimeOf(instance)
-    })
+        return runtimeOf(instance)
+      },
+      instance.svg
+    )
   } catch (error) {
     // A style that cannot be read is reported, and the element keeps the props it had.
     console.error(error)
@@ -327,7 +343,12 @@ const reconciler = Reconciler({
   rendererPackageName: '@react-gpui/core',
   rendererVersion: '0.1.0',
 
-  createInstance: (type: string, props: Props) => create(type, props),
+  createInstance: (
+    type: string,
+    props: Props,
+    _root: unknown,
+    context: typeof PLAIN
+  ) => create(type, props, context.svg),
   createTextInstance: (text: string) => {
     const instance = create('raw', {})
 
@@ -372,8 +393,15 @@ const reconciler = Reconciler({
 
   finalizeInitialChildren: () => false,
   shouldSetTextContent: () => false,
-  getRootHostContext: () => ({}),
-  getChildHostContext: (context: unknown) => context,
+  getRootHostContext: () => PLAIN,
+  // What is inside an `<svg>` is a part of its drawing, down to a tooltip, which is not.
+  getChildHostContext: (context: typeof PLAIN, type: string) => {
+    if (type === 'svg') {
+      return DRAWING
+    }
+
+    return type === 'tooltip' ? PLAIN : context
+  },
   getPublicInstance: (instance: Instance) =>
     instance.type === 'window' ? appOf(instance).window : instance,
   prepareForCommit: () => null,

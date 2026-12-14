@@ -29,6 +29,8 @@ export {
   type NodeHandle,
   type ScrollEvent,
   type Size,
+  Svg,
+  type SvgProps,
   Text,
   TextBox,
   type TextBoxProps,

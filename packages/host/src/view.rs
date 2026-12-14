@@ -12,7 +12,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
-    StyledText, Window, WindowAppearance, canvas, deferred, div, img, point,
+    StyledText, Window, WindowAppearance, canvas, deferred, div, img, point, svg,
 };
 use serde_json::{Value as Json, json};
 
@@ -433,6 +433,60 @@ fn build(
             let image = img(ImageSource::Resource(source)).object_fit(fit);
 
             decorate(image.id(id as usize), state, node, id, width).into_any_element()
+        }
+        // GPUI's `svg`: a drawing in one colour, which is the text colour where it is. That is
+        // the node's own or, as for text, that of what it is inside, a button's `:hover` too.
+        "svg" => {
+            let document = state.svg(id);
+            // As big as its `style` says. Without one it is as big as its `width` and `height`
+            // say, and without those as its `viewBox` is: what was drawn at 24 by 24 is that.
+            let length = |name: &str, part: usize| {
+                let own = node.props.get(name).and_then(|value| match value {
+                    Json::String(text) => text.trim_end_matches("px").parse().ok(),
+                    value => value.as_f64(),
+                });
+                let boxed = || {
+                    node.props
+                        .get("viewBox")?
+                        .as_str()?
+                        .split([' ', ','])
+                        .filter(|part| !part.is_empty())
+                        .nth(part)?
+                        .parse()
+                        .ok()
+                };
+
+                own.or_else(boxed).map(|length: f64| px(length as f32))
+            };
+            let mut element = div().id(id as usize);
+
+            if let Some(width) = length("width", 2) {
+                element = element.w(width);
+            }
+            if let Some(height) = length("height", 3) {
+                element = element.h(height);
+            }
+
+            // GPUI's own takes the colour it is given and none from around it, so it is made
+            // once the colour here is known, which is when this is about to be painted.
+            let drawn = canvas(
+                move |bounds, window, cx| {
+                    let mut drawing = svg()
+                        .data(document.as_bytes())
+                        .size_full()
+                        .text_color(window.text_style().color)
+                        .into_any_element();
+
+                    drawing.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+                    drawing
+                },
+                |_, mut drawing, window, cx| drawing.paint(window, cx),
+            )
+            .size_full();
+
+            decorate(element, state, node, id, width)
+                .child(drawn)
+                .into_any_element()
         }
         "textbox" => {
             let input = state
