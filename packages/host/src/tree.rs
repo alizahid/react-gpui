@@ -25,11 +25,15 @@ pub enum Pseudo {
     FocusWithin,
     Disabled,
     ContextMenu,
+    GroupHover,
+    GroupActive,
 }
 
 /// Declarations and the condition they apply under, as `style.ts` normalises them.
 pub struct Rule {
     pub pseudo: Option<Pseudo>,
+    /// The name of the group a `GroupHover` or `GroupActive` is about, if it has one.
+    pub group: Option<String>,
     pub min_width: f32,
     pub declarations: Vec<(String, Json)>,
 }
@@ -501,27 +505,39 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
 
     items
         .into_iter()
-        .map(|mut item| Rule {
-            pseudo: match item["s"].as_str() {
-                Some("hover") => Some(Pseudo::Hover),
-                Some("active") => Some(Pseudo::Active),
-                Some("focus") => Some(Pseudo::Focus),
-                Some("focusVisible") => Some(Pseudo::FocusVisible),
-                Some("focusWithin") => Some(Pseudo::FocusWithin),
-                Some("disabled") => Some(Pseudo::Disabled),
-                Some("contextMenu") => Some(Pseudo::ContextMenu),
-                _ => None,
-            },
-            min_width: item["w"].as_f64().unwrap_or(0.) as f32,
-            declarations: match item["d"].take() {
-                Json::Object(declarations) => {
-                    let mut declarations: Vec<_> = declarations.into_iter().collect();
-                    // Longhands beat shorthands whatever order they were written in, as in StyleX.
-                    declarations.sort_by_key(|(property, _)| crate::style::specificity(property));
-                    declarations
-                }
-                _ => Vec::new(),
-            },
+        .map(|mut item| {
+            // `groupHover:card` is the hover of the group named `card`.
+            let (state, group) = match item["s"].as_str().map(|state| state.split_once(':')) {
+                Some(Some((state, group))) => (Some(state.to_owned()), Some(group.to_owned())),
+                _ => (item["s"].as_str().map(str::to_owned), None),
+            };
+
+            Rule {
+                group,
+                pseudo: match state.as_deref() {
+                    Some("hover") => Some(Pseudo::Hover),
+                    Some("active") => Some(Pseudo::Active),
+                    Some("focus") => Some(Pseudo::Focus),
+                    Some("focusVisible") => Some(Pseudo::FocusVisible),
+                    Some("focusWithin") => Some(Pseudo::FocusWithin),
+                    Some("disabled") => Some(Pseudo::Disabled),
+                    Some("contextMenu") => Some(Pseudo::ContextMenu),
+                    Some("groupHover") => Some(Pseudo::GroupHover),
+                    Some("groupActive") => Some(Pseudo::GroupActive),
+                    _ => None,
+                },
+                min_width: item["w"].as_f64().unwrap_or(0.) as f32,
+                declarations: match item["d"].take() {
+                    Json::Object(declarations) => {
+                        let mut declarations: Vec<_> = declarations.into_iter().collect();
+                        // Longhands beat shorthands whatever order they were written in, as in StyleX.
+                        declarations
+                            .sort_by_key(|(property, _)| crate::style::specificity(property));
+                        declarations
+                    }
+                    _ => Vec::new(),
+                },
+            }
         })
         .collect()
 }

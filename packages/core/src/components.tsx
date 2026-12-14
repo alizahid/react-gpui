@@ -377,6 +377,26 @@ export type ViewProps = Interactions & {
    */
   focusable?: boolean
   /**
+   * Makes the view a group: what is inside it can be styled by what the pointer does to all
+   * of it, with `:group-hover` and `:group-active` in its own styles. So a row can show a
+   * button of its own only while the pointer is somewhere on the row:
+   *
+   * ```tsx
+   * <View group>
+   *   <View style={{ opacity: { default: 0, ':group-hover': 1 } }} />
+   * </View>
+   * ```
+   *
+   * Inside a group that is inside another, they are about the inner one. To be about an outer
+   * one, give that a name and use the name: `group="card"`, then `:group-hover(card)` and
+   * `:group-active(card)`. Those are about the nearest group of that name, and the plain two
+   * about the nearest group without one.
+   *
+   * One view follows one group for its hover, and one for its press: a style with both
+   * `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view inside it.
+   */
+  group?: boolean | string
+  /**
    * Pressing the view and dragging moves the window, and a double click does what one does on
    * the system's title bar. It is for a title bar of your own, in a window with
    * `titlebarTransparent`.

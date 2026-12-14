@@ -515,6 +515,46 @@ assert.equal(changes, 3)
   render(null)
 }
 
+// What the pointer does to the group a view is in is a state of the view.
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      default: 0,
+      ':group-hover': 1,
+      ':group-active': 0.5,
+    },
+  }).map((rule) => [rule.s, rule.d.opacity]),
+  [
+    [undefined, 0],
+    ['groupHover', 1],
+    ['groupActive', 0.5],
+  ]
+)
+
+// A group with a name is another group, and a view follows one for its hover.
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      ':group-hover(card)': 1,
+      md: {
+        ':group-hover(card)': 0.5,
+      },
+      ':group-active': 0,
+    },
+  }).map((rule) => rule.s),
+  ['groupHover:card', 'groupActive', 'groupHover:card']
+)
+assert.throws(
+  () =>
+    normalizeStyle({
+      color: {
+        ':group-hover': 'red',
+        ':group-hover(card)': 'blue',
+      },
+    }),
+  /two groups/u
+)
+
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(
   normalizeStyle({

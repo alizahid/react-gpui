@@ -344,6 +344,76 @@ function Icons() {
   )
 }
 
+// A `<View group>` is a group. What is inside it has `:group-hover` and `:group-active`: the
+// pointer being on the group, and a button being held on it, anywhere in it. A group with a
+// name can be meant from inside another group: `:group-hover(tasks)`.
+function Groups() {
+  const colors = useContext(Colors)
+  const [done, setDone] = useState<string[]>([])
+
+  return (
+    <Card title="group">
+      <View group="tasks">
+        {['Write the report', 'Send it', 'Rest'].map((task) => (
+          <View
+            group
+            key={task}
+            onClick={() =>
+              setDone((last) =>
+                last.includes(task)
+                  ? last.filter((item) => item !== task)
+                  : [...last, task]
+              )
+            }
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingInline: spacing.sm,
+              paddingBlock: 6,
+              borderRadius: 6,
+              cursor: 'pointer',
+              backgroundColor: {
+                ':hover': colors.border,
+              },
+            }}
+          >
+            <Text
+              style={{
+                // Every label lights up while the pointer is anywhere on the list.
+                color: {
+                  default: colors.muted,
+                  ':group-hover(tasks)': colors.text,
+                },
+                textDecorationLine: done.includes(task)
+                  ? 'line-through'
+                  : 'none',
+              }}
+            >
+              {task}
+            </Text>
+            {/* The tick of a task that is not done shows only while the pointer is on its row. */}
+            <View
+              style={{
+                opacity: {
+                  default: done.includes(task) ? 1 : 0,
+                  ':group-hover': 1,
+                },
+                color: {
+                  default: colors.brand,
+                  ':group-active': colors.text,
+                },
+              }}
+            >
+              <Icon d={icons.Done} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </Card>
+  )
+}
+
 const files = ['notes.txt', 'photo.png', 'report.pdf']
 const actions = ['Open', 'Rename', 'Duplicate']
 
@@ -1576,6 +1646,7 @@ function Example() {
             <Popovers />
             <ContextMenus />
             <Icons />
+            <Groups />
             <Stored />
             <Scrolling />
             <Lists />

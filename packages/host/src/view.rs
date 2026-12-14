@@ -212,6 +212,11 @@ impl Render for Tip {
     }
 }
 
+/// What GPUI knows a `<View group>` with no name as: it keeps the groups a view is inside by
+/// name, and the nearest of a name is the one meant. It is no name a group can be given that
+/// would make it another group.
+const GROUP: &str = "";
+
 thread_local! {
     /// The view the press under way belongs to: the innermost one under the pointer that takes
     /// presses. A view that drags the window does so only for a press of its own.
@@ -664,6 +669,9 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     width: f32,
 ) -> E {
     let mut conditional: HashMap<Pseudo, Vec<(String, Json)>> = HashMap::new();
+    // The group each of `GroupHover` and `GroupActive` is about. `style.ts` lets a style name
+    // one for each.
+    let mut groups: HashMap<Pseudo, &str> = HashMap::new();
     let mut adjusted = Vec::new();
 
     // GPUI gives a press, and the pointer being there, to everything under the pointer. What
@@ -676,10 +684,13 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     // Rules are ordered narrowest breakpoint first, so a wider one that matches overrides it.
     for rule in node.rules.iter().filter(|rule| rule.min_width <= width) {
         match rule.pseudo {
-            Some(pseudo) => conditional
-                .entry(pseudo)
-                .or_default()
-                .extend(rule.declarations.iter().cloned()),
+            Some(pseudo) => {
+                groups.insert(pseudo, rule.group.as_deref().unwrap_or(GROUP));
+                conditional
+                    .entry(pseudo)
+                    .or_default()
+                    .extend(rule.declarations.iter().cloned());
+            }
             None => {
                 for (property, value) in &rule.declarations {
                     style::apply(element.style(), property, value);
@@ -759,9 +770,17 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::Focus => element.focus(refine),
             Pseudo::FocusVisible => element.focus_visible(refine),
             Pseudo::FocusWithin => element.in_focus(refine),
+            Pseudo::GroupHover => element.group_hover(groups[&pseudo].to_owned(), refine),
+            Pseudo::GroupActive => element.group_active(groups[&pseudo].to_owned(), refine),
             // Taken out above.
             Pseudo::Disabled | Pseudo::ContextMenu => element,
         };
+    }
+
+    match node.props.get("group") {
+        Some(Json::Bool(true)) => element = element.group(GROUP),
+        Some(Json::String(name)) => element = element.group(name.clone()),
+        _ => {}
     }
 
     let has = |event: &str| node.events.contains(event);
@@ -1082,6 +1101,7 @@ mod tests {
     fn rule(pseudo: Option<Pseudo>, min_width: f32, index: serde_json::Value) -> Rule {
         Rule {
             pseudo,
+            group: None,
             min_width,
             declarations: vec![("zIndex".to_owned(), index)],
         }

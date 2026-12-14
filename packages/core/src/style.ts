@@ -282,12 +282,20 @@ const pseudo = {
   ':focus-visible': 'focusVisible',
   ':focus-within': 'focusWithin',
   ':disabled': 'disabled',
+  // Not CSS's either: the pointer is on, or a button is held on, the nearest `<View group>`
+  // this is inside. GPUI's `group_hover` and `group_active`. With a name, as `GroupState` is,
+  // it is the nearest `<View group="name">`.
+  ':group-hover': 'groupHover',
+  ':group-active': 'groupActive',
   // Not CSS's: a `<View>` from the right press that called its `onContextMenu`, for as long as
   // the menu it opened is there.
   ':context-menu': 'contextMenu',
 } as const
 
 export type PseudoClass = keyof typeof pseudo
+
+/** What the pointer does to the nearest `<View group="name">` around a view. */
+export type GroupState = `:group-${'hover' | 'active'}(${string})`
 
 export type MediaQuery = `@media (min-width: ${number}px)`
 
@@ -305,7 +313,11 @@ export type Conditional<T> =
   | ({
       default?: Conditional<T>
     } & {
-      [K in PseudoClass | keyof Breakpoints | MediaQuery]?: Conditional<T>
+      [K in
+        | PseudoClass
+        | GroupState
+        | keyof Breakpoints
+        | MediaQuery]?: Conditional<T>
     })
 
 export type Style = {
@@ -584,6 +596,7 @@ function isConditions(
 }
 
 const MEDIA = /^@media \(min-width: (?<width>[\d.]+)px\)$/u
+const GROUP = /^(?<state>:group-(?:hover|active))\((?<name>[^()]+)\)$/u
 
 /** The state and minimum window width that a condition narrows a declaration to. */
 function narrow(
@@ -600,6 +613,12 @@ function narrow(
   }
   if (condition in breakpoints) {
     return [state, breakpoints[condition]]
+  }
+
+  const group = GROUP.exec(condition)?.groups
+
+  if (group) {
+    return [`${pseudo[group.state as PseudoClass]}:${group.name}`, width]
   }
 
   const media = MEDIA.exec(condition)?.groups
@@ -659,6 +678,23 @@ export function normalizeStyle(
 
   for (const [property, input] of Object.entries(flat)) {
     add(property, input)
+  }
+
+  // GPUI has one place on a view for a group's hover, and one for a group's press.
+  const followed: Record<string, string> = {}
+
+  for (const { s: state } of rules.values()) {
+    const [kind, name = ''] = state?.split(':') ?? []
+
+    if (kind?.startsWith('group')) {
+      if ((followed[kind] ?? name) !== name) {
+        throw new Error(
+          `react-gpui: one style cannot follow two groups for ${kind === 'groupHover' ? ':group-hover' : ':group-active'}. Put a view inside it for the second.`
+        )
+      }
+
+      followed[kind] = name
+    }
   }
 
   // The host applies rules in order, so narrower breakpoints go first and wider ones override them.
