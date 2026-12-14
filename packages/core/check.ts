@@ -487,6 +487,60 @@ assert.throws(
     key: 'a',
   })
   assert.equal(calls.at(-1), 'storage.set {"key":"a"}')
+
+  // One that is answered later is a promise, settled by the answer that has its id.
+  const files = native('files')
+  const dispatch = (
+    globalThis as unknown as {
+      __dispatch: (...args: string[]) => void
+    }
+  ).__dispatch
+  const answer = (payload: object) =>
+    dispatch('native', JSON.stringify(payload))
+  const id = (index: number) =>
+    JSON.parse((calls.at(index) ?? '').slice('native '.length)).id as number
+  const picked = files.callAsync<string>('pick', {
+    many: false,
+  })
+  const refused = files.callAsync('save')
+
+  assert.match(
+    calls.at(-2) ?? '',
+    /^native \{"id":\d+,"method":"pick","module":"files","payload":\{"many":false\}\}$/u
+  )
+  answer({
+    error: 'files has no save',
+    id: id(-1),
+  })
+  answer({
+    id: id(-2),
+    value: '/a.txt',
+  })
+  assert.equal(await picked, '/a.txt')
+  await assert.rejects(refused, /^Error: files has no save$/u)
+
+  // An event reaches whoever listens for it from that module, until they stop.
+  const heard: unknown[] = []
+  const send = (module: string, event: string, payload: unknown) =>
+    dispatch(
+      'nativeEvent',
+      JSON.stringify({
+        event,
+        module,
+        payload,
+      })
+    )
+  const stop = files.on('changed', (payload) => {
+    heard.push(payload)
+    stop()
+  })
+
+  files.on('changed', (payload) => heard.push(payload))
+  send('files', 'changed', 1)
+  send('storage', 'changed', 2)
+  send('files', 'moved', 3)
+  send('files', 'changed', 4)
+  assert.deepEqual(heard, [1, 1, 4])
 }
 
 // An app's host is the stock one and the crate of each package it depends on that has one.

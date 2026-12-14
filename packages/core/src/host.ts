@@ -20,21 +20,89 @@ export function call<T = undefined>(op: string, payload?: unknown): T {
   return (out === undefined ? undefined : JSON.parse(out)) as T
 }
 
-/**
- * The Rust half of a package, by the name its `Module` has: `native('storage')`. A `call`
- * goes to that module's `call`, with a payload that is JSON, and returns its answer. It throws
- * what the module refuses, and when no module of that name is built into the app's host.
- */
-export function native(name: string) {
-  return {
-    call: <T = undefined>(method: string, payload?: unknown) =>
-      call<T>(`${name}.${method}`, payload),
-  }
-}
-
 /** Register the handler for one kind of message sent by the host. */
 export function on<T>(kind: string, handler: (payload: T) => void) {
   handlers[kind] = handler as Handler
+}
+
+interface Pending {
+  reject: (error: Error) => void
+  resolve: (value: unknown) => void
+}
+
+const pending = new Map<number, Pending>()
+const listeners = new Map<string, Set<Handler>>()
+let nextCall = 1
+
+on('native', (answer: { error?: string; id: number; value?: unknown }) => {
+  const asked = pending.get(answer.id)
+
+  pending.delete(answer.id)
+
+  if (answer.error === undefined) {
+    asked?.resolve(answer.value)
+  } else {
+    asked?.reject(new Error(answer.error))
+  }
+})
+
+on(
+  'nativeEvent',
+  (sent: { event: string; module: string; payload: unknown }) => {
+    // A copy, so that a listener that stops listening does not change who hears this one.
+    for (const listener of [
+      ...(listeners.get(`${sent.module}.${sent.event}`) ?? []),
+    ]) {
+      listener(sent.payload)
+    }
+  }
+)
+
+/**
+ * The Rust half of a package, by the name its `Module` has: `native('storage')`. Payloads and
+ * answers are JSON. Every call fails when no module of that name is built into the app's host.
+ */
+export function native(name: string) {
+  return {
+    /**
+     * Calls the module's `call` and returns its answer, at once. It throws what the module
+     * refuses.
+     */
+    call: <T = undefined>(method: string, payload?: unknown) =>
+      call<T>(`${name}.${method}`, payload),
+    /**
+     * Calls the module's `call_async`, which has GPUI to work with and can take its time. The
+     * promise resolves to its answer and rejects with what it refuses.
+     */
+    callAsync: <T = undefined>(method: string, payload?: unknown) =>
+      new Promise<T>((resolve, reject) => {
+        const id = nextCall
+
+        nextCall += 1
+        pending.set(id, {
+          reject,
+          resolve: resolve as Pending['resolve'],
+        })
+        call('native', {
+          id,
+          method,
+          module: name,
+          payload,
+        })
+      }),
+    /** Calls `listener` whenever the module sends this event. Returns what stops it. */
+    on<T = unknown>(event: string, listener: (payload: T) => void) {
+      const key = `${name}.${event}`
+      const set = listeners.get(key) ?? new Set()
+
+      listeners.set(key, set)
+      set.add(listener as Handler)
+
+      return () => {
+        set.delete(listener as Handler)
+      }
+    },
+  }
 }
 
 globals.__dispatch = (kind: string, payload: string) => {

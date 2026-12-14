@@ -17,7 +17,7 @@ use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, V
 use serde_json::{Value as Json, json};
 
 use crate::{
-    Context, Factory,
+    Context, Factory, Module,
     tree::{Effect, State},
     view::RootView,
 };
@@ -25,6 +25,9 @@ use crate::{
 pub struct Host {
     runtime: Runtime,
     pub state: Rc<RefCell<State>>,
+    /// The Rust half of each package built into this host, by name. JavaScript calls them from
+    /// inside `__host`, and the host does once JavaScript has returned.
+    modules: Rc<RefCell<HashMap<&'static str, Box<dyn Module>>>>,
 }
 
 /// How GPUI callbacks reach the host.
@@ -47,6 +50,56 @@ fn answer(cx: &mut App, host: &Weak<Host>, kind: &str, payload: Json) {
     }
 }
 
+/// Where the answer to a [`Module::call_async`] goes. It can be kept for as long as the answer
+/// takes, on GPUI's thread: a task that has it is started with `cx.spawn`.
+pub struct Reply {
+    host: Weak<Host>,
+    module: Rc<str>,
+    id: u32,
+}
+
+impl Reply {
+    /// Settles the promise JavaScript has: `Ok` is what it resolves to, `Err` the message of
+    /// the `Error` it rejects with. An app that was reloaded in the meantime hears nothing.
+    pub fn send(self, cx: &mut App, answer: Result<Json, String>) {
+        let payload = match answer {
+            Ok(value) => json!({ "id": self.id, "value": value }),
+            Err(error) => json!({ "id": self.id, "error": error }),
+        };
+
+        // Not from in here: this may be inside the module's call, which JavaScript would find
+        // still going on if it called the module back.
+        cx.defer(move |cx| self::answer(cx, &self.host, "native", payload));
+    }
+
+    /// What sends the module's events to JavaScript, for a module that has any.
+    pub fn events(&self) -> Events {
+        Events {
+            host: self.host.clone(),
+            module: self.module.clone(),
+        }
+    }
+}
+
+/// Sends a module's events to JavaScript, where `native("files").on(event, listener)` hears
+/// them. A module gets it from a [`Reply`], and keeps it for as long as it has events to send.
+#[derive(Clone)]
+pub struct Events {
+    host: Weak<Host>,
+    module: Rc<str>,
+}
+
+impl Events {
+    /// Calls every listener JavaScript has for this event of the module, with the payload. An
+    /// app that was reloaded since the module got this hears nothing.
+    pub fn emit(&self, cx: &mut App, event: &str, payload: Json) {
+        let host = self.host.clone();
+        let payload = json!({ "module": &*self.module, "event": event, "payload": payload });
+
+        cx.defer(move |cx| answer(cx, &host, "nativeEvent", payload));
+    }
+}
+
 impl Host {
     pub fn new(context: &Context, modules: &[Factory]) -> rusty_hermes::Result<Rc<Self>> {
         // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
@@ -54,16 +107,17 @@ impl Host {
             Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
         let state = Rc::new(RefCell::new(State::default()));
         let started = Instant::now();
-        let modules: RefCell<HashMap<_, _>> = RefCell::new(
+        let modules: Rc<RefCell<HashMap<_, _>>> = Rc::new(RefCell::new(
             modules
                 .iter()
                 .map(|make| make(context))
                 .map(|module| (module.name(), module))
                 .collect(),
-        );
+        ));
 
         let function = Function::from_closure(&runtime, "__host", 2, {
             let state = state.clone();
+            let modules = modules.clone();
 
             move |runtime, _this, arguments| {
                 let op = arguments
@@ -106,7 +160,11 @@ impl Host {
 
         runtime.global().set("__host", function)?;
 
-        Ok(Rc::new(Self { runtime, state }))
+        Ok(Rc::new(Self {
+            runtime,
+            state,
+            modules,
+        }))
     }
 
     /// Compiles the bundle to Hermes bytecode and runs it.
@@ -213,6 +271,34 @@ impl Host {
             Effect::HideOthers => cx.hide_other_apps(),
             Effect::ShowAll => cx.unhide_other_apps(),
             Effect::Menus => crate::menu::update(cx),
+            Effect::Native {
+                id,
+                module,
+                method,
+                payload,
+            } => {
+                let reply = Reply {
+                    host,
+                    module: module.as_str().into(),
+                    id,
+                };
+                // Taken out for the call and not borrowed for it, so that whatever the module
+                // does with GPUI in there, nothing finds the modules locked.
+                let taken = self.modules.borrow_mut().remove(module.as_str());
+
+                match taken {
+                    Some(mut taken) => {
+                        taken.call_async(&method, payload, reply, cx);
+                        self.modules.borrow_mut().insert(taken.name(), taken);
+                    }
+                    None => reply.send(
+                        cx,
+                        Err(format!(
+                            "no module named {module:?} is built into this app's host"
+                        )),
+                    ),
+                }
+            }
             Effect::OpenUrl(url) => cx.open_url(&url),
             Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Effect::ClipboardRead(id) => {
@@ -504,6 +590,12 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             state.dirty = true;
         }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
+        "native" => state.effects.push(Effect::Native {
+            id: payload["id"].as_u64().unwrap_or(0) as u32,
+            module: payload["module"].as_str().unwrap_or_default().to_owned(),
+            method: payload["method"].as_str().unwrap_or_default().to_owned(),
+            payload: payload["payload"].clone(),
+        }),
         "log" => {
             let message = payload["message"].as_str().unwrap_or_default();
 
@@ -614,5 +706,15 @@ mod tests {
             eval(r#"try { __host("storage.get") } catch (error) { error.message }"#),
             r#"no module named "storage" is built into this app's host"#
         );
+
+        // A call that is answered later waits for JavaScript to return, and GPUI's context.
+        host.runtime
+            .eval(r#"__host("native", '{"id":7,"module":"counter","method":"add","payload":2}')"#)
+            .unwrap();
+        assert!(matches!(
+            host.state.borrow().effects.as_slice(),
+            [Effect::Native { id: 7, module, method, payload }]
+                if module == "counter" && method == "add" && payload == &json!(2)
+        ));
     }
 }

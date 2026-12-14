@@ -20,24 +20,42 @@ use std::{
     path::{Path, PathBuf},
 };
 
+// A module names GPUI's types through this, so that they are the host's own.
+pub use gpui;
 use gpui::{App, Global, ImageSource};
 pub use serde_json::{Value as Json, json};
 
+pub use crate::host::{Events, Reply};
 use crate::host::{Host, HostHandle};
 
 /// The Rust half of a package: what its JavaScript half calls into. Its crate has a
 /// `pub fn module() -> Box<dyn Module>`, and `react-gpui` builds each app a host with the
 /// modules of the packages the app depends on.
 ///
-/// ponytail: a module is called and answers, in JSON, and that is all. It has no GPUI context
-/// and cannot call JavaScript. Hand it those when a package needs them.
+/// A module has what it is called with, one way or the other, and need not have both.
+///
+/// ponytail: a module is not told which window a call came from. Send the window's id with
+/// the call when a package needs to put something on it.
 pub trait Module {
     /// What its JavaScript half asks for it by: `native("storage")`.
     fn name(&self) -> &'static str;
 
-    /// A call from JavaScript, `native("storage").call(method, payload)`, and what that
-    /// returns. An `Err` is thrown there, as an `Error` with this message.
-    fn call(&mut self, method: &str, payload: Json) -> Result<Json, String>;
+    /// A call from JavaScript that is answered at once, `native("storage").call(method,
+    /// payload)`, and what that returns. An `Err` is thrown there, as an `Error` with this
+    /// message. It runs while JavaScript does, which is why it has no GPUI context.
+    fn call(&mut self, method: &str, _payload: Json) -> Result<Json, String> {
+        Err(format!("{} has no {method}", self.name()))
+    }
+
+    /// A call from JavaScript that is answered later, `native("files").callAsync(method,
+    /// payload)`, which is a promise there. It runs once JavaScript has returned, with GPUI's
+    /// context: to open a panel, start a task, or anything else an app can do. The answer goes
+    /// to `reply`, now or whenever it is known, and an `Err` rejects the promise.
+    ///
+    /// Left alone, it answers with what [`Module::call`] does.
+    fn call_async(&mut self, method: &str, payload: Json, reply: Reply, cx: &mut App) {
+        reply.send(cx, self.call(method, payload));
+    }
 }
 
 /// The app a module is made for.

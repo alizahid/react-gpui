@@ -87,6 +87,13 @@ pub enum Effect {
     ShowAll,
     /// A menu changed, so the menu bar is rebuilt.
     Menus,
+    /// `native(module).callAsync(method, payload)`. The id is JavaScript's, for the answer.
+    Native {
+        id: u32,
+        module: String,
+        method: String,
+        payload: Json,
+    },
 }
 
 pub struct State {
