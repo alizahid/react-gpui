@@ -9,9 +9,9 @@ use std::{
 };
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, ClipboardItem, Global, QuitMode, TitlebarOptions,
-    Window, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
-    point, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
+    ImageFormat, QuitMode, TitlebarOptions, Window, WindowAppearance, WindowBackgroundAppearance,
+    WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
 use serde_json::{Value as Json, json};
@@ -40,6 +40,34 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
     let host = cx.global::<HostHandle>().0.clone();
 
     host.dispatch(cx, kind, payload);
+}
+
+/// The image a `clipboard.writeImage` names: one in a `data:` URI, or a file, which is of the
+/// format its name says.
+/// ponytail: not one at a URL. Fetch it in JavaScript and give its bytes as a `data:` URI.
+fn image(src: &str) -> Result<Image, String> {
+    if src.starts_with("data:") {
+        return crate::tree::embedded(src).ok_or_else(|| "not an image GPUI reads".to_owned());
+    }
+    if src.contains("://") {
+        return Err(format!("{src} is a URL, which is not taken"));
+    }
+
+    let kind = match src.rsplit('.').next().unwrap_or_default() {
+        "jpg" | "jpeg" => "image/jpeg",
+        "svg" => "image/svg+xml",
+        "tif" | "tiff" => "image/tiff",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "ico" => "image/ico",
+        _ => return Err(format!("{src} is not an image GPUI reads")),
+    };
+    let format = ImageFormat::from_mime_type(kind).ok_or("not an image GPUI reads")?;
+    let bytes = std::fs::read(src).map_err(|error| format!("{src}: {error}"))?;
+
+    Ok(Image::from_bytes(format, bytes))
 }
 
 /// Answers the engine that asked, which a reload may have replaced since: a timer or a fetch
@@ -301,14 +329,40 @@ impl Host {
             }
             Effect::OpenUrl(url) => cx.open_url(&url),
             Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            Effect::ClipboardRead(id) => {
-                let text = cx
+            Effect::ClipboardWriteImage(src) => match image(&src) {
+                Ok(image) => cx.write_to_clipboard(ClipboardItem::new_image(&image)),
+                Err(error) => eprintln!("react-gpui: clipboard.writeImage: {error}"),
+            },
+            Effect::ClipboardRead(id, what) => {
+                let entries: Vec<_> = cx
                     .read_from_clipboard()
-                    .and_then(|item| item.text())
+                    .map(|item| item.into_entries().collect())
                     .unwrap_or_default();
+                // Which of these the clipboard gives is the platform's to say. On macOS it is
+                // the files if it holds any, or else the text, or else the image.
+                let value = match what.as_str() {
+                    "image" => entries.iter().find_map(|entry| match entry {
+                        ClipboardEntry::Image(image) => Some(crate::tree::uri(image).into()),
+                        _ => None,
+                    }),
+                    "files" => entries.iter().find_map(|entry| match entry {
+                        ClipboardEntry::ExternalPaths(paths) => Some(crate::view::paths(paths)),
+                        _ => None,
+                    }),
+                    _ => Some(
+                        entries
+                            .iter()
+                            .filter_map(|entry| match entry {
+                                ClipboardEntry::String(text) => Some(text.text().as_str()),
+                                _ => None,
+                            })
+                            .collect::<String>()
+                            .into(),
+                    ),
+                };
 
                 cx.defer(move |cx| {
-                    answer(cx, &host, "clipboard", json!({ "id": id, "text": text }))
+                    answer(cx, &host, "clipboard", json!({ "id": id, "value": value }))
                 });
             }
             Effect::Window(window, action) => {
@@ -532,9 +586,23 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(
             payload.as_str().unwrap_or_default().to_owned(),
         )),
-        "clipboardRead" => state
-            .effects
-            .push(Effect::ClipboardRead(payload.as_u64().unwrap_or(0) as u32)),
+        "clipboardWriteImage" => {
+            let src = payload.as_str().unwrap_or_default();
+
+            // A file is found as an `<Image>`'s is: beside the bundle, unless the path is whole.
+            // What has a scheme is no file.
+            state
+                .effects
+                .push(Effect::ClipboardWriteImage(if src.contains(':') {
+                    src.to_owned()
+                } else {
+                    state.root.join(src).to_string_lossy().into_owned()
+                }));
+        }
+        "clipboardRead" => state.effects.push(Effect::ClipboardRead(
+            payload["id"].as_u64().unwrap_or(0) as u32,
+            payload["what"].as_str().unwrap_or_default().to_owned(),
+        )),
         "window" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let action = payload["action"].as_str().unwrap_or_default();

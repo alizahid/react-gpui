@@ -10,10 +10,28 @@ export interface WindowHandle {
 }
 
 export interface AppHandle {
+  /**
+   * The system's clipboard, which holds one thing at a time: text, an image, or files copied
+   * in the file manager. Each `read` gives what it is for when the clipboard holds that, and
+   * nothing when it holds something else.
+   */
   clipboard: {
+    /** The paths of the files on the clipboard, or an empty list when it holds none. */
+    readFiles: () => Promise<string[]>
+    /**
+     * The image on the clipboard, or `undefined` when it holds none. It is a `data:` URI, which
+     * is what `<Image src>` shows and what `writeImage` takes: `data:image/png;base64,…`.
+     */
+    readImage: () => Promise<string | undefined>
     /** The text on the clipboard, or an empty string when it holds none. */
-    read: () => Promise<string>
-    write: (text: string) => void
+    readText: () => Promise<string>
+    /**
+     * Puts an image on the clipboard: a `data:` URI, an imported file, a path into the app's
+     * `assets` directory, or an absolute path on disk. PNG, JPEG, WebP, GIF, SVG, BMP, TIFF or
+     * ICO. A URL is not taken.
+     */
+    writeImage: (src: string) => void
+    writeText: (text: string) => void
   }
   /** Hides the app's windows without quitting (macOS). */
   hide: () => void
@@ -31,13 +49,27 @@ export type Application = AppHandle & {
   window: WindowHandle
 }
 
-const reads = new Map<number, (text: string) => void>()
+const reads = new Map<number, (value: unknown) => void>()
 let nextRead = 1
 
-on('clipboard', ({ id, text }: { id: number; text: string }) => {
-  reads.get(id)?.(text)
+on('clipboard', ({ id, value }: { id: number; value: unknown }) => {
+  reads.get(id)?.(value)
   reads.delete(id)
 })
+
+// Asynchronous because the host cannot reach GPUI until JavaScript has returned.
+function read<T>(what: 'text' | 'image' | 'files', empty: T) {
+  return new Promise<T>((resolve) => {
+    const id = nextRead
+
+    nextRead += 1
+    reads.set(id, (value) => resolve((value as T | null) ?? empty))
+    call('clipboardRead', {
+      id,
+      what,
+    })
+  })
+}
 
 /** App-level actions, usable anywhere. Inside an event handler, the second argument also has `window`. */
 export const app: AppHandle = {
@@ -47,16 +79,11 @@ export const app: AppHandle = {
   showAll: () => call('showAll'),
   openUrl: (url) => call('openUrl', url),
   clipboard: {
-    // Asynchronous because the host cannot reach GPUI until JavaScript has returned.
-    read: () =>
-      new Promise((resolve) => {
-        const id = nextRead
-
-        nextRead += 1
-        reads.set(id, resolve)
-        call('clipboardRead', id)
-      }),
-    write: (text) => call('clipboardWrite', text),
+    readFiles: () => read<string[]>('files', []),
+    readImage: () => read<string | undefined>('image', undefined),
+    readText: () => read('text', ''),
+    writeImage: (src) => call('clipboardWriteImage', src),
+    writeText: (text) => call('clipboardWrite', text),
   },
 }
 

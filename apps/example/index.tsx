@@ -414,6 +414,148 @@ function Groups() {
   )
 }
 
+const columns = ['To do', 'Done']
+
+// A `<View drag>` can be dragged, and a view with an `onDrop` takes what is dropped on it. Files
+// dragged in from outside the app go to a view with an `onDropFiles`.
+function DragAndDrop() {
+  const colors = useContext(Colors)
+  const [tasks, setTasks] = useState([
+    {
+      name: 'Write the report',
+      column: 'To do',
+    },
+    {
+      name: 'Send it',
+      column: 'To do',
+    },
+    {
+      name: 'Rest',
+      column: 'Done',
+    },
+  ])
+  const [dropped, setDropped] = useState<string[]>([])
+  const chip: Style = {
+    paddingInline: spacing.sm,
+    paddingBlock: 6,
+    borderRadius: 6,
+    backgroundColor: colors.border,
+  }
+
+  return (
+    <Card title="drag and drop">
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
+      >
+        {columns.map((column) => (
+          <View
+            // It takes tasks alone, and wears `:drag-accept` while one is over it.
+            accept="task"
+            key={column}
+            onDrop={(event) =>
+              setTasks((last) =>
+                last.map((task) =>
+                  task === event.value
+                    ? {
+                        ...task,
+                        column,
+                      }
+                    : task
+                )
+              )
+            }
+            style={{
+              flexGrow: 1,
+              flexBasis: 0,
+              gap: 6,
+              padding: spacing.sm,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: {
+                default: colors.border,
+                ':drag-accept': colors.brand,
+              },
+            }}
+          >
+            <Text
+              style={{
+                color: colors.muted,
+              }}
+            >
+              {column}
+            </Text>
+            {tasks
+              .filter((task) => task.column === column)
+              .map((task) => (
+                <View
+                  // What it carries is anything: here the task itself, which never leaves
+                  // JavaScript.
+                  drag={task}
+                  // What follows the pointer. It takes no colour from the view, as a tooltip
+                  // takes none.
+                  dragPreview={
+                    <View
+                      style={[
+                        chip,
+                        {
+                          backgroundColor: colors.brand,
+                          opacity: 0.9,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: 'white',
+                        }}
+                      >
+                        {task.name}
+                      </Text>
+                    </View>
+                  }
+                  dragType="task"
+                  key={task.name}
+                  style={chip}
+                >
+                  <Text>{task.name}</Text>
+                </View>
+              ))}
+          </View>
+        ))}
+      </View>
+      <View
+        onDropFiles={(event) => setDropped(event.paths)}
+        style={{
+          padding: spacing.md,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: {
+            default: colors.border,
+            ':drag-accept': colors.brand,
+          },
+          // A task is not a file: while one is over this, it says so.
+          opacity: {
+            ':drag-reject': 0.4,
+          },
+        }}
+      >
+        <Text
+          style={{
+            color: colors.muted,
+            lineClamp: 2,
+          }}
+        >
+          {dropped.length > 0
+            ? dropped.map((path) => path.split('/').at(-1)).join(', ')
+            : 'Drop files from the file manager here'}
+        </Text>
+      </View>
+    </Card>
+  )
+}
+
 const files = ['notes.txt', 'photo.png', 'report.pdf']
 const actions = ['Open', 'Rename', 'Duplicate']
 
@@ -838,16 +980,36 @@ function Actions() {
   // The theme is the app's, so any component can read and change it.
   const { theme, setTheme } = useTheme()
   const [pasted, setPasted] = useState('Nothing pasted yet')
+  const [image, setImage] = useState<string>()
 
   return (
     <Card title="app">
-      <Text
+      <View
         style={{
-          lineClamp: 2,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
         }}
       >
-        {pasted}
-      </Text>
+        {/* An image from the clipboard is a `data:` URI, which an `<Image>` shows. */}
+        {image ? (
+          <Image
+            src={image}
+            style={{
+              width: 32,
+              height: 32,
+            }}
+          />
+        ) : null}
+        <Text
+          style={{
+            flexShrink: 1,
+            lineClamp: 2,
+          }}
+        >
+          {pasted}
+        </Text>
+      </View>
       <View
         style={{
           flexDirection: 'row',
@@ -857,11 +1019,31 @@ function Actions() {
       >
         <Button
           label="Copy time"
-          onPress={(app) => app.clipboard.write(new Date().toISOString())}
+          onPress={(app) => app.clipboard.writeText(new Date().toISOString())}
         />
         <Button
           label="Paste"
-          onPress={async (app) => setPasted(await app.clipboard.read())}
+          onPress={async (app) => setPasted(await app.clipboard.readText())}
+        />
+        {/* The clipboard holds one thing: text, an image, or files copied in the file manager. */}
+        <Button
+          label="Copy logo"
+          onPress={(app) => app.clipboard.writeImage(logo)}
+        />
+        <Button
+          label="Paste image"
+          onPress={async (app) => {
+            const [next, copied] = await Promise.all([
+              app.clipboard.readImage(),
+              app.clipboard.readFiles(),
+            ])
+
+            setImage(next)
+
+            if (copied.length > 0) {
+              setPasted(copied.join(', '))
+            }
+          }}
         />
         <Button label="Minimize" onPress={(app) => app.window.minimize()} />
         <Button label="Quit" onPress={(app) => app.quit()} />
@@ -1647,6 +1829,7 @@ function Example() {
             <ContextMenus />
             <Icons />
             <Groups />
+            <DragAndDrop />
             <Stored />
             <Scrolling />
             <Lists />

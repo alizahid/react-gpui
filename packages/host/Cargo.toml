@@ -8,7 +8,7 @@ edition = "2024"
 # Turn it off for release builds on a machine that has it (faster startup).
 default = ["fetch", "url", "runtime-shaders"]
 runtime-shaders = ["gpui_platform/runtime_shaders"]
-fetch = ["dep:ureq", "dep:base64"]
+fetch = ["dep:ureq"]
 url = ["dep:url"]
 
 [dependencies]
@@ -20,7 +20,7 @@ serde_json = "1"
 getrandom = "0.3"
 unicode-segmentation = "1"
 ureq = { version = "3", optional = true }
-base64 = { version = "0.22", optional = true }
+base64 = "0.22"
 url = { version = "2", optional = true }
 
 # For the size of the window's buttons, which GPUI places but does not tell. GPUI's own macOS

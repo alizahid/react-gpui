@@ -456,6 +456,127 @@ assert.equal(changes, 3)
   render(null)
 }
 
+// What a view carries when it is dragged stays in JavaScript: the host is told only that there
+// is something, and of what kind. The view it is dropped on gets the very thing.
+{
+  const { createElement } = await import('react')
+  const { View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const dispatch = (event: object) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
+    ).__dispatch('event', JSON.stringify(event))
+  const from = calls.length
+  const task = {
+    run: () => 'ran',
+  }
+  const dropped: unknown[] = []
+
+  render(
+    createElement(
+      Window,
+      null,
+      createElement(View, {
+        drag: task,
+        dragPreview: createElement(View, {
+          style: {
+            width: 7,
+          },
+        }),
+        dragType: 'task',
+      }),
+      createElement(View, {
+        accept: ['task', 'note'],
+        onDrop: (event) => dropped.push(event.value, event.dragType, event.x),
+        onDropFiles: (event) => dropped.push(event.paths),
+        style: {
+          opacity: {
+            ':drag-over': 0.8,
+            ':drag-accept': 0.5,
+            ':drag-reject': 0.2,
+          },
+        },
+      })
+    )
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const sent = calls.slice(from).join('\n')
+  const source = Number(
+    /\["props",(?<id>\d+),\{"drag":true,"dragType":"task"/u.exec(sent)?.groups
+      ?.id
+  )
+  const target = Number(
+    /\["props",(?<id>\d+),\{"accept":\["task","note"\],"style":\[\{"s":"dragOver","d":\{"opacity":0\.8\}\},\{"s":"dragAccept","d":\{"opacity":0\.5\}\},\{"s":"dragReject","d":\{"opacity":0\.2\}\}\],.*"events":\["drop","dropFiles"\]/u.exec(
+      sent
+    )?.groups?.id
+  )
+
+  assert.ok(source, sent)
+  assert.ok(target, sent)
+  assert.match(sent, /\["create",\d+,"preview"\]/u)
+  assert.ok(sent.includes('{"style":[{"d":{"width":7}}],'), sent)
+
+  dispatch({
+    id: source,
+    type: 'dragStart',
+  })
+  dispatch({
+    id: target,
+    type: 'drop',
+    x: 12,
+    y: 34,
+  })
+  dispatch({
+    id: target,
+    type: 'dropFiles',
+    paths: ['/tmp/a.png'],
+  })
+  assert.equal(dropped[0], task)
+  assert.deepEqual(dropped.slice(1), ['task', 12, ['/tmp/a.png']])
+  render(null)
+}
+
+// The clipboard gives an image as a `data:` URI and files as their paths, and nothing of a kind
+// it does not hold.
+{
+  const { app } = await import('./src/app')
+  const from = calls.length
+  const image = app.clipboard.readImage()
+  const files = app.clipboard.readFiles()
+  const text = app.clipboard.readText()
+  const asked = calls
+    .slice(from)
+    .map((sent) => JSON.parse(sent.slice(sent.indexOf(' '))))
+  const answer = (index: number, value: unknown) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
+    ).__dispatch(
+      'clipboard',
+      JSON.stringify({
+        id: asked[index].id,
+        value,
+      })
+    )
+
+  assert.deepEqual(
+    asked.map((sent) => sent.what),
+    ['image', 'files', 'text']
+  )
+  answer(0, 'data:image/png;base64,iVBORw==')
+  answer(1, null)
+  answer(2, null)
+  assert.equal(await image, 'data:image/png;base64,iVBORw==')
+  assert.deepEqual(await files, [])
+  assert.equal(await text, '')
+  app.clipboard.writeImage('assets/logo.png')
+  assert.equal(calls.at(-1), 'clipboardWriteImage "assets/logo.png"')
+}
+
 // What is inside an `<Svg>` reaches the host as it is written: SVG's elements, with SVG's
 // attributes. A `style` in there is not one of ours, and a tooltip's is.
 {

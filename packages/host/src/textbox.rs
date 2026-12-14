@@ -539,7 +539,7 @@ impl TextBox {
     }
 
     /// What the field paints: its text, or its placeholder while it has none.
-    fn text(&self) -> SharedString {
+    pub(crate) fn text(&self) -> SharedString {
         if self.content.is_empty() {
             self.placeholder.clone()
         } else {

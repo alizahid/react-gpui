@@ -1,12 +1,14 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use gpui::{AnyWindowHandle, Entity, FocusHandle, Resource};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource};
 use serde_json::{Map, Value as Json};
 
 use crate::{
@@ -16,7 +18,10 @@ use crate::{
 
 pub const ROOT: u32 = 0;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+/// A state a style is for. Their order here is the order their styles go on in, where GPUI
+/// leaves that to us: a later one overrides an earlier one. So `DragOver`, which is for every
+/// drag, comes before the two that tell drags apart.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Pseudo {
     Hover,
     Active,
@@ -27,6 +32,9 @@ pub enum Pseudo {
     ContextMenu,
     GroupHover,
     GroupActive,
+    DragOver,
+    DragAccept,
+    DragReject,
 }
 
 /// Declarations and the condition they apply under, as `style.ts` normalises them.
@@ -49,6 +57,8 @@ pub struct Node {
     pub events: HashSet<String>,
     /// Every other prop, as sent.
     pub props: Map<String, Json>,
+    /// The image its `src` holds, if that is a `data:` URI: read once for each `src`.
+    pub(crate) embedded: OnceCell<Option<Arc<Image>>>,
 }
 
 impl Node {
@@ -59,10 +69,22 @@ impl Node {
             .unwrap_or(false)
     }
 
+    /// The image an `<Image>` holds in its `src` itself, as what `clipboard.readImage` gives is.
+    pub fn embedded(&self) -> Option<Arc<Image>> {
+        self.embedded
+            .get_or_init(|| {
+                let src = self.props.get("src").and_then(Json::as_str)?;
+
+                embedded(src).map(Arc::new)
+            })
+            .clone()
+    }
+
     fn set_props(&mut self, mut props: Map<String, Json>) {
         self.events = strings(props.remove("events"));
         self.rules = rules(props.remove("style"));
         self.props = props;
+        self.embedded = OnceCell::new();
     }
 }
 
@@ -84,8 +106,11 @@ pub enum Effect {
     Hide,
     OpenUrl(String),
     ClipboardWrite(String),
-    /// The id is JavaScript's, so it can match the answer to the promise.
-    ClipboardRead(u32),
+    /// A `data:` URI, or the path of a file.
+    ClipboardWriteImage(String),
+    /// The id is JavaScript's, so it can match the answer to the promise. Then what is asked
+    /// for: `text`, `image` or `files`.
+    ClipboardRead(u32, String),
     /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
     Window(AnyWindowHandle, String),
     HideOthers,
@@ -129,6 +154,12 @@ pub struct State {
     /// ponytail: an `<Anchored>` that is not its menu and changes just then is taken for it.
     /// Have JavaScript say which is the menu if that ever shows.
     pub menu: Cell<Option<(u32, Option<u32>)>>,
+    /// The `dragType` of the `<View drag>` last dragged, which while a drag is on is what is in
+    /// the air.
+    pub dragged: RefCell<Option<String>>,
+    /// Set while a view is built again as what is dragged: the view, and how big it was when
+    /// last laid out. What is built then looks as it does at rest and does nothing.
+    pub copying: Cell<Option<(u32, Option<gpui::Size<gpui::Pixels>>)>>,
     /// The scroll state of each `<View>` that scrolls, or that JavaScript has scrolled.
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
@@ -163,6 +194,8 @@ impl Default for State {
             focuses: RefCell::default(),
             wanted: Cell::new(None),
             menu: Cell::new(None),
+            dragged: RefCell::new(None),
+            copying: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
             loaded: RefCell::default(),
@@ -255,6 +288,26 @@ fn escape(text: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+/// The image a `data:` URI holds, in one of the formats GPUI reads.
+pub fn embedded(src: &str) -> Option<Image> {
+    let (kind, data) = src.strip_prefix("data:")?.split_once(";base64,")?;
+
+    Some(Image::from_bytes(
+        ImageFormat::from_mime_type(kind)?,
+        STANDARD.decode(data).ok()?,
+    ))
+}
+
+/// An image as a `data:` URI, which is how JavaScript holds one: it is a string, and an
+/// `<Image>` shows it.
+pub fn uri(image: &Image) -> String {
+    format!(
+        "data:{};base64,{}",
+        image.format.mime_type(),
+        STANDARD.encode(&image.bytes)
+    )
 }
 
 /// What a `src` names: something to fetch, or a file. A relative path is one beside the bundle,
@@ -524,6 +577,9 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                     Some("contextMenu") => Some(Pseudo::ContextMenu),
                     Some("groupHover") => Some(Pseudo::GroupHover),
                     Some("groupActive") => Some(Pseudo::GroupActive),
+                    Some("dragOver") => Some(Pseudo::DragOver),
+                    Some("dragAccept") => Some(Pseudo::DragAccept),
+                    Some("dragReject") => Some(Pseudo::DragReject),
                     _ => None,
                 },
                 min_width: item["w"].as_f64().unwrap_or(0.) as f32,
@@ -547,6 +603,22 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_drag_told_apart_overrides_a_drag() {
+        assert!(Pseudo::DragOver < Pseudo::DragAccept.min(Pseudo::DragReject));
+    }
+
+    #[test]
+    fn an_image_goes_to_a_data_uri_and_back() {
+        let image = Image::from_bytes(ImageFormat::Png, vec![137, 80, 78, 71, 0, 255]);
+        let uri = uri(&image);
+
+        assert_eq!(uri, "data:image/png;base64,iVBORwD/");
+        assert_eq!(embedded(&uri), Some(image));
+        assert_eq!(embedded("assets/logo.png"), None);
+        assert_eq!(embedded("data:text/plain;base64,aGk="), None);
+    }
 
     #[test]
     fn an_svg_and_what_is_inside_it_are_one_document() {

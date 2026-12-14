@@ -16,6 +16,27 @@ import { setBreakpoints } from './style'
 
 // --- Events ---
 
+export interface DropEvent {
+  /** The `dragType` of the view that was dragged, if it has one. */
+  dragType?: string
+  modifiers: MouseEvent['modifiers']
+  type: 'drop'
+  /** The `drag` of the view that was dragged, as it was when the drag started. */
+  value: unknown
+  /** Where it was dropped, in the window. */
+  x: number
+  y: number
+}
+
+export interface FileDropEvent {
+  modifiers: MouseEvent['modifiers']
+  /** The files that were dropped: their absolute paths. */
+  paths: string[]
+  type: 'dropFiles'
+  x: number
+  y: number
+}
+
 export interface MouseEvent {
   /** Only on `click`. */
   clickCount?: number
@@ -175,18 +196,23 @@ interface Interactions {
 
 /**
  * A host element, with what its `tooltip` shows as its last child, under a node the host keeps
- * out of the layout. The children have the same place with a tooltip and without, so giving
- * one or taking it away does not mount them again.
+ * out of the layout, and what its `dragPreview` shows after that, under another. The children
+ * have the same place with a tooltip and without, so giving one or taking it away does not
+ * mount them again.
  */
-function element<P extends { children?: ReactNode; tooltip?: ReactNode }>(
-  type: string,
-  { children, tooltip, ...props }: P
-) {
+function element<
+  P extends {
+    children?: ReactNode
+    dragPreview?: ReactNode
+    tooltip?: ReactNode
+  },
+>(type: string, { children, dragPreview, tooltip, ...props }: P) {
   return createElement(
     type,
     props,
     children,
-    tooltip ? createElement('tooltip', null, tooltip) : null
+    tooltip ? createElement('tooltip', null, tooltip) : null,
+    dragPreview ? createElement('preview', null, dragPreview) : null
   )
 }
 
@@ -361,6 +387,45 @@ export type ViewProps = Interactions & {
    * until that is gone. If the press opens none, they last until the next press.
    */
   onContextMenu?: (event: MouseEvent, app: Application) => void
+  /**
+   * Makes the view one that can be dragged, and is what it carries: what a view it is dropped
+   * on gets as the `value` of its `onDrop`. It can be anything, and `undefined` is no drag.
+   * GPUI's `on_drag`: the drag starts when the pointer has moved a little with the left button
+   * held on the view, and ends where the button is let go, on a view that takes it or not.
+   */
+  drag?: unknown
+  /**
+   * What follows the pointer while this is dragged, in place of a copy of the view. It is
+   * placed as if the view had been picked up where it was pressed, so one that looks like the
+   * view sits where the view was. Like a tooltip, it takes no colour or font from the view.
+   *
+   * Without one, what follows the pointer is the view drawn again: as big as it is and as it
+   * looks at rest, without its `:hover` or other states. The view itself stays where it is.
+   */
+  dragPreview?: ReactNode
+  /** What kind of thing `drag` is, for the views that `accept` only some. */
+  dragType?: string
+  /**
+   * The kinds of drag this takes: the `dragType` of one, or of several. Without it, every
+   * drag. A drag it does not take gives it no `onDrop`, and its `:drag-reject` styles.
+   */
+  accept?: string | string[]
+  /**
+   * Something dragged from a `<View drag>` was dropped on this. GPUI's `on_drop`. Of the
+   * views under the pointer that would take it, only the innermost is called.
+   *
+   * While something is dragged over it, the view wears its `:drag-accept` styles if it would
+   * take what that is, and its `:drag-reject` styles if it would not: a drag of a kind it does
+   * not `accept`, or files when it has no `onDropFiles`. Its `:drag-over` styles it wears either
+   * way, under those two, as does a view that takes no drops at all.
+   */
+  onDrop?: (event: DropEvent, app: Application) => void
+  /**
+   * Files dragged in from outside the app, from the file manager say, were dropped on this.
+   * `:drag-accept` is for these too, and `:drag-reject` for a `<View drag>` over a view that
+   * takes files alone.
+   */
+  onDropFiles?: (event: FileDropEvent, app: Application) => void
   style?: StyleProp
   /**
    * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style

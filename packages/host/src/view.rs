@@ -1,12 +1,18 @@
 //! Builds GPUI elements from the node tree. This runs every frame a window is dirty, and never
 //! calls into JavaScript: styles, breakpoints and hover states are all resolved here.
 
-use std::{cell::Cell, collections::HashMap, ops::Range, rc::Rc, time::Duration};
+use std::{
+    cell::Cell,
+    collections::{BTreeMap, HashMap},
+    ops::Range,
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui::{
-    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, Edges, Entity, FocusHandle,
-    ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource,
-    ScrollEvent, StyledImage, WindowControlArea, anchored, px,
+    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, Edges, Entity, ExternalPaths,
+    FocusHandle, ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit,
+    Resource, ScrollEvent, StyledImage, WindowControlArea, anchored, px,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -212,6 +218,73 @@ impl Render for Tip {
     }
 }
 
+/// What a `<View drag>` without a `dragPreview` shows by the pointer: the view drawn again, as
+/// big as it was and as it looks at rest. GPUI draws it apart from the window's tree, so it is
+/// given the text styles the view has from the views around it.
+struct Ghost(u32, Option<Size<Pixels>>);
+
+impl Render for Ghost {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let host = cx.global::<HostHandle>().0.clone();
+        let state = host.state.borrow();
+        let width = f32::from(window.viewport_size().width);
+        let mut around = Vec::new();
+        let mut next = state.nodes.get(&self.0).and_then(|node| node.parent);
+
+        while let Some(node) = next.and_then(|id| state.nodes.get(&id)) {
+            around.push(node);
+            next = node.parent;
+        }
+
+        // Outermost first, so that a nearer view's overrides a farther one's.
+        let mut inherited = StyleRefinement::default();
+
+        for (property, value) in around
+            .iter()
+            .rev()
+            .flat_map(|node| &node.rules)
+            .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
+            .flat_map(|rule| &rule.declarations)
+        {
+            style::apply(&mut inherited, property, value);
+        }
+
+        state.copying.set(Some((self.0, self.1)));
+
+        let copy = build(&state, self.0, width, window, cx);
+
+        state.copying.set(None);
+
+        let mut ghost = div();
+
+        ghost.style().text = inherited.text;
+        ghost.children(copy)
+    }
+}
+
+/// What a `<View drag>` is dragged as. What it carries stays in JavaScript, which hears when
+/// the drag starts: GPUI needs only to know that something of ours is in the air, and what it
+/// says it is, for the views that take only some.
+struct Dragged(Option<String>);
+
+/// Whether a view with this `accept` takes a drag of this kind. Without one it takes every drag.
+fn takes(accept: &Option<Vec<String>>, kind: &Option<String>) -> bool {
+    match accept {
+        Some(accept) => kind.as_ref().is_some_and(|kind| accept.contains(kind)),
+        None => true,
+    }
+}
+
+/// The paths of files, as JavaScript has them.
+pub fn paths(paths: &ExternalPaths) -> Json {
+    paths
+        .paths()
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .into()
+}
+
 /// What GPUI knows a `<View group>` with no name as: it keeps the groups a view is inside by
 /// name, and the nearest of a name is the one meant. It is no name a group can be given that
 /// would make it another group.
@@ -276,6 +349,9 @@ fn build(
         return None;
     }
 
+    // What is built as a copy keeps nothing and tells nobody: see `Ghost`.
+    let copying = state.copying.get().is_some();
+
     let element = match node.kind.as_str() {
         "raw" => SharedString::from(node.text.clone()).into_any_element(),
         "view" => {
@@ -293,6 +369,12 @@ fn build(
             }
 
             let mut view = decorate(view, state, node, id, width);
+            let sized = (node.flag("drag") && !copying).then(scroll::Laid::default);
+
+            if let Some(sized) = &sized {
+                view = draggable(view, state, node, id, sized.clone());
+            }
+
             // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
             // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
             let overflow = view.style().overflow.clone();
@@ -300,7 +382,9 @@ fn build(
                 overflow.x == Some(Overflow::Scroll),
                 overflow.y == Some(Overflow::Scroll),
             );
-            let scroll = (axes.x || axes.y).then(|| {
+            // ponytail: a copy of a view that scrolls shows it from its start. Give the copy
+            // the view's offset if that is ever dragged.
+            let scroll = (!copying && (axes.x || axes.y)).then(|| {
                 let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
 
                 *scroll.snaps.borrow_mut() = node
@@ -325,9 +409,7 @@ fn build(
                 view = view.track_scroll(&scroller.scroll.handle);
             }
 
-            let laid = node
-                .events
-                .contains("layout")
+            let laid = (!copying && node.events.contains("layout"))
                 .then(|| state.laid.borrow_mut().entry(id).or_default().clone());
 
             scroll::wrap(
@@ -336,8 +418,11 @@ fn build(
                 scroll,
                 reveal,
                 laid,
+                sized,
             )
         }
+        // What floats over a view is not the view.
+        "anchored" if copying => return None,
         "anchored" => {
             let children: Vec<_> = node
                 .children
@@ -424,7 +509,6 @@ fn build(
                 .into_any_element()
         }
         "image" => {
-            let source = state.image(node);
             let fit = match declared(node, width, "objectFit").and_then(Json::as_str) {
                 Some("cover") => ObjectFit::Cover,
                 Some("fill") => ObjectFit::Fill,
@@ -433,9 +517,18 @@ fn build(
                 _ => ObjectFit::Contain,
             };
 
-            loaded(state, node, id, &source, window, cx);
+            // ponytail: an image in a `data:` URI has no `onLoad` or `onError`: it is read when
+            // it is painted. Read it here and say how that went, if something needs to know.
+            let image = match node.embedded() {
+                Some(image) => img(ImageSource::Image(image)),
+                None => {
+                    let source = state.image(node);
 
-            let image = img(ImageSource::Resource(source)).object_fit(fit);
+                    loaded(state, node, id, &source, window, cx);
+                    img(ImageSource::Resource(source))
+                }
+            }
+            .object_fit(fit);
 
             decorate(image.id(id as usize), state, node, id, width).into_any_element()
         }
@@ -491,6 +584,23 @@ fn build(
 
             decorate(element, state, node, id, width)
                 .child(drawn)
+                .into_any_element()
+        }
+        // A field in a copy is its box and the text it shows. The field itself is drawn once.
+        "textbox" if copying => {
+            let text = state
+                .inputs
+                .borrow()
+                .get(&id)
+                .map(|input| input.read(cx).text());
+            let field = div()
+                .flex()
+                .flex_col()
+                .when(!node.flag("multiline"), Styled::justify_center)
+                .id(id as usize);
+
+            decorate(field, state, node, id, width)
+                .children(text)
                 .into_any_element()
         }
         "textbox" => {
@@ -582,14 +692,14 @@ fn build(
                 .child(TextBoxElement(input))
                 .into_any_element();
 
-            scroll::wrap(field, id, None, reveal, None)
+            scroll::wrap(field, id, None, reveal, None, None)
         }
         _ => return None,
     };
 
     // GPUI paints in tree order and has no z-index. What it has is a way to paint an element
     // after the rest of the window, in order of a priority, which is what `zIndex` sets.
-    Some(match z_index(node, width) {
+    Some(match z_index(node, width).filter(|_| !copying) {
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
@@ -668,7 +778,8 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     id: u32,
     width: f32,
 ) -> E {
-    let mut conditional: HashMap<Pseudo, Vec<(String, Json)>> = HashMap::new();
+    // In the order of `Pseudo`, which the styles of a drag go on in.
+    let mut conditional: BTreeMap<Pseudo, Vec<(String, Json)>> = BTreeMap::new();
     // The group each of `GroupHover` and `GroupActive` is about. `style.ts` lets a style name
     // one for each.
     let mut groups: HashMap<Pseudo, &str> = HashMap::new();
@@ -677,7 +788,9 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     // GPUI gives a press, and the pointer being there, to everything under the pointer. What
     // is painted over the rest of the window is in front of it, as it is in a browser, so it
     // takes those. The wheel still goes through, to the list under a row that sticks.
-    if z_index(node, width).is_some() {
+    let copying = state.copying.get();
+
+    if z_index(node, width).is_some() && copying.is_none() {
         element = element.block_mouse_except_scroll();
     }
 
@@ -711,7 +824,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             .is_some_and(|child| child.kind == "tooltip")
     });
 
-    if let Some(tip) = tip {
+    if let Some(tip) = tip.filter(|_| copying.is_none()) {
         let build = move |_: &mut Window, cx: &mut App| AnyView::from(cx.new(|_| Tip(tip)));
         let variant = node.props.get("tooltipVariant").and_then(Json::as_str);
 
@@ -739,6 +852,24 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         return element;
     }
 
+    // A copy is the view at rest: its own styles and none of a state, and it hears nothing.
+    // The one dragged is as big as it was and sits where the pointer has it, wherever its
+    // margin or its `position` put the view.
+    if let Some((root, size)) = copying {
+        if let Some(size) = size.filter(|_| root == id) {
+            element = element
+                .w(size.width)
+                .h(size.height)
+                .m_0()
+                .flex_none()
+                .relative()
+                .top_0()
+                .left_0();
+        }
+
+        return element;
+    }
+
     // The view whose menu is open wears its `:context-menu` styles over its own, and over those
     // of its other states: the pointer going back over it is not to undo them.
     let menu = Rc::new(
@@ -751,6 +882,21 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     for (property, value) in menu.iter() {
         style::apply(element.style(), property, value);
     }
+
+    // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its
+    // `accept` names, and files with an `onDropFiles`.
+    let accept: Rc<Option<Vec<String>>> = Rc::new(match node.props.get("accept") {
+        Some(Json::String(kind)) => Some(vec![kind.clone()]),
+        Some(Json::Array(kinds)) => Some(
+            kinds
+                .iter()
+                .filter_map(|kind| kind.as_str().map(str::to_owned))
+                .collect(),
+        ),
+        _ => None,
+    });
+    let drops = node.events.contains("drop");
+    let files = node.events.contains("dropFiles");
 
     for (pseudo, declarations) in conditional {
         let adjusted = adjusted.clone();
@@ -772,8 +918,43 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::FocusWithin => element.in_focus(refine),
             Pseudo::GroupHover => element.group_hover(groups[&pseudo].to_owned(), refine),
             Pseudo::GroupActive => element.group_active(groups[&pseudo].to_owned(), refine),
-            // Taken out above.
-            Pseudo::Disabled | Pseudo::ContextMenu => element,
+            // While something is dragged over a view that takes drops: what it would take, for
+            // the one, and what it would not, for the other. GPUI asks for the style of each
+            // thing in the air, so one answer does for both.
+            // While anything is dragged over it: one of ours, or files from outside.
+            Pseudo::DragOver => {
+                let refine = Rc::new(refine);
+                let ours = refine.clone();
+
+                element
+                    .drag_over::<Dragged>(move |style, _, _, _| ours(style))
+                    .drag_over::<ExternalPaths>(move |style, _, _, _| refine(style))
+            }
+            Pseudo::DragAccept | Pseudo::DragReject if drops || files => {
+                let wanted = pseudo == Pseudo::DragAccept;
+                let refine = Rc::new(refine);
+                let (accept, ours) = (accept.clone(), refine.clone());
+
+                element
+                    .drag_over::<Dragged>(move |style, Dragged(kind), _, _| {
+                        if (drops && takes(&accept, kind)) == wanted {
+                            ours(style)
+                        } else {
+                            style
+                        }
+                    })
+                    .drag_over::<ExternalPaths>(move |style, _, _, _| {
+                        if files == wanted {
+                            refine(style)
+                        } else {
+                            style
+                        }
+                    })
+            }
+            // Taken out above, or on a view nothing can be dropped on.
+            Pseudo::Disabled | Pseudo::ContextMenu | Pseudo::DragAccept | Pseudo::DragReject => {
+                element
+            }
         };
     }
 
@@ -784,6 +965,29 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     let has = |event: &str| node.events.contains(event);
+
+    // GPUI gives a drop to the innermost view that listens for one. So a view that would not
+    // take what is in the air does not listen, and the drop goes on to the views around it.
+    if drops && takes(&accept, &state.dragged.borrow()) {
+        element = element.on_drop(move |Dragged(kind): &Dragged, window, cx| {
+            // This frame may be older than the drag.
+            if takes(&accept, kind) {
+                let event = mouse(id, "drop", window.mouse_position(), window.modifiers());
+
+                emit(cx, "event", event);
+            }
+        });
+    }
+
+    if has("dropFiles") {
+        element = element.on_drop(move |dropped: &ExternalPaths, window, cx| {
+            let mut event = mouse(id, "dropFiles", window.mouse_position(), window.modifiers());
+
+            event["paths"] = paths(dropped);
+            emit(cx, "event", event);
+        });
+    }
+
     let drags = node.flag("dragWindow");
 
     // A press on something that takes presses is its own. It is heard here before it is by the
@@ -931,6 +1135,48 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     element
 }
 
+/// Makes a `<View drag>` something to drag. `sized` is told how big the view is each time it is
+/// laid out, for the copy of it that is dragged when it has no `dragPreview`.
+fn draggable<E: StatefulInteractiveElement>(
+    element: E,
+    state: &State,
+    node: &Node,
+    id: u32,
+    sized: scroll::Laid,
+) -> E {
+    let dragged = Dragged(
+        node.props
+            .get("dragType")
+            .and_then(Json::as_str)
+            .map(str::to_owned),
+    );
+    let preview = node.children.iter().copied().find(|child| {
+        state
+            .nodes
+            .get(child)
+            .is_some_and(|child| child.kind == "preview")
+    });
+    // JavaScript keeps what is dragged from here on, whatever becomes of this view.
+    let start = move |dragged: &Dragged, cx: &mut App| {
+        let host = cx.global::<HostHandle>().0.clone();
+
+        host.state.borrow().dragged.replace(dragged.0.clone());
+        emit(cx, "event", json!({ "id": id, "type": "dragStart" }));
+    };
+
+    // GPUI draws what this gives by the pointer, and has nothing of its own to draw.
+    match preview {
+        Some(preview) => element.on_drag(dragged, move |dragged, _, _, cx| {
+            start(dragged, cx);
+            cx.new(|_| Tip(preview))
+        }),
+        None => element.on_drag(dragged, move |dragged, _, _, cx| {
+            start(dragged, cx);
+            cx.new(|_| Ghost(id, sized.get()))
+        }),
+    }
+}
+
 /// Tells JavaScript how loading an image went, once for each thing the image shows.
 fn loaded(
     state: &State,
@@ -982,6 +1228,10 @@ fn focus(
     window: &mut Window,
     cx: &mut App,
 ) -> (Option<FocusHandle>, bool) {
+    if state.copying.get().is_some() {
+        return (None, false);
+    }
+
     let enabled = node.flag("focusable") && !node.flag("disabled");
     let mut focuses = state.focuses.borrow_mut();
 

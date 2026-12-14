@@ -39,6 +39,7 @@ interface Instance {
 }
 
 const ROOT = 0
+let dragged: { dragType?: unknown; value?: unknown } = {}
 const PLAIN: { svg?: boolean } = {}
 const DRAWING: typeof PLAIN = {
   svg: true,
@@ -71,6 +72,9 @@ function hostProps(props: Props, runtime: () => Runtime, svg?: boolean) {
       }
     } else if (typeof prop === 'function') {
       events.push(key[2].toLowerCase() + key.slice(3))
+    } else if (key === 'drag') {
+      // What is dragged stays here, so it can be anything. The host knows there is something.
+      out.drag = true
     } else {
       out[key] = prop
     }
@@ -297,6 +301,18 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
     restyle(target, state)
   }
 
+  // The host says when a drag starts and where it is dropped. What was dragged is kept here
+  // from the one to the other, whatever becomes of the view it was dragged from.
+  if (type === 'dragStart') {
+    dragged = {
+      value: target?.props.drag,
+      dragType: target?.props.dragType,
+    }
+  }
+  if (type === 'drop') {
+    Object.assign(event, dragged)
+  }
+
   const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
 
   if (typeof handler !== 'function') {
@@ -400,7 +416,7 @@ const reconciler = Reconciler({
       return DRAWING
     }
 
-    return type === 'tooltip' ? PLAIN : context
+    return type === 'tooltip' || type === 'preview' ? PLAIN : context
   },
   getPublicInstance: (instance: Instance) =>
     instance.type === 'window' ? appOf(instance).window : instance,

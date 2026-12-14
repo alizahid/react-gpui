@@ -287,6 +287,13 @@ const pseudo = {
   // it is the nearest `<View group="name">`.
   ':group-hover': 'groupHover',
   ':group-active': 'groupActive',
+  // Not CSS's: any `<View>`, while something is dragged over it. GPUI's `drag_over`.
+  ':drag-over': 'dragOver',
+  // The same for a `<View>` with an `onDrop` or an `onDropFiles`, told apart: something it would
+  // take, or something it would not. These two override `:drag-over`, in whatever order a style
+  // names them.
+  ':drag-accept': 'dragAccept',
+  ':drag-reject': 'dragReject',
   // Not CSS's: a `<View>` from the right press that called its `onContextMenu`, for as long as
   // the menu it opened is there.
   ':context-menu': 'contextMenu',
