@@ -196,6 +196,43 @@ assert.deepEqual(calls, [
 ]);
 assert.equal(changes, 3);
 
+// A component in a window hears where the host says its traffic lights are, once per change.
+{
+  const { createElement } = await import("react");
+  const { useTrafficLights, Window } = await import("./src/components");
+  const { render } = await import("./src/reconciler");
+  const seen: unknown[] = [];
+  const lights = { height: 14, width: 60, x: 18, y: 20 };
+  const say = async (trafficLights: object | null) => {
+    (
+      globalThis as unknown as { __dispatch: (...args: string[]) => void }
+    ).__dispatch(
+      "event",
+      // The window is the first thing made, and the only one.
+      JSON.stringify({ id: 1, trafficLights, type: "runtime" })
+    );
+
+    // Long enough for React to render what the event changed.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+
+  function Probe() {
+    seen.push(useTrafficLights());
+
+    return null;
+  }
+
+  render(createElement(Window, null, createElement(Probe)));
+  await say(null);
+  assert.match(calls.at(-1) ?? "", /^commit .*"window"/u);
+  await say(lights);
+  await say({ ...lights });
+  await say(null);
+  assert.deepEqual(seen, [null, lights, null]);
+  render(null);
+  await say(null);
+}
+
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(normalizeStyle({ zIndex: { default: 2, md: "auto" } }), [
   { s: undefined, w: undefined, d: { zIndex: 2 } },

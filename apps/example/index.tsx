@@ -18,6 +18,7 @@ import {
   Text,
   TextBox,
   useTheme,
+  useTrafficLights,
   useWindowSize,
   View,
   Window,
@@ -670,24 +671,40 @@ function Styles() {
 function Home({ children }: { children: ReactNode }) {
   const { width, height } = useWindowSize();
   const colors = useContext(Colors);
+  const lights = useTrafficLights();
 
   return (
     <View
       style={{
         width: "100%",
         height: "100%",
-        overflowY: "scroll",
         gap: spacing.md,
-        padding: spacing.lg,
         backgroundColor: colors.background,
         color: colors.text,
         fontSize: 15,
+        paddingTop: lights ? lights.y * 2 + lights.height : undefined,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View
+        dragWindow
+        style={{
+          paddingLeft: lights ? lights.x * 2 + lights.width : undefined,
+          height: lights ? lights.y * 2 + lights.height : undefined,
+          flexShrink: 0,
+          flexDirection: "row",
+          alignItems: "center",
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          justifyContent: "center",
+          gap: 12,
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
+        }}
+      >
         {/* An imported image is bundled with the app. `src` also takes a URL, or a path. */}
-        <Image src={logo} style={{ width: 32, height: 32 }} />
-        <Text style={{ fontSize: 22, fontWeight: "bold" }}>
+        <Image src={logo} style={{ width: 16, height: 16 }} />
+        <Text style={{ fontSize: 16, fontWeight: "bold" }}>
           Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
         </Text>
       </View>
@@ -698,9 +715,11 @@ function Home({ children }: { children: ReactNode }) {
       {/* A grid of one column, or four once the window is at least 768px wide. */}
       <View
         style={{
+          overflowY: "scroll",
           display: "grid",
           gap: spacing.md,
-          gridTemplateColumns: { default: 1, md: 4 },
+          gridTemplateColumns: { default: 1, sm: 2, md: 3 },
+          padding: spacing.lg,
         }}
       >
         {children}
@@ -795,6 +814,11 @@ function Example() {
           minHeight={360}
           minWidth={360}
           title="react-gpui example"
+          titlebarTransparent
+          trafficLights={{
+            x: 16,
+            y: 16,
+          }}
           width={1100}
         >
           <Home>

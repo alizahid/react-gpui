@@ -11,7 +11,7 @@ import type { Application, WindowHandle } from "./app";
 import type { Color } from "./colors";
 import { parseColor } from "./colors";
 import { call } from "./host";
-import type { Breakpoints, StyleProp } from "./style";
+import type { Breakpoints, Runtime, StyleProp } from "./style";
 import { setBreakpoints } from "./style";
 
 // --- Events ---
@@ -184,8 +184,22 @@ export interface WindowProps {
   /** The state the window opens in. */
   state?: "windowed" | "maximized" | "fullscreen";
   title?: string;
-  /** Hides the system titlebar so the app can draw its own (macOS and Windows). */
+  /**
+   * Hides the system titlebar so the app can draw its own (macOS and Windows). The window's
+   * content then starts at its top edge, and nothing moves the window but a view with
+   * `dragWindow`. `app.window` and the window's `ref` minimize, zoom and close it.
+   *
+   * On macOS the close, minimize and zoom buttons stay, over the content. `trafficLights`
+   * says where, and the room they take is `useTrafficLights()` in a component and
+   * `runtime.window.trafficLights` in a `StyleSheet`.
+   */
   titlebarTransparent?: boolean;
+  /**
+   * Where the close, minimize and zoom buttons go in a window with `titlebarTransparent`: the
+   * top left corner of the first, in pixels from the window's (macOS). They are where the
+   * system puts them unless this is set.
+   */
+  trafficLights?: { x: number; y: number };
   /** Initial size, in pixels. Defaults to 800 × 600. */
   width?: number;
   /** Initial position. The window is centred on the main display unless both are set. */
@@ -193,7 +207,11 @@ export interface WindowProps {
   y?: number;
 }
 
+type TrafficLights = Runtime["window"]["trafficLights"];
+
 const WindowSize = createContext<Size | null>(null);
+// Null is an answer here, so a component outside a window gets undefined.
+const Lights = createContext<TrafficLights | undefined>(undefined);
 
 /** A native window. Only `title` can change after it opens; the other props are read once. */
 export function Window({ children, onResize, ...props }: WindowProps) {
@@ -201,6 +219,7 @@ export function Window({ children, onResize, ...props }: WindowProps) {
     width: props.width ?? 800,
     height: props.height ?? 600,
   });
+  const [lights, setLights] = useState<TrafficLights>(null);
 
   return createElement(
     "window",
@@ -213,8 +232,17 @@ export function Window({ children, onResize, ...props }: WindowProps) {
         setSize(next);
         onResize?.(next, app);
       },
+      // The host says how the window is whenever any of it changes, and this is one part.
+      onRuntime: ({ trafficLights: next }: Runtime["window"]) =>
+        setLights((last) =>
+          JSON.stringify(last) === JSON.stringify(next) ? last : next
+        ),
     },
-    createElement(WindowSize.Provider, { value: size }, children)
+    createElement(
+      WindowSize.Provider,
+      { value: size },
+      createElement(Lights.Provider, { value: lights }, children)
+    )
   );
 }
 
@@ -227,6 +255,25 @@ export function useWindowSize(): Size {
   }
 
   return size;
+}
+
+/**
+ * The box around the close, minimize and zoom buttons of the window this component is in,
+ * where they sit over its content: `{ x, y, width, height }`, in pixels from the window's top
+ * left corner. It is `null` where there are none to keep clear of: on Windows and Linux, in a
+ * window without `titlebarTransparent`, in full screen, and for the first render of a window,
+ * which has not opened yet. The same as `runtime.window.trafficLights` in a `StyleSheet`.
+ */
+export function useTrafficLights() {
+  const lights = useContext(Lights);
+
+  if (lights === undefined) {
+    throw new Error(
+      "react-gpui: useTrafficLights must be used inside a <Window>"
+    );
+  }
+
+  return lights;
 }
 
 // --- View ---
@@ -247,6 +294,15 @@ export type ViewProps = Interactions & {
    * can be with the keyboard, and for one with a `tabIndex`. For any other it is false.
    */
   focusable?: boolean;
+  /**
+   * Pressing the view and dragging moves the window, and a double click does what one does on
+   * the system's title bar. It is for a title bar of your own, in a window with
+   * `titlebarTransparent`.
+   *
+   * A press on something inside it that takes presses is not one on it: a view with `onClick`
+   * or `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
+   */
+  dragWindow?: boolean;
   /** When the view gives the keyboard up, or its window stops being the one in front. */
   onBlur?: (event: FocusEvent, app: Application) => void;
   /** When the view takes the keyboard, or its window comes to the front while it has it. */

@@ -331,6 +331,19 @@ export interface Runtime {
     active: boolean;
     fullscreen: boolean;
     height: number;
+    /**
+     * The box around the window's close, minimize and zoom buttons where they sit over its
+     * content, in pixels from the window's top left corner, for a title bar of your own to keep
+     * clear of. It is `null` where there is nothing to keep clear of: on Windows and Linux, in
+     * a window without `titlebarTransparent`, in full screen, and until the window has opened.
+     * A component reads the same from `useTrafficLights()`.
+     */
+    trafficLights: {
+      height: number;
+      width: number;
+      x: number;
+      y: number;
+    } | null;
     width: number;
   };
 }

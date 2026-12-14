@@ -286,7 +286,13 @@ impl Host {
                     .and_then(Json::as_str)
                     .map(|title| title.to_owned().into()),
                 appears_transparent: flag("titlebarTransparent", false),
-                traffic_light_position: None,
+                // macOS only. Elsewhere GPUI ignores it.
+                traffic_light_position: props.get("trafficLights").and_then(|at| {
+                    Some(point(
+                        px(at.get("x")?.as_f64()? as f32),
+                        px(at.get("y")?.as_f64()? as f32),
+                    ))
+                }),
             }),
             kind: match text("kind") {
                 "popUp" => WindowKind::PopUp,
@@ -302,6 +308,10 @@ impl Host {
                 _ => WindowBackgroundAppearance::Opaque,
             },
             window_min_size: min_size,
+            // An app that draws its own title bar says which of it moves the window, with
+            // `dragWindow`. Left to itself, macOS moves the window from a strip along its top
+            // and holds back each press there to see whether it is a double click.
+            app_owns_titlebar_drag: flag("titlebarTransparent", false),
             is_resizable: flag("resizable", true),
             is_minimizable: flag("minimizable", true),
             is_movable: flag("movable", true),

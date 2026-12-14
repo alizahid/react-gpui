@@ -125,6 +125,7 @@ function initial({ width = 800, height = 600 }: Props = {}): Runtime {
       height: height as number,
       active: true,
       fullscreen: false,
+      trafficLights: null,
     },
   };
 }
@@ -249,20 +250,17 @@ on("event", (events: HostEvent | HostEvent[]) => {
 function handle({ id, type, window: front, ...event }: HostEvent) {
   const target = instances.get(id);
 
-  if (type === "runtime") {
-    if (target) {
-      // The host leaves the theme out while the app forces one, when it is not the system's.
-      const { theme, ...state } = event as unknown as Runtime["window"] &
-        Partial<Pick<Runtime, "theme">>;
+  // The styles follow a window's runtime here. Its `<Window>` hears of it too, as of any event.
+  if (type === "runtime" && target) {
+    // The host leaves the theme out while the app forces one, when it is not the system's.
+    const { theme, ...state } = event as unknown as Runtime["window"] &
+      Partial<Pick<Runtime, "theme">>;
 
-      if (theme) {
-        setSystemTheme(theme);
-      }
-
-      restyle(target, state);
+    if (theme) {
+      setSystemTheme(theme);
     }
 
-    return;
+    restyle(target, state);
   }
 
   const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`];

@@ -4147,6 +4147,8 @@ dependencies = [
  "getrandom 0.3.4",
  "gpui",
  "gpui_platform",
+ "objc2-app-kit 0.3.2",
+ "raw-window-handle",
  "rusty_hermes",
  "serde",
  "serde_json",

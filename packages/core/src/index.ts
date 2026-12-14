@@ -31,6 +31,7 @@ export {
   type TextBoxProps,
   type TextEvent,
   type TextProps,
+  useTrafficLights,
   useWindowSize,
   View,
   type ViewHandle,

@@ -1,7 +1,7 @@
 //! Builds GPUI elements from the node tree. This runs every frame a window is dirty, and never
 //! calls into JavaScript: styles, breakpoints and hover states are all resolved here.
 
-use std::{collections::HashMap, ops::Range};
+use std::{cell::Cell, collections::HashMap, ops::Range};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -12,6 +12,7 @@ use gpui::{
 use gpui::{
     AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, ImageSource, ImgResourceLoader,
     KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent, StyledImage,
+    WindowControlArea,
 };
 use serde_json::{Value as Json, json};
 
@@ -63,6 +64,12 @@ pub fn report(cx: &mut App, node: u32, window: &Window) {
     {
         let host = cx.global::<HostHandle>().0.clone();
         let mut state = host.state.borrow_mut();
+        let placed = state
+            .nodes
+            .get(&node)
+            .and_then(|node| node.props.get("trafficLights"));
+
+        event["trafficLights"] = crate::titlebar::traffic_lights(window, placed);
 
         // While the app forces a theme, macOS gives the windows that one, not the system's.
         if !(cfg!(target_os = "macos") && state.forced) {
@@ -155,6 +162,12 @@ impl Render for RootView {
                         scroll::gesture(event);
                     }
                 });
+                // A new press is nobody's yet.
+                window.on_mouse_event(|_: &MouseDownEvent, phase, _, _| {
+                    if phase == DispatchPhase::Capture {
+                        PRESSED.set(None);
+                    }
+                });
             },
         )
         .absolute()
@@ -167,6 +180,12 @@ impl Render for RootView {
 }
 
 use gpui::prelude::FluentBuilder;
+
+thread_local! {
+    /// The view the press under way belongs to: the innermost one under the pointer that takes
+    /// presses. A view that drags the window does so only for a press of its own.
+    static PRESSED: Cell<Option<u32>> = const { Cell::new(None) };
+}
 
 /// What a node's style gives a property at this window width. Only rules without a state count:
 /// this is for what is decided here, before GPUI knows what the pointer is over.
@@ -519,6 +538,43 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     let has = |event: &str| node.events.contains(event);
+    let drags = node.flag("dragWindow");
+
+    // A press on something that takes presses is its own. It is heard here before it is by the
+    // views around it, so one of those that drags the window knows to leave it alone.
+    if has("click") || has("mouseDown") || node.kind == "textbox" {
+        element = element.on_mouse_down(MouseButton::Left, move |_, _, _| {
+            if PRESSED.get().is_none() {
+                PRESSED.set(Some(id));
+            }
+        });
+    }
+
+    if drags {
+        element = element
+            // ponytail: Windows moves a window from an area it is told of, which is this, and
+            // nobody has tried it there. If a button inside one cannot be pressed on Windows,
+            // GPUI is giving its press to this area: tell it the button is in front.
+            .window_control_area(WindowControlArea::Drag)
+            .on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, _| {
+                    if PRESSED.get().is_some_and(|by| by != id) {
+                        return;
+                    }
+
+                    // One that drags the window around this one leaves the press alone too.
+                    PRESSED.set(Some(id));
+
+                    // What the system's own title bar does: it zooms or minimizes, as it is set to.
+                    if event.click_count == 2 {
+                        window.titlebar_double_click();
+                    } else {
+                        window.start_window_move();
+                    }
+                },
+            );
+    }
 
     if has("click") {
         element = element.on_click(move |event: &ClickEvent, _, cx| {
