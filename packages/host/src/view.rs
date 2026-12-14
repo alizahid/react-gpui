@@ -4,15 +4,15 @@
 use std::{cell::Cell, collections::HashMap, ops::Range, time::Duration};
 
 use gpui::{
+    Anchor, AnyView, AppContext, CursorStyle, DispatchPhase, Edges, Entity, FocusHandle,
+    ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource,
+    ScrollEvent, StyledImage, WindowControlArea, anchored, px,
+};
+use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
     StyledText, Window, WindowAppearance, canvas, deferred, div, img, point,
-};
-use gpui::{
-    AnyView, AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, ImageSource,
-    ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent,
-    StyledImage, WindowControlArea,
 };
 use serde_json::{Value as Json, json};
 
@@ -220,6 +220,28 @@ fn declared<'a>(node: &'a Node, width: f32, property: &str) -> Option<&'a Json> 
         .map(|(_, value)| value)
 }
 
+/// One of the eight points on the edge of a box, as `anchor` and `attach` name them.
+fn edge_point(name: &Json) -> Option<Anchor> {
+    Some(match name.as_str()? {
+        "top-left" => Anchor::TopLeft,
+        "top" => Anchor::TopCenter,
+        "top-right" => Anchor::TopRight,
+        "left" => Anchor::LeftCenter,
+        "right" => Anchor::RightCenter,
+        "bottom-left" => Anchor::BottomLeft,
+        "bottom" => Anchor::BottomCenter,
+        "bottom-right" => Anchor::BottomRight,
+        _ => return None,
+    })
+}
+
+/// An `{ x, y }` in pixels. An axis left out is zero.
+fn pixels(value: &Json) -> Point<Pixels> {
+    let axis = |name: &str| px(value[name].as_f64().unwrap_or(0.) as f32);
+
+    point(axis("x"), axis("y"))
+}
+
 /// A node's `zIndex` at this window width, unless it is `auto` or not set.
 fn z_index(node: &Node, width: f32) -> Option<usize> {
     declared(node, width, "zIndex")?
@@ -301,6 +323,82 @@ fn build(
                 reveal,
                 laid,
             )
+        }
+        "anchored" => {
+            let children: Vec<_> = node
+                .children
+                .iter()
+                .filter_map(|&child| build(state, child, width, window, cx))
+                .collect();
+            // It is painted over the rest of the window, so a press on it stops at it.
+            let content = decorate(
+                div().flex().flex_col().id(id as usize),
+                state,
+                node,
+                id,
+                width,
+            )
+            .block_mouse_except_scroll()
+            .children(children);
+            let prop = |name: &str| node.props.get(name);
+            let mut placed = anchored().child(content);
+
+            if let Some(anchor) = prop("anchor").and_then(edge_point) {
+                placed = placed.anchor(anchor);
+            }
+
+            if let Some(offset) = prop("offset") {
+                placed = placed.offset(pixels(offset));
+            }
+
+            placed = match prop("snap") {
+                Some(Json::Bool(true)) => placed.snap_to_window(),
+                Some(Json::Number(margin)) => placed.snap_to_window_with_margin(Edges::all(px(
+                    margin.as_f64().unwrap_or(0.) as f32,
+                ))),
+                _ => placed,
+            };
+
+            let attach = prop("attach").and_then(edge_point);
+            let position = prop("position").map(pixels);
+            let priority = z_index(node, width).unwrap_or(0);
+
+            // GPUI wants the box to attach to before anything is laid out. So this sits over the
+            // view it is in, taking no room, and lays the content out once it has been told
+            // where that is. With no `attach` and no `position` it goes at that view's corner.
+            // ponytail: this is the box inside the view's border, so the content is that far in
+            // from a view that has one. Use `offset`, or grow this by the border if it matters.
+            return Some(
+                canvas(
+                    move |bounds, window, cx| {
+                        let placed = match (position, attach) {
+                            (Some(position), _) => placed.position(position),
+                            (None, Some(corner)) => placed.attach(bounds, corner),
+                            (None, None) => placed,
+                        };
+                        // Painted after the rest of the window, so nothing clips or covers it.
+                        let mut element =
+                            deferred(placed).with_priority(priority).into_any_element();
+
+                        // As wide as its content, which wraps at the window's width and not at
+                        // the width of the view it is in.
+                        element.prepaint_as_root(
+                            bounds.origin,
+                            window.viewport_size().into(),
+                            window,
+                            cx,
+                        );
+
+                        element
+                    },
+                    |_, mut element, window, cx| element.paint(window, cx),
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .into_any_element(),
+            );
         }
         "paragraph" => {
             let (mut text, mut highlights) = (String::new(), Vec::new());
@@ -643,6 +741,17 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
                 cx,
                 "event",
                 mouse(id, "mouseDown", event.position, event.modifiers),
+            );
+        });
+    }
+
+    // A press anywhere in the window but here, with any button and on anything.
+    if has("mouseDownOut") {
+        element = element.on_mouse_down_out(move |event: &MouseDownEvent, _, cx| {
+            emit(
+                cx,
+                "event",
+                mouse(id, "mouseDownOut", event.position, event.modifiers),
             );
         });
     }

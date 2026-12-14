@@ -4,11 +4,13 @@ import type {
   Color,
   FocusHandle,
   ListHandle,
+  MouseEvent,
   Style,
   Theme,
   ViewHandle,
 } from '@react-gpui/core'
 import {
+  Anchored,
   App,
   Image,
   List,
@@ -242,6 +244,169 @@ function Tooltips() {
         >
           Interactive
         </Text>
+      </View>
+    </Card>
+  )
+}
+
+const sizes = ['Small', 'Medium', 'Large']
+
+// An <Anchored> shows over the rest of the window. It is there while it is rendered, so what
+// opens and closes it is state.
+function Popovers() {
+  const colors = useContext(Colors)
+  const [open, setOpen] = useState(false)
+  const [size, setSize] = useState(sizes[1])
+  const [note, setNote] = useState<{ x: number; y: number } | null>(null)
+  // The press that closed the menu. One on the button is a press outside the menu too: the
+  // menu hears of it first and closes, and the button must not then open it again. It is
+  // forgotten once the button has seen a press, so the next one in the same place opens it.
+  const closedBy = useRef<MouseEvent | null>(null)
+  const box: Style = {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    boxShadow: {
+      color: '#00000066',
+      blur: 12,
+      offsetY: 4,
+    },
+  }
+
+  return (
+    <Card title="popovers">
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: spacing.sm,
+        }}
+      >
+        <View
+          onMouseDown={(event) => {
+            const closed = closedBy.current
+
+            closedBy.current = null
+
+            if (closed?.x !== event.x || closed.y !== event.y) {
+              setOpen(true)
+            }
+          }}
+          style={{
+            paddingInline: spacing.md,
+            paddingBlock: spacing.sm,
+            borderRadius: 8,
+            cursor: 'pointer',
+            backgroundColor: {
+              default: colors.brand,
+              ':hover': '#818cf8',
+            },
+          }}
+        >
+          <Text
+            style={{
+              color: 'white',
+              fontWeight: 600,
+            }}
+          >
+            {`Size: ${size}`}
+          </Text>
+          {/* Its top left corner goes on the button's bottom left corner, and 4 pixels down.
+              Near the bottom of the window it goes above the button, and 4 pixels up. */}
+          {open ? (
+            <Anchored
+              anchor="top-left"
+              attach="bottom-left"
+              offset={{
+                y: 4,
+              }}
+              onMouseDownOut={(event) => {
+                closedBy.current = event
+                setOpen(false)
+              }}
+              style={{
+                ...box,
+                padding: 4,
+                minWidth: 140,
+              }}
+            >
+              {sizes.map((item) => (
+                <View
+                  key={item}
+                  onClick={() => {
+                    setSize(item)
+                    setOpen(false)
+                  }}
+                  style={{
+                    paddingInline: spacing.sm,
+                    paddingBlock: 6,
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    backgroundColor: {
+                      ':hover': colors.brand,
+                    },
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.text,
+                      fontWeight: item === size ? 600 : 400,
+                    }}
+                  >
+                    {item}
+                  </Text>
+                </View>
+              ))}
+            </Anchored>
+          ) : null}
+        </View>
+        {/* With a `position` it is pinned to a place in the window: here, where the press was. */}
+        <View
+          onMouseDown={({ x, y }) =>
+            setNote({
+              x,
+              y,
+            })
+          }
+          style={{
+            flexGrow: 1,
+            paddingInline: spacing.md,
+            paddingBlock: spacing.sm,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 8,
+          }}
+        >
+          <Text
+            style={{
+              color: colors.muted,
+            }}
+          >
+            Press anywhere in here
+          </Text>
+          {note ? (
+            <Anchored
+              onMouseDownOut={() => setNote(null)}
+              position={note}
+              style={{
+                ...box,
+                paddingInline: spacing.sm,
+                paddingBlock: 4,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.text,
+                  fontSize: 13,
+                }}
+              >
+                {`Pressed at ${Math.round(note.x)}, ${Math.round(note.y)}`}
+              </Text>
+            </Anchored>
+          ) : null}
+        </View>
       </View>
     </Card>
   )
@@ -1173,6 +1338,7 @@ function Example() {
             <Fetch />
             <Actions />
             <Tooltips />
+            <Popovers />
             <Scrolling />
             <Lists />
             <Styles />

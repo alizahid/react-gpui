@@ -373,6 +373,61 @@ assert.equal(changes, 3)
   render(null)
 }
 
+// What is anchored is a node of its own, with where it goes as props, and a press outside it
+// comes back to its handler.
+{
+  const { createElement } = await import('react')
+  const { Anchored, View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const from = calls.length
+  const pressed: string[] = []
+
+  render(
+    createElement(
+      Window,
+      null,
+      createElement(
+        View,
+        null,
+        createElement(Anchored, {
+          anchor: 'top-left',
+          attach: 'bottom-left',
+          offset: {
+            y: 4,
+          },
+          onMouseDownOut: (event) => pressed.push(event.type),
+        })
+      )
+    )
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const sent = calls.slice(from).join('\n')
+  const id = Number(
+    /\["create",(?<id>\d+),"anchored"\]/u.exec(sent)?.groups?.id
+  )
+
+  assert.ok(id)
+  assert.match(
+    sent,
+    /"anchor":"top-left","attach":"bottom-left","offset":\{"y":4\}/u
+  )
+  assert.match(sent, /"events":\["mouseDownOut"\]/u)
+  ;(
+    globalThis as unknown as {
+      __dispatch: (...args: string[]) => void
+    }
+  ).__dispatch(
+    'event',
+    JSON.stringify({
+      id,
+      type: 'mouseDownOut',
+    })
+  )
+  assert.deepEqual(pressed, ['mouseDownOut'])
+  render(null)
+}
+
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(
   normalizeStyle({

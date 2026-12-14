@@ -11,8 +11,11 @@ export {
 } from './app'
 export type { Color, NamedColor } from './colors'
 export {
+  Anchored,
+  type AnchoredProps,
   App,
   type AppProps,
+  type EdgePoint,
   type FocusEvent,
   type FocusHandle,
   type HoverEvent,

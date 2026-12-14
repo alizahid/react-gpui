@@ -26,7 +26,7 @@ export interface MouseEvent {
     alt: boolean
     meta: boolean
   }
-  type: 'click' | 'mouseDown' | 'mouseUp' | 'mouseMove'
+  type: 'click' | 'mouseDown' | 'mouseDownOut' | 'mouseUp' | 'mouseMove'
   /** Position in the window, in pixels. */
   x: number
   y: number
@@ -138,6 +138,12 @@ export interface ViewHandle extends FocusHandle {
 interface Interactions {
   onClick?: (event: MouseEvent, app: Application) => void
   onMouseDown?: (event: MouseEvent, app: Application) => void
+  /**
+   * A press anywhere in the window but on this, with any mouse button, on whatever is there.
+   * It is called before that press reaches what it is on, so a button that opened something
+   * hears of the press that closes it first, and then its own.
+   */
+  onMouseDownOut?: (event: MouseEvent, app: Application) => void
   onMouseEnter?: (event: HoverEvent, app: Application) => void
   onMouseLeave?: (event: HoverEvent, app: Application) => void
   onMouseMove?: (event: MouseEvent, app: Application) => void
@@ -408,6 +414,64 @@ export function View(props: ViewProps) {
       props.focusable ??
       (Boolean(props.onClick) || props.tabIndex !== undefined),
   })
+}
+
+// --- Anchored ---
+
+/** A point on the edge of a box: a corner, or the middle of a side. */
+export type EdgePoint =
+  | 'top-left'
+  | 'top'
+  | 'top-right'
+  | 'left'
+  | 'right'
+  | 'bottom-left'
+  | 'bottom'
+  | 'bottom-right'
+
+export type AnchoredProps = Interactions & {
+  /**
+   * The point of this that is pinned: `top-left` unless set. With `top-left` it goes down and
+   * to the right of where it is pinned, with `bottom-right` up and to the left.
+   */
+  anchor?: EdgePoint
+  /**
+   * The point of the view this is in that it is pinned to. So `anchor="top-left"` with
+   * `attach="bottom-left"` is under the view with their left edges in line, and with
+   * `attach="top-right"` it is beside it. If it does not fit in the window there, it goes to
+   * the other side of the view, when it fits better there.
+   */
+  attach?: EdgePoint
+  /** Moves it from where it is pinned, in pixels. It turns round with it when that changes side. */
+  offset?: { x?: number; y?: number }
+  /**
+   * A place in the window to pin it to, in pixels from the window's top left corner, as a
+   * mouse event's `x` and `y` are. It is used in place of `attach`.
+   */
+  position?: { x: number; y: number }
+  /**
+   * Slides it along the edge of the window when it does not fit, in place of turning it
+   * round. A number keeps it that many pixels from the edge.
+   */
+  snap?: boolean | number
+  /** What goes round the children: a box that is a column, as a `<View>` is. */
+  style?: StyleProp
+  ref?: Ref<NodeHandle>
+  children?: ReactNode
+}
+
+/**
+ * Shows its children over the rest of the window, pinned to the view it is in or to a place
+ * in the window, and kept inside the window. GPUI's `anchored`. It takes no room in that
+ * view, nothing clips it, and it is as big as its children. With no `attach` and no
+ * `position` it is at the view's top left corner. A `zIndex` in its style orders one over
+ * another.
+ *
+ * It is there while it is rendered, so what opens and closes it is state:
+ * `{open ? <Anchored onMouseDownOut={() => setOpen(false)}>…</Anchored> : null}`.
+ */
+export function Anchored(props: AnchoredProps) {
+  return element('anchored', props)
 }
 
 // --- Text ---
