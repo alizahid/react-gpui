@@ -458,6 +458,13 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     let mut conditional: HashMap<Pseudo, Vec<(String, Json)>> = HashMap::new();
     let mut adjusted = Vec::new();
 
+    // GPUI gives a press, and the pointer being there, to everything under the pointer. What
+    // is painted over the rest of the window is in front of it, as it is in a browser, so it
+    // takes those. The wheel still goes through, to the list under a row that sticks.
+    if z_index(node, width).is_some() {
+        element = element.block_mouse_except_scroll();
+    }
+
     // Rules are ordered narrowest breakpoint first, so a wider one that matches overrides it.
     for rule in node.rules.iter().filter(|rule| rule.min_width <= width) {
         match rule.pseudo {

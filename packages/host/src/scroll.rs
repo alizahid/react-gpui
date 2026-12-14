@@ -11,9 +11,9 @@ use std::{
 
 use gpui::{
     Along, AnyElement, App, Axis, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle, Size, TouchPhase, Window,
-    WindowAppearance, WindowId, fill, hsla, point, px, size,
+    Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle, Size, TouchPhase,
+    Window, WindowAppearance, WindowId, fill, hsla, point, px, size,
 };
 use serde_json::{Value as Json, json};
 
@@ -316,7 +316,8 @@ struct Scrolled {
 
 impl Element for Scrolled {
     type RequestLayoutState = ();
-    type PrepaintState = ();
+    /// Where a view with thumbs is, to tell whether something in front of it has the pointer.
+    type PrepaintState = Option<Hitbox>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -344,7 +345,7 @@ impl Element for Scrolled {
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> Option<Hitbox> {
         if self.reveal {
             reveal(bounds, window);
         }
@@ -368,17 +369,21 @@ impl Element for Scrolled {
             scroll,
             axes,
             listens,
+            bars,
             ..
         }) = &self.scroll
         else {
             self.inner.prepaint(window, cx);
 
-            return;
+            return None;
         };
 
         AROUND.with_borrow_mut(|around| around.push((scroll.handle.clone(), *axes, bounds)));
         self.inner.prepaint(window, cx);
         AROUND.with_borrow_mut(Vec::pop);
+
+        // In front of what is inside the view, and behind whatever is painted over it.
+        let hitbox = bars.then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
 
         // GPUI has now kept the view inside its content, so this is where it is painted. The
         // wheel, the thumb and a move under way have told JavaScript already. This is for what
@@ -412,6 +417,8 @@ impl Element for Scrolled {
                 window.refresh();
             });
         }
+
+        hitbox
     }
 
     fn paint(
@@ -420,7 +427,7 @@ impl Element for Scrolled {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         (): &mut (),
-        (): &mut (),
+        hitbox: &mut Option<Hitbox>,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -488,15 +495,17 @@ impl Element for Scrolled {
 
         self.inner.paint(window, cx);
 
-        let Some(
-            scroller @ Scroller {
-                scroll,
-                axes,
-                bars: true,
-                listens,
-                ..
-            },
-        ) = &self.scroll
+        let (
+            Some(
+                scroller @ Scroller {
+                    scroll,
+                    axes,
+                    listens,
+                    ..
+                },
+            ),
+            Some(hitbox),
+        ) = (&self.scroll, hitbox)
         else {
             return;
         };
@@ -556,14 +565,17 @@ impl Element for Scrolled {
             }
 
             // These are heard before anything inside the view, which was painted first, so a
-            // press on the thumb is not also a press on the row under it.
+            // press on the thumb is not also a press on the row under it. A press on something
+            // painted over the thumb is not a press on the thumb.
             window.on_mouse_event({
                 let (handle, drag) = (scroll.handle.clone(), scroll.drag.clone());
+                let hitbox = hitbox.clone();
 
-                move |event: &MouseDownEvent, phase, _, cx| {
+                move |event: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble
                         && event.button == MouseButton::Left
                         && thumb.contains(&event.position)
+                        && hitbox.is_hovered(window)
                     {
                         drag.set(Some((
                             axis,

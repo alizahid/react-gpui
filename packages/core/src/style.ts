@@ -246,6 +246,10 @@ export interface StyleProperties {
    * Paints the element over everything without a `zIndex`, and over those with a lower one,
    * wherever it is in the tree. A whole number, 0 or more.
    *
+   * Being in front, it takes the pointer from what is under it: those views are not hovered
+   * and hear no press, click or move while the pointer is on it, the views it is inside
+   * included. The wheel still scrolls a view under it.
+   *
    * It is not quite CSS's: the order is across the whole window rather than within a parent,
    * an ancestor's `overflow` no longer clips the element, and it cannot be set under a state
    * such as `:hover`.
