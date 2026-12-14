@@ -1,7 +1,7 @@
 //! Builds GPUI elements from the node tree. This runs every frame a window is dirty, and never
 //! calls into JavaScript: styles, breakpoints and hover states are all resolved here.
 
-use std::{cell::Cell, collections::HashMap, ops::Range};
+use std::{cell::Cell, collections::HashMap, ops::Range, time::Duration};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -10,9 +10,9 @@ use gpui::{
     StyledText, Window, WindowAppearance, canvas, deferred, div, img, point,
 };
 use gpui::{
-    AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, ImageSource, ImgResourceLoader,
-    KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent, StyledImage,
-    WindowControlArea,
+    AnyView, AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, ImageSource,
+    ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent,
+    StyledImage, WindowControlArea,
 };
 use serde_json::{Value as Json, json};
 
@@ -181,6 +181,28 @@ impl Render for RootView {
 
 use gpui::prelude::FluentBuilder;
 
+/// What a tooltip shows: the views under a node's `tooltip` child, which `build` leaves out of
+/// the window's own tree. GPUI makes one of these when the pointer has rested on the node, and
+/// draws it by the pointer.
+struct Tip(u32);
+
+impl Render for Tip {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let host = cx.global::<HostHandle>().0.clone();
+        let state = host.state.borrow();
+        let width = f32::from(window.viewport_size().width);
+        let children: Vec<_> = state
+            .nodes
+            .get(&self.0)
+            .into_iter()
+            .flat_map(|node| &node.children)
+            .filter_map(|&child| build(&state, child, width, window, cx))
+            .collect();
+
+        div().children(children)
+    }
+}
+
 thread_local! {
     /// The view the press under way belongs to: the innermost one under the pointer that takes
     /// presses. A view that drags the window does so only for a press of its own.
@@ -234,7 +256,7 @@ fn build(
                 view = view.track_focus(&focus);
             }
 
-            let mut view = decorate(view, node, id, width);
+            let mut view = decorate(view, state, node, id, width);
             // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
             // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
             let overflow = view.style().overflow.clone();
@@ -285,7 +307,7 @@ fn build(
 
             collect_text(state, node, width, &mut text, &mut highlights);
 
-            decorate(div().id(id as usize), node, id, width)
+            decorate(div().id(id as usize), state, node, id, width)
                 .child(StyledText::new(text).with_highlights(highlights))
                 .into_any_element()
         }
@@ -303,7 +325,7 @@ fn build(
 
             let image = img(ImageSource::Resource(source)).object_fit(fit);
 
-            decorate(image.id(id as usize), node, id, width).into_any_element()
+            decorate(image.id(id as usize), state, node, id, width).into_any_element()
         }
         "textbox" => {
             let input = state
@@ -345,7 +367,7 @@ fn build(
                     field.cursor(CursorStyle::IBeam).track_focus(&focus)
                 });
 
-            let field = decorate(field, node, id, width)
+            let field = decorate(field, state, node, id, width)
                 .when(enabled, move |field| {
                     field
                         .on_key_down(move |event, window, cx| {
@@ -431,6 +453,11 @@ fn collect_text(
             continue;
         }
 
+        // What its tooltip shows is not part of what a `<Text>` says.
+        if child.kind == "tooltip" {
+            continue;
+        }
+
         let start = text.len();
 
         collect_text(state, child, width, text, highlights);
@@ -470,6 +497,7 @@ fn collect_text(
 /// Applies a node's styles and events to its element.
 fn decorate<E: Styled + StatefulInteractiveElement>(
     mut element: E,
+    state: &State,
     node: &Node,
     id: u32,
     width: f32,
@@ -500,6 +528,30 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
                     }
                 }
             }
+        }
+    }
+
+    // Before a disabled element is done with: its tooltip is often why it is disabled.
+    let tip = node.children.iter().copied().find(|child| {
+        state
+            .nodes
+            .get(child)
+            .is_some_and(|child| child.kind == "tooltip")
+    });
+
+    if let Some(tip) = tip {
+        let build = move |_: &mut Window, cx: &mut App| AnyView::from(cx.new(|_| Tip(tip)));
+        let variant = node.props.get("tooltipVariant").and_then(Json::as_str);
+
+        // One the pointer can go into stays while the pointer is in it.
+        element = if variant == Some("interactive") {
+            element.hoverable_tooltip(build)
+        } else {
+            element.tooltip(build)
+        };
+
+        if let Some(delay) = node.props.get("tooltipDelay").and_then(Json::as_f64) {
+            element = element.tooltip_show_delay(Duration::from_millis(delay.max(0.) as u64));
         }
     }
 

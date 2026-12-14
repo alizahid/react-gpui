@@ -104,10 +104,12 @@ function Button({
   disabled,
   label,
   onPress,
+  tooltip,
 }: {
   disabled?: boolean
   label: string
   onPress: (app: Application) => void
+  tooltip?: ReactNode
 }) {
   const colors = useContext(Colors)
 
@@ -142,6 +144,7 @@ function Button({
           ':active': '#4f46e5',
         },
       }}
+      tooltip={tooltip}
     >
       <Text
         style={{
@@ -152,6 +155,95 @@ function Button({
         {label}
       </Text>
     </View>
+  )
+}
+
+// What a tooltip shows is any node. GPUI waits, puts it by the pointer and takes it away again;
+// how it looks is the app's, so an app has one of these.
+function Tip({ children }: { children: ReactNode }) {
+  const colors = useContext(Colors)
+
+  return (
+    <View
+      style={{
+        paddingInline: spacing.sm,
+        paddingBlock: 4,
+        backgroundColor: colors.background,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 6,
+        boxShadow: {
+          color: '#00000066',
+          blur: 8,
+          offsetY: 2,
+        },
+      }}
+    >
+      {/* It is drawn over the window, not inside what it is on, so it takes no colour from that. */}
+      <Text
+        style={{
+          color: colors.text,
+          fontSize: 13,
+        }}
+      >
+        {children}
+      </Text>
+    </View>
+  )
+}
+
+function Tooltips() {
+  const [presses, setPresses] = useState(0)
+
+  return (
+    <Card title="tooltips">
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: spacing.sm,
+        }}
+      >
+        <Button
+          label="Save"
+          onPress={() => undefined}
+          tooltip={<Tip>Shows once the pointer has rested here</Tip>}
+        />
+        {/* A disabled view still shows its tooltip, which can say why it is disabled. */}
+        <Button
+          disabled
+          label="Undo"
+          onPress={() => undefined}
+          tooltip={<Tip>Nothing to undo</Tip>}
+        />
+        {/* The wait is half a second unless `tooltipDelay` says otherwise. */}
+        <Text
+          style={{
+            textDecorationLine: 'underline',
+          }}
+          tooltip={<Tip>No wait</Tip>}
+          tooltipDelay={0}
+        >
+          At once
+        </Text>
+        {/* An interactive tooltip stays while the pointer is in it, so what is in it can be pressed. */}
+        <Text
+          style={{
+            textDecorationLine: 'underline',
+          }}
+          tooltip={
+            <Button
+              label={`Pressed ${presses}`}
+              onPress={() => setPresses(presses + 1)}
+            />
+          }
+          tooltipVariant="interactive"
+        >
+          Interactive
+        </Text>
+      </View>
+    </Card>
   )
 }
 
@@ -1080,6 +1172,7 @@ function Example() {
             <Clock />
             <Fetch />
             <Actions />
+            <Tooltips />
             <Scrolling />
             <Lists />
             <Styles />

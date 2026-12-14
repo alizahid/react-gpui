@@ -142,6 +142,40 @@ interface Interactions {
   onMouseLeave?: (event: HoverEvent, app: Application) => void
   onMouseMove?: (event: MouseEvent, app: Application) => void
   onMouseUp?: (event: MouseEvent, app: Application) => void
+  /**
+   * What shows by the pointer when it rests here: any node, styled as any other is. The host
+   * waits, puts it by the pointer and inside the window, and takes it away when the pointer
+   * leaves or presses. It draws nothing of its own, so a string is bare text, and what is in
+   * the tooltip takes no colour or font from what it is on. One that is `disabled` still
+   * shows its tooltip. On a `<Text>` inside a `<Text>` it does nothing.
+   */
+  tooltip?: ReactNode
+  /** How long the pointer rests before the `tooltip` shows, in milliseconds. 500 unless set. */
+  tooltipDelay?: number
+  /**
+   * An `interactive` tooltip lets the pointer go into it: it stays while the pointer is in it,
+   * and for half a second after, so what is in it can be pressed. A `default` one goes as soon
+   * as the pointer leaves what it is on. Neither follows the pointer: a tooltip stays where it
+   * came up.
+   */
+  tooltipVariant?: 'default' | 'interactive'
+}
+
+/**
+ * A host element, with what its `tooltip` shows as its last child, under a node the host keeps
+ * out of the layout. The children have the same place with a tooltip and without, so giving
+ * one or taking it away does not mount them again.
+ */
+function element<P extends { children?: ReactNode; tooltip?: ReactNode }>(
+  type: string,
+  { children, tooltip, ...props }: P
+) {
+  return createElement(
+    type,
+    props,
+    children,
+    tooltip ? createElement('tooltip', null, tooltip) : null
+  )
 }
 
 // --- App ---
@@ -368,7 +402,7 @@ export type ViewProps = Interactions & {
 
 /** The building block: a box with styles and events. GPUI's `div`, but a flex column by default, as in React Native. */
 export function View(props: ViewProps) {
-  return createElement('view', {
+  return element('view', {
     ...props,
     focusable:
       props.focusable ??
@@ -390,7 +424,7 @@ export type TextProps = Interactions & {
 
 /** Text. Nest `<Text>` inside `<Text>` to style part of a paragraph. */
 export function Text(props: TextProps) {
-  return createElement('paragraph', props)
+  return element('paragraph', props)
 }
 
 // --- TextBox ---
@@ -483,5 +517,5 @@ export type ImageProps = Interactions & {
  * `objectFit` there says how it fills that.
  */
 export function Image(props: ImageProps) {
-  return createElement('image', props)
+  return element('image', props)
 }

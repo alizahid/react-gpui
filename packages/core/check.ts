@@ -321,6 +321,58 @@ assert.equal(changes, 3)
   await say(null)
 }
 
+// What a tooltip shows goes to the host as a node of its own, not as a prop, and giving a view
+// one or taking it away leaves what is in the view mounted.
+{
+  const { createElement, useEffect } = await import('react')
+  const { Text, View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  let mounts = 0
+
+  function Child() {
+    useEffect(() => {
+      mounts += 1
+    }, [])
+
+    return createElement(View)
+  }
+
+  const show = async (tooltip?: string) => {
+    const from = calls.length
+
+    render(
+      createElement(
+        Window,
+        null,
+        createElement(
+          View,
+          {
+            tooltip: tooltip && createElement(Text, null, tooltip),
+            tooltipDelay: 100,
+          },
+          createElement(Child)
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    return calls.slice(from).join('\n')
+  }
+
+  let sent = await show('Save')
+
+  assert.match(sent, /\["create",\d+,"tooltip"\]/u)
+  assert.match(sent, /"tooltipDelay":100/u)
+  assert.doesNotMatch(sent, /"tooltip":/u)
+  sent = await show()
+  assert.match(sent, /^commit \[\["remove",\d+,\d+\]\]$/u)
+  await show('Save')
+  assert.equal(mounts, 1)
+  render(null)
+  await show()
+  render(null)
+}
+
 // zIndex is a whole number or "auto", and cannot sit under a state.
 assert.deepEqual(
   normalizeStyle({
