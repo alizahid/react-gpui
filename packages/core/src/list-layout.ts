@@ -27,33 +27,30 @@ export interface Spacing {
   columnGap?: number
   gap?: number
   padding?: number
-  paddingBlock?: number
   paddingBottom?: number
-  paddingInline?: number
   paddingLeft?: number
   paddingRight?: number
   paddingTop?: number
+  paddingX?: number
+  paddingY?: number
   rowGap?: number
 }
 
 /** How far in from each edge of the content its items are: its padding and its border. */
 export function insets(style: Spacing = {}) {
   const { borderWidth = 0, padding = 0 } = style
-  const { paddingBlock = padding, paddingInline = padding } = style
+  const { paddingY = padding, paddingX = padding } = style
 
   return {
     bottom:
-      (style.paddingBottom ?? paddingBlock) +
+      (style.paddingBottom ?? paddingY) +
       (style.borderBottomWidth ?? borderWidth),
     left:
-      (style.paddingLeft ?? paddingInline) +
-      (style.borderLeftWidth ?? borderWidth),
+      (style.paddingLeft ?? paddingX) + (style.borderLeftWidth ?? borderWidth),
     right:
-      (style.paddingRight ?? paddingInline) +
+      (style.paddingRight ?? paddingX) +
       (style.borderRightWidth ?? borderWidth),
-    top:
-      (style.paddingTop ?? paddingBlock) +
-      (style.borderTopWidth ?? borderWidth),
+    top: (style.paddingTop ?? paddingY) + (style.borderTopWidth ?? borderWidth),
   }
 }
 

@@ -8,11 +8,10 @@ import {
 } from 'react'
 
 import type { Application, WindowHandle } from './app'
-import type { Color } from './colors'
-import { parseColor } from './colors'
 import { call } from './host'
 import type { Breakpoints, Motion, Runtime, StyleProp } from './style'
 import { setBreakpoints } from './style'
+import type { Color } from './style.gen'
 
 // --- Motion ---
 
@@ -264,8 +263,22 @@ export interface ViewHandle extends FocusHandle {
   scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
 }
 
+/** GPUI's `ObjectFit`. */
+export type ObjectFit = 'fill' | 'contain' | 'cover' | 'scale-down' | 'none'
+
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
 interface Interactions {
+  /**
+   * Paints the element after the rest of the window, so over it, wherever it is in the tree.
+   * GPUI's `deferred`, and the number is its priority: of two, the higher is painted later. A
+   * whole number, 0 or more.
+   *
+   * Being in front, it takes the pointer from what is under it: those views are not hovered
+   * and hear no press, click or move while the pointer is on it, the views it is inside
+   * included. The wheel still scrolls a view under it. An ancestor's `overflow` no longer
+   * clips it.
+   */
+  deferred?: number
   onClick?: (event: MouseEvent, app: Application) => void
   onMouseDown?: (event: MouseEvent, app: Application) => void
   /**
@@ -421,9 +434,6 @@ export function Window({ children, onResize, ...props }: WindowProps) {
     'window',
     {
       ...props,
-      // The host takes colours as numbers; styles get the same treatment in `style.ts`.
-      backgroundColor:
-        props.backgroundColor && parseColor(props.backgroundColor),
       onResize: (next: Size, app: Application) => {
         setSize(next)
         onResize?.(next, app)
@@ -640,6 +650,11 @@ export type ViewProps = Interactions &
      */
     snapToOffsets?: number[]
     /**
+     * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is
+     * on it. `false` hides it.
+     */
+    scrollbar?: boolean
+    /**
      * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
      * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.
      * Above zero comes before everything at zero, lowest first. Setting it makes the view
@@ -707,8 +722,7 @@ export type AnchoredProps = Interactions & {
  * Shows its children over the rest of the window, pinned to the view it is in or to a place
  * in the window, and kept inside the window. GPUI's `anchored`. It takes no room in that
  * view, nothing clips it, and it is as big as its children. With no `attach` and no
- * `position` it is at the view's top left corner. A `zIndex` in its style orders one over
- * another.
+ * `position` it is at the view's top left corner. Its `deferred` orders one over another.
  *
  * It is there while it is rendered, so what opens and closes it is state:
  * `{open ? <Anchored onMouseDownOut={() => setOpen(false)}>…</Anchored> : null}`. A context
@@ -723,8 +737,8 @@ export function Anchored(props: AnchoredProps) {
 export type TextProps = Interactions &
   Moves & {
     /**
-     * On a `<Text>` nested in another `<Text>`, only `color`, `backgroundColor`, `fontWeight`,
-     * `fontStyle` and `textDecorationLine` apply, and events are ignored.
+     * On a `<Text>` nested in another `<Text>`, only `color`, `textBackgroundColor`,
+     * `fontWeight`, `fontStyle`, `underline` and `strikethrough` apply, and events are ignored.
      */
     style?: StyleProp
     ref?: Ref<NodeHandle>
@@ -810,6 +824,14 @@ export type ImageProps = Interactions &
     /** When the image is ready to show, once for each `src`. */
     onLoad?: (event: ImageLoadEvent, app: Application) => void
     /**
+     * How the image fills a box that is not its shape. GPUI's `object_fit`. `contain`, which is
+     * what it does unless told, shows all of it; `cover` fills the box and crops what does not
+     * fit; `fill` stretches it; `none` keeps its own size, from the top left corner, and crops
+     * the rest; and `scale-down` is `none` for an image that fits and `contain` for one that
+     * does not.
+     */
+    objectFit?: ObjectFit
+    /**
      * What to show, which is one of:
      * - an imported file, `import logo from "./logo.png"`, found the way any import is, so through
      *   the `paths` of `tsconfig.json` too;
@@ -863,7 +885,7 @@ export function Svg(props: SvgProps) {
 
 /**
  * An image: PNG, JPEG, GIF, WebP, SVG and more. It is as big as its `style` says, and
- * `objectFit` there says how it fills that.
+ * `objectFit` says how it fills that.
  */
 export function Image(props: ImageProps) {
   return element('image', props)

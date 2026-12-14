@@ -1,261 +1,5 @@
-import type { Color } from './colors'
-import { parseColor } from './colors'
-
-/** A number is pixels. Strings carry their unit. */
-export type Length = number | `${number}px` | `${number}rem` | `${number}%`
-
-/** A length that cannot be a percentage (GPUI limits font sizes, borders and radii this way). */
-export type AbsoluteLength = number | `${number}px` | `${number}rem`
-
-export interface Shadow {
-  blur?: number
-  color: Color
-  /** Draws the shadow inside the box instead of around it. */
-  inset?: boolean
-  offsetX?: number
-  offsetY?: number
-  spread?: number
-}
-
-/** A gradient between two colours, which is as many as GPUI draws. */
-export interface LinearGradient {
-  /** Degrees, clockwise from pointing up, as in CSS. Defaults to 180: top to bottom. */
-  angle?: number
-  /** Mixing in `oklab` avoids the muddy middle that `srgb`, the default, can give. */
-  colorSpace?: 'srgb' | 'oklab'
-  colors: [Color, Color]
-  /** Where along the line the first colour ends, from 0 to 1. Defaults to 0. */
-  from?: number
-  /** Where along the line the second colour starts, from 0 to 1. Defaults to 1. */
-  to?: number
-  type: 'linear-gradient'
-}
-
-/** Diagonal stripes. */
-export interface SlashPattern {
-  color: Color
-  /** The gap between stripes, in pixels. Defaults to 8. */
-  interval?: number
-  type: 'slash'
-  /** The width of a stripe, in pixels. Defaults to 2. */
-  width?: number
-}
-
-export interface CheckerboardPattern {
-  color: Color
-  /** The side of a square, in pixels. Defaults to 8. */
-  size?: number
-  type: 'checkerboard'
-}
-
-export type BackgroundImage =
-  | LinearGradient
-  | SlashPattern
-  | CheckerboardPattern
-
-type GridTrackMinimum = '0' | 'min-content' | 'max-content'
-
-/**
- * GPUI's grids have equal tracks. A number is that many: `3` is `repeat(3, minmax(0, 1fr))`.
- * The CSS form lets the tracks be at least as wide as their content instead.
- */
-export type GridTemplate =
-  | number
-  | `repeat(${number}, minmax(${GridTrackMinimum}, 1fr))`
-
-/** A grid line number (negative counts from the end), a span, or `auto`. */
-export type GridLine = number | 'auto' | `span ${number}`
-
-/** `start / end`, or a start alone, which leaves the end `auto`. */
-export type GridLines = GridLine | `${GridLine} / ${GridLine}`
-
-type Align =
-  | 'flex-start'
-  | 'flex-end'
-  | 'start'
-  | 'end'
-  | 'center'
-  | 'baseline'
-  | 'stretch'
-
-type Distribute =
-  | 'flex-start'
-  | 'flex-end'
-  | 'start'
-  | 'end'
-  | 'center'
-  | 'stretch'
-  | 'space-between'
-  | 'space-around'
-  | 'space-evenly'
-
-type Overflow = 'visible' | 'hidden' | 'clip' | 'scroll'
-
-export type Cursor =
-  | 'default'
-  | 'pointer'
-  | 'text'
-  | 'vertical-text'
-  | 'crosshair'
-  | 'grab'
-  | 'grabbing'
-  | 'not-allowed'
-  | 'copy'
-  | 'alias'
-  | 'context-menu'
-  | 'col-resize'
-  | 'row-resize'
-  | 'ew-resize'
-  | 'ns-resize'
-  | 'nesw-resize'
-  | 'nwse-resize'
-  | 'n-resize'
-  | 's-resize'
-  | 'e-resize'
-  | 'w-resize'
-
-/**
- * Every style property the host understands. The names are CSS's; the values are what GPUI can draw.
- * The text properties are inherited by children, as in CSS.
- */
-export interface StyleProperties {
-  alignContent: Distribute
-  alignItems: Align
-  alignSelf: Align
-  aspectRatio: number
-  backgroundColor: Color
-  /** Replaces `backgroundColor` rather than sitting on top of it: GPUI has one fill per element. */
-  backgroundImage: BackgroundImage
-  borderBottomLeftRadius: AbsoluteLength
-  borderBottomRightRadius: AbsoluteLength
-  borderBottomWidth: AbsoluteLength
-  borderColor: Color
-  borderLeftWidth: AbsoluteLength
-  borderRadius: AbsoluteLength
-  borderRightWidth: AbsoluteLength
-  borderStyle: 'solid' | 'dashed'
-  borderTopLeftRadius: AbsoluteLength
-  borderTopRightRadius: AbsoluteLength
-  borderTopWidth: AbsoluteLength
-  borderWidth: AbsoluteLength
-  bottom: Length | 'auto'
-  boxShadow: Shadow | Shadow[]
-  color: Color
-  columnGap: Length
-  cursor: Cursor
-  /** A `<View>` is `flex` with `flexDirection: 'column'` unless told otherwise. */
-  display: 'flex' | 'grid' | 'block' | 'none'
-  /** `flex: 1` is grow 1, shrink 1, basis 0. */
-  flex: number
-  flexBasis: Length | 'auto'
-  flexDirection: 'row' | 'column' | 'row-reverse' | 'column-reverse'
-  flexGrow: number
-  flexShrink: number
-  flexWrap: 'nowrap' | 'wrap' | 'wrap-reverse'
-  /**
-   * A font, then any to fall back on for characters it lacks: `'Inter, "Apple Color Emoji"'`.
-   * A font is named by its family, and is one installed on the system or a file in the app's
-   * `assets` directory.
-   */
-  fontFamily: string
-  /** OpenType features in CSS syntax: `'"tnum", "liga" 0'`. */
-  fontFeatureSettings: string
-  fontSize: AbsoluteLength
-  fontStyle: 'normal' | 'italic' | 'oblique'
-  fontWeight:
-    | 'normal'
-    | 'bold'
-    | 100
-    | 200
-    | 300
-    | 400
-    | 500
-    | 600
-    | 700
-    | 800
-    | 900
-  gap: Length
-  gridColumn: GridLines
-  gridColumnEnd: GridLine
-  gridColumnStart: GridLine
-  gridRow: GridLines
-  gridRowEnd: GridLine
-  gridRowStart: GridLine
-  gridTemplateColumns: GridTemplate
-  gridTemplateRows: GridTemplate
-  height: Length | 'auto'
-  inset: Length | 'auto'
-  justifyContent: Distribute
-  left: Length | 'auto'
-  lineClamp: number
-  /** A number is pixels, not a multiplier. Use a percentage (`'150%'`) for a multiple of the font size. */
-  lineHeight: Length
-  margin: Length | 'auto'
-  marginBlock: Length | 'auto'
-  marginBottom: Length | 'auto'
-  marginInline: Length | 'auto'
-  marginLeft: Length | 'auto'
-  marginRight: Length | 'auto'
-  marginTop: Length | 'auto'
-  maxHeight: Length | 'auto'
-  maxWidth: Length | 'auto'
-  minHeight: Length | 'auto'
-  minWidth: Length | 'auto'
-  /**
-   * How an `<Image>` fills a box that is not its shape. `contain`, which is what it does unless
-   * told, shows all of it; `cover` fills the box and crops what does not fit; `fill` stretches
-   * it; `none` keeps its own size, from the top left corner, and crops the rest; and
-   * `scale-down` is `none` for an image that fits and `contain` for one that does not.
-   */
-  objectFit: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down'
-  opacity: number
-  overflow: Overflow
-  overflowX: Overflow
-  overflowY: Overflow
-  padding: Length
-  paddingBlock: Length
-  paddingBottom: Length
-  paddingInline: Length
-  paddingLeft: Length
-  paddingRight: Length
-  paddingTop: Length
-  position: 'relative' | 'absolute'
-  right: Length | 'auto'
-  rowGap: Length
-  /**
-   * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is on
-   * it. A length keeps that much space free of content beside it, and `none` hides the thumb.
-   */
-  scrollbarWidth: AbsoluteLength | 'none'
-  textAlign: 'left' | 'center' | 'right'
-  textDecorationColor: Color
-  textDecorationLine: 'none' | 'underline' | 'line-through'
-  /** `wavy` applies to underlines only. */
-  textDecorationStyle: 'solid' | 'wavy'
-  /** In pixels. */
-  textDecorationThickness: number
-  /** `ellipsis` cuts with "…". Any other string is the text to cut with, as in CSS. */
-  textOverflow: 'clip' | 'ellipsis' | (string & {})
-  /** Which part of the text is cut. Not in CSS. Defaults to `end`. */
-  textOverflowPosition: 'start' | 'middle' | 'end'
-  top: Length | 'auto'
-  visibility: 'visible' | 'hidden'
-  whiteSpace: 'normal' | 'nowrap'
-  width: Length | 'auto'
-  /**
-   * Paints the element over everything without a `zIndex`, and over those with a lower one,
-   * wherever it is in the tree. A whole number, 0 or more.
-   *
-   * Being in front, it takes the pointer from what is under it: those views are not hovered
-   * and hear no press, click or move while the pointer is on it, the views it is inside
-   * included. The wheel still scrolls a view under it.
-   *
-   * It is not quite CSS's: the order is across the whole window rather than within a parent,
-   * an ancestor's `overflow` no longer clips the element, and it cannot be set under a state
-   * such as `:hover`.
-   */
-  zIndex: number | 'auto'
-}
+import type { StyleFields } from './style.gen'
+import { fields } from './style.gen'
 
 /**
  * Window-width breakpoints, in pixels. Add your own names by augmenting this interface
@@ -313,7 +57,7 @@ export type MediaQuery = `@media (min-width: ${number}px)`
  * A value, or a value per condition in StyleX syntax:
  *
  * ```ts
- * backgroundColor: { default: 'blue', ':hover': 'red', md: 'green' }
+ * color: { default: '#00f', ':hover': '#f00', md: '#0f0' }
  * ```
  *
  * Breakpoints are minimum window widths; the widest one that matches wins.
@@ -328,10 +72,29 @@ export type Conditional<T> =
         | GroupState
         | keyof Breakpoints
         | MediaQuery]?: Conditional<T>
+    } & {
+      // A value with fields is not a value per condition, so one that leaves a field out is an
+      // error and not a set of conditions with none given.
+      [K in FieldOf<T>]?: never
     })
 
+type FieldOf<T> = T extends readonly unknown[]
+  ? never
+  : T extends object
+    ? keyof T
+    : never
+
+/**
+ * A style is GPUI's own, laid flat: its fields by their names in camelCase, or by CSS's where
+ * that is the better name, with its values, an enum's names in kebab-case. The types are
+ * generated from GPUI. A bare number is a length in pixels.
+ *
+ * ```ts
+ * { padding: 8, width: '50%', flexDirection: 'row', fontSize: 14, cursor: 'pointing-hand' }
+ * ```
+ */
 export type Style = {
-  [K in keyof StyleProperties]?: Conditional<StyleProperties[K]>
+  [K in keyof StyleFields]?: Conditional<StyleFields[K]>
 }
 
 /** A style, or a list of them merged left to right. Falsy entries are skipped. */
@@ -400,7 +163,7 @@ export const StyleSheet = {
    *
    * ```ts
    * const styles = StyleSheet.create((runtime) => ({
-   *   main: { backgroundColor: runtime.theme === 'dark' ? 'black' : 'white' },
+   *   main: { background: runtime.theme === 'dark' ? '#000' : '#fff' },
    *   button: (selected: boolean) => ({ opacity: selected ? 1 : 0.5 }),
    * }))
    *
@@ -476,25 +239,152 @@ export function setBreakpoints(custom?: Partial<Breakpoints>) {
   }
 }
 
-/** One group of declarations and the condition they apply under. This is the shape the host reads. */
+/** A style, as GPUI reads one, and the condition it applies under. This is what the host reads. */
 interface Rule {
   d: Record<string, unknown>
   s?: string
   w?: number
 }
 
-const colors = new Set([
-  'backgroundColor',
-  'borderColor',
-  'color',
-  'textDecorationColor',
-])
+type Fields = Record<string, unknown>
 
-function flatten(
-  style: StyleProp,
-  into: Record<string, unknown>,
-  runtime: () => Runtime
-) {
+const UPPER = /[A-Z]/gu
+const WORD = /(?:^|-)(?<letter>[a-z])/gu
+
+const snake = (name: string) =>
+  name.replace(UPPER, (letter) => `_${letter.toLowerCase()}`)
+
+/** A name as GPUI has it: `row-reverse` is `RowReverse`, and `truncateStart` `TruncateStart`. */
+const pascal = (name: string) =>
+  name.replace(WORD, (_, letter: string) => letter.toUpperCase())
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Whether this is a value per condition, `{ default: 8, md: 16 }`, and not a value with fields. */
+function isConditions(input: unknown): input is Fields {
+  const names = isFields(input) ? Object.keys(input) : []
+
+  return (
+    names.length > 0 &&
+    names.every(
+      (name) =>
+        name === 'default' ||
+        name.startsWith(':') ||
+        name.startsWith('@media') ||
+        name in breakpoints
+    )
+  )
+}
+
+/**
+ * A value as GPUI reads it, by its form in `style.gen.ts`: a number as pixels where it is a
+ * length, the name of one of an enum's as GPUI spells it, and the names of fields in
+ * snake_case. The rest is GPUI's already.
+ */
+function wire(value: unknown, form: unknown): unknown {
+  if (value === null || value === undefined || !form) {
+    return value
+  }
+  if (form === 'px') {
+    return typeof value === 'number' ? `${value}px` : value
+  }
+  if (form === 'name') {
+    // A name that holds a value is a field: `{ truncate: '…' }`.
+    return typeof value === 'string'
+      ? pascal(value)
+      : Object.fromEntries(
+          Object.entries(value).map(([name, held]) => [pascal(name), held])
+        )
+  }
+  if (Array.isArray(form)) {
+    return (value as unknown[]).map((item) => wire(item, form[0]))
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([name, inner]) => [
+      snake(name),
+      wire(inner, (form as Fields)[name]),
+    ])
+  )
+}
+
+/** GPUI's `grid_cols` and `grid_rows`: a number is that many equal tracks. */
+const tracks = (value: unknown) =>
+  typeof value === 'number'
+    ? {
+        minSize: 'zero',
+        repeat: value,
+      }
+    : value
+
+/** The values written shorter than GPUI has them, each as GPUI's own helper makes it. */
+const shorter: Record<string, (value: never, path: string) => unknown> = {
+  // GPUI's `flex_1`.
+  flex: (_, path) => (path === 'flex_basis' ? '0%' : 1),
+  // GPUI's is a tag and a number each. A tag alone is that feature on.
+  fontFeatureSettings: (features: (string | [string, number])[]) =>
+    Object.fromEntries(
+      features.map((feature) =>
+        typeof feature === 'string' ? [feature, 1] : feature
+      )
+    ),
+  gridColumns: tracks,
+  gridRows: tracks,
+}
+
+const AUTO = {
+  end: 'Auto',
+  start: 'Auto',
+}
+
+/** A style's keys as the fields of GPUI's they set, which is what the host reads. */
+function declare(flat: Fields): Fields {
+  const out: Record<string, Fields> = {}
+  // What sets more fields goes first, so that `paddingTop` is over `padding` however written.
+  const order = Object.keys(flat).sort(
+    (a, b) => (fields[b]?.length ?? 2) - (fields[a]?.length ?? 2)
+  )
+
+  for (const property of order) {
+    const [form, ...paths] = fields[property] ?? [0, snake(property)]
+
+    for (const path of paths) {
+      const value = wire(
+        shorter[property]?.(flat[property] as never, path) ?? flat[property],
+        form
+      )
+      const [first, second] = path.split('.')
+
+      if (second) {
+        out[first] ??= {}
+        out[first][second] = value
+      } else {
+        out[first] = value as Fields
+      }
+    }
+  }
+
+  // GPUI's `grid_location_mut`: what is not given of a place in a grid is left to the grid.
+  if (out.grid_location) {
+    const { column, row } = out.grid_location as Record<string, Fields>
+
+    out.grid_location = {
+      column: {
+        ...AUTO,
+        ...column,
+      },
+      row: {
+        ...AUTO,
+        ...row,
+      },
+    }
+  }
+
+  return out
+}
+
+function flatten(style: StyleProp, into: Fields, runtime: () => Runtime) {
   if (!style) {
     return
   }
@@ -510,99 +400,6 @@ function flatten(
   } else {
     Object.assign(into, style)
   }
-}
-
-function value(property: string, input: unknown): unknown {
-  if (colors.has(property)) {
-    return parseColor(input as string)
-  }
-
-  if (property === 'boxShadow') {
-    return [input].flat().map((shadow) => ({
-      ...(shadow as Shadow),
-      color: parseColor((shadow as Shadow).color),
-    }))
-  }
-
-  if (property === 'backgroundImage') {
-    const image = input as BackgroundImage
-
-    return image.type === 'linear-gradient'
-      ? {
-          ...image,
-          colors: image.colors.map(parseColor),
-        }
-      : {
-          ...image,
-          color: parseColor(image.color),
-        }
-  }
-
-  if (property === 'zIndex') {
-    if (
-      input !== 'auto' &&
-      !(Number.isInteger(input) && (input as number) >= 0)
-    ) {
-      throw new Error(
-        `react-gpui: zIndex must be "auto" or a whole number, 0 or more, not ${input}`
-      )
-    }
-
-    return input
-  }
-
-  if (property === 'fontFamily') {
-    return (input as string)
-      .split(',')
-      .map((family) => family.replace(QUOTES, ''))
-  }
-
-  if (property === 'fontFeatureSettings') {
-    return fontFeatures(input as string)
-  }
-
-  return input
-}
-
-const QUOTES = /^\s*["']?|["']?\s*$/gu
-const FEATURE = /^["'](?<tag>[\w ]{4})["'](?:\s+(?<setting>on|off|\d+))?$/u
-
-/** `'"tnum", "liga" 0'` as `[["tnum", 1], ["liga", 0]]`. */
-function fontFeatures(input: string): [string, number][] {
-  if (input.trim() === 'normal') {
-    return []
-  }
-
-  return input.split(',').map((feature) => {
-    const { tag, setting = 'on' } = FEATURE.exec(feature.trim())?.groups ?? {}
-
-    if (!tag) {
-      throw new Error(
-        `react-gpui: "${input}" is not a fontFeatureSettings value`
-      )
-    }
-
-    return [
-      tag,
-      {
-        on: 1,
-        off: 0,
-      }[setting] ?? Number(setting),
-    ]
-  })
-}
-
-function isConditions(
-  property: string,
-  input: unknown
-): input is Record<string, unknown> {
-  return (
-    typeof input === 'object' &&
-    input !== null &&
-    !Array.isArray(input) &&
-    !(property === 'boxShadow' && 'color' in input) &&
-    !(property === 'backgroundImage' && 'type' in input)
-  )
 }
 
 const MEDIA = /^@media \(min-width: (?<width>[\d.]+)px\)$/u
@@ -648,7 +445,7 @@ export function normalizeStyle(
   style: StyleProp,
   runtime: () => Runtime
 ): Rule[] {
-  const flat: Record<string, unknown> = {}
+  const flat: Fields = {}
   const rules = new Map<string, Rule>()
 
   flatten(style, flat, runtime)
@@ -663,12 +460,7 @@ export function normalizeStyle(
       return
     }
 
-    if (!isConditions(property, input)) {
-      // The host decides what paints last before it knows what the pointer is over.
-      if (property === 'zIndex' && state) {
-        throw new Error(`react-gpui: zIndex cannot depend on :${state}`)
-      }
-
+    if (!isConditions(input)) {
       const key = `${state ?? ''}/${width ?? 0}`
       const rule = rules.get(key) ?? {
         s: state,
@@ -676,7 +468,7 @@ export function normalizeStyle(
         d: {},
       }
 
-      rule.d[property] = value(property, input)
+      rule.d[property] = input
       rules.set(key, rule)
 
       return
@@ -710,7 +502,12 @@ export function normalizeStyle(
   }
 
   // The host applies rules in order, so narrower breakpoints go first and wider ones override them.
-  return [...rules.values()].sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
+  return [...rules.values()]
+    .map((rule) => ({
+      ...rule,
+      d: declare(rule.d),
+    }))
+    .sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
 }
 
 /** The two ends of an `animation` or a `spring`. */
@@ -724,19 +521,58 @@ export interface Motion {
   to?: Style
 }
 
-/** What a style says with no state and at any width. */
+/** Every value in a style the host reads, by where it is: `size.width`. */
+function leaves(value: Fields, into: Fields = {}, at = ''): Fields {
+  for (const [name, inner] of Object.entries(value)) {
+    if (isFields(inner)) {
+      leaves(inner, into, `${at}${name}.`)
+    } else {
+      into[`${at}${name}`] = inner
+    }
+  }
+
+  return into
+}
+
+/** And back. */
+function nest(flat: Fields): Fields {
+  const out: Fields = {}
+
+  for (const [path, value] of Object.entries(flat)) {
+    const names = path.split('.')
+    const last = names.pop() as string
+    let at = out
+
+    for (const name of names) {
+      at[name] ??= {}
+      at = at[name] as Fields
+    }
+
+    at[last] = value
+  }
+
+  return out
+}
+
+/** The key that sets one field of GPUI's, to say which a motion is missing. */
+const keyOf = (path: string) =>
+  Object.keys(fields).find(
+    (key) => fields[key].length === 2 && fields[key][1] === path
+  ) ?? path
+
+/** What a style says with no state and at any width, value by value. */
 const plain = (rules: Rule[]) =>
   Object.assign(
     {},
-    ...rules.filter((rule) => !(rule.s || rule.w)).map((rule) => rule.d)
-  ) as Rule['d']
+    ...rules.filter((rule) => !(rule.s || rule.w)).map((rule) => leaves(rule.d))
+  ) as Fields
 
 /**
- * An `animation` or a `spring` as the host takes it: both ends naming the same properties, each
- * with a value. An end that leaves a property out has what the view was left with: its own
- * style, or in a list of animations what the one before went to, which is kept by the ones
- * after. A property that is then still on one side alone is an error, as nothing can be gone
- * to or from.
+ * An `animation` or a `spring` as the host takes it: both ends holding the same values, each
+ * with one to go from and one to go to. An end that leaves a value out has what the view was
+ * left with: its own style, or in a list of animations what the one before went to, which is
+ * kept by the ones after. A value that is then still on one side alone is an error, as
+ * nothing can be gone to or from.
  */
 export function normalizeMotion<M extends Motion>(
   name: string,
@@ -759,34 +595,32 @@ export function normalizeMotion<M extends Motion>(
       return plain(rules)
     })
     const ends = {
-      from: {} as Rule['d'],
-      to: {} as Rule['d'],
+      from: {} as Fields,
+      to: {} as Fields,
     }
 
-    for (const property of new Set([
+    for (const path of new Set([
       ...moved,
       ...Object.keys(start),
       ...Object.keys(end),
     ])) {
-      ends.from[property] = start[property] ?? held[property]
-      ends.to[property] = end[property] ?? held[property]
+      ends.from[path] = start[path] ?? held[path]
+      ends.to[path] = end[path] ?? held[path]
 
-      if (
-        ends.from[property] === undefined ||
-        ends.to[property] === undefined
-      ) {
+      if (ends.from[path] === undefined || ends.to[path] === undefined) {
         throw new Error(
-          `react-gpui: \`${name}\` has nothing to take ${property} ${ends.from[property] === undefined ? 'from' : 'to'}. Give it in the view's own style, or on both sides.`
+          `react-gpui: \`${name}\` has nothing to take ${keyOf(path)} ${ends.from[path] === undefined ? 'from' : 'to'}. Give it in the view's own style, or on both sides.`
         )
       }
 
-      held[property] = ends.to[property]
-      moved.add(property)
+      held[path] = ends.to[path]
+      moved.add(path)
     }
 
     return {
       ...rest,
-      ...ends,
+      from: nest(ends.from),
+      to: nest(ends.to),
     }
   }
 

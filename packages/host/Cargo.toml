@@ -23,6 +23,10 @@ ureq = { version = "3", optional = true }
 base64 = "0.22"
 url = { version = "2", optional = true }
 
+# For GPUI's schema of its styles, which core's TypeScript types are generated from. GPUI builds it.
+[dev-dependencies]
+schemars = "1"
+
 # For the processor time and memory a `<Window stats>` shows. GPUI's own crates build it.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

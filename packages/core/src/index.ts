@@ -12,7 +12,14 @@ export {
   type SaveDialogOptions,
   type WindowHandle,
 } from './app'
-export type { Color, NamedColor } from './colors'
+export {
+  type Background,
+  checkerboard,
+  type LinearColorStop,
+  linearColorStop,
+  linearGradient,
+  patternSlash,
+} from './background'
 export {
   Anchored,
   type AnchoredProps,
@@ -36,6 +43,7 @@ export {
   type LayoutEvent,
   type MouseEvent,
   type NodeHandle,
+  type ObjectFit,
   type ScrollEvent,
   type Size,
   type Spring,
@@ -74,20 +82,16 @@ export {
 } from './menu'
 export { render } from './reconciler'
 export type {
-  AbsoluteLength,
   Breakpoints,
   Conditional,
-  Cursor,
-  Length,
   MediaQuery,
   PseudoClass,
   Runtime,
-  Shadow,
   SheetStyle,
   Style,
   StyleProp,
-  StyleProperties,
   Styles,
 } from './style'
 export { StyleSheet } from './style'
+export type * from './style.gen'
 export { type Theme, useTheme } from './theme'

@@ -1,0 +1,1427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StyleRefinement",
+  "description": "A refinable version of [`#ident`], see that documentation for details.",
+  "type": "object",
+  "properties": {
+    "display": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Display"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "visibility": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Visibility"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "overflow": {
+      "$ref": "#/$defs/PointRefinement"
+    },
+    "scrollbar_width": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AbsoluteLength"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "allow_concurrent_scroll": {
+      "type": ["boolean", "null"]
+    },
+    "restrict_scroll_to_axis": {
+      "type": ["boolean", "null"]
+    },
+    "position": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Position"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "inset": {
+      "$ref": "#/$defs/EdgesRefinement"
+    },
+    "size": {
+      "$ref": "#/$defs/SizeRefinement"
+    },
+    "min_size": {
+      "$ref": "#/$defs/SizeRefinement"
+    },
+    "max_size": {
+      "$ref": "#/$defs/SizeRefinement"
+    },
+    "aspect_ratio": {
+      "type": ["number", "null"],
+      "format": "float"
+    },
+    "margin": {
+      "$ref": "#/$defs/EdgesRefinement"
+    },
+    "padding": {
+      "$ref": "#/$defs/EdgesRefinement2"
+    },
+    "border_widths": {
+      "$ref": "#/$defs/EdgesRefinement3"
+    },
+    "align_items": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AlignItems"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "align_self": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AlignItems"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "align_content": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AlignContent"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "justify_content": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AlignContent"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "gap": {
+      "$ref": "#/$defs/SizeRefinement2"
+    },
+    "flex_direction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FlexDirection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "flex_wrap": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FlexWrap"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "flex_basis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Length"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "flex_grow": {
+      "type": ["number", "null"],
+      "format": "float"
+    },
+    "flex_shrink": {
+      "type": ["number", "null"],
+      "format": "float"
+    },
+    "background": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fill"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "border_color": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Rgba"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "border_style": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BorderStyle"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "corner_radii": {
+      "$ref": "#/$defs/CornersRefinement"
+    },
+    "box_shadow": {
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/$defs/BoxShadow"
+      }
+    },
+    "text": {
+      "$ref": "#/$defs/TextStyleRefinement"
+    },
+    "mouse_cursor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CursorStyle"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "opacity": {
+      "type": ["number", "null"],
+      "format": "float"
+    },
+    "grid_cols": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GridTemplate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "grid_rows": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GridTemplate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "grid_location": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GridLocation"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "debug": {
+      "type": ["boolean", "null"]
+    },
+    "debug_below": {
+      "type": ["boolean", "null"]
+    }
+  },
+  "$defs": {
+    "Display": {
+      "description": "Sets the layout used for the children of this node\n\nThe default values depends on on which feature flags are enabled. The order of precedence is: Flex, Grid, Block, None.",
+      "oneOf": [
+        {
+          "description": "The children will follow the block layout algorithm",
+          "type": "string",
+          "const": "Block"
+        },
+        {
+          "description": "The children will follow the flexbox layout algorithm",
+          "type": "string",
+          "const": "Flex"
+        },
+        {
+          "description": "The children will follow the CSS Grid layout algorithm",
+          "type": "string",
+          "const": "Grid"
+        },
+        {
+          "description": "The children will not be laid out, and will follow absolute positioning",
+          "type": "string",
+          "const": "None"
+        }
+      ]
+    },
+    "Visibility": {
+      "description": "The value of the visibility property, similar to the CSS property `visibility`",
+      "oneOf": [
+        {
+          "description": "The element should be drawn as normal.",
+          "type": "string",
+          "const": "Visible"
+        },
+        {
+          "description": "The element should not be drawn, but should still take up space in the layout.",
+          "type": "string",
+          "const": "Hidden"
+        }
+      ]
+    },
+    "PointRefinement": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "y": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Overflow": {
+      "description": "How children overflowing their container should affect layout\n\nIn CSS the primary effect of this property is to control whether contents of a parent container that overflow that container should\nbe displayed anyway, be clipped, or trigger the container to become a scroll container. However it also has secondary effects on layout,\nthe main ones being:\n\n  - The automatic minimum size Flexbox/CSS Grid items with non-`Visible` overflow is `0` rather than being content based\n  - `Overflow::Scroll` nodes have space in the layout reserved for a scrollbar (width controlled by the `scrollbar_width` property)\n\nIn Taffy, we only implement the layout related secondary effects as we are not concerned with drawing/painting. The amount of space reserved for\na scrollbar is controlled by the `scrollbar_width` property. If this is `0` then `Scroll` behaves identically to `Hidden`.\n\n<https://developer.mozilla.org/en-US/docs/Web/CSS/overflow>",
+      "oneOf": [
+        {
+          "description": "The automatic minimum size of this node as a flexbox/grid item should be based on the size of its content.\nContent that overflows this node *should* contribute to the scroll region of its parent.",
+          "type": "string",
+          "const": "Visible"
+        },
+        {
+          "description": "The automatic minimum size of this node as a flexbox/grid item should be based on the size of its content.\nContent that overflows this node should *not* contribute to the scroll region of its parent.",
+          "type": "string",
+          "const": "Clip"
+        },
+        {
+          "description": "The automatic minimum size of this node as a flexbox/grid item should be `0`.\nContent that overflows this node should *not* contribute to the scroll region of its parent.",
+          "type": "string",
+          "const": "Hidden"
+        },
+        {
+          "description": "The automatic minimum size of this node as a flexbox/grid item should be `0`. Additionally, space should be reserved\nfor a scrollbar. The amount of space reserved is controlled by the `scrollbar_width` property.\nContent that overflows this node should *not* contribute to the scroll region of its parent.",
+          "type": "string",
+          "const": "Scroll"
+        }
+      ]
+    },
+    "AbsoluteLength": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?(px|rem)$"
+    },
+    "Position": {
+      "description": "The positioning strategy for this item.\n\nThis controls both how the origin is determined for the [`Style::position`] field,\nand whether or not the item will be controlled by flexbox's layout algorithm.\n\nWARNING: this enum follows the behavior of [CSS's `position` property](https://developer.mozilla.org/en-US/docs/Web/CSS/position),\nwhich can be unintuitive.\n\n[`Position::Relative`] is the default value, in contrast to the default behavior in CSS.",
+      "oneOf": [
+        {
+          "description": "The offset is computed relative to the final position given by the layout algorithm.\nOffsets do not affect the position of any other items; they are effectively a correction factor applied at the end.",
+          "type": "string",
+          "const": "Relative"
+        },
+        {
+          "description": "The offset is computed relative to this item's closest positioned ancestor, if any.\nOtherwise, it is placed relative to the origin.\nNo space is created for the item in the page layout, and its size will not be altered.\n\nWARNING: to opt-out of layouting entirely, you must use [`Display::None`] instead on your [`Style`] object.",
+          "type": "string",
+          "const": "Absolute"
+        }
+      ]
+    },
+    "EdgesRefinement": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Length": {
+      "type": "string",
+      "pattern": "^(auto|-?\\d+(\\.\\d+)?(px|rem|%))$"
+    },
+    "SizeRefinement": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "EdgesRefinement2": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "DefiniteLength": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?(px|rem|%)$"
+    },
+    "EdgesRefinement3": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AlignItems": {
+      "description": "Used to control how child nodes are aligned.\nFor Flexbox it controls alignment in the cross axis\nFor Grid it controls alignment in the block axis\n\n[MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/align-items)",
+      "oneOf": [
+        {
+          "description": "Items are packed toward the start of the axis",
+          "type": "string",
+          "const": "Start"
+        },
+        {
+          "description": "Items are packed toward the end of the axis",
+          "type": "string",
+          "const": "End"
+        },
+        {
+          "description": "Items are packed towards the flex-relative start of the axis.\n\nFor flex containers with flex_direction RowReverse or ColumnReverse this is equivalent\nto End. In all other cases it is equivalent to Start.",
+          "type": "string",
+          "const": "FlexStart"
+        },
+        {
+          "description": "Items are packed towards the flex-relative end of the axis.\n\nFor flex containers with flex_direction RowReverse or ColumnReverse this is equivalent\nto Start. In all other cases it is equivalent to End.",
+          "type": "string",
+          "const": "FlexEnd"
+        },
+        {
+          "description": "Items are packed along the center of the cross axis",
+          "type": "string",
+          "const": "Center"
+        },
+        {
+          "description": "Items are aligned such as their baselines align",
+          "type": "string",
+          "const": "Baseline"
+        },
+        {
+          "description": "Stretch to fill the container",
+          "type": "string",
+          "const": "Stretch"
+        }
+      ]
+    },
+    "AlignContent": {
+      "description": "Sets the distribution of space between and around content items\nFor Flexbox it controls alignment in the cross axis\nFor Grid it controls alignment in the block axis\n\n[MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/align-content)",
+      "oneOf": [
+        {
+          "description": "Items are packed toward the start of the axis",
+          "type": "string",
+          "const": "Start"
+        },
+        {
+          "description": "Items are packed toward the end of the axis",
+          "type": "string",
+          "const": "End"
+        },
+        {
+          "description": "Items are packed towards the flex-relative start of the axis.\n\nFor flex containers with flex_direction RowReverse or ColumnReverse this is equivalent\nto End. In all other cases it is equivalent to Start.",
+          "type": "string",
+          "const": "FlexStart"
+        },
+        {
+          "description": "Items are packed towards the flex-relative end of the axis.\n\nFor flex containers with flex_direction RowReverse or ColumnReverse this is equivalent\nto Start. In all other cases it is equivalent to End.",
+          "type": "string",
+          "const": "FlexEnd"
+        },
+        {
+          "description": "Items are centered around the middle of the axis",
+          "type": "string",
+          "const": "Center"
+        },
+        {
+          "description": "Items are stretched to fill the container",
+          "type": "string",
+          "const": "Stretch"
+        },
+        {
+          "description": "The first and last items are aligned flush with the edges of the container (no gap)\nThe gap between items is distributed evenly.",
+          "type": "string",
+          "const": "SpaceBetween"
+        },
+        {
+          "description": "The gap between the first and last items is exactly THE SAME as the gap between items.\nThe gaps are distributed evenly",
+          "type": "string",
+          "const": "SpaceEvenly"
+        },
+        {
+          "description": "The gap between the first and last items is exactly HALF the gap between items.\nThe gaps are distributed evenly in proportion to these ratios.",
+          "type": "string",
+          "const": "SpaceAround"
+        }
+      ]
+    },
+    "SizeRefinement2": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "FlexDirection": {
+      "description": "The direction of the flexbox layout main axis.\n\nThere are always two perpendicular layout axes: main (or primary) and cross (or secondary).\nAdding items will cause them to be positioned adjacent to each other along the main axis.\nBy varying this value throughout your tree, you can create complex axis-aligned layouts.\n\nItems are always aligned relative to the cross axis, and justified relative to the main axis.\n\nThe default behavior is [`FlexDirection::Row`].\n\n[Specification](https://www.w3.org/TR/css-flexbox-1/#flex-direction-property)",
+      "oneOf": [
+        {
+          "description": "Defines +x as the main axis\n\nItems will be added from left to right in a row.",
+          "type": "string",
+          "const": "Row"
+        },
+        {
+          "description": "Defines +y as the main axis\n\nItems will be added from top to bottom in a column.",
+          "type": "string",
+          "const": "Column"
+        },
+        {
+          "description": "Defines -x as the main axis\n\nItems will be added from right to left in a row.",
+          "type": "string",
+          "const": "RowReverse"
+        },
+        {
+          "description": "Defines -y as the main axis\n\nItems will be added from bottom to top in a column.",
+          "type": "string",
+          "const": "ColumnReverse"
+        }
+      ]
+    },
+    "FlexWrap": {
+      "description": "Controls whether flex items are forced onto one line or can wrap onto multiple lines.\n\nDefaults to [`FlexWrap::NoWrap`]\n\n[Specification](https://www.w3.org/TR/css-flexbox-1/#flex-wrap-property)",
+      "oneOf": [
+        {
+          "description": "Items will not wrap and stay on a single line",
+          "type": "string",
+          "const": "NoWrap"
+        },
+        {
+          "description": "Items will wrap according to this item's [`FlexDirection`]",
+          "type": "string",
+          "const": "Wrap"
+        },
+        {
+          "description": "Items will wrap in the opposite direction to this item's [`FlexDirection`]",
+          "type": "string",
+          "const": "WrapReverse"
+        }
+      ]
+    },
+    "Fill": {
+      "description": "The kinds of fill that can be applied to a shape.",
+      "oneOf": [
+        {
+          "description": "A solid color fill.",
+          "type": "object",
+          "properties": {
+            "Color": {
+              "$ref": "#/$defs/Background"
+            }
+          },
+          "required": ["Color"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Background": {
+      "description": "A background color, which can be either a solid color or a linear gradient.",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "$ref": "#/$defs/BackgroundTag"
+        },
+        "color_space": {
+          "$ref": "#/$defs/ColorSpace"
+        },
+        "solid": {
+          "$ref": "#/$defs/Rgba"
+        },
+        "gradient_angle_or_pattern_height": {
+          "type": "number",
+          "format": "float"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinearColorStop"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pad": {
+          "description": "Padding for alignment for repr(C) layout.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "tag",
+        "color_space",
+        "solid",
+        "gradient_angle_or_pattern_height",
+        "colors",
+        "pad"
+      ]
+    },
+    "BackgroundTag": {
+      "type": "string",
+      "enum": ["Solid", "LinearGradient", "PatternSlash", "Checkerboard"]
+    },
+    "ColorSpace": {
+      "description": "A color space for color interpolation.\n\nReferences:\n- <https://developer.mozilla.org/en-US/docs/Web/CSS/color-interpolation-method>\n- <https://www.w3.org/TR/css-color-4/#typedef-color-space>",
+      "oneOf": [
+        {
+          "description": "The sRGB color space.",
+          "type": "string",
+          "const": "Srgb"
+        },
+        {
+          "description": "The Oklab color space.",
+          "type": "string",
+          "const": "Oklab"
+        }
+      ]
+    },
+    "Rgba": {
+      "type": "string",
+      "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+    },
+    "LinearColorStop": {
+      "description": "A color stop in a linear gradient.\n\n<https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/linear-gradient#linear-color-stop>",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "The color of the color stop.",
+          "$ref": "#/$defs/Rgba"
+        },
+        "percentage": {
+          "description": "The percentage of the gradient, in the range 0.0 to 1.0.",
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": ["color", "percentage"]
+    },
+    "BorderStyle": {
+      "description": "The style of a border.",
+      "oneOf": [
+        {
+          "description": "A solid border.",
+          "type": "string",
+          "const": "Solid"
+        },
+        {
+          "description": "A dashed border.",
+          "type": "string",
+          "const": "Dashed"
+        }
+      ]
+    },
+    "CornersRefinement": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "top_left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "top_right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom_right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom_left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "BoxShadow": {
+      "description": "The possible values of the box-shadow property",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "What color should the shadow have?",
+          "$ref": "#/$defs/Rgba"
+        },
+        "offset": {
+          "description": "How should it be offset from its element?",
+          "$ref": "#/$defs/Point"
+        },
+        "blur_radius": {
+          "description": "How much should the shadow be blurred?",
+          "$ref": "#/$defs/Pixels"
+        },
+        "spread_radius": {
+          "description": "How much should the shadow spread?",
+          "$ref": "#/$defs/Pixels"
+        },
+        "inset": {
+          "description": "Whether this is an inset shadow (drawn inside the element's bounds).",
+          "type": "boolean"
+        }
+      },
+      "required": ["color", "offset", "blur_radius", "spread_radius", "inset"]
+    },
+    "Point": {
+      "description": "Describes a location in a 2D cartesian space.\n\nIt holds two public fields, `x` and `y`, which represent the coordinates in the space.\nThe type `T` for the coordinates can be any type that implements `Default`, `Clone`, and `Debug`.\n\n# Examples\n\n```\n# use gpui::Point;\nlet point = Point { x: 10, y: 20 };\nprintln!(\"{:?}\", point); // Outputs: Point { x: 10, y: 20 }\n```",
+      "type": "object",
+      "properties": {
+        "x": {
+          "description": "The x coordinate of the point.",
+          "$ref": "#/$defs/Pixels"
+        },
+        "y": {
+          "description": "The y coordinate of the point.",
+          "$ref": "#/$defs/Pixels"
+        }
+      },
+      "required": ["x", "y"]
+    },
+    "Pixels": {
+      "description": "Represents a length in pixels, the base unit of measurement in the UI framework.\n\n`Pixels` is a value type that represents an absolute length in pixels, which is used\nfor specifying sizes, positions, and distances in the UI. It is the fundamental unit\nof measurement for all visual elements and layout calculations.\n\nThe inner value is an `f32`, allowing for sub-pixel precision which can be useful for\nanti-aliasing and animations. However, when applied to actual pixel grids, the value\nis typically rounded to the nearest integer.\n\n# Examples\n\n```\nuse gpui::{Pixels, ScaledPixels};\n\n// Define a length of 10 pixels\nlet length = Pixels::from(10.0);\n\n// Define a length and scale it by a factor of 2\nlet scaled_length = length.scale(2.0);\nassert_eq!(scaled_length, ScaledPixels::from(20.0));\n```",
+      "type": "number",
+      "format": "float"
+    },
+    "TextStyleRefinement": {
+      "description": "A refinable version of [`#ident`], see that documentation for details.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgba"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font_family": {
+          "type": ["string", "null"]
+        },
+        "font_features": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FontFeatures"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font_fallbacks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FontFallbacks"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font_size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AbsoluteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefiniteLength"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font_weight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FontWeight"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "font_style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FontStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "background_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgba"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "underline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnderlineStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strikethrough": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrikethroughStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "white_space": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WhiteSpace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text_overflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextOverflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text_align": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextAlign"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line_clamp": {
+          "type": ["integer", "null"],
+          "format": "uint",
+          "minimum": 0
+        }
+      }
+    },
+    "FontFeatures": {
+      "type": "object",
+      "patternProperties": {
+        "[0-9a-zA-Z]{4}$": {
+          "type": ["boolean", "integer"],
+          "minimum": 0,
+          "multipleOf": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "FontFallbacks": {
+      "description": "The fallback fonts that can be configured for a given font.\nFallback fonts family names are stored here.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "FontWeight": {
+      "description": "Font weight value between 100 (thin) and 900 (black)",
+      "type": "number",
+      "minimum": 100.0,
+      "maximum": 900.0,
+      "default": 400.0
+    },
+    "FontStyle": {
+      "description": "Allows italic or oblique faces to be selected.",
+      "oneOf": [
+        {
+          "description": "A face that is neither italic not obliqued.",
+          "type": "string",
+          "const": "Normal"
+        },
+        {
+          "description": "A form that is generally cursive in nature.",
+          "type": "string",
+          "const": "Italic"
+        },
+        {
+          "description": "A typically-sloped version of the regular face.",
+          "type": "string",
+          "const": "Oblique"
+        }
+      ]
+    },
+    "UnderlineStyle": {
+      "description": "The properties that can be applied to an underline.",
+      "type": "object",
+      "properties": {
+        "thickness": {
+          "description": "The thickness of the underline.",
+          "$ref": "#/$defs/Pixels"
+        },
+        "color": {
+          "description": "The color of the underline.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgba"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wavy": {
+          "description": "Whether the underline should be wavy, like in a spell checker.",
+          "type": "boolean"
+        }
+      },
+      "required": ["thickness", "wavy"]
+    },
+    "StrikethroughStyle": {
+      "description": "The properties that can be applied to a strikethrough.",
+      "type": "object",
+      "properties": {
+        "thickness": {
+          "description": "The thickness of the strikethrough.",
+          "$ref": "#/$defs/Pixels"
+        },
+        "color": {
+          "description": "The color of the strikethrough.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgba"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["thickness"]
+    },
+    "WhiteSpace": {
+      "description": "How to handle whitespace in text",
+      "oneOf": [
+        {
+          "description": "Normal line wrapping when text overflows the width of the element",
+          "type": "string",
+          "const": "Normal"
+        },
+        {
+          "description": "No line wrapping, text will overflow the width of the element",
+          "type": "string",
+          "const": "Nowrap"
+        }
+      ]
+    },
+    "TextOverflow": {
+      "description": "How to truncate text that overflows the width of the element",
+      "oneOf": [
+        {
+          "description": "Truncate the text at the end when it doesn't fit, and represent this truncation by\ndisplaying the provided string (e.g., \"very long te…\").",
+          "type": "object",
+          "properties": {
+            "Truncate": {
+              "type": "string"
+            }
+          },
+          "required": ["Truncate"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Truncate the text at the start when it doesn't fit, and represent this truncation by\ndisplaying the provided string at the beginning (e.g., \"…ong text here\").\nTypically more adequate for file paths where the end is more important than the beginning.",
+          "type": "object",
+          "properties": {
+            "TruncateStart": {
+              "type": "string"
+            }
+          },
+          "required": ["TruncateStart"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Truncate the text in the middle when it doesn't fit, preserving both the start and end\nof the string (e.g., \"long fi…name.rs\"). Useful for filenames where both the prefix\nand the extension are important context.",
+          "type": "object",
+          "properties": {
+            "TruncateMiddle": {
+              "type": "string"
+            }
+          },
+          "required": ["TruncateMiddle"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TextAlign": {
+      "description": "How to align text within the element",
+      "oneOf": [
+        {
+          "description": "Align the text to the left of the element",
+          "type": "string",
+          "const": "Left"
+        },
+        {
+          "description": "Center the text within the element",
+          "type": "string",
+          "const": "Center"
+        },
+        {
+          "description": "Align the text to the right of the element",
+          "type": "string",
+          "const": "Right"
+        }
+      ]
+    },
+    "CursorStyle": {
+      "description": "The style of the cursor (pointer)",
+      "oneOf": [
+        {
+          "description": "The default cursor",
+          "type": "string",
+          "const": "Arrow"
+        },
+        {
+          "description": "A text input cursor\ncorresponds to the CSS cursor value `text`",
+          "type": "string",
+          "const": "IBeam"
+        },
+        {
+          "description": "A crosshair cursor\ncorresponds to the CSS cursor value `crosshair`",
+          "type": "string",
+          "const": "Crosshair"
+        },
+        {
+          "description": "A closed hand cursor\ncorresponds to the CSS cursor value `grabbing`",
+          "type": "string",
+          "const": "ClosedHand"
+        },
+        {
+          "description": "An open hand cursor\ncorresponds to the CSS cursor value `grab`",
+          "type": "string",
+          "const": "OpenHand"
+        },
+        {
+          "description": "A pointing hand cursor\ncorresponds to the CSS cursor value `pointer`",
+          "type": "string",
+          "const": "PointingHand"
+        },
+        {
+          "description": "A resize left cursor\ncorresponds to the CSS cursor value `w-resize`",
+          "type": "string",
+          "const": "ResizeLeft"
+        },
+        {
+          "description": "A resize right cursor\ncorresponds to the CSS cursor value `e-resize`",
+          "type": "string",
+          "const": "ResizeRight"
+        },
+        {
+          "description": "A resize cursor to the left and right\ncorresponds to the CSS cursor value `ew-resize`",
+          "type": "string",
+          "const": "ResizeLeftRight"
+        },
+        {
+          "description": "A resize up cursor\ncorresponds to the CSS cursor value `n-resize`",
+          "type": "string",
+          "const": "ResizeUp"
+        },
+        {
+          "description": "A resize down cursor\ncorresponds to the CSS cursor value `s-resize`",
+          "type": "string",
+          "const": "ResizeDown"
+        },
+        {
+          "description": "A resize cursor directing up and down\ncorresponds to the CSS cursor value `ns-resize`",
+          "type": "string",
+          "const": "ResizeUpDown"
+        },
+        {
+          "description": "A resize cursor directing up-left and down-right\ncorresponds to the CSS cursor value `nesw-resize`",
+          "type": "string",
+          "const": "ResizeUpLeftDownRight"
+        },
+        {
+          "description": "A resize cursor directing up-right and down-left\ncorresponds to the CSS cursor value `nwse-resize`",
+          "type": "string",
+          "const": "ResizeUpRightDownLeft"
+        },
+        {
+          "description": "A cursor indicating that the item/column can be resized horizontally.\ncorresponds to the CSS cursor value `col-resize`",
+          "type": "string",
+          "const": "ResizeColumn"
+        },
+        {
+          "description": "A cursor indicating that the item/row can be resized vertically.\ncorresponds to the CSS cursor value `row-resize`",
+          "type": "string",
+          "const": "ResizeRow"
+        },
+        {
+          "description": "A text input cursor for vertical layout\ncorresponds to the CSS cursor value `vertical-text`",
+          "type": "string",
+          "const": "IBeamCursorForVerticalLayout"
+        },
+        {
+          "description": "A cursor indicating that the operation is not allowed\ncorresponds to the CSS cursor value `not-allowed`",
+          "type": "string",
+          "const": "OperationNotAllowed"
+        },
+        {
+          "description": "A cursor indicating that the operation will result in a link\ncorresponds to the CSS cursor value `alias`",
+          "type": "string",
+          "const": "DragLink"
+        },
+        {
+          "description": "A cursor indicating that the operation will result in a copy\ncorresponds to the CSS cursor value `copy`",
+          "type": "string",
+          "const": "DragCopy"
+        },
+        {
+          "description": "A cursor indicating that the operation will result in a context menu\ncorresponds to the CSS cursor value `context-menu`",
+          "type": "string",
+          "const": "ContextualMenu"
+        }
+      ]
+    },
+    "GridTemplate": {
+      "description": "A simplified representation of the grid-template-* value",
+      "type": "object",
+      "properties": {
+        "repeat": {
+          "description": "How this template directive should be repeated",
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "min_size": {
+          "description": "The minimum size in the repeat(<>, minmax(_, 1fr)) equation",
+          "$ref": "#/$defs/GridTemplateMinSize"
+        }
+      },
+      "required": ["repeat", "min_size"]
+    },
+    "GridTemplateMinSize": {
+      "description": "The minimum size of a column or row in a grid layout",
+      "oneOf": [
+        {
+          "description": "The column or row size may be 0",
+          "type": "string",
+          "const": "Zero"
+        },
+        {
+          "description": "The column or row size can be determined by the min content",
+          "type": "string",
+          "const": "MinContent"
+        },
+        {
+          "description": "The column or row size can be determined by the max content",
+          "type": "string",
+          "const": "MaxContent"
+        }
+      ]
+    },
+    "GridLocation": {
+      "description": "A location in a grid layout.",
+      "type": "object",
+      "properties": {
+        "row": {
+          "description": "The rows this item uses within the grid.",
+          "$ref": "#/$defs/Range_of_GridPlacement"
+        },
+        "column": {
+          "description": "The columns this item uses within the grid.",
+          "$ref": "#/$defs/Range_of_GridPlacement"
+        }
+      },
+      "required": ["row", "column"]
+    },
+    "Range_of_GridPlacement": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/GridPlacement"
+        },
+        "end": {
+          "$ref": "#/$defs/GridPlacement"
+        }
+      },
+      "required": ["start", "end"]
+    },
+    "GridPlacement": {
+      "description": "The placement of an item within a grid layout's column or row.",
+      "oneOf": [
+        {
+          "description": "The grid line index to place this item.",
+          "type": "object",
+          "properties": {
+            "Line": {
+              "type": "integer",
+              "format": "int16",
+              "minimum": -32768,
+              "maximum": 32767
+            }
+          },
+          "required": ["Line"],
+          "additionalProperties": false
+        },
+        {
+          "description": "The number of grid lines to span.",
+          "type": "object",
+          "properties": {
+            "Span": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          },
+          "required": ["Span"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Automatically determine the placement, equivalent to Span(1)",
+          "type": "string",
+          "const": "Auto"
+        }
+      ]
+    }
+  }
+}

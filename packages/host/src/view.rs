@@ -20,8 +20,9 @@ use gpui::{
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
-    Pixels, Point, Render, SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled,
-    StyledText, Window, WindowAppearance, canvas, deferred, div, img, point, svg,
+    Pixels, Point, Refineable, Render, SharedString, Size, StatefulInteractiveElement,
+    StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
+    point, svg,
 };
 use serde_json::{Value as Json, json};
 
@@ -262,14 +263,13 @@ impl Render for Ghost {
         // Outermost first, so that a nearer view's overrides a farther one's.
         let mut inherited = StyleRefinement::default();
 
-        for (property, value) in around
+        for rule in around
             .iter()
             .rev()
             .flat_map(|node| &node.rules)
             .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
-            .flat_map(|rule| &rule.declarations)
         {
-            style::apply(&mut inherited, property, value);
+            inherited.refine(&rule.style);
         }
 
         state.copying.set(Some((self.0, self.1)));
@@ -319,17 +319,6 @@ thread_local! {
     static PRESSED: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
-/// What a node's style gives a property at this window width. Only rules without a state count:
-/// this is for what is decided here, before GPUI knows what the pointer is over.
-fn declared<'a>(node: &'a Node, width: f32, property: &str) -> Option<&'a Json> {
-    node.rules
-        .iter()
-        .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
-        .flat_map(|rule| &rule.declarations)
-        .rfind(|(name, _)| name == property)
-        .map(|(_, value)| value)
-}
-
 /// One of the eight points on the edge of a box, as `anchor` and `attach` name them.
 fn edge_point(name: &Json) -> Option<Anchor> {
     Some(match name.as_str()? {
@@ -352,11 +341,12 @@ fn pixels(value: &Json) -> Point<Pixels> {
     point(axis("x"), axis("y"))
 }
 
-/// A node's `zIndex` at this window width, unless it is `auto` or not set.
-fn z_index(node: &Node, width: f32) -> Option<usize> {
-    declared(node, width, "zIndex")?
+/// A node's `deferred`: its priority among what GPUI paints after the rest of the window.
+fn deferred_priority(node: &Node) -> Option<usize> {
+    node.props
+        .get("deferred")?
         .as_u64()
-        .map(|index| index as usize)
+        .map(|priority| priority as usize)
 }
 
 fn build(
@@ -423,8 +413,7 @@ fn build(
                 scroll::Scroller {
                     scroll,
                     axes,
-                    bars: declared(node, width, "scrollbarWidth").and_then(Json::as_str)
-                        != Some("none"),
+                    bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
                     listens: node.events.contains("scroll"),
                 }
             });
@@ -484,7 +473,7 @@ fn build(
 
             let attach = prop("attach").and_then(edge_point);
             let position = prop("position").map(pixels);
-            let priority = z_index(node, width).unwrap_or(0);
+            let priority = deferred_priority(node).unwrap_or(0);
 
             // GPUI wants the box to attach to before anything is laid out. So this sits over the
             // view it is in, taking no room, and lays the content out once it has been told
@@ -534,7 +523,7 @@ fn build(
             animated(paragraph, state, node, id)
         }
         "image" => {
-            let fit = match declared(node, width, "objectFit").and_then(Json::as_str) {
+            let fit = match node.props.get("objectFit").and_then(Json::as_str) {
                 Some("cover") => ObjectFit::Cover,
                 Some("fill") => ObjectFit::Fill,
                 Some("none") => ObjectFit::None,
@@ -724,9 +713,9 @@ fn build(
         _ => return None,
     };
 
-    // GPUI paints in tree order and has no z-index. What it has is a way to paint an element
-    // after the rest of the window, in order of a priority, which is what `zIndex` sets.
-    Some(match z_index(node, width).filter(|_| !copying) {
+    // GPUI paints in tree order. What it also has is a way to paint an element after the rest
+    // of the window, in order of a priority, which is what `deferred` sets.
+    Some(match deferred_priority(node).filter(|_| !copying) {
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
@@ -766,27 +755,20 @@ fn collect_text(
         collect_text(state, child, width, text, highlights);
 
         let mut style = StyleRefinement::default();
-        let mut background = None;
 
         for rule in child
             .rules
             .iter()
             .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
         {
-            for (property, value) in &rule.declarations {
-                style::apply(&mut style, property, value);
-
-                if property == "backgroundColor" {
-                    background = style::color(value);
-                }
-            }
+            style.refine(&rule.style);
         }
 
         let highlight = HighlightStyle {
             color: style.text.color,
             font_weight: style.text.font_weight,
             font_style: style.text.font_style,
-            background_color: background,
+            background_color: style.text.background_color,
             underline: style.text.underline,
             strikethrough: style.text.strikethrough,
             ..Default::default()
@@ -806,18 +788,17 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     width: f32,
 ) -> E {
     // In the order of `Pseudo`, which the styles of a drag go on in.
-    let mut conditional: BTreeMap<Pseudo, Vec<(String, Json)>> = BTreeMap::new();
+    let mut conditional: BTreeMap<Pseudo, StyleRefinement> = BTreeMap::new();
     // The group each of `GroupHover`, `GroupActive` and `GroupDragOver` is about. `style.ts` lets a style name
     // one for each.
     let mut groups: HashMap<Pseudo, &str> = HashMap::new();
-    let mut adjusted = Vec::new();
 
     // GPUI gives a press, and the pointer being there, to everything under the pointer. What
     // is painted over the rest of the window is in front of it, as it is in a browser, so it
     // takes those. The wheel still goes through, to the list under a row that sticks.
     let copying = state.copying.get();
 
-    if z_index(node, width).is_some() && copying.is_none() {
+    if deferred_priority(node).is_some() && copying.is_none() {
         element = element.block_mouse_except_scroll();
     }
 
@@ -826,20 +807,9 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         match rule.pseudo {
             Some(pseudo) => {
                 groups.insert(pseudo, rule.group.as_deref().unwrap_or(GROUP));
-                conditional
-                    .entry(pseudo)
-                    .or_default()
-                    .extend(rule.declarations.iter().cloned());
+                conditional.entry(pseudo).or_default().refine(&rule.style);
             }
-            None => {
-                for (property, value) in &rule.declarations {
-                    style::apply(element.style(), property, value);
-
-                    if style::adjusts(property) {
-                        adjusted.push((property.clone(), value.clone()));
-                    }
-                }
-            }
+            None => element.style().refine(&rule.style),
         }
     }
 
@@ -872,9 +842,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     let disabled = conditional.remove(&Pseudo::Disabled).unwrap_or_default();
 
     if node.flag("disabled") {
-        for (property, value) in &disabled {
-            style::apply(element.style(), property, value);
-        }
+        element.style().refine(&disabled);
 
         return element;
     }
@@ -906,9 +874,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             .unwrap_or_default(),
     );
 
-    for (property, value) in menu.iter() {
-        style::apply(element.style(), property, value);
-    }
+    element.style().refine(&menu);
 
     // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its
     // `accept` names, and files with an `onDropFiles`.
@@ -925,14 +891,11 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     let drops = node.events.contains("drop");
     let files = node.events.contains("dropFiles");
 
-    for (pseudo, declarations) in conditional {
-        let adjusted = adjusted.clone();
+    for (pseudo, refinement) in conditional {
         let menu = menu.clone();
-        // The base style's underline or truncation goes in first, so that `:hover` can adjust it.
         let refine = move |mut style: StyleRefinement| {
-            for (property, value) in adjusted.iter().chain(&declarations).chain(menu.iter()) {
-                style::apply(&mut style, property, value);
-            }
+            style.refine(&refinement);
+            style.refine(&menu);
 
             style
         };
@@ -1198,20 +1161,17 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     element
 }
 
-/// Sets what an `animation` or a `spring` has for `phase`: each property it names, between its
-/// two ends. `reconciler.ts` sees to it that both ends name the same ones.
+/// Sets what an `animation` or a `spring` has for `phase`: the style between its two ends.
+/// `reconciler.ts` sees to it that both ends name the same properties.
 fn tween<E: Styled>(mut element: E, motion: &Json, phase: f32) -> E {
-    let ends = (motion["from"].as_object(), motion["to"].as_object());
+    let (from, to) = (&motion["from"], &motion["to"]);
 
-    if let (Some(from), Some(to)) = ends {
-        for (property, start) in from {
-            if let Some(end) = to.get(property) {
-                let value = style::mix(property, start, end, phase);
+    // ponytail: a field that is a whole number, a line clamp or a grid's tracks, has nothing
+    // between two values that GPUI can read, so a style with one goes from end to end whole.
+    let style = style::read(style::mix(from, to, phase))
+        .unwrap_or_else(|_| style::parse(if phase < 0.5 { from } else { to }.clone()));
 
-                style::apply(element.style(), property, &value);
-            }
-        }
-    }
+    element.style().refine(&style);
 
     element
 }
@@ -1545,39 +1505,4 @@ fn held(modifiers: Modifiers) -> Json {
         // Command on macOS, Control elsewhere: the key shortcuts are made with on each.
         "meta": if cfg!(target_os = "macos") { modifiers.platform } else { modifiers.control },
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::z_index;
-    use crate::tree::{Node, Pseudo, Rule};
-
-    fn rule(pseudo: Option<Pseudo>, min_width: f32, index: serde_json::Value) -> Rule {
-        Rule {
-            pseudo,
-            group: None,
-            min_width,
-            declarations: vec![("zIndex".to_owned(), index)],
-        }
-    }
-
-    #[test]
-    fn z_index_follows_the_window_width_and_ignores_states() {
-        let node = Node {
-            rules: vec![
-                rule(None, 0., json!(2)),
-                rule(Some(Pseudo::Hover), 0., json!(9)),
-                rule(None, 768., json!("auto")),
-                rule(None, 1024., json!(5)),
-            ],
-            ..Default::default()
-        };
-
-        assert_eq!(z_index(&node, 500.), Some(2));
-        assert_eq!(z_index(&node, 800.), None);
-        assert_eq!(z_index(&node, 1200.), Some(5));
-        assert_eq!(z_index(&Node::default(), 1200.), None);
-    }
 }

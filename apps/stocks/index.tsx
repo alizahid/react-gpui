@@ -147,7 +147,7 @@ function Bars({
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size ring of bars, position is the identity
           key={`bar${index}`}
           style={{
-            backgroundColor: sign(value - reference),
+            background: sign(value - reference),
             flex: 1,
             height: 2 + ((value - min) / range) * (height - 2),
           }}
@@ -202,7 +202,7 @@ function Row({ index, width }: { index: number; width: number }) {
         flexDirection: 'row',
         gap: 8,
         height: ROW_HEIGHT,
-        paddingInline: 6,
+        paddingX: 6,
         position: 'relative',
         width,
       }}
@@ -211,11 +211,11 @@ function Row({ index, width }: { index: number; width: number }) {
         <View
           animation={{
             duration: 400,
-            from: { backgroundColor: quote.up ? FLASH_GREEN : FLASH_RED },
+            from: { background: quote.up ? FLASH_GREEN : FLASH_RED },
           }}
           key={quote.tick}
           style={{
-            backgroundColor: 'transparent',
+            background: '#0000',
             inset: 0,
             position: 'absolute',
           }}
@@ -226,7 +226,7 @@ function Row({ index, width }: { index: number; width: number }) {
           color: '#e2e8f0',
           fontFamily: FONT,
           fontSize: 11,
-          fontWeight: 'bold',
+          fontWeight: 700,
           width: 34,
         }}
       >
@@ -273,7 +273,7 @@ function Head({ width }: { width: number }) {
         flexDirection: 'row',
         gap: 8,
         height: ROW_HEIGHT,
-        paddingInline: 6,
+        paddingX: 6,
         width,
       }}
     >
@@ -384,7 +384,7 @@ function Stats({ rows }: { rows: number }) {
 
   return (
     <View style={{ gap: 2 }}>
-      <Text style={{ color: '#f8fafc', fontSize: 18, fontWeight: 'bold' }}>
+      <Text style={{ color: '#f8fafc', fontSize: 18, fontWeight: 700 }}>
         Stocks benchmark
       </Text>
       <Text style={{ color: GREEN, fontFamily: FONT, fontSize: 13 }}>
@@ -522,7 +522,7 @@ function Candles() {
           >
             <View
               style={{
-                backgroundColor: color,
+                background: color,
                 height: y(candle.low) - y(candle.high),
                 left: '50%',
                 position: 'absolute',
@@ -532,7 +532,7 @@ function Candles() {
             />
             <View
               style={{
-                backgroundColor: color,
+                background: color,
                 height: Math.max(bottom - top, 1),
                 left: 1,
                 position: 'absolute',
@@ -571,8 +571,22 @@ function Breadth() {
         </Text>
       </View>
       <View style={{ flexDirection: 'row', height: 10 }}>
-        <View style={{ backgroundColor: GREEN, flex: advancers }} />
-        <View style={{ backgroundColor: RED, flex: 1 - advancers }} />
+        <View
+          style={{
+            background: GREEN,
+            flexGrow: advancers,
+            flexShrink: 1,
+            flexBasis: 0,
+          }}
+        />
+        <View
+          style={{
+            background: RED,
+            flexGrow: 1 - advancers,
+            flexShrink: 1,
+            flexBasis: 0,
+          }}
+        />
       </View>
     </View>
   )
@@ -598,7 +612,7 @@ function HeatCell() {
   return (
     <View
       style={{
-        backgroundColor: heat(value),
+        background: heat(value),
         borderRadius: 2,
         height: 13,
         width: 13,
@@ -672,7 +686,7 @@ function Screen() {
   const rowIds = Array.from({ length: perColumn }, (_, row) => row)
 
   return (
-    <View style={{ backgroundColor: '#0b0f14', height, width }}>
+    <View style={{ background: '#0b0f14', height, width }}>
       <Header rows={columns * perColumn} />
       <Tape />
       <View style={{ flexDirection: 'row', gap: PAD, padding: PAD }}>

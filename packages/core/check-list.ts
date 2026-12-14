@@ -63,8 +63,9 @@ const host = {
   keyOf: (_tag: number): Key | undefined => undefined,
 }
 
-const styleOf = (node?: Node): Record<string, number | string> =>
-  Object.assign(
+/** A view's style as the host is sent it, by the names it is written with. */
+function styleOf(node?: Node) {
+  const sent: Record<string, Record<string, string> | string> = Object.assign(
     {},
     ...(node?.props.style ?? []).map(
       (entry) =>
@@ -75,6 +76,22 @@ const styleOf = (node?: Node): Record<string, number | string> =>
         ).d
     )
   )
+  const px = (value?: string) =>
+    value === undefined ? undefined : Number.parseFloat(value)
+  const [size, inset, least] = [sent.size, sent.inset, sent.min_size].map(
+    (fields) => (typeof fields === 'object' ? fields : {})
+  )
+
+  return {
+    height: px(size.height),
+    left: px(inset.left),
+    minHeight: px(least.height),
+    minWidth: px(least.width),
+    top: px(inset.top),
+    visibility: String(sent.visibility).toLowerCase(),
+    width: px(size.width),
+  }
+}
 
 function drop(id: number) {
   for (const child of nodes.get(id)?.children ?? []) {
@@ -1094,7 +1111,7 @@ const padded: Variant = {
     top: 8,
   },
   style: {
-    backgroundColor: '#123',
+    background: '#123',
     borderTopWidth: 3,
     columnGap: 8,
     paddingBottom: 30,
@@ -1838,8 +1855,8 @@ const odd: Record<string, Odd> = {
       inset: sides(6, 12),
       style: {
         gap: 5,
-        paddingBlock: 6,
-        paddingInline: 12,
+        paddingY: 6,
+        paddingX: 12,
       },
     },
   },
@@ -1868,7 +1885,7 @@ const odd: Record<string, Odd> = {
         columnGap: 9,
         gap: 2,
         padding: 5,
-        paddingBlock: 1,
+        paddingY: 1,
         paddingLeft: 20,
       },
     },

@@ -12,9 +12,13 @@ import type {
 import {
   Anchored,
   App,
+  checkerboard,
   Image,
   List,
+  linearColorStop,
+  linearGradient,
   Menu,
+  patternSlash,
   render,
   StyleSheet,
   Svg,
@@ -82,14 +86,16 @@ function Card({
       style={{
         gap: spacing.md,
         padding: spacing.lg,
-        backgroundColor: colors.surface,
+        background: colors.surface,
         borderWidth: 1,
         borderColor: {
           default: colors.border,
           ':hover': colors.brand,
         },
         borderRadius: 12,
-        gridColumn: wide ? '1 / -1' : 'auto',
+        gridColumn: wide
+          ? { start: { line: 1 }, end: { line: -1 } }
+          : { start: 'auto', end: 'auto' },
       }}
     >
       <Text
@@ -126,23 +132,23 @@ function Button({
       // Every handler gets the app as its second argument, with the window the event came from.
       onClick={(_event, app) => onPress(app)}
       style={{
-        paddingInline: spacing.md,
-        paddingBlock: spacing.sm,
+        paddingX: spacing.md,
+        paddingY: spacing.sm,
         borderRadius: 8,
         borderWidth: 2,
         // A ring only when the keyboard brought the focus, not a click.
         borderColor: {
-          default: 'transparent',
+          default: '#0000',
           ':focus-visible': colors.text,
         },
         cursor: {
-          default: 'pointer',
-          ':disabled': 'default',
+          default: 'pointing-hand',
+          ':disabled': 'arrow',
         },
         opacity: {
           ':disabled': 0.5,
         },
-        backgroundColor: {
+        background: {
           default: colors.brand,
           ':hover': '#818cf8',
           ':active': '#4f46e5',
@@ -152,7 +158,7 @@ function Button({
     >
       <Text
         style={{
-          color: 'white',
+          color: '#fff',
           fontWeight: 600,
         }}
       >
@@ -170,17 +176,21 @@ function Tip({ children }: { children: ReactNode }) {
   return (
     <View
       style={{
-        paddingInline: spacing.sm,
-        paddingBlock: 4,
-        backgroundColor: colors.background,
+        paddingX: spacing.sm,
+        paddingY: 4,
+        background: colors.background,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 6,
-        boxShadow: {
-          color: '#00000066',
-          blur: 8,
-          offsetY: 2,
-        },
+        boxShadow: [
+          {
+            color: '#00000066',
+            offset: { x: 0, y: 2 },
+            blurRadius: 8,
+            spreadRadius: 0,
+            inset: false,
+          },
+        ],
       }}
     >
       {/* It is drawn over the window, not inside what it is on, so it takes no colour from that. */}
@@ -224,7 +234,7 @@ function Tooltips() {
         {/* The wait is half a second unless `tooltipDelay` says otherwise. */}
         <Text
           style={{
-            textDecorationLine: 'underline',
+            underline: { thickness: 1, wavy: false },
           }}
           tooltip={<Tip>No wait</Tip>}
           tooltipDelay={0}
@@ -234,7 +244,7 @@ function Tooltips() {
         {/* An interactive tooltip stays while the pointer is in it, so what is in it can be pressed. */}
         <Text
           style={{
-            textDecorationLine: 'underline',
+            underline: { thickness: 1, wavy: false },
           }}
           tooltip={
             <Button
@@ -302,8 +312,8 @@ function Icons() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 6,
-              paddingInline: spacing.sm,
-              paddingBlock: 6,
+              paddingX: spacing.sm,
+              paddingY: 6,
               borderRadius: 6,
               borderWidth: 1,
               borderColor: colors.border,
@@ -369,11 +379,11 @@ function Groups() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              paddingInline: spacing.sm,
-              paddingBlock: 6,
+              paddingX: spacing.sm,
+              paddingY: 6,
               borderRadius: 6,
-              cursor: 'pointer',
-              backgroundColor: {
+              cursor: 'pointing-hand',
+              background: {
                 ':hover': colors.border,
               },
             }}
@@ -385,9 +395,9 @@ function Groups() {
                   default: colors.muted,
                   ':group-hover(tasks)': colors.text,
                 },
-                textDecorationLine: done.includes(task)
-                  ? 'line-through'
-                  : 'none',
+                ...(done.includes(task)
+                  ? { strikethrough: { thickness: 1 } }
+                  : {}),
               }}
             >
               {task}
@@ -438,10 +448,10 @@ function DragAndDrop() {
   // Where over the board the pointer last had a task, from the board's `onDragMove`.
   const [at, setAt] = useState<string>()
   const chip: Style = {
-    paddingInline: spacing.sm,
-    paddingBlock: 6,
+    paddingX: spacing.sm,
+    paddingY: 6,
     borderRadius: 6,
-    backgroundColor: colors.border,
+    background: colors.border,
   }
 
   return (
@@ -512,7 +522,7 @@ function DragAndDrop() {
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: {
+                  background: {
                     default: colors.border,
                     ':group-drag-over': colors.brand,
                   },
@@ -540,14 +550,14 @@ function DragAndDrop() {
                       style={[
                         chip,
                         {
-                          backgroundColor: colors.brand,
+                          background: colors.brand,
                           opacity: 0.9,
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          color: 'white',
+                          color: '#fff',
                         }}
                       >
                         {task.name}
@@ -646,16 +656,16 @@ function ContextMenus() {
             })
           }
           style={{
-            paddingInline: spacing.sm,
-            paddingBlock: 6,
+            paddingX: spacing.sm,
+            paddingY: 6,
             borderWidth: 1,
             borderRadius: 6,
             // The row that was right clicked, for as long as its menu is open.
             borderColor: {
-              default: 'transparent',
+              default: '#0000',
               ':context-menu': colors.brand,
             },
-            backgroundColor: {
+            background: {
               ':hover': colors.border,
             },
           }}
@@ -685,15 +695,19 @@ function ContextMenus() {
           style={{
             padding: 4,
             minWidth: 140,
-            backgroundColor: colors.background,
+            background: colors.background,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 8,
-            boxShadow: {
-              color: '#00000066',
-              blur: 12,
-              offsetY: 4,
-            },
+            boxShadow: [
+              {
+                color: '#00000066',
+                offset: { x: 0, y: 4 },
+                blurRadius: 12,
+                spreadRadius: 0,
+                inset: false,
+              },
+            ],
           }}
         >
           {actions.map((action) => (
@@ -704,11 +718,11 @@ function ContextMenus() {
                 setMenu(null)
               }}
               style={{
-                paddingInline: spacing.sm,
-                paddingBlock: 6,
+                paddingX: spacing.sm,
+                paddingY: 6,
                 borderRadius: 4,
-                cursor: 'pointer',
-                backgroundColor: {
+                cursor: 'pointing-hand',
+                background: {
                   ':hover': colors.brand,
                 },
               }}
@@ -738,15 +752,19 @@ function Popovers() {
   // forgotten once the button has seen a press, so the next one in the same place opens it.
   const closedBy = useRef<MouseEvent | null>(null)
   const box: Style = {
-    backgroundColor: colors.background,
+    background: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
-    boxShadow: {
-      color: '#00000066',
-      blur: 12,
-      offsetY: 4,
-    },
+    boxShadow: [
+      {
+        color: '#00000066',
+        offset: { x: 0, y: 4 },
+        blurRadius: 12,
+        spreadRadius: 0,
+        inset: false,
+      },
+    ],
   }
 
   return (
@@ -770,11 +788,11 @@ function Popovers() {
             }
           }}
           style={{
-            paddingInline: spacing.md,
-            paddingBlock: spacing.sm,
+            paddingX: spacing.md,
+            paddingY: spacing.sm,
             borderRadius: 8,
-            cursor: 'pointer',
-            backgroundColor: {
+            cursor: 'pointing-hand',
+            background: {
               default: colors.brand,
               ':hover': '#818cf8',
             },
@@ -782,7 +800,7 @@ function Popovers() {
         >
           <Text
             style={{
-              color: 'white',
+              color: '#fff',
               fontWeight: 600,
             }}
           >
@@ -815,11 +833,11 @@ function Popovers() {
                     setOpen(false)
                   }}
                   style={{
-                    paddingInline: spacing.sm,
-                    paddingBlock: 6,
+                    paddingX: spacing.sm,
+                    paddingY: 6,
                     borderRadius: 4,
-                    cursor: 'pointer',
-                    backgroundColor: {
+                    cursor: 'pointing-hand',
+                    background: {
                       ':hover': colors.brand,
                     },
                   }}
@@ -847,8 +865,8 @@ function Popovers() {
           }
           style={{
             flexGrow: 1,
-            paddingInline: spacing.md,
-            paddingBlock: spacing.sm,
+            paddingX: spacing.md,
+            paddingY: spacing.sm,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 8,
@@ -867,8 +885,8 @@ function Popovers() {
               position={note}
               style={{
                 ...box,
-                paddingInline: spacing.sm,
-                paddingBlock: 4,
+                paddingX: spacing.sm,
+                paddingY: 4,
               }}
             >
               <Text
@@ -902,7 +920,7 @@ function Counter({
       <Text
         style={{
           fontSize: 40,
-          fontWeight: 'bold',
+          fontWeight: 700,
         }}
       >
         {count}
@@ -985,7 +1003,7 @@ function Clock() {
       <Text
         style={{
           fontSize: 40,
-          fontWeight: 'bold',
+          fontWeight: 700,
         }}
       >
         {seconds}s
@@ -1034,7 +1052,7 @@ function Motion() {
           width: 200,
           opacity: 1,
           borderRadius: 6,
-          backgroundColor: colors.brand,
+          background: colors.brand,
         }}
       />
       {/* One that repeats, there and back. */}
@@ -1062,14 +1080,14 @@ function Motion() {
           stiffness: 170,
           to: {
             width: 200,
-            backgroundColor: colors.brand,
+            background: colors.brand,
           },
         }}
         style={{
           height: 24,
           width: 48,
           borderRadius: 6,
-          backgroundColor: colors.border,
+          background: colors.border,
         }}
       />
       <View
@@ -1240,28 +1258,28 @@ const swatch: Style = {
 const sheet = StyleSheet.create((runtime) => ({
   // Black or white with the theme, and outlined while the window is in front.
   system: {
-    paddingInline: spacing.md,
-    paddingBlock: spacing.sm,
+    paddingX: spacing.md,
+    paddingY: spacing.sm,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: runtime.window.active ? '#6366f1' : 'transparent',
-    backgroundColor: runtime.theme === 'dark' ? 'black' : 'white',
-    color: runtime.theme === 'dark' ? 'white' : 'black',
+    borderColor: runtime.window.active ? '#6366f1' : '#0000',
+    background: runtime.theme === 'dark' ? '#000' : '#fff',
+    color: runtime.theme === 'dark' ? '#fff' : '#000',
   },
   // A style can also be a function of your own arguments.
   chip: (selected: boolean) => ({
-    paddingInline: spacing.md,
-    paddingBlock: spacing.sm,
+    paddingX: spacing.md,
+    paddingY: spacing.sm,
     borderRadius: 8,
     borderWidth: 2,
     // State conditions work in a StyleSheet too.
     borderColor: {
-      default: 'transparent',
-      ':focus-visible': runtime.theme === 'dark' ? 'white' : 'black',
+      default: '#0000',
+      ':focus-visible': runtime.theme === 'dark' ? '#fff' : '#000',
     },
-    cursor: 'pointer',
-    backgroundColor: selected ? 'magenta' : 'cyan',
-    color: selected ? 'white' : 'black',
+    cursor: 'pointing-hand',
+    background: selected ? '#f0f' : '#0ff',
+    color: selected ? '#fff' : '#000',
   }),
 }))
 
@@ -1296,8 +1314,8 @@ function Sheet() {
 
 const field: Style = {
   width: 220,
-  paddingInline: 12,
-  paddingBlock: spacing.sm,
+  paddingX: 12,
+  paddingY: spacing.sm,
   borderRadius: 8,
   borderWidth: 1,
 }
@@ -1311,7 +1329,7 @@ function Fields() {
   const password = useRef<FocusHandle>(null)
   const style: Style = {
     ...field,
-    backgroundColor: colors.background,
+    background: colors.background,
     borderColor: {
       default: colors.border,
       ':focus': colors.brand,
@@ -1428,10 +1446,10 @@ function Scrolling() {
             onClick={() => setPlace(`Row ${row}`)}
             ref={row === 20 ? twentieth : undefined}
             style={{
-              paddingInline: 12,
-              paddingBlock: 6,
-              backgroundColor: {
-                default: 'transparent',
+              paddingX: 12,
+              paddingY: 6,
+              background: {
+                default: '#0000',
                 ':hover': colors.border,
                 ':focus-visible': colors.brand,
               },
@@ -1541,9 +1559,8 @@ function Lists() {
               style={{
                 height: 32,
                 justifyContent: 'center',
-                paddingInline: 12,
-                backgroundColor:
-                  item.id % 25 === 0 ? colors.border : 'transparent',
+                paddingX: 12,
+                background: item.id % 25 === 0 ? colors.border : '#0000',
               }}
             >
               <Text>
@@ -1571,15 +1588,15 @@ function Lists() {
               style={{
                 alignSelf: item.id % 2 ? 'flex-end' : 'flex-start',
                 maxWidth: '80%',
-                paddingInline: 12,
-                paddingBlock: 8,
+                paddingX: 12,
+                paddingY: 8,
                 borderRadius: 12,
-                backgroundColor: item.id % 2 ? colors.brand : colors.border,
+                background: item.id % 2 ? colors.brand : colors.border,
               }}
             >
               <Text
                 style={{
-                  color: item.id % 2 ? 'white' : colors.text,
+                  color: item.id % 2 ? '#fff' : colors.text,
                 }}
               >
                 {lines[item.id % lines.length]}
@@ -1690,7 +1707,7 @@ function Fonts() {
   )
 }
 
-// Things CSS spells differently, or not at all: fills are objects, and text can be cut in the middle.
+// Things CSS spells differently, or not at all: fills are made by functions, and text can be cut in the middle.
 function Styles() {
   const colors = useContext(Colors)
 
@@ -1708,12 +1725,12 @@ function Styles() {
           style={[
             swatch,
             {
-              backgroundImage: {
-                type: 'linear-gradient',
-                colors: [colors.brand, '#ec4899'],
-                angle: 90,
-                colorSpace: 'oklab',
-              },
+              background: linearGradient(
+                90,
+                linearColorStop(colors.brand, 0),
+                linearColorStop('#ec4899', 1),
+                'oklab'
+              ),
             },
           ]}
         />
@@ -1721,10 +1738,7 @@ function Styles() {
           style={[
             swatch,
             {
-              backgroundImage: {
-                type: 'slash',
-                color: colors.muted,
-              },
+              background: patternSlash(colors.muted, 2, 8),
             },
           ]}
         />
@@ -1732,10 +1746,7 @@ function Styles() {
           style={[
             swatch,
             {
-              backgroundImage: {
-                type: 'checkerboard',
-                color: colors.border,
-              },
+              background: checkerboard(colors.border, 8),
             },
           ]}
         />
@@ -1743,28 +1754,31 @@ function Styles() {
           style={[
             swatch,
             {
-              backgroundColor: colors.background,
-              boxShadow: {
-                color: '#00000066',
-                blur: 8,
-                offsetY: 2,
-                inset: true,
-              },
+              background: colors.background,
+              boxShadow: [
+                {
+                  color: '#00000066',
+                  offset: { x: 0, y: 2 },
+                  blurRadius: 8,
+                  spreadRadius: 0,
+                  inset: true,
+                },
+              ],
             },
           ]}
         />
-        {/* The first square comes first in the tree, and its zIndex paints it over the second. */}
+        {/* The first square comes first in the tree, and its `deferred` paints it over the second. */}
         <View
           style={{
             flexDirection: 'row',
           }}
         >
           <View
+            deferred={1}
             style={[
               swatch,
               {
-                backgroundColor: colors.brand,
-                zIndex: 1,
+                background: colors.brand,
               },
             ]}
           />
@@ -1773,24 +1787,21 @@ function Styles() {
               swatch,
               {
                 marginLeft: -48,
-                backgroundColor: '#ec4899',
+                background: '#ec4899',
               },
             ]}
           />
         </View>
         <Text
           style={{
-            textDecorationLine: 'underline',
-            textDecorationStyle: 'wavy',
-            textDecorationColor: '#ef4444',
-            textDecorationThickness: 2,
+            underline: { color: '#ef4444', thickness: 2, wavy: true },
           }}
         >
           wavy underline
         </Text>
         <Text
           style={{
-            fontFeatureSettings: '"tnum"',
+            fontFeatureSettings: ['tnum'],
           }}
         >
           tabular 1111
@@ -1800,8 +1811,7 @@ function Styles() {
             width: 190,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            textOverflowPosition: 'middle',
+            textOverflow: { truncateMiddle: '…' },
           }}
         >
           A long line of text that is cut in the middle
@@ -1823,7 +1833,7 @@ function Home({ children }: { children: ReactNode }) {
         width: '100%',
         height: '100%',
         gap: spacing.md,
-        backgroundColor: colors.background,
+        background: colors.background,
         color: colors.text,
         fontSize: 15,
         paddingTop: lights ? lights.y * 2 + lights.height : undefined,
@@ -1843,7 +1853,7 @@ function Home({ children }: { children: ReactNode }) {
           right: 0,
           justifyContent: 'center',
           gap: 12,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          background: '#00000080',
         }}
       >
         {/* An imported image is bundled with the app. `src` also takes a URL, or a path. */}
@@ -1857,7 +1867,7 @@ function Home({ children }: { children: ReactNode }) {
         <Text
           style={{
             fontSize: 16,
-            fontWeight: 'bold',
+            fontWeight: 700,
           }}
         >
           Hello from{' '}
@@ -1885,7 +1895,7 @@ function Home({ children }: { children: ReactNode }) {
           overflowY: 'scroll',
           display: 'grid',
           gap: spacing.md,
-          gridTemplateColumns: {
+          gridColumns: {
             default: 1,
             sm: 2,
             md: 3,

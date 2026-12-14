@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
 import { info, plist, slugOf, wrong } from './bin/app'
-import { parseColor } from './src/colors'
+import { linearColorStop, linearGradient } from './src/background'
 import {
   insets,
   place,
@@ -28,23 +28,9 @@ import type { Runtime } from './src/style'
 import { normalizeMotion, normalizeStyle, StyleSheet } from './src/style'
 import { currentTheme, setSystemTheme, setTheme, subscribe } from './src/theme'
 
-assert.equal(parseColor('transparent'), 0)
-assert.equal(parseColor('white'), 0xff_ff_ff_ff)
-assert.equal(parseColor('#fff'), 0xff_ff_ff_ff)
-assert.equal(parseColor('#0f172a'), 0x0f_17_2a_ff)
-assert.equal(parseColor('#0f172a80'), 0x0f_17_2a_80)
-assert.equal(parseColor('rgb(255, 0, 0)'), 0xff_00_00_ff)
-assert.equal(parseColor('rgba(0 0 255 / 50%)'), 0x00_00_ff_80)
-assert.equal(parseColor('hsl(120, 100%, 50%)'), 0x00_ff_00_ff)
-assert.equal(parseColor('hsl(-240, 100%, 50%)'), 0x00_ff_00_ff)
-
-for (const bad of ['nope', '#12', '#ggg', 'rgb(1, 2)']) {
-  assert.throws(() => parseColor(bad as never), /is not a colour/u)
-}
-
 // Conditions nest, and rules come out narrowest breakpoint first.
 const rules = normalizeStyle({
-  color: {
+  borderColor: {
     default: '#fff',
     ':hover': '#000',
     md: {
@@ -53,93 +39,199 @@ const rules = normalizeStyle({
     },
     '@media (min-width: 900px)': '#00f',
   },
-} as never)
+})
 
 assert.deepEqual(
-  rules.map((rule) => [rule.s, rule.w, rule.d.color]),
+  rules.map((rule) => [rule.s, rule.w, rule.d.border_color]),
   [
-    [undefined, undefined, 0xff_ff_ff_ff],
-    ['hover', undefined, 0x00_00_00_ff],
-    [undefined, 768, 0xff_00_00_ff],
-    ['hover', 768, 0x00_ff_00_ff],
-    [undefined, 900, 0x00_00_ff_ff],
+    [undefined, undefined, '#fff'],
+    ['hover', undefined, '#000'],
+    [undefined, 768, '#f00'],
+    ['hover', 768, '#0f0'],
+    [undefined, 900, '#00f'],
   ]
 )
-// Values the host cannot parse itself arrive ready-made; a gradient is a value, not conditions.
-const [converted] = normalizeStyle({
-  backgroundImage: {
-    default: {
-      type: 'linear-gradient',
-      colors: ['#f00', 'blue'],
-      angle: 90,
-    },
-  },
-  boxShadow: {
-    color: '#000',
-    blur: 4,
-    inset: true,
-  },
-  fontFamily: 'Inter, \'Apple Color Emoji\',"Menlo"',
-  fontFeatureSettings: '"tnum", "liga" 0, "ss01" on, "kern" off, "cv01" 2',
-})
 
-assert.deepEqual(converted.d, {
-  backgroundImage: {
-    type: 'linear-gradient',
-    colors: [0xff_00_00_ff, 0x00_00_ff_ff],
-    angle: 90,
-  },
-  boxShadow: [
-    {
-      color: 0x00_00_00_ff,
-      blur: 4,
-      inset: true,
-    },
-  ],
-  fontFamily: ['Inter', 'Apple Color Emoji', 'Menlo'],
-  fontFeatureSettings: [
-    ['tnum', 1],
-    ['liga', 0],
-    ['ss01', 1],
-    ['kern', 0],
-    ['cv01', 2],
-  ],
+const all = (value: unknown) => ({
+  top: value,
+  right: value,
+  bottom: value,
+  left: value,
 })
+const gradient = linearGradient(
+  90,
+  linearColorStop('#f00', 0),
+  linearColorStop('#00f', 1)
+)
+
+// A style goes to the host as GPUI reads one: each key in the field of GPUI's it sets, a number
+// as pixels where it is a length, and the names of an enum's as GPUI spells them.
 assert.deepEqual(
   normalizeStyle({
-    backgroundImage: {
-      type: 'slash',
-      color: '#fff',
+    background: {
+      default: gradient,
     },
-  })[0].d,
+    borderRadius: 6,
+    boxShadow: [
+      {
+        blurRadius: 4,
+        color: '#000',
+        inset: true,
+        offset: {
+          x: 2,
+          y: 2,
+        },
+        spreadRadius: 0,
+      },
+    ],
+    cursor: 'pointing-hand',
+    flex: 1,
+    flexDirection: 'row-reverse',
+    fontFeatureSettings: ['tnum', ['ss01', 2]],
+    fontSize: 14,
+    gridColumns: 3,
+    gridColumn: {
+      end: {
+        span: 2,
+      },
+      start: 'auto',
+    },
+    gridRows: {
+      minSize: 'min-content',
+      repeat: 2,
+    },
+    padding: {
+      default: 8,
+      md: '1rem',
+    },
+    paddingTop: 0,
+    paddingX: 4,
+    textOverflow: {
+      truncateMiddle: '…',
+    },
+    underline: {
+      thickness: 1,
+      wavy: false,
+    },
+    width: '50%',
+  }),
+  [
+    {
+      s: undefined,
+      w: undefined,
+      d: {
+        background: gradient,
+        box_shadow: [
+          {
+            blur_radius: 4,
+            color: '#000',
+            inset: true,
+            offset: {
+              x: 2,
+              y: 2,
+            },
+            spread_radius: 0,
+          },
+        ],
+        corner_radii: {
+          bottom_left: '6px',
+          bottom_right: '6px',
+          top_left: '6px',
+          top_right: '6px',
+        },
+        flex_basis: '0%',
+        flex_direction: 'RowReverse',
+        flex_grow: 1,
+        flex_shrink: 1,
+        grid_cols: {
+          min_size: 'Zero',
+          repeat: 3,
+        },
+        grid_location: {
+          column: {
+            end: {
+              Span: 2,
+            },
+            start: 'Auto',
+          },
+          // The axis that is not given is left to the grid, as GPUI's own helpers leave it.
+          row: {
+            end: 'Auto',
+            start: 'Auto',
+          },
+        },
+        grid_rows: {
+          min_size: 'MinContent',
+          repeat: 2,
+        },
+        mouse_cursor: 'PointingHand',
+        // What sets fewer of GPUI's fields goes over what sets more, however they are written.
+        padding: {
+          bottom: '8px',
+          left: '4px',
+          right: '4px',
+          top: '0px',
+        },
+        size: {
+          width: '50%',
+        },
+        text: {
+          font_features: {
+            ss01: 2,
+            tnum: 1,
+          },
+          font_size: '14px',
+          text_overflow: {
+            TruncateMiddle: '…',
+          },
+          underline: {
+            thickness: 1,
+            wavy: false,
+          },
+        },
+      },
+    },
+    {
+      s: undefined,
+      w: 768,
+      d: {
+        padding: all('1rem'),
+      },
+    },
+  ]
+)
+// In a list, a later style's keys go over an earlier one's, and the rest of those stay.
+assert.deepEqual(
+  normalizeStyle([
+    {
+      color: '#111',
+      fontSize: 12,
+      padding: 8,
+    },
+    {
+      color: '#222',
+      paddingTop: 0,
+    },
+  ])[0].d,
   {
-    backgroundImage: {
-      type: 'slash',
-      color: 0xff_ff_ff_ff,
+    padding: {
+      ...all('8px'),
+      top: '0px',
+    },
+    text: {
+      color: '#222',
+      font_size: '12px',
     },
   }
 )
-assert.deepEqual(
-  normalizeStyle({
-    fontFeatureSettings: 'normal',
-  })[0].d.fontFeatureSettings,
-  []
-)
 assert.throws(
   () =>
     normalizeStyle({
-      fontFeatureSettings: 'tnum',
-    }),
-  /is not a fontFeatureSettings value/u
-)
-assert.throws(
-  () =>
-    normalizeStyle({
-      color: {
-        nope: '#fff',
+      borderColor: {
+        ':nope': '#fff',
       },
     } as never),
-  /unknown style condition "nope" on color/u
+  /unknown style condition ":nope" on borderColor/u
 )
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
@@ -185,10 +277,10 @@ const sheet = StyleSheet.create((runtime) => {
 
   return {
     main: {
-      backgroundColor: runtime.theme === 'dark' ? 'black' : 'white',
+      background: runtime.theme === 'dark' ? '#000' : '#fff',
     },
     button: (selected: boolean) => ({
-      backgroundColor: selected ? 'magenta' : 'cyan',
+      background: selected ? '#f0f' : '#0ff',
       padding: runtime.window.width / 100,
     }),
   }
@@ -199,14 +291,14 @@ const declarations = (
 ) => normalizeStyle(style, () => runtime)[0].d
 
 assert.deepEqual(declarations(sheet.main, dark), {
-  backgroundColor: 0x00_00_00_ff,
+  background: '#000',
 })
 assert.deepEqual(declarations(sheet.main, light), {
-  backgroundColor: 0xff_ff_ff_ff,
+  background: '#fff',
 })
 assert.deepEqual(declarations(sheet.button(true), dark), {
-  backgroundColor: 0xff_00_ff_ff,
-  padding: 8,
+  background: '#f0f',
+  padding: all('8px'),
 })
 // In a list a sheet's style merges like any other, and what comes after it wins.
 assert.deepEqual(
@@ -220,8 +312,8 @@ assert.deepEqual(
     dark
   ),
   {
-    backgroundColor: 0x00_ff_ff_ff,
-    padding: 2,
+    background: '#0ff',
+    padding: all('2px'),
   }
 )
 assert.equal(made, 2)
@@ -236,7 +328,10 @@ assert.deepEqual(
     dark
   ),
   {
-    gap: 4,
+    gap: {
+      height: '4px',
+      width: '4px',
+    },
   }
 )
 normalizeStyle(
@@ -397,7 +492,7 @@ assert.equal(changes, 3)
             pressed.push(`${event.type} ${event.x},${event.y}`),
           style: {
             borderColor: {
-              ':context-menu': 'red',
+              ':context-menu': '#f00',
             },
           },
         },
@@ -428,7 +523,7 @@ assert.equal(changes, 3)
 
   // The view the menu is for hears the right press, and has a style for while the menu is open.
   const view = Number(
-    /\["props",(?<id>\d+),\{"style":\[\{"s":"contextMenu","d":\{"borderColor":\d+\}\}\],"focusable":false,"events":\["contextMenu"\]/u.exec(
+    /\["props",(?<id>\d+),\{"style":\[\{"s":"contextMenu","d":\{"border_color":"#f00"\}\}\],"focusable":false,"events":\["contextMenu"\]/u.exec(
       sent
     )?.groups?.id
   )
@@ -523,7 +618,7 @@ assert.equal(changes, 3)
   assert.ok(source, sent)
   assert.ok(target, sent)
   assert.match(sent, /\["create",\d+,"preview"\]/u)
-  assert.ok(sent.includes('{"style":[{"d":{"width":7}}],'), sent)
+  assert.ok(sent.includes('{"style":[{"d":{"size":{"width":"7px"}}}],'), sent)
 
   dispatch({
     id: source,
@@ -565,9 +660,9 @@ assert.equal(changes, 3)
   }) as never
   const own = normalizeStyle(
     {
-      backgroundColor: {
-        default: 'white',
-        ':hover': 'black',
+      background: {
+        default: '#fff',
+        ':hover': '#000',
       },
       opacity: 1,
     },
@@ -584,7 +679,7 @@ assert.equal(changes, 3)
           width: 10,
         },
         to: {
-          backgroundColor: 'red',
+          background: '#f00',
           width: '50%',
         },
       },
@@ -594,14 +689,18 @@ assert.equal(changes, 3)
     {
       duration: 200,
       from: {
-        backgroundColor: 0xff_ff_ff_ff,
+        background: '#fff',
         opacity: 0,
-        width: 10,
+        size: {
+          width: '10px',
+        },
       },
       to: {
-        backgroundColor: 0xff_00_00_ff,
+        background: '#f00',
         opacity: 1,
-        width: '50%',
+        size: {
+          width: '50%',
+        },
       },
     }
   )
@@ -611,13 +710,13 @@ assert.equal(changes, 3)
         'spring',
         {
           to: {
-            height: 40,
+            flexGrow: 2,
           },
         },
         own,
         none
       ),
-    /`spring` has nothing to take height from/u
+    /`spring` has nothing to take flexGrow from/u
   )
   assert.throws(
     () =>
@@ -644,7 +743,7 @@ assert.equal(changes, 3)
         {
           duration: 100,
           to: {
-            width: 200,
+            flexGrow: 200,
           },
         },
         {
@@ -657,14 +756,14 @@ assert.equal(changes, 3)
           duration: 25,
           repeat: true,
           to: {
-            width: 20,
+            flexGrow: 20,
           },
         },
       ],
       normalizeStyle(
         {
           opacity: 1,
-          width: 10,
+          flexGrow: 10,
         },
         none
       ),
@@ -674,33 +773,33 @@ assert.equal(changes, 3)
       {
         duration: 100,
         from: {
-          width: 10,
+          flex_grow: 10,
         },
         to: {
-          width: 200,
+          flex_grow: 200,
         },
       },
       {
         duration: 50,
         from: {
           opacity: 0,
-          width: 200,
+          flex_grow: 200,
         },
         to: {
           opacity: 1,
-          width: 200,
+          flex_grow: 200,
         },
       },
       {
         duration: 25,
         from: {
           opacity: 1,
-          width: 200,
+          flex_grow: 200,
         },
         repeat: true,
         to: {
           opacity: 1,
-          width: 20,
+          flex_grow: 20,
         },
       },
     ]
@@ -730,8 +829,8 @@ assert.equal(changes, 3)
           },
         },
         style: {
-          height: 40,
           opacity: 1,
+          height: 40,
         },
       })
     )
@@ -748,7 +847,7 @@ assert.equal(changes, 3)
   )
   assert.ok(
     sent.includes(
-      '"spring":{"damping":20,"phase":1,"stiffness":200,"from":{"height":40},"to":{"height":80}}'
+      '"spring":{"damping":20,"phase":1,"stiffness":200,"from":{"size":{"height":"40px"}},"to":{"size":{"height":"80px"}}}'
     ),
     sent
   )
@@ -904,7 +1003,7 @@ assert.equal(changes, 3)
         Svg,
         {
           style: {
-            color: 'red',
+            color: '#f00',
           },
           tooltip: createElement(View, {
             style: {
@@ -931,11 +1030,11 @@ assert.equal(changes, 3)
   )
   assert.ok(
     sent.includes(
-      '{"style":[{"d":{"color":4278190335}}],"viewBox":"0 0 24 24","events":[]}'
+      '{"style":[{"d":{"text":{"color":"#f00"}}}],"viewBox":"0 0 24 24","events":[]}'
     ),
     sent
   )
-  assert.ok(sent.includes('{"style":[{"d":{"width":5}}],'), sent)
+  assert.ok(sent.includes('{"style":[{"d":{"size":{"width":"5px"}}}],'), sent)
   render(null)
 }
 
@@ -971,9 +1070,9 @@ assert.deepEqual(
 assert.throws(
   () =>
     normalizeStyle({
-      color: {
-        ':group-hover': 'red',
-        ':group-hover(card)': 'blue',
+      borderColor: {
+        ':group-hover': '#f00',
+        ':group-hover(card)': '#00f',
       },
     }),
   /two groups for :group-hover\./u
@@ -983,8 +1082,8 @@ assert.deepEqual(
     opacity: {
       ':group-drag-over': 0.5,
     },
-    color: {
-      ':group-drag-over': 'red',
+    borderColor: {
+      ':group-drag-over': '#f00',
     },
   }).map((rule) => rule.s),
   ['groupDragOver']
@@ -992,62 +1091,12 @@ assert.deepEqual(
 assert.throws(
   () =>
     normalizeStyle({
-      color: {
-        ':group-drag-over': 'red',
-        ':group-drag-over(card)': 'blue',
+      borderColor: {
+        ':group-drag-over': '#f00',
+        ':group-drag-over(card)': '#00f',
       },
     }),
   /two groups for :group-drag-over\./u
-)
-
-// zIndex is a whole number or "auto", and cannot sit under a state.
-assert.deepEqual(
-  normalizeStyle({
-    zIndex: {
-      default: 2,
-      md: 'auto',
-    },
-  }),
-  [
-    {
-      s: undefined,
-      w: undefined,
-      d: {
-        zIndex: 2,
-      },
-    },
-    {
-      s: undefined,
-      w: 768,
-      d: {
-        zIndex: 'auto',
-      },
-    },
-  ]
-)
-assert.throws(
-  () =>
-    normalizeStyle({
-      zIndex: -1,
-    }),
-  /zIndex must be/u
-)
-assert.throws(
-  () =>
-    normalizeStyle({
-      zIndex: 1.5,
-    }),
-  /zIndex must be/u
-)
-assert.throws(
-  () =>
-    normalizeStyle({
-      zIndex: {
-        default: 1,
-        ':hover': 2,
-      },
-    }),
-  /cannot depend on :hover/u
 )
 
 // A call to a package's Rust half goes to the host under the module's name.
@@ -1286,7 +1335,7 @@ for (const [platform, code] of [
 
 // The list: its layout maths, not the component.
 {
-  // A content's padding and border: the narrower property wins, as in a style.
+  // A content's padding and border, the nearer name over the wider one.
   assert.deepEqual(insets(), {
     bottom: 0,
     left: 0,
@@ -1298,8 +1347,8 @@ for (const [platform, code] of [
       borderTopWidth: 3,
       borderWidth: 1,
       padding: 10,
-      paddingBlock: 20,
       paddingLeft: 5,
+      paddingY: 20,
     }),
     {
       bottom: 21,

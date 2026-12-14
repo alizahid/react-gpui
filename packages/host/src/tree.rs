@@ -8,7 +8,7 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource};
+use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource, StyleRefinement};
 use serde_json::{Map, Value as Json};
 
 use crate::{
@@ -44,7 +44,7 @@ pub struct Rule {
     /// The name of the group a `GroupHover` or `GroupActive` is about, if it has one.
     pub group: Option<String>,
     pub min_width: f32,
-    pub declarations: Vec<(String, Json)>,
+    pub style: StyleRefinement,
 }
 
 #[derive(Default)]
@@ -591,16 +591,7 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                     _ => None,
                 },
                 min_width: item["w"].as_f64().unwrap_or(0.) as f32,
-                declarations: match item["d"].take() {
-                    Json::Object(declarations) => {
-                        let mut declarations: Vec<_> = declarations.into_iter().collect();
-                        // Longhands beat shorthands whatever order they were written in, as in StyleX.
-                        declarations
-                            .sort_by_key(|(property, _)| crate::style::specificity(property));
-                        declarations
-                    }
-                    _ => Vec::new(),
-                },
+                style: crate::style::parse(item["d"].take()),
             }
         })
         .collect()

@@ -17,9 +17,8 @@
   },
   "overrides": [
     {
-      // Colour packing, base64 and UUID bits are bitwise by nature.
+      // Base64 and UUID bits are bitwise by nature.
       "includes": [
-        "packages/core/src/colors.ts",
         "packages/core/src/polyfills/base64.ts",
         "packages/core/src/polyfills/crypto.ts"
       ],
