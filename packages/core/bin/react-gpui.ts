@@ -3,9 +3,10 @@
 // `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, opens it, and reloads it
 // whenever a file in it changes.
 //
-// The entry is `index` in the app's `src` directory, or in its root. An `assets` directory beside
-// the entry is copied next to the bundle, which is where the host looks up relative paths such
-// as `<Image src="logo.png">`.
+// The entry is `index` in the app's `src` directory, or in its root. The host looks up relative
+// paths, such as an image's, beside the bundle. An imported file is copied there and the import
+// is the path to it, and so is an `assets` directory beside the entry, for the fonts in it and
+// for what is named by path, as in `<Image src="assets/logo.png">`.
 
 import { cpSync, existsSync, rmSync, statSync, watch } from "node:fs";
 import { dirname, join, resolve } from "node:path";

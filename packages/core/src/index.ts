@@ -17,6 +17,8 @@ export {
   type FocusHandle,
   type HoverEvent,
   Image,
+  type ImageErrorEvent,
+  type ImageLoadEvent,
   type ImageProps,
   type KeyEvent,
   type LayoutEvent,

@@ -10,8 +10,8 @@ use gpui::{
     StyledText, Window, WindowAppearance, canvas, deferred, div, img, point,
 };
 use gpui::{
-    AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, KeyDownEvent, KeyUpEvent,
-    Keystroke, ScrollEvent,
+    AppContext, CursorStyle, DispatchPhase, Entity, FocusHandle, ImageSource, ImgResourceLoader,
+    KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource, ScrollEvent, StyledImage,
 };
 use serde_json::{Value as Json, json};
 
@@ -271,7 +271,20 @@ fn build(
                 .into_any_element()
         }
         "image" => {
-            decorate(img(state.image(node)).id(id as usize), node, id, width).into_any_element()
+            let source = state.image(node);
+            let fit = match declared(node, width, "objectFit").and_then(Json::as_str) {
+                Some("cover") => ObjectFit::Cover,
+                Some("fill") => ObjectFit::Fill,
+                Some("none") => ObjectFit::None,
+                Some("scale-down") => ObjectFit::ScaleDown,
+                _ => ObjectFit::Contain,
+            };
+
+            loaded(state, node, id, &source, window, cx);
+
+            let image = img(ImageSource::Resource(source)).object_fit(fit);
+
+            decorate(image.id(id as usize), node, id, width).into_any_element()
         }
         "textbox" => {
             let input = state
@@ -567,6 +580,47 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     element
+}
+
+/// Tells JavaScript how loading an image went, once for each thing the image shows.
+fn loaded(
+    state: &State,
+    node: &Node,
+    id: u32,
+    source: &Resource,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let listens = node.events.contains("load") || node.events.contains("error");
+
+    if !listens || state.loaded.borrow().get(&id) == Some(source) {
+        return;
+    }
+
+    // Nothing yet while it loads. The image asks for another frame when that is over.
+    let Some(result) = window.get_asset::<ImgResourceLoader>(source, cx) else {
+        return;
+    };
+    let (kind, mut event) = match result {
+        Ok(image) => {
+            let size = image.size(0);
+
+            (
+                "load",
+                json!({ "width": size.width.0, "height": size.height.0 }),
+            )
+        }
+        Err(error) => ("error", json!({ "message": error.to_string() })),
+    };
+
+    state.loaded.borrow_mut().insert(id, source.clone());
+
+    if node.events.contains(kind) {
+        event["id"] = id.into();
+        event["type"] = kind.into();
+        // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
+        cx.defer(move |cx| emit(cx, "event", event));
+    }
 }
 
 /// The focus handle of a view that can take the keyboard. It is kept from frame to frame, so that

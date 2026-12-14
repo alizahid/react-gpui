@@ -3,10 +3,10 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
-use gpui::{AnyWindowHandle, Entity, FocusHandle};
+use gpui::{AnyWindowHandle, Entity, FocusHandle, Resource};
 use serde_json::{Map, Value as Json};
 
 use crate::{
@@ -97,8 +97,8 @@ pub struct State {
     pub effects: Vec<Effect>,
     /// Set when the tree changed and the windows need another frame.
     pub dirty: bool,
-    /// The app's bundled `assets` directory. Relative paths, such as an image's, start here.
-    pub assets: PathBuf,
+    /// The folder the bundle is in. Relative paths, such as an image's, start here.
+    pub root: PathBuf,
     /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
     /// `RefCell` because that happens while the tree is borrowed for a frame.
     pub inputs: RefCell<HashMap<u32, Entity<TextBox>>>,
@@ -114,6 +114,9 @@ pub struct State {
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
     pub laid: RefCell<HashMap<u32, Laid>>,
+    /// What each `<Image>` with an `onLoad` or `onError` showed when JavaScript was last told
+    /// how loading it went, so that it is told once for each thing the image shows.
+    pub loaded: RefCell<HashMap<u32, Resource>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -136,28 +139,40 @@ impl Default for State {
             spare: VecDeque::new(),
             effects: Vec::new(),
             dirty: false,
-            assets: PathBuf::new(),
+            root: PathBuf::new(),
             inputs: RefCell::default(),
             focuses: RefCell::default(),
             wanted: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
+            loaded: RefCell::default(),
             theme: "light",
             forced: false,
         }
     }
 }
 
+/// What a `src` names: something to fetch, or a file. A relative path is one beside the bundle,
+/// which is what importing a file gives and where the build puts `assets`. Joining an absolute
+/// path gives that path back.
+fn source(root: &Path, src: &str) -> Resource {
+    if src.starts_with("http://") || src.starts_with("https://") {
+        Resource::Uri(src.to_owned().into())
+    } else {
+        Resource::Path(root.join(src).into())
+    }
+}
+
 impl State {
-    /// The file an `<Image>` shows. Joining an absolute path gives that path back, so only
-    /// relative ones land in assets.
-    pub fn image(&self, node: &Node) -> PathBuf {
-        self.assets.join(
-            node.props
-                .get("src")
-                .and_then(Json::as_str)
-                .unwrap_or_default(),
-        )
+    /// What an `<Image>` shows.
+    pub fn image(&self, node: &Node) -> Resource {
+        let src = node
+            .props
+            .get("src")
+            .and_then(Json::as_str)
+            .unwrap_or_default();
+
+        source(&self.root, src)
     }
 
     /// Applies one commit from the reconciler: a list of `[op, id, ...args]`.
@@ -279,6 +294,7 @@ impl State {
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);
             self.laid.get_mut().remove(&id);
+            self.loaded.get_mut().remove(&id);
 
             if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
                 self.wanted.set(None);
@@ -333,4 +349,30 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
             },
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_what_a_src_names() {
+        let root = Path::new("/app/dist");
+        let file = |path: &str| Resource::Path(Path::new(path).into());
+
+        // What `import logo from "./logo.svg"` gives, and a file in the bundled `assets`.
+        assert_eq!(
+            source(root, "./logo-1a2b.svg"),
+            file("/app/dist/./logo-1a2b.svg")
+        );
+        assert_eq!(
+            source(root, "assets/logo.svg"),
+            file("/app/dist/assets/logo.svg")
+        );
+        assert_eq!(source(root, "/tmp/photo.png"), file("/tmp/photo.png"));
+        assert_eq!(
+            source(root, "https://example.com/a.png"),
+            Resource::Uri("https://example.com/a.png".into())
+        );
+    }
 }

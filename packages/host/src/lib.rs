@@ -29,6 +29,10 @@ pub fn run(path: &str, dev: bool) {
     let path = path.to_owned();
 
     gpui_platform::application().run(move |cx: &mut App| {
+        // GPUI fetches what it loads by URL, such as an `<Image>`, with the client `fetch` uses.
+        #[cfg(feature = "fetch")]
+        cx.set_http_client(std::sync::Arc::new(fetch::Client));
+
         if let Err(error) = load(cx, &path) {
             eprintln!("{error}");
             std::process::exit(1);
@@ -187,21 +191,21 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
     // GPUI keeps every image it has loaded. The ones on screen are dropped, so that an image
     // that changed on disk is read again.
     for image in images {
-        ImageSource::from(image).remove_asset(cx);
+        ImageSource::Resource(image).remove_asset(cx);
     }
 
     // Relative paths, such as an image's, are looked up beside the bundle.
-    let assets = std::path::absolute(path)
+    let root = std::path::absolute(path)
         .ok()
-        .and_then(|bundle| Some(bundle.parent()?.join("assets")))
+        .and_then(|bundle| Some(bundle.parent()?.to_owned()))
         .unwrap_or_default();
 
-    load_fonts(cx, &assets);
+    load_fonts(cx, &root.join("assets"));
 
     {
         let mut state = host.state.borrow_mut();
 
-        state.assets = assets;
+        state.root = root;
         state.spare = spare;
         // The app a reload replaced may have forced a theme; the new one starts with the system's.
         cx.set_window_appearance(None);

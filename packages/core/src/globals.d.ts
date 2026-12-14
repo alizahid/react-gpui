@@ -203,3 +203,48 @@ declare function fetch(
   input: string | URL,
   init?: RequestInit
 ): Promise<Response>;
+
+// --- Imported files ---
+
+// The build copies an imported image beside the bundle, and the import is the path to it there,
+// which is what an `<Image>` takes as its `src`.
+declare module "*.avif" {
+  const path: string;
+  export default path;
+}
+declare module "*.bmp" {
+  const path: string;
+  export default path;
+}
+declare module "*.gif" {
+  const path: string;
+  export default path;
+}
+declare module "*.ico" {
+  const path: string;
+  export default path;
+}
+declare module "*.jpeg" {
+  const path: string;
+  export default path;
+}
+declare module "*.jpg" {
+  const path: string;
+  export default path;
+}
+declare module "*.png" {
+  const path: string;
+  export default path;
+}
+declare module "*.svg" {
+  const path: string;
+  export default path;
+}
+declare module "*.tiff" {
+  const path: string;
+  export default path;
+}
+declare module "*.webp" {
+  const path: string;
+  export default path;
+}

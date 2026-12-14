@@ -1,8 +1,9 @@
 //! The host half of `fetch`. Runs on a background thread and returns what `fetch.ts` expects.
 
-use std::io::Read;
+use std::{future::Future, io::Read, pin::Pin, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use gpui::http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue};
 use serde_json::{Value as Json, json};
 
 pub fn run(request: &Json) -> Json {
@@ -64,4 +65,43 @@ fn send(request: &Json) -> Result<Json, String> {
         "headers": headers,
         "body": STANDARD.encode(bytes),
     }))
+}
+
+/// The most GPUI takes for an image. One byte more is read, so that it can tell and refuse.
+const LIMIT: u64 = 32 * 1024 * 1024 + 1;
+
+/// What GPUI fetches with, which it does for an `<Image>` whose `src` is a URL.
+pub struct Client;
+
+impl HttpClient for Client {
+    fn user_agent(&self) -> Option<&HeaderValue> {
+        None
+    }
+
+    fn proxy(&self) -> Option<&Url> {
+        None
+    }
+
+    // ponytail: the request's body is dropped and the answer is read whole, which is all a GET
+    // for an image needs. Pass the body on and stream the answer if GPUI ever sends more here.
+    fn send(
+        &self,
+        request: Request<AsyncBody>,
+    ) -> Pin<Box<dyn Future<Output = gpui::Result<Response<AsyncBody>>> + Send>> {
+        // GPUI runs this on a background thread, so it can wait there for the answer.
+        Box::pin(async move {
+            // A 404 is an answer, which GPUI reports with its status.
+            let agent: ureq::Agent = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .timeout_global(Some(Duration::from_secs(60)))
+                .build()
+                .into();
+            let (parts, body) = agent.run(request.map(|_| ()))?.into_parts();
+            let mut bytes = Vec::new();
+
+            body.into_reader().take(LIMIT).read_to_end(&mut bytes)?;
+
+            Ok(Response::from_parts(parts, bytes.into()))
+        })
+    }
 }

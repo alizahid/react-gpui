@@ -201,6 +201,13 @@ export interface StyleProperties {
   maxWidth: Length | "auto";
   minHeight: Length | "auto";
   minWidth: Length | "auto";
+  /**
+   * How an `<Image>` fills a box that is not its shape. `contain`, which is what it does unless
+   * told, shows all of it; `cover` fills the box and crops what does not fit; `fill` stretches
+   * it; `none` keeps its own size, from the top left corner, and crops the rest; and
+   * `scale-down` is `none` for an image that fits and `contain` for one that does not.
+   */
+  objectFit: "contain" | "cover" | "fill" | "none" | "scale-down";
   opacity: number;
   overflow: Overflow;
   overflowX: Overflow;

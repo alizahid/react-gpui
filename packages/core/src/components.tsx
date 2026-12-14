@@ -65,6 +65,19 @@ export interface LayoutEvent {
   width: number;
 }
 
+/** An image that is ready to show, and its own size in pixels. */
+export interface ImageLoadEvent {
+  height: number;
+  type: "load";
+  width: number;
+}
+
+/** An image that could not be read, fetched or decoded, and why. */
+export interface ImageErrorEvent {
+  message: string;
+  type: "error";
+}
+
 export interface HoverEvent {
   type: "mouseEnter" | "mouseLeave";
 }
@@ -366,13 +379,30 @@ export function TextBox(props: TextBoxProps) {
 // --- Image ---
 
 export type ImageProps = Interactions & {
-  /** A file in the app's `assets` directory, such as `logo.png`, or an absolute path. */
+  /**
+   * When the image could not be shown: the file is not there, the URL did not answer with an
+   * image, or it is over 32 MB. It is not tried again until the app is reloaded.
+   */
+  onError?: (event: ImageErrorEvent, app: Application) => void;
+  /** When the image is ready to show, once for each `src`. */
+  onLoad?: (event: ImageLoadEvent, app: Application) => void;
+  /**
+   * What to show, which is one of:
+   * - an imported file, `import logo from "./logo.png"`, found the way any import is, so through
+   *   the `paths` of `tsconfig.json` too;
+   * - a path from the app's root into its `assets` directory, such as `assets/logo.png`;
+   * - an `http` or `https` URL, fetched once and kept while the app runs;
+   * - an absolute path on disk.
+   */
   src: string;
   style?: StyleProp;
   ref?: Ref<NodeHandle>;
 };
 
-/** An image, from the app's `assets` directory or anywhere on disk. */
+/**
+ * An image: PNG, JPEG, GIF, WebP, SVG and more. It is as big as its `style` says, and
+ * `objectFit` there says how it fills that.
+ */
 export function Image(props: ImageProps) {
   return createElement("image", props);
 }

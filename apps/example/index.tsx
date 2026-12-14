@@ -24,6 +24,7 @@ import {
 } from "@react-gpui/core";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import logo from "~/assets/logo.svg";
 
 // A design system is plain data, and a theme is a choice between two sets of it.
 const themes: Record<
@@ -684,8 +685,8 @@ function Home({ children }: { children: ReactNode }) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {/* A relative path is a file in the `assets` directory, which the build bundles. */}
-        <Image src="logo.svg" style={{ width: 32, height: 32 }} />
+        {/* An imported image is bundled with the app. `src` also takes a URL, or a path. */}
+        <Image src={logo} style={{ width: 32, height: 32 }} />
         <Text style={{ fontSize: 22, fontWeight: "bold" }}>
           Hello from <Text style={{ color: colors.brand }}>React</Text> on GPUI
         </Text>
