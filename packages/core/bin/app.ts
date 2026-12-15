@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import schema from '../app.schema.json' with { type: 'json' }
 
 const UNSAFE = /[^a-z0-9]+/giu
@@ -35,12 +35,18 @@ export function slugOf(name: unknown) {
 
 export interface Config {
   copyright?: string
-  /** Where the icon is, in full. */
+  /** Where the icon is, in full: a PNG, for every system that has none of its own. */
   icon?: string
   identifier?: string
+  linux: {
+    /** A PNG or an SVG. */
+    icon?: string
+  }
   macos: {
     buildNumber?: string
     category?: string
+    /** A PNG, or an `.icon` from Icon Composer. */
+    icon?: string
     infoPlist?: Record<string, unknown>
     minimumSystemVersion?: string
   }
@@ -49,7 +55,15 @@ export interface Config {
   /** What the app's data folder is called: the name in `package.json`, made safe for one. */
   slug: string
   version: string
+  windows: {
+    /** A PNG or an `.ico`. */
+    icon?: string
+  }
 }
+
+/** The app's icon on a system: that system's own, or the one every system has. */
+export const iconOf = (app: Config, system: 'linux' | 'macos' | 'windows') =>
+  app[system].icon ?? app.icon
 
 // The few keywords of JSON Schema that `app.schema.json` is written in.
 interface Schema {
@@ -127,17 +141,42 @@ export function config(root: string): Config {
     throw new Error(`react-gpui: ${problem}`)
   }
 
+  // Where an icon is, in full. One that is not there is said now, for every system, and not
+  // when an app is at last packaged for the one it is for.
+  const icon = (path?: string) => {
+    const full = path && resolve(root, path)
+
+    if (full && !existsSync(full)) {
+      throw new Error(`react-gpui: there is no icon at ${full}`)
+    }
+
+    return full
+  }
+
   return {
     copyright: app.copyright,
-    icon: app.icon && resolve(root, app.icon),
+    icon: icon(app.icon),
     identifier: app.identifier,
-    macos: app.macos ?? {},
+    linux: {
+      icon: icon(app.linux?.icon),
+    },
+    macos: {
+      ...app.macos,
+      icon: icon(app.macos?.icon),
+    },
     name: app.name ?? manifest.name ?? 'App',
     scheme: [app.scheme ?? []].flat(),
     slug: slugOf(manifest.name),
     version: app.version ?? manifest.version ?? '1.0.0',
+    windows: {
+      icon: icon(app.windows?.icon),
+    },
   }
 }
+
+/** What macOS knows the app's icon by: the name of one made in Icon Composer, without `.icon`. */
+const composed = (icon?: string) =>
+  icon?.endsWith('.icon') ? basename(icon, '.icon') : undefined
 
 /** A value as a property list has it. */
 export function plist(value: unknown): string {
@@ -169,6 +208,9 @@ export function plist(value: unknown): string {
 
 /** The app's `Info.plist`: what macOS reads to know what the app is. */
 export function info(app: Config, executable: string) {
+  const icon = iconOf(app, 'macos')
+  const name = composed(icon)
+
   return {
     CFBundleDisplayName: app.name,
     CFBundleExecutable: executable,
@@ -179,8 +221,13 @@ export function info(app: Config, executable: string) {
     CFBundleShortVersionString: app.version,
     CFBundleVersion: app.macos.buildNumber ?? app.version,
     NSHighResolutionCapable: true,
-    ...(app.icon && {
-      CFBundleIconFile: 'icon',
+    // One from Icon Composer goes by its own name, as what Xcode makes of it does: macOS 26
+    // looks it up by `CFBundleIconName`, and an older one opens the file beside it.
+    ...(icon && {
+      CFBundleIconFile: name ?? 'icon',
+    }),
+    ...(name && {
+      CFBundleIconName: name,
     }),
     ...(app.copyright && {
       NSHumanReadableCopyright: app.copyright,
@@ -211,7 +258,7 @@ function tool(name: string, ...rest: string[]) {
 
   if (result.status !== 0) {
     throw new Error(
-      `react-gpui: ${name} failed: ${(result.stderr || result.error?.message || '').trim()}`
+      `react-gpui: ${name} failed: ${(result.stderr || result.error?.message || result.stdout || '').trim()}`
     )
   }
 }
@@ -259,10 +306,6 @@ export function pack(root: string, app: Config, dist: string, host: string) {
     )
   }
 
-  if (app.icon && !existsSync(app.icon)) {
-    throw new Error(`react-gpui: there is no icon at ${app.icon}`)
-  }
-
   // What Finder shows is the folder's name, which cannot have these in it.
   const executable = app.name.replace(FOLDER, '-')
   const out = join(root, 'build', `${executable}.app`)
@@ -292,8 +335,29 @@ export function pack(root: string, app: Config, dist: string, host: string) {
   )
   rmSync(join(contents, 'Resources', 'index.js'))
 
-  if (app.icon) {
-    icns(app.icon, join(contents, 'Resources', 'icon.icns'))
+  const icon = iconOf(app, 'macos')
+  const name = composed(icon)
+
+  if (icon && name) {
+    // Xcode's own tool makes of it what macOS 26 draws, in `Assets.car`, and an `.icns` for
+    // what is older. It says what it wrote in a file that nothing here needs.
+    tool(
+      'xcrun',
+      'actool',
+      icon,
+      '--compile',
+      join(contents, 'Resources'),
+      '--app-icon',
+      name,
+      '--platform',
+      'macosx',
+      '--minimum-deployment-target',
+      app.macos.minimumSystemVersion ?? '11.0',
+      '--output-partial-info-plist',
+      join(mkdtempSync(join(tmpdir(), 'react-gpui-')), 'Info.plist')
+    )
+  } else if (icon) {
+    icns(icon, join(contents, 'Resources', 'icon.icns'))
   }
 
   writeFileSync(

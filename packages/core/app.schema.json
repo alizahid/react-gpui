@@ -26,7 +26,7 @@
       "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"
     },
     "icon": {
-      "description": "The app's icon: the path from this file to a square PNG, 1024 pixels a side.",
+      "description": "The app's icon on every system that has none of its own below: the path from this file to a square PNG, 1024 pixels a side.",
       "type": "string",
       "pattern": "\\.png$"
     },
@@ -89,6 +89,35 @@
         "infoPlist": {
           "description": "More for the app's `Info.plist`, or other values for what is written there: a key and what it is set to.",
           "type": "object"
+        },
+        "icon": {
+          "description": "The app's icon on macOS, in place of `icon`: the path from this file to a square PNG, 1024 pixels a side, or to an `.icon` made in Icon Composer, which needs Xcode 26 or newer to package.",
+          "type": "string",
+          "pattern": "\\.(png|icon)$"
+        }
+      }
+    },
+    "windows": {
+      "description": "What only Windows has. A Windows app is not packaged yet, so this is checked and not yet used.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": {
+          "description": "The app's icon on Windows, in place of `icon`: the path from this file to a square PNG, 1024 pixels a side, or to an `.ico`.",
+          "type": "string",
+          "pattern": "\\.(png|ico)$"
+        }
+      }
+    },
+    "linux": {
+      "description": "What only Linux has. A Linux app is not packaged yet, so this is checked and not yet used.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": {
+          "description": "The app's icon on Linux, in place of `icon`: the path from this file to a square PNG, 1024 pixels a side, or to an SVG.",
+          "type": "string",
+          "pattern": "\\.(png|svg)$"
         }
       }
     }

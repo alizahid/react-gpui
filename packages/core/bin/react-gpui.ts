@@ -158,7 +158,11 @@ async function bundle(mode: 'production' | 'development') {
     })
   }
 
-  writeFileSync(join(out, 'app.json'), `${JSON.stringify(app, null, 2)}\n`)
+  // Without the icons: where they are on this computer is nothing to whoever has the app.
+  writeFileSync(
+    join(out, 'app.json'),
+    `${JSON.stringify(app, (key, value) => (key === 'icon' ? undefined : value), 2)}\n`
+  )
 
   return true
 }

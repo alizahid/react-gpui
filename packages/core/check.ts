@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
-import { info, plist, slugOf, wrong } from './bin/app'
+import { config, info, plist, slugOf, wrong } from './bin/app'
 import { linearColorStop, linearGradient } from './src/background'
 import {
   insets,
@@ -1325,11 +1325,13 @@ for (const folder of ['src', '.']) {
   assert.deepEqual(
     JSON.parse(readFileSync(join(app, 'dist/app.json'), 'utf8')),
     {
+      linux: {},
       macos: {},
       name: 'App',
       scheme: [],
       slug: 'app',
       version: '1.0.0',
+      windows: {},
     }
   )
   rmSync(app, {
@@ -1561,10 +1563,12 @@ for (const [platform, code] of [
           CFBundleName: 'Other',
         },
       },
+      linux: {},
       name: 'Notes',
       scheme: ['notes'],
       slug: 'notes',
       version: '1.2',
+      windows: {},
     },
     'Notes'
   )
@@ -1579,6 +1583,68 @@ for (const [platform, code] of [
     },
   ])
   assert.equal('CFBundleIconFile' in told, false)
+
+  // An icon for every system, and a system's own in its place: each is found from the app,
+  // and only what its system takes is let through. One that is not there is said at once.
+  const app = realpathSync(mkdtempSync(join(tmpdir(), 'react-gpui-')))
+  const write = (described: object) =>
+    writeFileSync(join(app, 'app.json'), JSON.stringify(described))
+
+  for (const file of ['all.png', 'win.ico', 'tux.svg']) {
+    writeFileSync(join(app, file), '')
+  }
+
+  mkdirSync(join(app, 'Mark.icon'))
+  write({
+    icon: 'all.png',
+    linux: {
+      icon: 'tux.svg',
+    },
+    macos: {
+      icon: 'Mark.icon',
+    },
+    windows: {
+      icon: 'win.ico',
+    },
+  })
+
+  const own = config(app)
+
+  assert.equal(own.icon, join(app, 'all.png'))
+  assert.equal(own.linux.icon, join(app, 'tux.svg'))
+  assert.equal(own.windows.icon, join(app, 'win.ico'))
+
+  // One made in Icon Composer goes by its own name.
+  const composed = info(own, 'Notes')
+
+  assert.equal(composed.CFBundleIconFile, 'Mark')
+  assert.equal(composed.CFBundleIconName, 'Mark')
+  write({
+    icon: 'all.png',
+  })
+
+  const shared = info(config(app), 'Notes')
+
+  assert.equal(shared.CFBundleIconFile, 'icon')
+  assert.equal('CFBundleIconName' in shared, false)
+  write({
+    windows: {
+      icon: 'Mark.icon',
+    },
+  })
+  assert.throws(
+    () => config(app),
+    /app\.json\.windows\.icon cannot be "Mark\.icon"/u
+  )
+  write({
+    linux: {
+      icon: 'gone.png',
+    },
+  })
+  assert.throws(() => config(app), /there is no icon at .*gone\.png/u)
+  rmSync(app, {
+    recursive: true,
+  })
 }
 
 console.log('react-gpui: all checks passed')
