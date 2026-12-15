@@ -281,6 +281,16 @@ export function pack(root: string, app: Config, dist: string, host: string) {
   cpSync(dist, join(contents, 'Resources'), {
     recursive: true,
   })
+  // The app starts from Hermes bytecode, with nothing to compile first. Its own host makes
+  // that of the bundle, so the engine that compiles it is the one that runs it, and the
+  // source stays out of the app.
+  tool(
+    host,
+    '--compile',
+    join(contents, 'Resources', 'index.js'),
+    join(contents, 'Resources', 'index.hbc')
+  )
+  rmSync(join(contents, 'Resources', 'index.js'))
 
   if (app.icon) {
     icns(app.icon, join(contents, 'Resources', 'icon.icns'))

@@ -105,9 +105,10 @@ struct Modules(Context, Vec<Factory>);
 
 impl Global for Modules {}
 
-/// What a host's `main` is: `react-gpui [bundle.js] [--dev]`, for the app of this name and
+/// What a host's `main` is: `react-gpui [bundle] [--dev]`, for the app of this name and
 /// with the modules built into it. With no bundle it runs the one in the app it is packaged
-/// in. The name is the one in `app.json` beside the bundle, where there is one: a host built
+/// in. A bundle is JavaScript, or the Hermes bytecode this host makes of it when it is run as
+/// `react-gpui --compile <bundle.js> <bundle.hbc>`, which is what an app is packaged with. The name is the one in `app.json` beside the bundle, where there is one: a host built
 /// ahead of the app is not built with its name.
 ///
 /// With `--dev` it also reads standard input: every line reloads the bundle, and the app quits
@@ -120,13 +121,26 @@ pub fn main(name: &str, modules: &[Factory]) {
         arguments.remove(index);
     }
 
+    if let [flag, from, to] = arguments.as_slice()
+        && flag == "--compile"
+    {
+        if let Err(error) = compile(from, to) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+
+        return;
+    }
+
     let path = match arguments.as_slice() {
         [path] => Some(path.clone()),
         [] => packaged(),
         _ => None,
     };
     let Some(path) = path else {
-        eprintln!("usage: react-gpui <bundle.js> [--dev]");
+        eprintln!(
+            "usage: react-gpui <bundle> [--dev]\n       react-gpui --compile <bundle.js> <bundle.hbc>"
+        );
         std::process::exit(2);
     };
     let name = named(&path).unwrap_or_else(|| name.to_owned());
@@ -134,12 +148,28 @@ pub fn main(name: &str, modules: &[Factory]) {
     run(&path, dev.is_some(), &name, modules);
 }
 
+/// Writes the bundle at `from` as Hermes bytecode at `to`, which this host then starts from
+/// without compiling anything. The engine that compiles it is the one that runs it, so the
+/// two always agree on what bytecode is.
+fn compile(from: &str, to: &str) -> Result<(), String> {
+    let source =
+        std::fs::read_to_string(from).map_err(|error| format!("could not read {from}: {error}"))?;
+    // Stack traces name the file and not where it was: that folder is on the computer the app
+    // was built on, and is nothing to whoever has the app.
+    let name = Path::new(from)
+        .file_name()
+        .map_or(from.into(), |name| name.to_string_lossy());
+    let bytecode = host::compile(&source, &name)?;
+
+    std::fs::write(to, bytecode).map_err(|error| format!("could not write {to}: {error}"))
+}
+
 /// The bundle in the app this host is packaged in, if it is in one.
 // ponytail: a Mac app, which has it in `Contents/Resources` beside `Contents/MacOS`. Windows
 // and Linux need theirs here once apps are packaged for them.
 fn packaged() -> Option<String> {
     let host = std::env::current_exe().ok()?;
-    let bundle = host.parent()?.parent()?.join("Resources/index.js");
+    let bundle = host.parent()?.parent()?.join("Resources/index.hbc");
 
     bundle
         .is_file()
@@ -295,8 +325,7 @@ fn add_font(cx: &mut App, path: &Path) -> Result<(), String> {
 /// the old engine and everything it held is dropped, and the windows that are open are handed
 /// to the new app, which starts from scratch. Nothing changes if the bundle cannot be read.
 fn load(cx: &mut App, path: &str) -> Result<(), String> {
-    let source =
-        std::fs::read_to_string(path).map_err(|error| format!("could not read {path}: {error}"))?;
+    let bundle = std::fs::read(path).map_err(|error| format!("could not read {path}: {error}"))?;
     // Relative paths, such as an image's, are looked up beside the bundle.
     let root = std::path::absolute(path)
         .ok()
@@ -364,7 +393,7 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
         menu::init(cx);
     }
 
-    host.eval(cx, &source, path);
+    host.eval(cx, &bundle, path);
 
     Ok(())
 }

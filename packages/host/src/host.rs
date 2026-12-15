@@ -2,6 +2,7 @@
 //! calls, and `__dispatch`, which the host calls. `host.ts` is the other end of both.
 
 use std::{
+    borrow::Cow,
     cell::{Cell, RefCell},
     collections::HashMap,
     fmt::Display,
@@ -16,7 +17,7 @@ use gpui::{
     WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point,
     px, size,
 };
-use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value, compile};
+use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value};
 use serde_json::{Value as Json, json};
 
 use crate::{
@@ -176,6 +177,17 @@ impl Events {
     }
 }
 
+/// Compiles a bundle to Hermes bytecode, for the engine that is built into this host. `name`
+/// is what the stack traces of what runs call the source.
+pub fn compile(source: &str, name: &str) -> Result<Vec<u8>, String> {
+    rusty_hermes::compile(
+        source,
+        name,
+        &CompileOptions::default().es6_block_scoping(true),
+    )
+    .map_err(|error| error.to_string())
+}
+
 impl Host {
     /// Has each module do what it does once, before the app runs.
     pub fn start(&self, cx: &mut App) {
@@ -261,14 +273,19 @@ impl Host {
         }))
     }
 
-    /// Compiles the bundle to Hermes bytecode and runs it.
-    /// ponytail: compiles on every launch; compile at build time and embed the bytecode to ship.
-    pub fn eval(self: &Rc<Self>, cx: &mut App, source: &str, name: &str) {
-        let result = match compile(
-            source,
-            name,
-            &CompileOptions::default().es6_block_scoping(true),
-        ) {
+    /// Runs the bundle. One that is Hermes bytecode already, as a packaged app's is, runs as
+    /// it is. Source is compiled first, each time it is loaded: an app that is being
+    /// developed has source, so that what runs is what was just written.
+    pub fn eval(self: &Rc<Self>, cx: &mut App, bundle: &[u8], name: &str) {
+        let bytecode = if Runtime::is_hermes_bytecode(bundle) {
+            Ok(Cow::Borrowed(bundle))
+        } else {
+            std::str::from_utf8(bundle)
+                .map_err(|error| format!("{name} is not text: {error}"))
+                .and_then(|source| compile(source, name))
+                .map(Cow::Owned)
+        };
+        let result = match bytecode {
             Ok(bytecode) => self
                 .runtime
                 .prepare_javascript_bytes(&bytecode, name)
@@ -832,6 +849,23 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 mod tests {
     use super::*;
     use crate::Module;
+
+    #[test]
+    fn a_bundle_compiled_ahead_is_bytecode_that_runs() {
+        let bytecode = compile("let six = 6; six * 7", "index.js").unwrap();
+
+        assert!(Runtime::is_hermes_bytecode(&bytecode));
+        assert!(!Runtime::is_hermes_bytecode(b"let six = 6; six * 7"));
+        assert!(compile("let = ;", "index.js").is_err());
+
+        let runtime = Runtime::new().unwrap();
+        let prepared = runtime
+            .prepare_javascript_bytes(&bytecode, "index.js")
+            .unwrap();
+        let answer = runtime.evaluate_prepared_javascript(&prepared).unwrap();
+
+        assert_eq!(answer.as_number(), Some(42.));
+    }
 
     #[test]
     fn an_alerts_buttons_say_which_cancels() {
