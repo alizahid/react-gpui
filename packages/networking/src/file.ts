@@ -1,4 +1,4 @@
-import { call } from './host'
+import { host } from './host'
 import { fileBlob, reader } from './polyfills/native'
 import { WebFile } from './web-file'
 
@@ -26,7 +26,7 @@ export class File extends WebFile {
   }
 
   get exists() {
-    return call<{
+    return host.call<{
       exists: boolean
     }>('fileInfo', this.path).exists
   }

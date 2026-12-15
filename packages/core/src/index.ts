@@ -62,7 +62,6 @@ export {
   Window,
   type WindowProps,
 } from './components'
-export { File } from './file'
 export { native } from './host'
 export {
   List,

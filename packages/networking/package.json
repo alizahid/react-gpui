@@ -1,0 +1,38 @@
+{
+  "name": "@react-gpui/networking",
+  "version": "0.1.0",
+  "description": "fetch, XMLHttpRequest, WebSocket, FormData, Blob, File and streams for a react-gpui app. An app that depends on it has them, with nothing to import.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./setup": "./src/setup.ts",
+    "./globals": "./src/globals.d.ts"
+  },
+  "files": [
+    "native",
+    "src"
+  ],
+  "scripts": {
+    "build": "cargo build -p react-gpui-networking",
+    "format": "cargo fmt -p react-gpui-networking",
+    "lint": "cargo fmt -p react-gpui-networking --check && cargo clippy -p react-gpui-networking --all-targets -- -D warnings",
+    "test": "cargo test -p react-gpui-networking && bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "web-streams-polyfill": "^4.5.1",
+    "whatwg-fetch": "^3.6.20"
+  },
+  "devDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "typescript": "^5"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "workspace:~"
+  },
+  "react-gpui": {
+    "crate": "native",
+    "setup": "./setup",
+    "types": "./globals"
+  }
+}

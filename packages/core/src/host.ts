@@ -1,3 +1,5 @@
+/// <reference path="./globals.d.ts" />
+
 // The bridge to the Rust host: one function in, one function out, JSON both ways.
 // ponytail: JSON on every call; switch to typed host functions if the bridge shows up in profiles.
 

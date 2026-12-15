@@ -28,7 +28,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
 import { config, pack } from './app'
-import { ahead, link } from './link'
+import { ahead, env, link, setups } from './link'
 
 const platforms = {
   macos: 'darwin',
@@ -123,11 +123,18 @@ async function bundle(mode: 'production' | 'development') {
 
   // The bundle starts from a file that exists only here. It loads @react-gpui/core first, whatever
   // order the app imports things in: the globals it sets up must be there before React runs.
+  // Then what each package the app depends on has to load before the app, and then the app.
   const start = join(root, 'react-gpui-entry.ts')
+  const imports = ['@react-gpui/core', ...attempt(() => setups(root)), entry]
+
+  attempt(() => env(root))
+
   const result = await build({
     entrypoints: [start],
     files: {
-      [start]: `import "@react-gpui/core";\nimport ${JSON.stringify(entry)};\n`,
+      [start]: imports
+        .map((from) => `import ${JSON.stringify(from)};\n`)
+        .join(''),
     },
     outdir: out,
     naming: 'index.js',

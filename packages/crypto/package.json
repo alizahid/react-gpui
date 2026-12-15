@@ -1,0 +1,40 @@
+{
+  "name": "@react-gpui/crypto",
+  "version": "0.1.0",
+  "description": "crypto.subtle for a react-gpui app. An app that depends on it has it, with nothing to import.",
+  "type": "module",
+  "exports": {
+    "./setup": "./src/setup.ts",
+    "./globals": "./src/globals.d.ts"
+  },
+  "files": [
+    "native",
+    "src"
+  ],
+  "scripts": {
+    "build": "cargo build -p react-gpui-crypto",
+    "format": "cargo fmt -p react-gpui-crypto",
+    "lint": "cargo fmt -p react-gpui-crypto --check && cargo clippy -p react-gpui-crypto --all-targets -- -D warnings",
+    "test": "cargo test -p react-gpui-crypto && bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@peculiar/asn1-schema": "^3.1.0",
+    "@peculiar/json-schema": "^3.0.0",
+    "@peculiar/utils": "^4.1.1",
+    "asn1js": "^4.1.0",
+    "webcrypto-core": "^2.0.0"
+  },
+  "devDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "typescript": "^5"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "workspace:~"
+  },
+  "react-gpui": {
+    "crate": "native",
+    "setup": "./setup",
+    "types": "./globals"
+  }
+}

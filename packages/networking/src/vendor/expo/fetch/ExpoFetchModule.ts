@@ -3,7 +3,7 @@
 // two, with the host doing the request, as it does for React Native's XMLHttpRequest
 // (`polyfills/networking.ts`).
 
-import { call, globals } from '../../../host'
+import { globals, host } from '../../../host'
 import { networking } from '../../../polyfills/networking'
 import type { RequestBody } from '../../react-native/Libraries/Network/convertRequestBody'
 import type {
@@ -319,6 +319,6 @@ export const ExpoFetchModule = {
   /** Keeps bytes in the host for a blob, and gives the name they have there. */
   // biome-ignore lint/suspicious/useAwait: a promise, as Expo's native one gives
   async unstable_createBlobData(data: Uint8Array) {
-    return call<string>('blobKeep', data.toBase64())
+    return host.call<string>('blobKeep', data.toBase64())
   },
 }

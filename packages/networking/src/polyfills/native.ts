@@ -2,7 +2,7 @@
 // `vendor/react-native`, as React Native wrote it, and reaches these where its own would be.
 // The one its requests call is in `networking.ts`.
 
-import { call, globals } from '../host'
+import { globals, host } from '../host'
 import type { BlobData } from '../vendor/react-native/Libraries/Blob/BlobTypes'
 
 // A blob's bytes stay in the host, under a name. When nothing in JavaScript holds what this
@@ -10,7 +10,7 @@ import type { BlobData } from '../vendor/react-native/Libraries/Blob/BlobTypes'
 // ponytail: the engine cannot tell how much a blob holds, so a large one may be let go late.
 // `blob.close()` lets it go at once.
 const collected = new FinalizationRegistry((blobId: string) =>
-  call('blobRelease', blobId)
+  host.call('blobRelease', blobId)
 )
 
 globals.__blobCollectorProvider = (blobId: string) => {
@@ -31,31 +31,31 @@ export const blobs = {
   // A socket whose messages are wanted as blobs has them kept by the host, and a blob goes
   // over one from where the host keeps it.
   addWebSocketHandler(socketId: number) {
-    call('socketBlobs', {
+    host.call('socketBlobs', {
       on: true,
       socketId,
     })
   },
   removeWebSocketHandler(socketId: number) {
-    call('socketBlobs', {
+    host.call('socketBlobs', {
       on: false,
       socketId,
     })
   },
   sendOverSocket(blob: object, socketId: number) {
-    call('socketSend', {
+    host.call('socketSend', {
       blob,
       socketId,
     })
   },
   createFromParts(parts: object[], blobId: string) {
-    call('blobCreate', {
+    host.call('blobCreate', {
       blobId,
       parts,
     })
   },
   release(blobId: string) {
-    call('blobRelease', blobId)
+    host.call('blobRelease', blobId)
   },
 }
 
@@ -63,7 +63,7 @@ export const blobs = {
 // enough to hold up a frame is ever read into JavaScript.
 function read(data: object, as: 'text' | 'url') {
   return new Promise<string>((resolve, reject) => {
-    const answer = call<{
+    const answer = host.call<{
       error?: string
       text?: string
     }>('blobRead', {
@@ -87,7 +87,7 @@ export const reader = {
 
 /** Puts a file behind a blob's name and says what it found there. */
 export function fileBlob(data: BlobData, path: string) {
-  return call<{
+  return host.call<{
     size: number
     type: string
   }>('blobFile', {

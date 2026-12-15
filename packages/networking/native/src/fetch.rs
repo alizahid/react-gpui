@@ -15,7 +15,10 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gpui::http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue};
+use react_gpui::gpui::{
+    self,
+    http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue},
+};
 use reqwest::{
     Method,
     header::{CONTENT_LENGTH, CONTENT_TYPE},

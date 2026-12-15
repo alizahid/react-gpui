@@ -7,7 +7,3 @@ declare module 'abortcontroller-polyfill/dist/abortcontroller' {
 
   export { controller as AbortController, signal as AbortSignal }
 }
-
-declare module 'whatwg-fetch/fetch.js' {
-  export const fetch: unknown
-}

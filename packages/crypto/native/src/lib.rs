@@ -1,8 +1,8 @@
-//! The host half of `crypto.subtle`: the cryptography itself, done by AWS-LC, which the host
-//! already has for TLS. JavaScript keeps the keys and says what to do with them, one
-//! operation at a time, so nothing is kept here. Bytes cross as base64. A private key comes as
-//! PKCS #8 and a public one as a `SubjectPublicKeyInfo`, which are the forms the web's own
-//! `exportKey` gives.
+//! The Rust half of `@react-gpui/crypto`: the cryptography itself, done by AWS-LC, which
+//! `@react-gpui/networking` already has for TLS. JavaScript keeps the keys and says what to
+//! do with them, one operation at a time, so nothing is kept here. Bytes cross as base64. A
+//! private key comes as PKCS #8 and a public one as a `SubjectPublicKeyInfo`, which are the
+//! forms the web's own `exportKey` gives.
 
 use std::num::NonZeroU32;
 
@@ -27,13 +27,38 @@ use aws_lc_rs::{
     },
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use serde_json::{Value as Json, json};
+use react_gpui::{Context, Json, Module, Reply, gpui::App, json};
 
 /// What every PKCS #8 of an X25519 key starts with, before the 32 bytes that are the key.
 /// AWS-LC reads and writes that key only bare.
 const X25519_PKCS8: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20,
 ];
+
+struct Crypto;
+
+impl Module for Crypto {
+    fn name(&self) -> &'static str {
+        "crypto"
+    }
+
+    /// One operation, done off the thread that draws.
+    fn call_async(&mut self, _method: &str, payload: Json, reply: Reply, cx: &mut App) {
+        let done = cx.background_executor().spawn(async move { run(&payload) });
+
+        cx.spawn(async move |cx| {
+            let answer = done.await;
+
+            cx.update(|cx| reply.send(cx, answer));
+        })
+        .detach();
+    }
+}
+
+/// `crypto.subtle`'s other half. It keeps nothing, so every app's is the same.
+pub fn module(_context: &Context) -> Box<dyn Module> {
+    Box::new(Crypto)
+}
 
 /// Does `{ op, ... }` and gives its answer: bytes as base64, several of them by name, or
 /// whether a signature was good. What it refuses is said in words.

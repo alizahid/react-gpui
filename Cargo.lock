@@ -4437,24 +4437,41 @@ dependencies = [
 name = "react-gpui"
 version = "0.1.0"
 dependencies = [
- "aws-lc-rs",
  "base64 0.22.1",
- "futures-util",
  "getrandom 0.3.4",
  "gpui",
  "gpui_platform",
  "libc",
- "mime_guess",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",
- "reqwest",
  "rusty_hermes",
  "schemars",
  "serde",
  "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "react-gpui-crypto"
+version = "0.1.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "react-gpui",
+]
+
+[[package]]
+name = "react-gpui-networking"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "mime_guess",
+ "react-gpui",
+ "reqwest",
+ "serde_json",
  "tokio",
  "tokio-tungstenite",
- "unicode-segmentation",
 ]
 
 [[package]]

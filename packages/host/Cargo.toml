@@ -6,11 +6,8 @@ edition = "2024"
 [features]
 # runtime-shaders compiles Metal shaders at launch, so the build needs no Xcode Metal Toolchain.
 # Turn it off for release builds on a machine that has it (faster startup).
-default = ["fetch", "crypto", "runtime-shaders"]
+default = ["runtime-shaders"]
 runtime-shaders = ["gpui_platform/runtime_shaders"]
-# crypto.subtle. AWS-LC is the library that fetch has for TLS already.
-crypto = ["dep:aws-lc-rs"]
-fetch = ["dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
 
 [dependencies]
 gpui = "0.3"
@@ -19,14 +16,8 @@ rusty_hermes = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 getrandom = "0.3"
-aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"], optional = true }
 unicode-segmentation = "1"
 base64 = "0.22"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "multipart", "stream", "gzip"], optional = true }
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"], optional = true }
-futures-util = { version = "0.3", default-features = false, features = ["sink"], optional = true }
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "fs", "sync", "time"], optional = true }
-mime_guess = "2.0.5"
 
 # For GPUI's schema of its styles, which core's TypeScript types are generated from. GPUI builds it.
 [dev-dependencies]

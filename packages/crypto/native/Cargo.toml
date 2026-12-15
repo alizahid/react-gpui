@@ -1,0 +1,12 @@
+[package]
+name = "react-gpui-crypto"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# ponytail: by path, which is right for a package in this repository. One outside it needs the
+# host published as a crate.
+react-gpui = { path = "../../host" }
+# AWS-LC, which `@react-gpui/networking` has for TLS already.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = "0.22"

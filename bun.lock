@@ -18,6 +18,7 @@
       "name": "example",
       "dependencies": {
         "@react-gpui/core": "workspace:*",
+        "@react-gpui/networking": "workspace:*",
         "@react-gpui/storage": "workspace:*",
         "react": "^19",
       },
@@ -46,17 +47,10 @@
         "react-gpui": "./bin/react-gpui.ts",
       },
       "dependencies": {
-        "@peculiar/asn1-schema": "^3.1.0",
-        "@peculiar/json-schema": "^3.0.0",
-        "@peculiar/utils": "^4.1.1",
         "@ungap/structured-clone": "^1",
         "abortcontroller-polyfill": "^1.7.8",
-        "asn1js": "^4.1.0",
         "event-target-shim": "^5",
         "react-reconciler": "^0.34",
-        "web-streams-polyfill": "^4.5.1",
-        "webcrypto-core": "^2.0.0",
-        "whatwg-fetch": "^3.6.20",
         "whatwg-url-minimum": "^0.2.0",
       },
       "devDependencies": {
@@ -69,11 +63,31 @@
         "react": "^19",
       },
     },
+    "packages/crypto": {
+      "name": "@react-gpui/crypto",
+      "version": "0.1.0",
+      "dependencies": {
+        "@peculiar/asn1-schema": "^3.1.0",
+        "@peculiar/json-schema": "^3.0.0",
+        "@peculiar/utils": "^4.1.1",
+        "asn1js": "^4.1.0",
+        "webcrypto-core": "^2.0.0",
+      },
+      "devDependencies": {
+        "@react-gpui/core": "workspace:*",
+        "typescript": "^5",
+      },
+      "peerDependencies": {
+        "@react-gpui/core": "workspace:~",
+      },
+    },
     "packages/host": {
       "name": "@react-gpui/host",
       "version": "0.1.0",
       "devDependencies": {
         "@react-gpui/core": "workspace:*",
+        "@react-gpui/crypto": "workspace:*",
+        "@react-gpui/networking": "workspace:*",
         "@react-gpui/storage": "workspace:*",
       },
       "optionalDependencies": {
@@ -83,6 +97,21 @@
     "packages/host-darwin-arm64": {
       "name": "@react-gpui/host-darwin-arm64",
       "version": "0.1.0",
+    },
+    "packages/networking": {
+      "name": "@react-gpui/networking",
+      "version": "0.1.0",
+      "dependencies": {
+        "web-streams-polyfill": "^4.5.1",
+        "whatwg-fetch": "^3.6.20",
+      },
+      "devDependencies": {
+        "@react-gpui/core": "workspace:*",
+        "typescript": "^5",
+      },
+      "peerDependencies": {
+        "@react-gpui/core": "workspace:~",
+      },
     },
     "packages/storage": {
       "name": "@react-gpui/storage",
@@ -206,9 +235,13 @@
 
     "@react-gpui/core": ["@react-gpui/core@workspace:packages/core"],
 
+    "@react-gpui/crypto": ["@react-gpui/crypto@workspace:packages/crypto"],
+
     "@react-gpui/host": ["@react-gpui/host@workspace:packages/host"],
 
     "@react-gpui/host-darwin-arm64": ["@react-gpui/host-darwin-arm64@workspace:packages/host-darwin-arm64"],
+
+    "@react-gpui/networking": ["@react-gpui/networking@workspace:packages/networking"],
 
     "@react-gpui/storage": ["@react-gpui/storage@workspace:packages/storage"],
 

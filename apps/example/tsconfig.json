@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "paths": { "~/*": ["./*"] }
   },
-  "include": ["index.tsx"]
+  "include": ["index.tsx", "react-gpui-env.d.ts"]
 }

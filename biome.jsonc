@@ -17,8 +17,8 @@
   },
   "overrides": [
     {
-      // React Native's code, kept as React Native wrote it.
-      "includes": ["packages/core/src/vendor/**"],
+      // Code from React Native, Expo, Peculiar and TypeScript, kept as each wrote it.
+      "includes": ["packages/*/src/vendor/**"],
       "linter": {
         "enabled": false
       },
@@ -43,8 +43,8 @@
     {
       // A web API's classes belong together: Headers with Response, URL with URLSearchParams.
       "includes": [
-        "packages/core/src/polyfills/**",
-        "packages/core/src/globals.d.ts"
+        "packages/*/src/polyfills/**",
+        "packages/*/src/globals.d.ts"
       ],
       "linter": {
         "rules": {

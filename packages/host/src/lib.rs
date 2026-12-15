@@ -4,16 +4,9 @@
 //! each commit to [`tree::State`] as plain data, and [`view::RootView`] turns that into GPUI
 //! elements on every frame. No JavaScript runs during layout or paint.
 
-mod blob;
-#[cfg(feature = "crypto")]
-mod crypto;
-#[cfg(feature = "fetch")]
-mod fetch;
 mod host;
 mod menu;
 mod scroll;
-#[cfg(feature = "fetch")]
-mod socket;
 mod stats;
 mod style;
 mod textbox;
@@ -62,9 +55,14 @@ pub trait Module {
     fn call_async(&mut self, method: &str, payload: Json, reply: Reply, cx: &mut App) {
         reply.send(cx, self.call(method, payload));
     }
+
+    /// Called once, when the module is made and before the app runs, with GPUI's context: to
+    /// give GPUI something for as long as the app is there. Left alone, it does nothing.
+    fn start(&mut self, _cx: &mut App) {}
 }
 
 /// The app a module is made for.
+#[derive(Clone)]
 pub struct Context {
     /// The app's name: the one in its `package.json`, with what a folder's name cannot have
     /// taken out.
@@ -72,6 +70,8 @@ pub struct Context {
     /// The folder that is the app's to keep its data in, where the system keeps such folders:
     /// `~/Library/Application Support/<name>` on macOS. It may not be there yet.
     pub data: PathBuf,
+    /// The folder the app's bundle is in, which a relative path starts at.
+    pub root: PathBuf,
 }
 
 impl Context {
@@ -90,6 +90,8 @@ impl Context {
             name: name.to_owned(),
             // Somewhere, on a system that does not say where: what is kept there may not last.
             data: data.unwrap_or_else(std::env::temp_dir).join(name),
+            // Known once the bundle is, which is when a module is made.
+            root: PathBuf::new(),
         }
     }
 }
@@ -160,10 +162,6 @@ pub fn run(path: &str, dev: bool, name: &str, modules: &[Factory]) {
 
     gpui_platform::application().run(move |cx: &mut App| {
         cx.set_global(modules);
-
-        // GPUI fetches what it loads by URL, such as an `<Image>`, with the client `fetch` uses.
-        #[cfg(feature = "fetch")]
-        cx.set_http_client(std::sync::Arc::new(fetch::Client));
 
         if let Err(error) = load(cx, &path) {
             eprintln!("{error}");
@@ -299,9 +297,21 @@ fn add_font(cx: &mut App, path: &Path) -> Result<(), String> {
 fn load(cx: &mut App, path: &str) -> Result<(), String> {
     let source =
         std::fs::read_to_string(path).map_err(|error| format!("could not read {path}: {error}"))?;
+    // Relative paths, such as an image's, are looked up beside the bundle.
+    let root = std::path::absolute(path)
+        .ok()
+        .and_then(|bundle| Some(bundle.parent()?.to_owned()))
+        .unwrap_or_default();
     let Modules(context, modules) = cx.global::<Modules>();
-    let host = Host::new(context, modules)
+    let context = Context {
+        root: root.clone(),
+        ..context.clone()
+    };
+    let host = Host::new(&context, modules)
         .map_err(|error| format!("could not start the JavaScript engine: {error}"))?;
+
+    host.start(cx);
+
     let previous = cx.try_global::<HostHandle>().map(|previous| {
         let mut previous = previous.0.state.borrow_mut();
         let mut windows: Vec<_> = previous.windows.drain().collect();
@@ -326,12 +336,6 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
     for image in images {
         ImageSource::Resource(image).remove_asset(cx);
     }
-
-    // Relative paths, such as an image's, are looked up beside the bundle.
-    let root = std::path::absolute(path)
-        .ok()
-        .and_then(|bundle| Some(bundle.parent()?.to_owned()))
-        .unwrap_or_default();
 
     load_fonts(cx, &root.join("assets"));
 

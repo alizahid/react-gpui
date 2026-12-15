@@ -2,7 +2,7 @@
 // request or a socket goes to it as React Native describes one, and what becomes of it comes
 // back as events.
 
-import { call, on } from '../host'
+import { host } from '../host'
 import type { RequestBody } from '../vendor/react-native/Libraries/Network/convertRequestBody'
 import convertRequestBody from '../vendor/react-native/Libraries/Network/convertRequestBody'
 import type { RCTNetworkingEventDefinitions as Events } from '../vendor/react-native/Libraries/Network/RCTNetworkingEventDefinitions'
@@ -10,27 +10,12 @@ import type { RCTNetworkingEventDefinitions as Events } from '../vendor/react-na
 type Listener<K extends keyof Events> = (...args: Events[K]) => unknown
 type Heard = (args: never) => unknown
 
-const listeners = new Map<string, Set<Heard>>()
 let nextRequest = 1
-
-on('network', ([event, args]: [string, never]) => {
-  // A copy, since a request that is over stops listening as it hears so.
-  for (const listener of [...(listeners.get(event) ?? [])]) {
-    listener(args)
-  }
-})
 
 /** Hears one of the host's events, until what this gives is told to stop. */
 export function listen(event: string, listener: Heard) {
-  const heard = listeners.get(event) ?? new Set()
-
-  listeners.set(event, heard)
-  heard.add(listener)
-
   return {
-    remove() {
-      heard.delete(listener)
-    },
+    remove: host.on(event, listener as (payload: unknown) => void),
   }
 }
 
@@ -55,7 +40,7 @@ export const networking = {
 
     nextRequest += 1
 
-    call('fetch', {
+    host.callAsync('fetch', {
       data: convertRequestBody(data),
       headers,
       incrementalUpdates,
@@ -68,7 +53,7 @@ export const networking = {
     callback(requestId)
   },
   abortRequest(requestId: number) {
-    call('abort', requestId)
+    host.call('abort', requestId)
   },
   // ponytail: the host keeps no cookies, so there are none to clear. Turn on reqwest's cookie
   // store if a server that signs in with a cookie has to be spoken to.
@@ -88,7 +73,7 @@ export const sockets = {
     },
     socketId: number
   ) {
-    call('socketConnect', {
+    host.callAsync('socketConnect', {
       headers: options.headers,
       protocols,
       socketId,
@@ -96,25 +81,25 @@ export const sockets = {
     })
   },
   send(text: string, socketId: number) {
-    call('socketSend', {
+    host.call('socketSend', {
       socketId,
       text,
     })
   },
   sendBinary(base64: string, socketId: number) {
-    call('socketSend', {
+    host.call('socketSend', {
       base64,
       socketId,
     })
   },
   ping(socketId: number) {
-    call('socketSend', {
+    host.call('socketSend', {
       ping: true,
       socketId,
     })
   },
   close(code: number, reason: string, socketId: number) {
-    call('socketClose', {
+    host.call('socketClose', {
       code,
       reason,
       socketId,

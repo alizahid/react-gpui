@@ -10,7 +10,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
     ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, TitlebarOptions, Window,
@@ -178,6 +177,13 @@ impl Events {
 }
 
 impl Host {
+    /// Has each module do what it does once, before the app runs.
+    pub fn start(&self, cx: &mut App) {
+        for module in self.modules.borrow_mut().values_mut() {
+            module.start(cx);
+        }
+    }
+
     pub fn new(context: &Context, modules: &[Factory]) -> rusty_hermes::Result<Rc<Self>> {
         // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
         let profile = std::env::var("REACT_GPUI_PROFILE").ok();
@@ -523,64 +529,6 @@ impl Host {
                     _ => eprintln!("[host] unknown window action {action:?}"),
                 })
             }
-            #[cfg(feature = "fetch")]
-            Effect::Fetch(request) => {
-                let root = self.state.borrow().root.clone();
-
-                cx.spawn(async move |cx| {
-                    let mut events = crate::fetch::run(request, root);
-
-                    while let Some(event) = events.recv().await {
-                        cx.update(|cx| answer(cx, &host, "network", event));
-                    }
-                })
-                .detach();
-            }
-            Effect::Subtle(request) => {
-                let id = request["id"].clone();
-                #[cfg(feature = "crypto")]
-                let done = cx
-                    .background_executor()
-                    .spawn(async move { crate::crypto::run(&request) });
-                #[cfg(not(feature = "crypto"))]
-                let done = std::future::ready(Err::<Json, _>(
-                    "this build of react-gpui was compiled without the `crypto` feature",
-                ));
-
-                settle(
-                    cx,
-                    host,
-                    id,
-                    async move { Ok::<_, ()>(done.await) },
-                    |value| value,
-                );
-            }
-            #[cfg(feature = "fetch")]
-            Effect::Socket(mut events) => {
-                cx.spawn(async move |cx| {
-                    // An app that was reloaded stops listening, which closes its socket.
-                    while let Some(event) = events.recv().await
-                        && host.upgrade().is_some()
-                    {
-                        cx.update(|cx| answer(cx, &host, "network", event));
-                    }
-                })
-                .detach();
-            }
-            // A build without the network says so to whichever asked: a request, or a socket.
-            #[cfg(not(feature = "fetch"))]
-            Effect::Fetch(request) => {
-                let error = "this build of react-gpui was compiled without the `fetch` feature";
-                let event = match &request["socketId"] {
-                    Json::Null => json!([
-                        "didCompleteNetworkResponse",
-                        [request["requestId"], error, false]
-                    ]),
-                    id => json!(["websocketFailed", { "id": id, "message": error }]),
-                };
-
-                cx.defer(move |cx| answer(cx, &host, "network", event));
-            }
         }
     }
 
@@ -846,77 +794,6 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             }
 
             state.dirty = true;
-        }
-        "fetch" => state.effects.push(Effect::Fetch(payload)),
-        "subtle" => state.effects.push(Effect::Subtle(payload)),
-        #[cfg(feature = "fetch")]
-        "socketConnect" => state
-            .effects
-            .push(Effect::Socket(crate::socket::connect(payload))),
-        #[cfg(not(feature = "fetch"))]
-        "socketConnect" => state.effects.push(Effect::Fetch(payload)),
-        #[cfg(feature = "fetch")]
-        "socketSend" => crate::socket::send(&payload),
-        #[cfg(feature = "fetch")]
-        "socketClose" => crate::socket::close(&payload),
-        #[cfg(feature = "fetch")]
-        "socketBlobs" => crate::socket::blobs(&payload),
-        #[cfg(feature = "fetch")]
-        "abort" => crate::fetch::abort(payload.as_u64().unwrap_or(0)),
-        "fileInfo" => {
-            let path = state.root.join(payload.as_str().unwrap_or_default());
-            let found = std::fs::metadata(&path)
-                .ok()
-                .filter(|found| found.is_file());
-
-            return Some(json!({
-                "exists": found.is_some(),
-                "size": found.map_or(0, |found| found.len()),
-                "type": mime_guess::from_path(&path).first_raw().unwrap_or_default(),
-            }));
-        }
-        "blobCreate" => {
-            let id = payload["blobId"].as_str().unwrap_or_default();
-
-            if let Err(error) = crate::blob::create(id, &payload["parts"]) {
-                eprintln!("[host] a blob could not be made: {error}");
-            }
-        }
-        "blobFile" => {
-            let path = state
-                .root
-                .join(payload["path"].as_str().unwrap_or_default());
-            let size = std::fs::metadata(&path).map_or(0, |found| found.len());
-            let kind = mime_guess::from_path(&path).first_raw().unwrap_or_default();
-
-            crate::blob::file(payload["blobId"].as_str().unwrap_or_default(), path);
-
-            return Some(json!({ "size": size, "type": kind }));
-        }
-        // Bytes that JavaScript has, an answer's that it read as a stream for one.
-        "blobKeep" => {
-            let bytes = STANDARD.decode(payload.as_str().unwrap_or_default());
-
-            return Some(json!(crate::blob::keep(bytes.unwrap_or_default())));
-        }
-        "blobRelease" => crate::blob::release(payload.as_str().unwrap_or_default()),
-        "blobRead" => {
-            let data = &payload["data"];
-            let read = crate::blob::find(data).and_then(|slice| slice.read());
-
-            return Some(match (read, payload["as"].as_str()) {
-                (Err(error), _) => json!({ "error": error }),
-                (Ok(bytes), Some("url")) => {
-                    let kind = data["type"].as_str().filter(|kind| !kind.is_empty());
-
-                    json!({ "text": format!(
-                        "data:{};base64,{}",
-                        kind.unwrap_or("application/octet-stream"),
-                        STANDARD.encode(bytes)
-                    ) })
-                }
-                (Ok(bytes), _) => json!({ "text": String::from_utf8_lossy(&bytes) }),
-            });
         }
         "native" => state.effects.push(Effect::Native {
             id: payload["id"].as_u64().unwrap_or(0) as u32,

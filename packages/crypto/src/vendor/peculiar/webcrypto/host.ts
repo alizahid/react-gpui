@@ -2,7 +2,8 @@
 // cryptography in Rust and off the thread that draws.
 
 import * as core from 'webcrypto-core'
-import { ask } from '../../../host'
+// Not from the package's own entry, which is the app's to load: this is only the way to the host.
+import { native } from '@react-gpui/core/host'
 
 type Sent = Record<string, unknown>
 type Answer = boolean | string | Record<string, string>
@@ -30,7 +31,7 @@ export async function host<T = Uint8Array>(op: string, params: Sent): Promise<T>
   let answer: Answer
 
   try {
-    answer = await ask<Answer>('subtle', sent)
+    answer = await native('crypto').callAsync<Answer>(op, sent)
   } catch (error) {
     // Named as the web names it, which webcrypto-core's own errors are not.
     throw Object.assign(new core.OperationError((error as Error).message), {
