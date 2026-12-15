@@ -382,6 +382,54 @@ assert.deepEqual(calls, [
 ])
 assert.equal(changes, 3)
 
+// A style has a value for each system, which is the one kept on that system, wherever it is
+// named and whatever else narrows it. The host above says this is macOS.
+assert.deepEqual(
+  normalizeStyle({
+    height: {
+      macos: 28,
+      default: 40,
+      windows: 32,
+    },
+    width: {
+      default: 1,
+      linux: 2,
+    },
+    opacity: {
+      ':hover': {
+        default: 0.5,
+        macos: 0.8,
+      },
+    },
+  }).map(({ s, d }) => [s, Object.keys(d).sort()]),
+  [
+    [undefined, ['size']],
+    ['hover', ['opacity']],
+  ]
+)
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      macos: 0.8,
+      default: 0.5,
+    },
+  })[0].d,
+  normalizeStyle({
+    opacity: 0.8,
+  })[0].d
+)
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      default: 0.5,
+      windows: 0.8,
+    },
+  })[0].d,
+  normalizeStyle({
+    opacity: 0.5,
+  })[0].d
+)
+
 // A component in a window hears where the host says its traffic lights are, once per change.
 {
   const { createElement } = await import('react')

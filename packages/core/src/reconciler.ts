@@ -10,7 +10,7 @@ import type { Application } from './app'
 import { windowApp } from './app'
 import { call, on, send as tell } from './host'
 import type { Motion, Runtime } from './style'
-import { normalizeMotion, normalizeStyle } from './style'
+import { currentPlatform, normalizeMotion, normalizeStyle } from './style'
 import { currentTheme, setSystemTheme, subscribe } from './theme'
 
 type Props = Record<string, unknown>
@@ -257,7 +257,7 @@ function windowOf(instance?: Instance) {
 /** The runtime of a window that has not reported its own yet: the size is the one it asked for. */
 function initial({ width = 800, height = 600 }: Props = {}): Runtime {
   return {
-    platform: call<Pick<Runtime, 'platform'>>('runtime').platform,
+    platform: currentPlatform(),
     theme: currentTheme(),
     window: {
       width: width as number,

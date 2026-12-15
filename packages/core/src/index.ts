@@ -81,6 +81,7 @@ export {
   type MenuRootProps,
   type MenuSubProps,
 } from './menu'
+export { platform } from './platform'
 export { render } from './reconciler'
 export type {
   Breakpoints,
@@ -93,6 +94,6 @@ export type {
   StyleProp,
   Styles,
 } from './style'
-export { StyleSheet } from './style'
+export { type Platform, StyleSheet } from './style'
 export type * from './style.gen'
 export { type Theme, useTheme } from './theme'

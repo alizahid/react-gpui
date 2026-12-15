@@ -1,3 +1,4 @@
+import { call } from './host'
 import type { StyleFields } from './style.gen'
 import { fields } from './style.gen'
 
@@ -53,6 +54,20 @@ export type GroupState = `:group-${'hover' | 'active' | 'drag-over'}(${string})`
 
 export type MediaQuery = `@media (min-width: ${number}px)`
 
+/** A system an app runs on. */
+export type Platform = 'linux' | 'macos' | 'windows'
+
+let system: Platform | undefined
+
+/** The system the app is on. The host is asked once, the first time something depends on it. */
+export function currentPlatform() {
+  system ??= call<{
+    platform: Platform
+  }>('runtime').platform
+
+  return system
+}
+
 /**
  * A value, or a value per condition in StyleX syntax:
  *
@@ -60,7 +75,12 @@ export type MediaQuery = `@media (min-width: ${number}px)`
  * color: { default: '#00f', ':hover': '#f00', md: '#0f0' }
  * ```
  *
- * Breakpoints are minimum window widths; the widest one that matches wins.
+ * Breakpoints are minimum window widths; the widest one that matches wins. A system's name,
+ * `macos`, `windows` or `linux`, is the value on that system, in place of `default`:
+ *
+ * ```ts
+ * height: { default: 40, macos: 28 }
+ * ```
  */
 export type Conditional<T> =
   | T
@@ -70,6 +90,7 @@ export type Conditional<T> =
       [K in
         | PseudoClass
         | GroupState
+        | Platform
         | keyof Breakpoints
         | MediaQuery]?: Conditional<T>
     } & {
@@ -115,7 +136,7 @@ export type StyleProp =
  * app can differ.
  */
 export interface Runtime {
-  platform: 'linux' | 'macos' | 'windows'
+  platform: Platform
   /** The system's appearance. */
   theme: 'dark' | 'light'
   window: {
@@ -252,6 +273,12 @@ interface Rule {
 
 type Fields = Record<string, unknown>
 
+const PLATFORMS: Record<Platform, true> = {
+  linux: true,
+  macos: true,
+  windows: true,
+}
+
 const UPPER = /[A-Z]/gu
 const WORD = /(?:^|-)(?<letter>[a-z])/gu
 
@@ -297,6 +324,7 @@ function isConditions(input: unknown): input is Fields {
         name === 'default' ||
         name.startsWith(':') ||
         name.startsWith('@media') ||
+        name in PLATFORMS ||
         name in breakpoints
       )
     ) {
@@ -591,6 +619,34 @@ function rulesOf(flat: Fields): Rule[] {
   let base: Rule | undefined
   let narrowed: Map<string, Rule> | undefined
 
+  /** Each value of a value per condition, under what its condition narrows it to. */
+  const each = (
+    property: string,
+    input: Fields,
+    state?: string,
+    width?: number
+  ) => {
+    let systems = false
+
+    for (const condition of Object.keys(input)) {
+      if (condition in PLATFORMS) {
+        systems = true
+      } else {
+        add(
+          property,
+          input[condition],
+          ...narrow(property, condition, state, width)
+        )
+      }
+    }
+
+    // The value for this system goes last, so that it is the one kept whatever order the
+    // style names its conditions in. The values for the other systems are left out.
+    if (systems) {
+      add(property, input[currentPlatform()], state, width)
+    }
+  }
+
   const add = (
     property: string,
     input: unknown,
@@ -602,13 +658,7 @@ function rulesOf(flat: Fields): Rule[] {
     }
 
     if (typeof input === 'object' && isConditions(input)) {
-      for (const condition of Object.keys(input)) {
-        add(
-          property,
-          input[condition],
-          ...narrow(property, condition, state, width)
-        )
-      }
+      each(property, input, state, width)
 
       return
     }

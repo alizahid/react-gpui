@@ -18,6 +18,7 @@ import {
   linearGradient,
   Menu,
   patternSlash,
+  platform,
   render,
   StyleSheet,
   Svg,
@@ -1826,8 +1827,13 @@ function Home({ children }: { children: ReactNode }) {
   const colors = useContext(Colors)
   const lights = useTrafficLights()
   // The title bar is as tall as the window's buttons and the room around them, where the
-  // system puts buttons over the content, and of a height of its own where it does not.
-  const bar = lights ? lights.y * 2 + lights.height : 40
+  // system puts buttons over the content, and of a height for the system where it does not.
+  const bar: Style['paddingTop'] = lights
+    ? lights.y * 2 + lights.height
+    : {
+        default: 40,
+        macos: 28,
+      }
 
   return (
     <View
@@ -1844,7 +1850,14 @@ function Home({ children }: { children: ReactNode }) {
       <View
         dragWindow
         style={{
-          paddingLeft: lights ? lights.x * 2 + lights.width : undefined,
+          // A value for each system: the title is in the middle on macOS, and at the start
+          // elsewhere, as those systems have it.
+          paddingLeft: lights
+            ? lights.x * 2 + lights.width
+            : {
+                default: 12,
+                macos: 0,
+              },
           height: bar,
           flexShrink: 0,
           flexDirection: 'row',
@@ -1853,7 +1866,10 @@ function Home({ children }: { children: ReactNode }) {
           top: 0,
           left: 0,
           right: 0,
-          justifyContent: 'center',
+          justifyContent: {
+            default: 'flex-start',
+            macos: 'center',
+          },
           gap: 12,
           background: '#00000080',
         }}
@@ -1888,8 +1904,8 @@ function Home({ children }: { children: ReactNode }) {
           color: colors.muted,
         }}
       >
-        {width} × {height}. The cards sit side by side from the md breakpoint
-        (768px) up.
+        {width} × {height} on {platform}. The cards sit side by side from the md
+        breakpoint (768px) up.
       </Text>
       {/* A grid of one column, or four once the window is at least 768px wide. */}
       <View
