@@ -3,7 +3,9 @@
 // `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, gets its host, opens
 // it, and reloads it whenever a file in it changes. Where the host is built here, it is built
 // again and the app started again whenever its Rust changes, which a reload cannot show.
-// `react-gpui package [dir]` bundles it and makes the app its users open, in `build`.
+// `react-gpui package [dir] [--notarize]` bundles it and makes the app its users open, in
+// `build`, signed with the Developer ID in the keychain. With `--notarize` Apple notarizes it,
+// and a zip and a disk image of it are made to hand out.
 // `react-gpui host [dir]` is for the host's own package: it builds the host that is published
 // for this system, with the Rust of the packages that one depends on in it.
 //
@@ -28,7 +30,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
-import { config, pack } from './app'
+import { config, pack, signer } from './app'
 import { ahead, env, link, setups } from './link'
 
 const platforms = {
@@ -45,7 +47,7 @@ const BUILT = /(?:^|[\\/])(?:target|node_modules)[\\/]/u
 
 function usage(): never {
   console.error(
-    'usage: react-gpui build [dir]\n       react-gpui start [dir] [--platform macos|windows|linux]\n       react-gpui package [dir]\n       react-gpui host [dir]'
+    'usage: react-gpui build [dir]\n       react-gpui start [dir] [--platform macos|windows|linux]\n       react-gpui package [dir] [--notarize]\n       react-gpui host [dir]'
   )
   process.exit(2)
 }
@@ -55,6 +57,9 @@ const { values, positionals } = (() => {
     return parseArgs({
       args: process.argv.slice(2),
       options: {
+        notarize: {
+          type: 'boolean',
+        },
         platform: {
           type: 'string',
         },
@@ -236,15 +241,19 @@ function release() {
 }
 
 if (command === 'package') {
+  // Found before anything is built, so that what is missing is said at once.
+  const by = attempt(() => signer(values.notarize ?? false))
+
   if (!(await bundle('production'))) {
     process.exit(1)
   }
 
   const host = release()
 
-  console.log(
-    `react-gpui: packaged ${attempt(() => pack(root, app, out, host))}`
-  )
+  for (const made of attempt(() => pack(root, app, out, host, by))) {
+    console.log(`react-gpui: packaged ${made}`)
+  }
+
   process.exit(0)
 }
 

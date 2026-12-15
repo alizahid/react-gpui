@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
-import { config, info, plist, slugOf, wrong } from './bin/app'
+import { config, info, plist, signer, slugOf, wrong } from './bin/app'
 import { linearColorStop, linearGradient } from './src/background'
 import {
   insets,
@@ -1651,6 +1651,81 @@ for (const [platform, code] of [
   rmSync(app, {
     recursive: true,
   })
+}
+
+// A Mac app is signed with the one Developer ID Application certificate in the keychain, or
+// the one that is named, and notarized only with a certificate and credentials.
+{
+  const hash = (letter: string) => letter.repeat(40)
+  const listing = (...names: string[]) =>
+    names
+      .map(
+        (name, index) =>
+          `  ${index + 1}) ${hash('ABCDEF'[index] ?? 'A')} "${name}"`
+      )
+      .join('\n')
+  const development = 'Apple Development: Ada (AAAAAAAAAA)'
+  const first = 'Developer ID Application: Ada (BBBBBBBBBB)'
+  const second = 'Developer ID Application: Acme (CCCCCCCCCC)'
+
+  assert.deepEqual(signer(false, {}, listing(development)), {
+    identity: undefined,
+    name: undefined,
+    profile: undefined,
+  })
+  assert.deepEqual(signer(false, {}, listing(development, first)), {
+    identity: hash('B'),
+    name: first,
+    profile: undefined,
+  })
+  // The same certificate in two keychains is one certificate.
+  assert.equal(
+    signer(
+      false,
+      {},
+      `${listing(development, first)}\n${listing(development, first)}`
+    ).identity,
+    hash('B')
+  )
+  assert.throws(
+    () => signer(false, {}, listing(development, first, second)),
+    /has 2 Developer ID Application certificates/u
+  )
+  assert.equal(
+    signer(
+      false,
+      {
+        APPLE_SIGNING_IDENTITY: second,
+      },
+      listing(development, first, second)
+    ).identity,
+    second
+  )
+  assert.throws(
+    () =>
+      signer(
+        true,
+        {
+          APPLE_KEYCHAIN_PROFILE: 'notary',
+        },
+        listing(development)
+      ),
+    /no Developer ID Application certificate/u
+  )
+  assert.throws(
+    () => signer(true, {}, listing(first)),
+    /APPLE_KEYCHAIN_PROFILE/u
+  )
+  assert.equal(
+    signer(
+      true,
+      {
+        APPLE_KEYCHAIN_PROFILE: 'notary',
+      },
+      listing(first)
+    ).profile,
+    'notary'
+  )
 }
 
 console.log('react-gpui: all checks passed')

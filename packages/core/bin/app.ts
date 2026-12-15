@@ -2,6 +2,11 @@
 //
 // `app.json` is beside the app's `package.json`, and `app.schema.json` says what may be in it.
 // ponytail: only macOS is packaged. Windows and Linux each need their own layout and installer.
+//
+// A Mac app is signed with the Developer ID Application certificate in the keychain, or the one
+// that `APPLE_SIGNING_IDENTITY` names where there are several. Asked to, it is also notarized by
+// Apple, with the credentials that `xcrun notarytool store-credentials` saved in the keychain
+// under the name in `APPLE_KEYCHAIN_PROFILE`, and left as an app, a zip of it and a disk image.
 
 import { spawnSync } from 'node:child_process'
 import {
@@ -13,6 +18,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,6 +29,9 @@ const UNSAFE = /[^a-z0-9]+/giu
 const EDGES = /^-|-$/gu
 const MARKUP = /[&<>]/gu
 const FOLDER = /[/:\\]/gu
+const DEVELOPER =
+  /^\s*\d+\) (?<hash>[0-9A-F]{40}) "(?<name>Developer ID Application: .+)"$/gmu
+const ACCEPTED = /^\s*status: Accepted$/mu
 
 /** A name a folder and a crate can have, whatever the app's is: `@acme/notes` is `acme-notes`. */
 export function slugOf(name: unknown) {
@@ -250,7 +259,7 @@ export function info(app: Config, executable: string) {
   }
 }
 
-/** Runs a tool that macOS has, and stops with what it said if it fails. */
+/** Runs a tool that macOS has, and stops with what it said if it fails. Gives what it printed. */
 function tool(name: string, ...rest: string[]) {
   const result = spawnSync(name, rest, {
     encoding: 'utf8',
@@ -259,6 +268,104 @@ function tool(name: string, ...rest: string[]) {
   if (result.status !== 0) {
     throw new Error(
       `react-gpui: ${name} failed: ${(result.stderr || result.error?.message || result.stdout || '').trim()}`
+    )
+  }
+
+  return result.stdout
+}
+
+/** What a Mac app is signed with, and the credentials Apple notarizes it for. */
+export interface Signer {
+  /** What `codesign` is told to sign with. Without one, the app is signed by no one. */
+  identity?: string
+  /** What the certificate is called, for what is printed. */
+  name?: string
+  /** The name the credentials are saved in the keychain under, where the app is notarized. */
+  profile?: string
+}
+
+/**
+ * Who signs a Mac app: the Developer ID Application certificate in the keychain, or the one
+ * `APPLE_SIGNING_IDENTITY` names. `listing` is what `security find-identity` printed. An app
+ * that is to be notarized needs a certificate, and the credentials to send it to Apple with.
+ */
+export function signer(
+  notarize: boolean,
+  env: Record<string, string | undefined> = process.env,
+  listing = process.platform === 'darwin'
+    ? tool('security', 'find-identity', '-v', '-p', 'codesigning')
+    : ''
+): Signer {
+  // A certificate that is in two keychains is listed twice.
+  const found = new Map(
+    [...listing.matchAll(DEVELOPER)].map(({ groups }) => [
+      groups?.hash,
+      groups?.name,
+    ])
+  )
+  const named = env.APPLE_SIGNING_IDENTITY
+
+  if (!named && found.size > 1) {
+    throw new Error(
+      `react-gpui: the keychain has ${found.size} Developer ID Application certificates; name the one to sign with in APPLE_SIGNING_IDENTITY`
+    )
+  }
+
+  const [identity, name] = named ? [named, named] : ([...found].at(0) ?? [])
+
+  if (notarize && !identity) {
+    throw new Error(
+      'react-gpui: an app is notarized once it is signed, and the keychain has no Developer ID Application certificate to sign it with'
+    )
+  }
+
+  if (notarize && !env.APPLE_KEYCHAIN_PROFILE) {
+    throw new Error(
+      'react-gpui: to notarize an app, save your credentials once with `xcrun notarytool store-credentials <name>`, and give that name in APPLE_KEYCHAIN_PROFILE'
+    )
+  }
+
+  return {
+    identity,
+    name,
+    profile: notarize ? env.APPLE_KEYCHAIN_PROFILE : undefined,
+  }
+}
+
+/** Signs an app or a disk image, with the hardened runtime that Apple notarizes only with. */
+function sign(path: string, identity: string) {
+  tool(
+    'codesign',
+    '--force',
+    '--options',
+    'runtime',
+    '--timestamp',
+    '--sign',
+    identity,
+    path
+  )
+}
+
+/** Has Apple notarize an archive, which takes a few minutes, and stops if it refuses it. */
+function submit(archive: string, profile: string) {
+  console.log(
+    `react-gpui: Apple is notarizing ${basename(archive)}, which takes a few minutes`
+  )
+
+  const said = tool(
+    'xcrun',
+    'notarytool',
+    'submit',
+    archive,
+    '--keychain-profile',
+    profile,
+    '--wait'
+  )
+
+  // It says so and still ends well when Apple refuses what it was sent.
+  if (!ACCEPTED.test(said)) {
+    throw new Error(
+      `react-gpui: Apple did not notarize ${basename(archive)}:\n${said.trim()}\nSee why with \`xcrun notarytool log <id> --keychain-profile ${profile}\``
     )
   }
 }
@@ -293,9 +400,16 @@ function icns(png: string, to: string) {
 
 /**
  * Makes the Mac app in `build` beside the app: its host, the bundle in `dist` and what macOS
- * reads about it. It says where the app is.
+ * reads about it, signed with what `by` has. With credentials there, Apple notarizes it, and
+ * a zip and a disk image of it are made to hand out. It says where each thing it made is.
  */
-export function pack(root: string, app: Config, dist: string, host: string) {
+export function pack(
+  root: string,
+  app: Config,
+  dist: string,
+  host: string,
+  by: Signer = {}
+) {
   if (process.platform !== 'darwin') {
     throw new Error('react-gpui: only a macOS app can be packaged yet')
   }
@@ -367,9 +481,58 @@ export function pack(root: string, app: Config, dist: string, host: string) {
 <plist version="1.0">${plist(info(app, executable))}</plist>
 `
   )
-  // ponytail: signed by no one, which is enough to open it on the Mac that made it. Another
-  // Mac refuses it until it is signed with a Developer ID and notarized by Apple.
-  tool('codesign', '--force', '--sign', '-', out)
+  if (!by.identity) {
+    // Signed by no one, which is enough to open it on the Mac that made it.
+    tool('codesign', '--force', '--sign', '-', out)
+    console.log(
+      'react-gpui: signed by no one, for want of a Developer ID Application certificate in the keychain: only this Mac opens it'
+    )
 
-  return out
+    return [out]
+  }
+
+  // The host is all the code there is in the app, so signing the app signs it all.
+  sign(out, by.identity)
+  console.log(`react-gpui: signed with ${by.name}`)
+
+  if (!by.profile) {
+    return [out]
+  }
+
+  const zip = join(root, 'build', `${executable}.zip`)
+  const image = join(root, 'build', `${executable}.dmg`)
+  const zipped = () => tool('ditto', '-c', '-k', '--keepParent', out, zip)
+
+  // Apple takes an archive. What it gives back is stapled to the app, for a Mac that cannot
+  // ask Apple about it, so the zip to hand out is made again of the app that has it.
+  zipped()
+  submit(zip, by.profile)
+  tool('xcrun', 'stapler', 'staple', out)
+  zipped()
+
+  // The disk image opens to the app beside the folder it is dragged to. It is signed and
+  // notarized itself, since it is what a browser marks as downloaded.
+  const folder = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+
+  tool('ditto', out, join(folder, basename(out)))
+  symlinkSync('/Applications', join(folder, 'Applications'))
+  // ponytail: macOS 27 says `hdiutil create` is on its way out, for `diskutil image create`,
+  // which a Mac before 26 does not have. It still works; use the other once it does not.
+  tool(
+    'hdiutil',
+    'create',
+    '-volname',
+    executable,
+    '-srcfolder',
+    folder,
+    '-ov',
+    '-format',
+    'UDZO',
+    image
+  )
+  sign(image, by.identity)
+  submit(image, by.profile)
+  tool('xcrun', 'stapler', 'staple', image)
+
+  return [out, zip, image]
 }
