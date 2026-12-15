@@ -905,7 +905,7 @@ function Popovers() {
   )
 }
 
-// The count and step live in <Example>, because the Counter menu changes them too.
+// The count and step live in <KitchenSink>, because the Counter menu changes them too.
 function Counter({
   count,
   step,
@@ -1973,7 +1973,7 @@ function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
   )
 }
 
-function Example() {
+function KitchenSink() {
   // The theme is the system's until the app chooses one, as in next-themes.
   const { theme, setTheme } = useTheme()
   const [count, setCount] = useState(0)
@@ -1994,7 +1994,7 @@ function Example() {
           height={960}
           minHeight={360}
           minWidth={360}
-          title="react-gpui example"
+          title="react-gpui kitchen sink"
           titlebarTransparent
           trafficLights={{
             x: 16,
@@ -2027,4 +2027,4 @@ function Example() {
   )
 }
 
-render(<Example />)
+render(<KitchenSink />)

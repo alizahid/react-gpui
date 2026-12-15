@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@react-gpui/core/app.schema.json",
-  "name": "Example",
-  "identifier": "dev.react-gpui.example",
+  "name": "Kitchen Sink",
+  "identifier": "dev.react-gpui.kitchen-sink",
   "macos": {
     "category": "public.app-category.developer-tools"
   }

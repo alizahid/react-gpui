@@ -1362,7 +1362,7 @@ for (const [platform, code] of [
     'bun',
     join(import.meta.dir, 'bin/react-gpui.ts'),
     'start',
-    join(import.meta.dir, '../../apps/example'),
+    join(import.meta.dir, '../../apps/kitchen-sink'),
     '--platform',
     platform,
   ])

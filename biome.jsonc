@@ -66,8 +66,8 @@
       }
     },
     {
-      // The example shows handlers inline, where they are easiest to read.
-      "includes": ["apps/example/**"],
+      // The kitchen sink shows handlers inline, where they are easiest to read.
+      "includes": ["apps/kitchen-sink/**"],
       "linter": {
         "rules": {
           "performance": {
