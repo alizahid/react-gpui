@@ -1,10 +1,37 @@
-// fetch, Headers, Request and Response are whatwg-fetch's, run as it was written, over React
-// Native's XMLHttpRequest (`xhr.ts`). It is how React Native itself does fetch.
-// ponytail: an answer is whole before fetch gives it, since whatwg-fetch has no `response.body`.
-// An XMLHttpRequest does give text as it comes, to its `onprogress`.
+// fetch is Expo's (`vendor/expo/fetch`), which gives an answer as soon as its headers are here
+// and its body as a stream. Where Expo's calls its native module the host does the request, as
+// it does for XMLHttpRequest. Headers, Request and Response are whatwg-fetch's, as they are in
+// Expo and in React Native.
 
 // In this order: whatwg-fetch looks once, as it loads, for what it can use. Its module is named
 // because a runtime that takes the package's bundled file instead may load that one first.
 import './url'
 import './xhr'
-import 'whatwg-fetch/fetch.js'
+import './streams'
+import { fetch as whole } from 'whatwg-fetch/fetch.js'
+import { globals } from '../host'
+import { fetch as streamed } from '../vendor/expo/fetch/fetch'
+
+// Only where whatwg-fetch's own went, which is where there was none.
+if (globals.fetch === whole) {
+  globals.fetch = async (...args: Parameters<typeof streamed>) => {
+    try {
+      return await streamed(...args)
+    } catch (error) {
+      const [input, init] = args
+      const signal =
+        init?.signal ?? (input instanceof Request ? input.signal : undefined)
+
+      // The web has a request that was stopped fail with what stopped it, which code looks
+      // for by name. Expo's says only that the request failed.
+      if (signal?.aborted) {
+        throw (
+          signal.reason ??
+          new DOMException('The operation was aborted.', 'AbortError')
+        )
+      }
+
+      throw error
+    }
+  }
+}

@@ -29,6 +29,7 @@
     "asn1js": "^4.1.0",
     "event-target-shim": "^5",
     "react-reconciler": "^0.34",
+    "web-streams-polyfill": "^4.5.1",
     "webcrypto-core": "^2.0.0",
     "whatwg-fetch": "^3.6.20",
     "whatwg-url-minimum": "^0.2.0"

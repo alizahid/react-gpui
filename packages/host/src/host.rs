@@ -893,6 +893,12 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
             return Some(json!({ "size": size, "type": kind }));
         }
+        // Bytes that JavaScript has, an answer's that it read as a stream for one.
+        "blobKeep" => {
+            let bytes = STANDARD.decode(payload.as_str().unwrap_or_default());
+
+            return Some(json!(crate::blob::keep(bytes.unwrap_or_default())));
+        }
         "blobRelease" => crate::blob::release(payload.as_str().unwrap_or_default()),
         "blobRead" => {
             let data = &payload["data"];

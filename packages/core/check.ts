@@ -334,6 +334,13 @@ const host: Record<string, (payload: never) => unknown> = {
         ? `data:;base64,${held(payload.data).toBase64()}`
         : new TextDecoder().decode(held(payload.data)),
   }),
+  blobKeep(payload: string) {
+    const blobId = `kept-${kept.size}`
+
+    kept.set(blobId, Uint8Array.fromBase64(payload))
+
+    return blobId
+  },
   blobRelease: (payload: string) => kept.delete(payload),
   socketConnect: (payload: object) => sockets.push(['connect', payload]),
   socketSend: (payload: object) => sockets.push(['send', payload]),
@@ -612,7 +619,7 @@ assert.equal(
   'éllo wörld'
 )
 
-// Requests go out through the host as React Native's bun module would get them, and what
+// Requests go out through the host as React Native's native module would get them, and what
 // comes back is the events that module sends.
 {
   const last = () => requests.at(-1) as Sent
@@ -622,8 +629,27 @@ assert.equal(
         __dispatch: (kind: string, payload: string) => void
       }
     ).__dispatch('network', JSON.stringify([name, [last().requestId, ...rest]]))
+  // fetch is Expo's, which works out what to send before it sends, so the host hears a
+  // moment after the call.
+  const sent = async () => {
+    await new Promise((resolve) => setTimeout(resolve))
+
+    return last()
+  }
+  const arrive = (...each: (string | Uint8Array)[]) => {
+    for (const piece of each) {
+      tell(
+        'didReceiveNetworkIncrementalData',
+        (typeof piece === 'string'
+          ? new TextEncoder().encode(piece)
+          : piece
+        ).toBase64(),
+        0,
+        -1
+      )
+    }
+  }
   const answerWith = (bytes: Uint8Array, type: string) => {
-    kept.set('answer', bytes)
     tell(
       'didReceiveNetworkResponse',
       200,
@@ -632,12 +658,7 @@ assert.equal(
       },
       'https://example.com/'
     )
-    tell('didReceiveNetworkData', {
-      blobId: 'answer',
-      offset: 0,
-      size: bytes.length,
-      type,
-    })
+    arrive(bytes)
     tell('didCompleteNetworkResponse', '', false)
   }
 
@@ -646,10 +667,10 @@ assert.equal(
     body: 'héllo',
   })
 
-  assert.equal(last().method, 'POST')
-  assert.equal(last().responseType, 'blob')
+  assert.equal((await sent()).method, 'POST')
+  assert.equal(last().responseType, 'stream')
   assert.deepEqual(last().headers, {
-    'content-type': 'text/plain;charset=UTF-8',
+    'Content-Type': 'text/plain;charset=UTF-8',
   })
   assert.deepEqual(last().data, {
     string: 'héllo',
@@ -660,14 +681,127 @@ assert.equal(
     a: 'é',
   })
 
-  // An answer stays in the host, and its bytes are read from there.
+  // What a Request was made with is what goes, as whatwg-fetch's Request has it.
+  fetch(
+    new Request('https://example.com/', {
+      body: new URLSearchParams({
+        a: 'b c',
+      }),
+      method: 'POST',
+    })
+  )
+  assert.deepEqual((await sent()).data, {
+    string: 'a=b+c',
+  })
+  assert.deepEqual(last().headers, {
+    'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+  })
+
   const binary = fetch('https://example.com/')
 
+  await sent()
   answerWith(Uint8Array.of(255, 0), 'application/octet-stream')
   assert.deepEqual(
     [...new Uint8Array(await (await binary).arrayBuffer())],
     [255, 0]
   )
+
+  // An answer is here once its headers are, and its body is read as it comes: a piece at a
+  // time, or as text, where a character that came in two pieces is one.
+  {
+    const streaming = fetch('https://example.com/')
+
+    await sent()
+    tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/other')
+
+    const answer = await streaming
+    const reader = answer.body?.getReader()
+
+    assert.equal(answer.redirected, true)
+    assert.equal(answer.url, 'https://example.com/other')
+    assert.equal(answer.bodyUsed, false)
+    arrive('one')
+    assert.deepEqual(await reader?.read(), {
+      done: false,
+      value: new TextEncoder().encode('one'),
+    })
+    assert.equal(answer.bodyUsed, true)
+    arrive('two')
+    tell('didCompleteNetworkResponse', '', false)
+    assert.equal(new TextDecoder().decode((await reader?.read())?.value), 'two')
+    assert.equal((await reader?.read())?.done, true)
+    await assert.rejects(answer.text(), /already used/u)
+
+    const spoken = fetch('https://example.com/')
+
+    await sent()
+    tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/')
+    // What comes before anything reads is kept until something does.
+    arrive(Uint8Array.of(0x68, 0xc3))
+
+    const text = (await spoken).body
+      ?.pipeThrough(new TextDecoderStream())
+      .getReader()
+    const first = text?.read()
+
+    arrive(Uint8Array.of(0xa9), 'llo')
+    tell('didCompleteNetworkResponse', '', false)
+
+    let heard = ''
+    let next = await first
+
+    while (!next?.done) {
+      heard += next?.value
+      // biome-ignore lint/performance/noAwaitInLoops: a stream is read a piece after a piece
+      next = await text?.read()
+    }
+
+    assert.equal(heard, 'héllo')
+  }
+
+  // A copy is read apart from what it is a copy of, and a blob of an answer is kept by the
+  // host.
+  {
+    const copied = fetch('https://example.com/')
+
+    await sent()
+    answerWith(new TextEncoder().encode('twice'), 'text/plain')
+
+    const answer = await copied
+    const copy = answer.clone()
+    const blob = await copy.blob()
+
+    assert.equal(await answer.text(), 'twice')
+    assert.equal(blob.type, 'text/plain')
+    assert.equal(blob.size, 5)
+    assert.equal(await new Response(blob).text(), 'twice')
+  }
+
+  // A body that fails part of the way fails whoever is reading it, and one that is no longer
+  // wanted stops the request.
+  {
+    const broken = fetch('https://example.com/')
+
+    await sent()
+    tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/')
+
+    const reader = (await broken).body?.getReader()
+
+    arrive('some')
+    await reader?.read()
+    tell('didCompleteNetworkResponse', 'connection reset', false)
+    await assert.rejects(
+      reader?.read() ?? Promise.resolve(),
+      /connection reset/u
+    )
+
+    const unwanted = fetch('https://example.com/')
+
+    await sent()
+    tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/')
+    await (await unwanted).body?.cancel()
+    assert.equal(stopped.pop(), last().requestId)
+  }
 
   // A file goes as a blob that is only its path, alone or in a form, or as React Native has
   // it, by its `uri`. It is read only when asked for.
@@ -685,7 +819,7 @@ assert.equal(
     body: form,
   })
 
-  const [title, photo, other] = last().data?.formData ?? []
+  const [title, photo, other] = (await sent()).data?.formData ?? []
 
   assert.deepEqual(last().headers, {})
   assert.deepEqual(title, {
@@ -713,8 +847,8 @@ assert.equal(
     method: 'PUT',
     body: file,
   })
-  assert.deepEqual(last().headers, {
-    'content-type': 'image/png',
+  assert.deepEqual((await sent()).headers, {
+    'Content-Type': 'image/png',
   })
   assert.equal(kept.get(last().data?.blob?.blobId ?? ''), '/tmp/photo.png')
   assert.equal(last().data?.blob?.size, 2)
@@ -734,7 +868,7 @@ assert.equal(
     body: form,
   })
   assert.deepEqual(
-    last().data?.formData?.map((part) => part.name),
+    (await sent()).data?.formData?.map((part) => part.name),
     [undefined, 'renamed.png', 'note.txt']
   )
 
@@ -757,11 +891,12 @@ assert.equal(
 
   controller.abort('stop')
   assert.throws(() => controller.signal.throwIfAborted(), /stop/u)
-  await assert.rejects(
-    fetch('https://example.com/', {
+  // A request that was stopped fails with what stopped it, as on the web.
+  assert.equal(
+    await fetch('https://example.com/', {
       signal: controller.signal,
-    }),
-    /Aborted/u
+    }).catch((reason) => reason),
+    'stop'
   )
 
   // A request stopped while under way is stopped in the host too.
@@ -770,15 +905,35 @@ assert.equal(
     signal: under.signal,
   })
 
+  await sent()
   under.abort()
-  await assert.rejects(stopping, /Aborted/u)
+  await assert.rejects(stopping, {
+    name: 'AbortError',
+  })
   assert.deepEqual(stopped, [last().requestId])
 
-  // One that fails says so, and one that takes too long says that.
+  // Stopped while all of its body is waited for, that fails with what stopped it too.
+  const late = new AbortController()
+  const reading = fetch('https://example.com/', {
+    signal: late.signal,
+  })
+
+  await sent()
+  tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/')
+
+  const text = (await reading).text()
+
+  late.abort(new DOMException('too slow', 'TimeoutError'))
+  await assert.rejects(text, {
+    name: 'TimeoutError',
+  })
+
+  // One that fails says why.
   const failing = fetch('https://example.com/')
 
+  await sent()
   tell('didCompleteNetworkResponse', 'connection refused', false)
-  await assert.rejects(failing, /Network request failed/u)
+  await assert.rejects(failing, /fetch failed: connection refused/u)
 
   // With no reason given there is one all the same, and a timeout has its own.
   const plain = new AbortController()
@@ -790,7 +945,7 @@ assert.equal(
   assert.equal((timed.reason as Error).name, 'TimeoutError')
 }
 
-// A socket goes to the host as React Native's bun module would be told of one, and hears
+// A socket goes to the host as React Native's native module would be told of one, and hears
 // from it by that module's events.
 {
   const tell = (name: string, event: object) =>

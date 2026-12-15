@@ -265,6 +265,9 @@ async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
     let wanted = request["responseType"].as_str().unwrap_or("text");
     let followed = request["incrementalUpdates"].as_bool().unwrap_or(false);
     let pieces = followed && wanted == "text";
+    // Not React Native's: every piece as it comes and as it is, which is what fetch makes
+    // the body's stream of.
+    let stream = wanted == "stream";
     let length = response.content_length();
     let total = length.map_or(-1, |total| total as i64);
     // Room for all of it at once, where the server said how much is coming.
@@ -272,8 +275,18 @@ async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
     let mut loaded = 0;
 
     while let Some(chunk) = response.chunk().await.map_err(describe)? {
-        bytes.extend_from_slice(&chunk);
         loaded += chunk.len();
+
+        if stream {
+            tell.tell(
+                "didReceiveNetworkIncrementalData",
+                json!([STANDARD.encode(&chunk), loaded, total]),
+            );
+
+            continue;
+        }
+
+        bytes.extend_from_slice(&chunk);
 
         if pieces {
             // Only whole characters go. The start of one that the chunk ended in waits for
@@ -294,7 +307,7 @@ async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
         }
     }
 
-    if pieces && bytes.is_empty() {
+    if stream || (pieces && bytes.is_empty()) {
         return Ok(());
     }
 
@@ -371,5 +384,62 @@ impl HttpClient for Client {
         });
 
         Box::pin(async move { task.await? })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    use super::*;
+
+    #[test]
+    fn a_stream_is_told_of_each_piece_as_it_comes() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+
+        // Two pieces, which are not text, with a pause between them.
+        thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let mut asked = [0; 1024];
+
+            // Enough of the request to know that it was made.
+            let _ = stream.read(&mut asked).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n3\r\none\r\n")
+                .unwrap();
+            stream.flush().unwrap();
+            thread::sleep(Duration::from_millis(100));
+            stream.write_all(b"2\r\n\xff\x00\r\n0\r\n\r\n").unwrap();
+        });
+
+        let mut events = run(
+            json!({ "method": "GET", "requestId": 7, "responseType": "stream", "url": url }),
+            PathBuf::new(),
+        );
+        let mut pieces = Vec::new();
+
+        loop {
+            let event = events.blocking_recv().unwrap();
+
+            match event[0].as_str().unwrap() {
+                "didReceiveNetworkResponse" => assert_eq!(event[1][1], 200),
+                "didReceiveNetworkIncrementalData" => {
+                    pieces.push(STANDARD.decode(event[1][1].as_str().unwrap()).unwrap());
+                }
+                "didCompleteNetworkResponse" => {
+                    assert_eq!(event[1], json!([7, "", false]));
+
+                    break;
+                }
+                other => panic!("{other} was not expected"),
+            }
+        }
+
+        assert_eq!(pieces, [b"one".to_vec(), b"\xff\x00".to_vec()]);
     }
 }

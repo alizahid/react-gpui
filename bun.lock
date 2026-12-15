@@ -54,6 +54,7 @@
         "asn1js": "^4.1.0",
         "event-target-shim": "^5",
         "react-reconciler": "^0.34",
+        "web-streams-polyfill": "^4.5.1",
         "webcrypto-core": "^2.0.0",
         "whatwg-fetch": "^3.6.20",
         "whatwg-url-minimum": "^0.2.0",
@@ -588,6 +589,8 @@
     "url-join": ["url-join@6.0.0", "", {}, "sha512-GrPbZO5/Il4fCWGbvu9nWsanTvCBOPluHf3lzCA+NlfTyObhpt4T6MufVyRj4HAkh3XARV1OTPGHmJfj6LI/jg=="],
 
     "verkit": ["verkit@0.5.0", "", {}, "sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g=="],
+
+    "web-streams-polyfill": ["web-streams-polyfill@4.5.1", "", {}, "sha512-pFmV/G8K9uKW3I3xx3vqpKYLBer7K1wZej5uU66zhtjzG1bfE6e+OHNxhmGb9UsXe+geX4/lndxJDgs7wbYO9g=="],
 
     "webcrypto-core": ["webcrypto-core@2.0.0", "", { "dependencies": { "@peculiar/utils": "^4.1.0" }, "peerDependencies": { "@peculiar/asn1-schema": "^3.0.0", "@peculiar/json-schema": "^3.0.0", "asn1js": "^4.0.0" } }, "sha512-dQv+gpwrrDy5nCmy/qvlUU3/Sx6CMISXkku1dSF9vjkhCMUcw7pA7A/qnwe/nKjriN6la534i+cYH58gTxyhXg=="],
 

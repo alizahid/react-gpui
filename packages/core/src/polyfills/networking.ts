@@ -14,11 +14,6 @@ const listeners = new Map<string, Set<Heard>>()
 let nextRequest = 1
 
 on('network', ([event, args]: [string, never]) => {
-  // fetch says only that a request failed. This is why.
-  if (event === 'didCompleteNetworkResponse' && args[1]) {
-    console.warn(`A request failed: ${args[1]}`)
-  }
-
   // A copy, since a request that is over stops listening as it hears so.
   for (const listener of [...(listeners.get(event) ?? [])]) {
     listener(args)
@@ -49,7 +44,8 @@ export const networking = {
     url: string,
     headers: object,
     data: RequestBody | null | undefined,
-    responseType: 'base64' | 'blob' | 'text',
+    // `stream` is not React Native's: fetch asks for the body in pieces, each as base64.
+    responseType: 'base64' | 'blob' | 'stream' | 'text',
     incrementalUpdates: boolean,
     timeout: number,
     callback: (requestId: number) => void,

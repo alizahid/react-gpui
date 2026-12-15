@@ -45,16 +45,22 @@ declare class TextEncoder {
   encode(input?: string): Uint8Array<ArrayBuffer>
 }
 
+interface TextDecoderOptions {
+  fatal?: boolean
+  ignoreBOM?: boolean
+}
+
 declare class TextDecoder {
-  constructor(
-    label?: string,
-    options?: {
-      fatal?: boolean
-      ignoreBOM?: boolean
-    }
-  )
+  constructor(label?: string, options?: TextDecoderOptions)
   readonly encoding: string
-  decode(input?: ArrayBuffer | ArrayBufferView): string
+  readonly fatal: boolean
+  readonly ignoreBOM: boolean
+  decode(
+    input?: ArrayBuffer | ArrayBufferView,
+    options?: {
+      stream?: boolean
+    }
+  ): string
 }
 
 declare function atob(data: string): string
@@ -189,6 +195,47 @@ declare class URL {
   toJSON(): string
 }
 
+// --- @react-gpui/core/polyfills/streams ---
+
+// These are web-streams-polyfill's.
+
+type WebStreams = typeof import('web-streams-polyfill')
+declare const ReadableStream: WebStreams['ReadableStream']
+// biome-ignore lint/suspicious/noExplicitAny: the web's own default
+type ReadableStream<R = any> = import('web-streams-polyfill').ReadableStream<R>
+declare const WritableStream: WebStreams['WritableStream']
+// biome-ignore lint/suspicious/noExplicitAny: the web's own default
+type WritableStream<W = any> = import('web-streams-polyfill').WritableStream<W>
+declare const TransformStream: WebStreams['TransformStream']
+type TransformStream<
+  // biome-ignore lint/suspicious/noExplicitAny: the web's own default
+  I = any,
+  // biome-ignore lint/suspicious/noExplicitAny: the web's own default
+  O = any,
+> = import('web-streams-polyfill').TransformStream<I, O>
+declare const ByteLengthQueuingStrategy: WebStreams['ByteLengthQueuingStrategy']
+declare const CountQueuingStrategy: WebStreams['CountQueuingStrategy']
+// biome-ignore lint/suspicious/noExplicitAny: the web's own default
+type ReadableStreamDefaultController<R = any> =
+  import('web-streams-polyfill').ReadableStreamDefaultController<R>
+// biome-ignore lint/suspicious/noExplicitAny: the web's own default
+type ReadableStreamDefaultReader<R = any> =
+  import('web-streams-polyfill').ReadableStreamDefaultReader<R>
+// biome-ignore lint/suspicious/noExplicitAny: the web's own default
+type TransformStreamDefaultController<O = any> =
+  import('web-streams-polyfill').TransformStreamDefaultController<O>
+
+// --- @react-gpui/core/polyfills/encoding-streams ---
+
+// These two are Expo's.
+
+declare const TextDecoderStream: typeof import('./vendor/expo/TextDecoderStream').TextDecoderStream
+type TextDecoderStream =
+  import('./vendor/expo/TextDecoderStream').TextDecoderStream
+declare const TextEncoderStream: typeof import('./vendor/expo/TextDecoderStream').TextEncoderStream
+type TextEncoderStream =
+  import('./vendor/expo/TextDecoderStream').TextEncoderStream
+
 // --- @react-gpui/core/polyfills/fetch ---
 
 // These five are React Native's own classes, as it wrote them.
@@ -231,6 +278,10 @@ type BodyInit =
   | URLSearchParams
   | Blob
   | FormData
+
+type RequestCredentials = 'include' | 'omit' | 'same-origin'
+type RequestMode = 'cors' | 'navigate' | 'no-cors' | 'same-origin'
+type RequestRedirect = 'error' | 'follow' | 'manual'
 
 declare class Headers {
   constructor(init?: HeadersInit)
@@ -287,15 +338,21 @@ declare class Response {
   readonly statusText: string
   readonly url: string
   readonly bodyUsed: boolean
+  /** The body as it arrives. Only an answer that `fetch` gave has one. */
+  readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null
   arrayBuffer(): Promise<ArrayBuffer>
   blob(): Promise<Blob>
+  formData(): Promise<FormData>
   text(): Promise<string>
   // biome-ignore lint/suspicious/noExplicitAny: the same signature as the web's Response.json()
   json(): Promise<any>
   clone(): Response
 }
 
-/** An answer is whole before any of it is here: there is no streaming. */
+/**
+ * Expo's. An answer is given once its headers are here, and its `body` is a stream of what
+ * follows.
+ */
 declare function fetch(
   input: string | URL | Request,
   init?: RequestInit
