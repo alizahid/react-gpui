@@ -1,6 +1,10 @@
-// crypto.getRandomValues and crypto.randomUUID, backed by the operating system's generator.
+// crypto.getRandomValues and crypto.randomUUID, backed by the operating system's generator,
+// and crypto.subtle, which is Peculiar's: its providers are in `vendor/peculiar`, built on its
+// webcrypto-core, and where they called Node the host does the cryptography.
 
+import { CryptoKey } from 'webcrypto-core'
 import { call, globals } from '../host'
+import { SubtleCrypto } from '../vendor/peculiar/webcrypto/subtle'
 import DOMException from '../vendor/react-native/src/private/webapis/errors/DOMException'
 
 /** The most the web gives at once, which is also the most the host does. */
@@ -48,3 +52,6 @@ globals.crypto.randomUUID ??= () => {
 
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+
+globals.crypto.subtle ??= new SubtleCrypto()
+globals.CryptoKey ??= CryptoKey

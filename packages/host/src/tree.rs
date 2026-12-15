@@ -103,6 +103,8 @@ pub enum Effect {
     /// `dark` or `light` to force the app's appearance, anything else to follow the system.
     Theme(String),
     Fetch(Json),
+    /// One piece of `crypto.subtle`'s work, which is done off the thread that draws.
+    Subtle(Json),
     /// What a socket says, as it comes.
     #[cfg(feature = "fetch")]
     Socket(tokio::sync::mpsc::UnboundedReceiver<Json>),

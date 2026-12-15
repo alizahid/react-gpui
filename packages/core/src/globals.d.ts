@@ -1,3 +1,5 @@
+/// <reference path="./vendor/typescript/webcrypto.d.ts" />
+
 // The globals this runtime provides. There is no DOM, so TypeScript's "DOM" lib must stay off;
 // these declarations cover exactly what exists.
 
@@ -71,6 +73,17 @@ interface Uint8ArrayConstructor {
 declare const crypto: {
   getRandomValues: <T extends ArrayBufferView>(array: T) => T
   randomUUID: () => `${string}-${string}-${string}-${string}-${string}`
+  /**
+   * Peculiar's, with the host doing the cryptography. Not everything the standard allows is
+   * here: AES-GCM takes an iv of 12 bytes and a tag of 128 bits, ECDSA signs with the hash made
+   * for its curve, and RSA keys are made with the exponent 65537.
+   */
+  subtle: SubtleCrypto
+}
+
+declare const CryptoKey: {
+  prototype: CryptoKey
+  new (): CryptoKey
 }
 
 // --- @react-gpui/core/polyfills/structured-clone ---

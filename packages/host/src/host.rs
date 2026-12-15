@@ -536,6 +536,25 @@ impl Host {
                 })
                 .detach();
             }
+            Effect::Subtle(request) => {
+                let id = request["id"].clone();
+                #[cfg(feature = "crypto")]
+                let done = cx
+                    .background_executor()
+                    .spawn(async move { crate::crypto::run(&request) });
+                #[cfg(not(feature = "crypto"))]
+                let done = std::future::ready(Err::<Json, _>(
+                    "this build of react-gpui was compiled without the `crypto` feature",
+                ));
+
+                settle(
+                    cx,
+                    host,
+                    id,
+                    async move { Ok::<_, ()>(done.await) },
+                    |value| value,
+                );
+            }
             #[cfg(feature = "fetch")]
             Effect::Socket(mut events) => {
                 cx.spawn(async move |cx| {
@@ -829,6 +848,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             state.dirty = true;
         }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
+        "subtle" => state.effects.push(Effect::Subtle(payload)),
         #[cfg(feature = "fetch")]
         "socketConnect" => state
             .effects

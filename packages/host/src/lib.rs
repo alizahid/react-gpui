@@ -5,6 +5,8 @@
 //! elements on every frame. No JavaScript runs during layout or paint.
 
 mod blob;
+#[cfg(feature = "crypto")]
+mod crypto;
 #[cfg(feature = "fetch")]
 mod fetch;
 mod host;

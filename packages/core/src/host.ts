@@ -117,3 +117,41 @@ export function native(name: string) {
 globals.__dispatch = (kind: string, payload: string) => {
   handlers[kind]?.(JSON.parse(payload))
 }
+
+interface Asked {
+  reject: (error: Error) => void
+  resolve: (value: unknown) => void
+}
+
+const asked = new Map<number, Asked>()
+let nextAsk = 1
+
+on('answer', (answer: { error?: string; id: number; value?: unknown }) => {
+  const waiting = asked.get(answer.id)
+
+  asked.delete(answer.id)
+
+  if (answer.error === undefined) {
+    waiting?.resolve(answer.value)
+  } else {
+    waiting?.reject(new Error(answer.error))
+  }
+})
+
+// Asynchronous because the host cannot reach GPUI until JavaScript has returned, and because
+// a dialog takes as long as its user does.
+export function ask<T>(op: string, payload: object) {
+  return new Promise<T>((resolve, reject) => {
+    const id = nextAsk
+
+    nextAsk += 1
+    asked.set(id, {
+      reject,
+      resolve: resolve as Asked['resolve'],
+    })
+    call(op, {
+      ...payload,
+      id,
+    })
+  })
+}

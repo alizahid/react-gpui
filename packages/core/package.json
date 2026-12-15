@@ -21,10 +21,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@peculiar/asn1-schema": "^3.1.0",
+    "@peculiar/json-schema": "^3.0.0",
+    "@peculiar/utils": "^4.1.1",
     "@ungap/structured-clone": "^1",
     "abortcontroller-polyfill": "^1.7.8",
+    "asn1js": "^4.1.0",
     "event-target-shim": "^5",
     "react-reconciler": "^0.34",
+    "webcrypto-core": "^2.0.0",
     "whatwg-fetch": "^3.6.20",
     "whatwg-url-minimum": "^0.2.0"
   },
