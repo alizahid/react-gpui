@@ -397,7 +397,11 @@ impl State {
     pub fn commit(&mut self, commands: Json) {
         let mut menus = false;
 
-        for command in commands.as_array().into_iter().flatten() {
+        let Json::Array(commands) = commands else {
+            return;
+        };
+
+        for mut command in commands {
             let id = |index: usize| command[index].as_u64().unwrap_or(0) as u32;
 
             // Checked before the command is applied, while a node being removed still exists.
@@ -430,7 +434,11 @@ impl State {
                         },
                     );
                 }
-                "props" => self.set_props(id(1), command[2].clone()),
+                "props" => {
+                    let id = id(1);
+
+                    self.set_props(id, command[2].take());
+                }
                 "text" => self.update(id(1), |node| {
                     node.text = command[2].as_str().unwrap_or_default().to_owned()
                 }),

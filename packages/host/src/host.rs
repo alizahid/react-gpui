@@ -2,7 +2,7 @@
 //! calls, and `__dispatch`, which the host calls. `host.ts` is the other end of both.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     fmt::Display,
     path::Path,
@@ -31,6 +31,9 @@ pub struct Host {
     /// The Rust half of each package built into this host, by name. JavaScript calls them from
     /// inside `__host`, and the host does once JavaScript has returned.
     modules: Rc<RefCell<HashMap<&'static str, Box<dyn Module>>>>,
+    /// Where `REACT_GPUI_PROFILE` says to write what JavaScript spent its first ten seconds on,
+    /// as a profile Chrome's DevTools opens, until it is written.
+    profile: Cell<Option<(String, Instant)>>,
 }
 
 /// How GPUI callbacks reach the host.
@@ -176,8 +179,18 @@ impl Events {
 impl Host {
     pub fn new(context: &Context, modules: &[Factory]) -> rusty_hermes::Result<Rc<Self>> {
         // Without block scoping Hermes gives closures in a `for (let …)` loop one shared variable.
-        let runtime =
-            Runtime::with_config(RuntimeConfig::builder().enable_block_scoping(true).build())?;
+        let profile = std::env::var("REACT_GPUI_PROFILE").ok();
+        let runtime = Runtime::with_config(
+            RuntimeConfig::builder()
+                .enable_block_scoping(true)
+                .enable_sample_profiling(profile.is_some())
+                .build(),
+        )?;
+
+        if profile.is_some() {
+            Runtime::enable_sampling_profiler_with_rate(1000.)?;
+        }
+
         let state = Rc::new(RefCell::new(State::default()));
         let started = Instant::now();
         let modules: Rc<RefCell<HashMap<_, _>>> = Rc::new(RefCell::new(
@@ -237,6 +250,7 @@ impl Host {
             runtime,
             state,
             modules,
+            profile: Cell::new(profile.map(|file| (file, Instant::now()))),
         }))
     }
 
@@ -288,6 +302,19 @@ impl Host {
 
         if let Err(error) = result {
             eprintln!("[js] {error}");
+        }
+
+        if let Some((file, since)) = self.profile.take() {
+            if since.elapsed() < Duration::from_secs(10) {
+                self.profile.set(Some((file, since)));
+            } else {
+                Runtime::disable_sampling_profiler();
+
+                match self.runtime.sampled_trace_to_devtools_json() {
+                    Ok(trace) => drop(std::fs::write(file, trace)),
+                    Err(error) => eprintln!("react-gpui: no profile: {error}"),
+                }
+            }
         }
 
         let (effects, dirty) = {

@@ -8,7 +8,7 @@ import {
 } from 'react-reconciler/constants'
 import type { Application } from './app'
 import { windowApp } from './app'
-import { call, on } from './host'
+import { call, on, send as tell } from './host'
 import type { Motion, Runtime } from './style'
 import { normalizeMotion, normalizeStyle } from './style'
 import { currentTheme, setSystemTheme, subscribe } from './theme'
@@ -49,7 +49,10 @@ const instances = new Map<number, Instance>()
 /** Instances with new props. They are sent as a commit ends, when each one's window is known. */
 const stale = new Set<Instance>()
 let nextId = 1
-let commands: unknown[][] = []
+/** What the host is told at the end of a commit, each command as JSON already. */
+let commands: string[] = []
+
+const command = (...parts: unknown[]) => commands.push(JSON.stringify(parts))
 let priority: number = NoEventPriority
 let dispatching = false
 
@@ -161,15 +164,84 @@ function create(type: string, props: Props, svg?: boolean): Instance {
   nextId += 1
 
   instances.set(instance.id, instance)
-  commands.push(['create', instance.id, type])
+  command('create', instance.id, type)
   update(instance, props)
 
   return instance
 }
 
+/** Whether two styles say the same: the one object, or plain objects of the same plain values. */
+function sameStyle(before: unknown, after: unknown) {
+  if (before === after) {
+    return true
+  }
+  if (
+    typeof before !== 'object' ||
+    typeof after !== 'object' ||
+    !before ||
+    !after ||
+    Array.isArray(before) ||
+    Array.isArray(after)
+  ) {
+    return false
+  }
+
+  const names = Object.keys(after)
+
+  if (names.length !== Object.keys(before).length) {
+    return false
+  }
+
+  for (const name of names) {
+    const value = (after as Props)[name]
+
+    // A value with fields, or one per condition, is a new object: that is read again.
+    if (
+      value !== (before as Props)[name] ||
+      (typeof value === 'object' && value !== null)
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
+/**
+ * Whether the host would be sent the same for both: a render makes new handlers and a new
+ * style object for every element, and most of them say what the last ones said.
+ */
+function sameProps(before: Props, after: Props) {
+  const names = Object.keys(after)
+
+  if (names.length !== Object.keys(before).length) {
+    return false
+  }
+
+  for (const name of names) {
+    const [was, is] = [before[name], after[name]]
+
+    if (
+      was !== is &&
+      name !== 'children' &&
+      !(typeof was === 'function' && typeof is === 'function') &&
+      !(name === 'style' && sameStyle(was, is))
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
 function update(instance: Instance, props: Props) {
+  const same = instance.sent !== '' && sameProps(instance.props, props)
+
   instance.props = props
-  stale.add(instance)
+
+  if (!same) {
+    stale.add(instance)
+  }
 }
 
 function windowOf(instance?: Instance) {
@@ -238,7 +310,7 @@ function send(instance: Instance) {
   }
 
   instance.sent = sent
-  commands.push(['props', instance.id, next])
+  commands.push(`["props",${instance.id},${sent}]`)
 }
 
 /**
@@ -279,11 +351,11 @@ subscribe(() => {
 
 function attach(parent: Instance, child: Instance, before?: Instance) {
   child.parent = parent
-  commands.push(
-    before
-      ? ['insert', parent.id, child.id, before.id]
-      : ['append', parent.id, child.id]
-  )
+  if (before) {
+    command('insert', parent.id, child.id, before.id)
+  } else {
+    command('append', parent.id, child.id)
+  }
 }
 
 function flush() {
@@ -300,7 +372,7 @@ function flush() {
   const batch = commands
 
   commands = []
-  call('commit', batch)
+  tell('commit', `[${batch.join(',')}]`)
 }
 
 interface HostEvent {
@@ -401,7 +473,7 @@ const reconciler = Reconciler({
   createTextInstance: (text: string) => {
     const instance = create('raw', {})
 
-    commands.push(['text', instance.id, text])
+    command('text', instance.id, text)
 
     return instance
   },
@@ -409,14 +481,14 @@ const reconciler = Reconciler({
   appendInitialChild: attach,
   appendChild: attach,
   appendChildToContainer: (_: unknown, child: Instance) =>
-    commands.push(['append', ROOT, child.id]),
+    command('append', ROOT, child.id),
   insertBefore: attach,
   insertInContainerBefore: (_: unknown, child: Instance, before: Instance) =>
-    commands.push(['insert', ROOT, child.id, before.id]),
+    command('insert', ROOT, child.id, before.id),
   removeChild: (parent: Instance, child: Instance) =>
-    commands.push(['remove', parent.id, child.id]),
+    command('remove', parent.id, child.id),
   removeChildFromContainer: (_: unknown, child: Instance) =>
-    commands.push(['remove', ROOT, child.id]),
+    command('remove', ROOT, child.id),
   clearContainer: noop,
 
   commitUpdate: (
@@ -426,17 +498,15 @@ const reconciler = Reconciler({
     props: Props
   ) => update(instance, props),
   commitTextUpdate: (instance: Instance, _old: string, text: string) =>
-    commands.push(['text', instance.id, text]),
+    command('text', instance.id, text),
   detachDeletedInstance: (instance: Instance) => instances.delete(instance.id),
 
-  hideInstance: (instance: Instance) =>
-    commands.push(['hidden', instance.id, true]),
+  hideInstance: (instance: Instance) => command('hidden', instance.id, true),
   hideTextInstance: (instance: Instance) =>
-    commands.push(['hidden', instance.id, true]),
-  unhideInstance: (instance: Instance) =>
-    commands.push(['hidden', instance.id, false]),
+    command('hidden', instance.id, true),
+  unhideInstance: (instance: Instance) => command('hidden', instance.id, false),
   unhideTextInstance: (instance: Instance) =>
-    commands.push(['hidden', instance.id, false]),
+    command('hidden', instance.id, false),
   resetTextContent: noop,
   commitMount: noop,
 

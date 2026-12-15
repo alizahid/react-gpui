@@ -20,6 +20,11 @@ export function call<T = undefined>(op: string, payload?: unknown): T {
   return (out === undefined ? undefined : JSON.parse(out)) as T
 }
 
+/** A call whose payload is JSON already, and which has no answer. */
+export function send(op: string, payload: string) {
+  __host(op, payload)
+}
+
 /** Register the handler for one kind of message sent by the host. */
 export function on<T>(kind: string, handler: (payload: T) => void) {
   handlers[kind] = handler as Handler

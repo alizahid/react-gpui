@@ -89,6 +89,8 @@ type FieldOf<T> = T extends readonly unknown[]
  * that is the better name, with its values, an enum's names in kebab-case. The types are
  * generated from GPUI. A bare number is a length in pixels.
  *
+ * A style is read once for the object it is, so make a new one to change it, as with any prop.
+ *
  * ```ts
  * { padding: 8, width: '50%', flexDirection: 'row', fontSize: 14, cursor: 'pointing-hand' }
  * ```
@@ -237,6 +239,8 @@ export function setBreakpoints(custom?: Partial<Breakpoints>) {
     ...defaultBreakpoints,
     ...custom,
   }
+  // What a name narrows a style to has changed, so the rules worked out before are no use.
+  seen = new WeakMap()
 }
 
 /** A style, as GPUI reads one, and the condition it applies under. This is what the host reads. */
@@ -251,30 +255,56 @@ type Fields = Record<string, unknown>
 const UPPER = /[A-Z]/gu
 const WORD = /(?:^|-)(?<letter>[a-z])/gu
 
-const snake = (name: string) =>
+/** A function of a name, worked out once for each name: a style has few, and has them often. */
+function once(convert: (name: string) => string) {
+  const known = new Map<string, string>()
+
+  return (name: string) => {
+    let converted = known.get(name)
+
+    if (converted === undefined) {
+      converted = convert(name)
+      known.set(name, converted)
+    }
+
+    return converted
+  }
+}
+
+const snake = once((name) =>
   name.replace(UPPER, (letter) => `_${letter.toLowerCase()}`)
+)
 
 /** A name as GPUI has it: `row-reverse` is `RowReverse`, and `truncateStart` `TruncateStart`. */
-const pascal = (name: string) =>
+const pascal = once((name) =>
   name.replace(WORD, (_, letter: string) => letter.toUpperCase())
+)
 
 const isFields = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Whether this is a value per condition, `{ default: 8, md: 16 }`, and not a value with fields. */
 function isConditions(input: unknown): input is Fields {
-  const names = isFields(input) ? Object.keys(input) : []
+  if (!isFields(input)) {
+    return false
+  }
 
-  return (
-    names.length > 0 &&
-    names.every(
-      (name) =>
+  const names = Object.keys(input)
+
+  for (const name of names) {
+    if (
+      !(
         name === 'default' ||
         name.startsWith(':') ||
         name.startsWith('@media') ||
         name in breakpoints
-    )
-  )
+      )
+    ) {
+      return false
+    }
+  }
+
+  return names.length > 0
 }
 
 /**
@@ -338,30 +368,110 @@ const AUTO = {
   start: 'Auto',
 }
 
+/** What a key sets: the form of its value, and the fields of GPUI's, each as where it is. */
+interface Key {
+  form: unknown
+  short?: (value: never, path: string) => unknown
+  targets: {
+    first: string
+    path: string
+    second?: string
+  }[]
+}
+
+const keys = new Map<string, Key>()
+
+for (const [name, [form, ...paths]] of Object.entries(fields)) {
+  keys.set(name, {
+    form,
+    short: shorter[name],
+    targets: paths.map((path) => {
+      const [first, second] = path.split('.')
+
+      return {
+        first,
+        path,
+        second,
+      }
+    }),
+  })
+}
+
+/** A key that is not in the table is a field of GPUI's by its own name. */
+function keyOf(name: string) {
+  let key = keys.get(name)
+
+  if (!key) {
+    key = {
+      form: 0,
+      targets: [
+        {
+          first: snake(name),
+          path: snake(name),
+        },
+      ],
+    }
+    keys.set(name, key)
+  }
+
+  return key
+}
+
+function set(out: Record<string, Fields>, key: Key, written: unknown) {
+  const { form, short, targets } = key
+  const plain = short ? undefined : wire(written, form)
+
+  for (const target of targets) {
+    const value = short
+      ? wire(short(written as never, target.path), form)
+      : plain
+    const { first, second } = target
+
+    if (second) {
+      const inside = out[first]
+
+      if (inside) {
+        inside[second] = value
+      } else {
+        out[first] = {
+          [second]: value,
+        }
+      }
+    } else {
+      out[first] = value as Fields
+    }
+  }
+}
+
 /** A style's keys as the fields of GPUI's they set, which is what the host reads. */
 function declare(flat: Fields): Fields {
   const out: Record<string, Fields> = {}
+  const names = Object.keys(flat)
+  let wide: string[] | undefined
+
   // What sets more fields goes first, so that `paddingTop` is over `padding` however written.
-  const order = Object.keys(flat).sort(
-    (a, b) => (fields[b]?.length ?? 2) - (fields[a]?.length ?? 2)
-  )
+  for (const name of names) {
+    if (keyOf(name).targets.length > 1) {
+      wide ??= []
+      wide.push(name)
+    }
+  }
 
-  for (const property of order) {
-    const [form, ...paths] = fields[property] ?? [0, snake(property)]
+  if (wide) {
+    if (wide.length > 1) {
+      wide.sort((a, b) => keyOf(b).targets.length - keyOf(a).targets.length)
+    }
 
-    for (const path of paths) {
-      const value = wire(
-        shorter[property]?.(flat[property] as never, path) ?? flat[property],
-        form
-      )
-      const [first, second] = path.split('.')
+    for (const name of wide) {
+      set(out, keyOf(name), flat[name])
+    }
+  }
 
-      if (second) {
-        out[first] ??= {}
-        out[first][second] = value
-      } else {
-        out[first] = value as Fields
-      }
+  for (const name of names) {
+    const key = keyOf(name)
+
+    if (key.targets.length === 1) {
+      set(out, key, flat[name])
     }
   }
 
@@ -440,15 +550,46 @@ function narrow(
   return [state, Number(media.width)]
 }
 
+/**
+ * The rules of the styles that have been seen, by the object each one is. A style that is used
+ * again, one kept outside a component or one of a `StyleSheet`, costs a lookup.
+ */
+let seen = new WeakMap<object, Rule[]>()
+
 /** `runtime` is asked for only when the style has a `StyleSheet` style in it. */
 export function normalizeStyle(
   style: StyleProp,
   runtime: () => Runtime
 ): Rule[] {
-  const flat: Fields = {}
-  const rules = new Map<string, Rule>()
+  if (!style) {
+    return []
+  }
+  if (Array.isArray(style)) {
+    const flat: Fields = {}
 
-  flatten(style, flat, runtime)
+    flatten(style, flat, runtime)
+
+    return rulesOf(flat)
+  }
+  if (RESOLVE in style) {
+    return normalizeStyle(style[RESOLVE](runtime()), runtime)
+  }
+
+  let rules = seen.get(style)
+
+  if (!rules) {
+    rules = rulesOf(style)
+    seen.set(style, rules)
+  }
+
+  return rules
+}
+
+function rulesOf(flat: Fields): Rule[] {
+  const rules: Rule[] = []
+  // The rule with no condition, which is all most styles have, and the rest by their conditions.
+  let base: Rule | undefined
+  let narrowed: Map<string, Rule> | undefined
 
   const add = (
     property: string,
@@ -460,34 +601,62 @@ export function normalizeStyle(
       return
     }
 
-    if (!isConditions(input)) {
-      const key = `${state ?? ''}/${width ?? 0}`
-      const rule = rules.get(key) ?? {
-        s: state,
-        w: width,
-        d: {},
+    if (typeof input === 'object' && isConditions(input)) {
+      for (const condition of Object.keys(input)) {
+        add(
+          property,
+          input[condition],
+          ...narrow(property, condition, state, width)
+        )
       }
-
-      rule.d[property] = input
-      rules.set(key, rule)
 
       return
     }
 
-    for (const [condition, inner] of Object.entries(input)) {
-      add(property, inner, ...narrow(property, condition, state, width))
+    let rule: Rule | undefined
+
+    if (state === undefined && !width) {
+      rule = base
+    } else {
+      narrowed ??= new Map()
+      rule = narrowed.get(`${state ?? ''}/${width}`)
     }
+
+    if (!rule) {
+      rule = {
+        s: state,
+        w: width,
+        d: {},
+      }
+      rules.push(rule)
+
+      if (state === undefined && !width) {
+        base = rule
+      } else {
+        narrowed?.set(`${state ?? ''}/${width}`, rule)
+      }
+    }
+
+    rule.d[property] = input
   }
 
-  for (const [property, input] of Object.entries(flat)) {
-    add(property, input)
+  for (const property of Object.keys(flat)) {
+    add(property, flat[property])
+  }
+
+  for (const rule of rules) {
+    rule.d = declare(rule.d)
+  }
+
+  if (!narrowed) {
+    return rules
   }
 
   // GPUI has one place on a view for a group's hover, and one for a group's press. The host
   // keeps one for a group's drag too.
   const followed: Record<string, string> = {}
 
-  for (const { s: state } of rules.values()) {
+  for (const { s: state } of rules) {
     const [kind, name = ''] = state?.split(':') ?? []
 
     if (kind?.startsWith('group')) {
@@ -502,12 +671,7 @@ export function normalizeStyle(
   }
 
   // The host applies rules in order, so narrower breakpoints go first and wider ones override them.
-  return [...rules.values()]
-    .map((rule) => ({
-      ...rule,
-      d: declare(rule.d),
-    }))
-    .sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
+  return rules.sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
 }
 
 /** The two ends of an `animation` or a `spring`. */
@@ -555,7 +719,7 @@ function nest(flat: Fields): Fields {
 }
 
 /** The key that sets one field of GPUI's, to say which a motion is missing. */
-const keyOf = (path: string) =>
+const nameOf = (path: string) =>
   Object.keys(fields).find(
     (key) => fields[key].length === 2 && fields[key][1] === path
   ) ?? path
@@ -609,7 +773,7 @@ export function normalizeMotion<M extends Motion>(
 
       if (ends.from[path] === undefined || ends.to[path] === undefined) {
         throw new Error(
-          `react-gpui: \`${name}\` has nothing to take ${keyOf(path)} ${ends.from[path] === undefined ? 'from' : 'to'}. Give it in the view's own style, or on both sides.`
+          `react-gpui: \`${name}\` has nothing to take ${nameOf(path)} ${ends.from[path] === undefined ? 'from' : 'to'}. Give it in the view's own style, or on both sides.`
         )
       }
 
