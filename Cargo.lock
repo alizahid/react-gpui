@@ -4486,6 +4486,7 @@ dependencies = [
  "getrandom 0.3.4",
  "gpui",
  "gpui_platform",
+ "image",
  "libc",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",

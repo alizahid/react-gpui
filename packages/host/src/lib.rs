@@ -5,6 +5,7 @@
 //! elements on every frame. No JavaScript runs during layout or paint.
 
 mod host;
+mod icon;
 mod menu;
 mod scroll;
 mod stats;
@@ -108,7 +109,8 @@ impl Global for Modules {}
 /// What a host's `main` is: `react-gpui [bundle] [--dev]`, for the app of this name and
 /// with the modules built into it. With no bundle it runs the one in the app it is packaged
 /// in. A bundle is JavaScript, or the Hermes bytecode this host makes of it when it is run as
-/// `react-gpui --compile <bundle.js> <bundle.hbc>`, which is what an app is packaged with. The name is the one in `app.json` beside the bundle, where there is one: a host built
+/// `react-gpui --compile <bundle.js> <bundle.hbc>`, which is what an app is packaged with. On
+/// Windows, `react-gpui --icon <icon> <program>` gives a program its icon. The name is the one in `app.json` beside the bundle, where there is one: a host built
 /// ahead of the app is not built with its name.
 ///
 /// With `--dev` it also reads standard input: every line reloads the bundle, and the app quits
@@ -125,6 +127,18 @@ pub fn main(name: &str, modules: &[Factory]) {
         && flag == "--compile"
     {
         if let Err(error) = compile(from, to) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+
+        return;
+    }
+
+    #[cfg(windows)]
+    if let [flag, from, to] = arguments.as_slice()
+        && flag == "--icon"
+    {
+        if let Err(error) = icon::stamp(from, to) {
             eprintln!("{error}");
             std::process::exit(1);
         }
@@ -164,12 +178,17 @@ fn compile(from: &str, to: &str) -> Result<(), String> {
     std::fs::write(to, bytecode).map_err(|error| format!("could not write {to}: {error}"))
 }
 
-/// The bundle in the app this host is packaged in, if it is in one.
-// ponytail: a Mac app, which has it in `Contents/Resources` beside `Contents/MacOS`. Windows
-// and Linux need theirs here once apps are packaged for them.
+/// The bundle in the app this host is packaged in, if it is in one: a Mac app has it in
+/// `Contents/Resources` beside `Contents/MacOS`, and a Windows app in `resources` beside the
+/// program.
+// ponytail: Linux needs its own here once apps are packaged for it.
 fn packaged() -> Option<String> {
     let host = std::env::current_exe().ok()?;
-    let bundle = host.parent()?.parent()?.join("Resources/index.hbc");
+    let bundle = if cfg!(target_os = "macos") {
+        host.parent()?.parent()?.join("Resources/index.hbc")
+    } else {
+        host.parent()?.join("resources/index.hbc")
+    };
 
     bundle
         .is_file()

@@ -1825,6 +1825,9 @@ function Home({ children }: { children: ReactNode }) {
   const { width, height } = useWindowSize()
   const colors = useContext(Colors)
   const lights = useTrafficLights()
+  // The title bar is as tall as the window's buttons and the room around them, where the
+  // system puts buttons over the content, and of a height of its own where it does not.
+  const bar = lights ? lights.y * 2 + lights.height : 40
 
   return (
     <View
@@ -1835,14 +1838,14 @@ function Home({ children }: { children: ReactNode }) {
         background: colors.background,
         color: colors.text,
         fontSize: 15,
-        paddingTop: lights ? lights.y * 2 + lights.height : undefined,
+        paddingTop: bar,
       }}
     >
       <View
         dragWindow
         style={{
           paddingLeft: lights ? lights.x * 2 + lights.width : undefined,
-          height: lights ? lights.y * 2 + lights.height : undefined,
+          height: bar,
           flexShrink: 0,
           flexDirection: 'row',
           alignItems: 'center',

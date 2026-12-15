@@ -31,7 +31,7 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
 import { config, pack, signer } from './app'
-import { ahead, env, link, setups } from './link'
+import { ahead, env, link, setups, TARGET } from './link'
 
 const platforms = {
   macos: 'darwin',
@@ -90,8 +90,10 @@ if (command === 'host') {
     process.exit(1)
   }
 
-  copyFileSync(release(), join(folder, 'react-gpui'))
-  console.log(`react-gpui: built the host ${join(folder, 'react-gpui')}`)
+  const built = join(folder, TARGET ? 'react-gpui.exe' : 'react-gpui')
+
+  copyFileSync(release(), built)
+  console.log(`react-gpui: built the host ${built}`)
   process.exit(0)
 }
 
@@ -194,8 +196,14 @@ function cargo(
       crate.manifest,
       // Unless the folder to build into is set already, by the environment.
       ...(process.env.CARGO_TARGET_DIR ? [] : ['--target-dir', crate.target]),
+      ...(TARGET ? ['--target', TARGET] : []),
     ],
     env: {
+      // The cryptography that TLS is built on has assembly in it, which on Windows it builds
+      // with NASM unless it is told to use what it has built ahead.
+      ...(TARGET && {
+        AWS_LC_SYS_PREBUILT_NASM: '1',
+      }),
       ...(crate.toolchain && {
         RUSTUP_TOOLCHAIN: crate.toolchain,
       }),
@@ -214,6 +222,8 @@ const binaryOf = (
 ) =>
   join(
     process.env.CARGO_TARGET_DIR ?? crate.target,
+    // Cargo builds for a target it is given by name in a folder of that name.
+    TARGET ?? '',
     profile,
     process.platform === 'win32' ? `${crate.name}.exe` : crate.name
   )

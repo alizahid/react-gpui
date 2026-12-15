@@ -175,9 +175,17 @@ export function env(root: string) {
   }
 }
 
+/**
+ * What a host is built for on Windows, whatever chip the computer has: Hermes has an engine
+ * built ahead for Intel there and none for ARM, and Windows on ARM runs what is built for Intel.
+ */
+export const TARGET =
+  process.platform === 'win32' ? 'x86_64-pc-windows-msvc' : undefined
+const ARCH = TARGET ? 'x64' : process.arch
+
 /** Where the package is that has the host built ahead for this system, which the host's brings in. */
 export function ahead(host: string) {
-  return find(host, `@react-gpui/host-${process.platform}-${process.arch}`)
+  return find(host, `@react-gpui/host-${process.platform}-${ARCH}`)
 }
 
 /** The line of releases a version is in, whose packages go together: `0.1` for `0.1.4`. */
@@ -204,7 +212,7 @@ function prebuilt(
   }
 
   const built = JSON.parse(readFileSync(join(host, 'package.json'), 'utf8'))
-  const binary = join(folder, 'react-gpui')
+  const binary = join(folder, TARGET ? 'react-gpui.exe' : 'react-gpui')
 
   return existsSync(binary) &&
     natives.every(

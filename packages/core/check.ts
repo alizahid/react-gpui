@@ -14,7 +14,16 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
-import { config, document, info, plist, signer, slugOf, wrong } from './bin/app'
+import {
+  config,
+  document,
+  info,
+  plist,
+  signer,
+  slugOf,
+  windowed,
+  wrong,
+} from './bin/app'
 import { linearColorStop, linearGradient } from './src/background'
 import {
   insets,
@@ -1671,6 +1680,18 @@ for (const [platform, code] of [
   rmSync(app, {
     recursive: true,
   })
+}
+
+// A packaged Windows program opens no console window: the number that says which kind it is
+// is 92 bytes into the header that the program says the place of.
+{
+  const program = Buffer.alloc(512)
+
+  program.write('MZ', 'latin1')
+  program.writeUInt32LE(128, 0x3c)
+  program.writeUInt16LE(3, 128 + 0x5c)
+  assert.equal(windowed(program).readUInt16LE(128 + 0x5c), 2)
+  assert.throws(() => windowed(Buffer.alloc(512)), /not a Windows program/u)
 }
 
 // A Mac app is signed with the one Developer ID Application certificate in the keychain, or

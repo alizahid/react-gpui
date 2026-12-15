@@ -1,7 +1,8 @@
 // What an app's `app.json` says, and the app that is made from it for its users to open.
 //
 // `app.json` is beside the app's `package.json`, and `app.schema.json` says what may be in it.
-// ponytail: only macOS is packaged. Windows and Linux each need their own layout and installer.
+// ponytail: macOS and Windows are packaged, each on its own system. Linux needs its own layout,
+// and Windows an installer: its app is a folder, and a zip of it.
 //
 // A Mac app is signed with the Developer ID Application certificate in the keychain, or the one
 // that `APPLE_SIGNING_IDENTITY` names where there are several. Asked to, it is also notarized by
@@ -423,6 +424,80 @@ function icns(png: string, to: string) {
 }
 
 /**
+ * Puts the bundle in `dist` at `to`, where the host finds it when it is opened with nothing to
+ * tell it where one is. The app starts from Hermes bytecode, with nothing to compile first.
+ * Its own host makes that of the bundle, so the engine that compiles it is the one that runs
+ * it, and the source stays out of the app.
+ */
+function bundled(dist: string, host: string, to: string) {
+  cpSync(dist, to, {
+    recursive: true,
+  })
+  tool(host, '--compile', join(to, 'index.js'), join(to, 'index.hbc'))
+  rmSync(join(to, 'index.js'))
+}
+
+/**
+ * A Windows program as one that opens no console window beside its own, which a host does
+ * while an app is developed, to print to. The two differ in one number in the program's
+ * header, at the same place for every program.
+ */
+export function windowed(program: Buffer) {
+  if (program.toString('latin1', 0, 2) !== 'MZ') {
+    throw new Error('react-gpui: the host is not a Windows program')
+  }
+
+  program.writeUInt16LE(2, program.readUInt32LE(0x3c) + 0x5c)
+
+  return program
+}
+
+/**
+ * Makes the Windows app in `build` beside the app: a folder with the program and, in
+ * `resources`, the bundle in `dist`, and a zip of the folder to hand out. The program has the
+ * app's icon in it, which its own host puts there. It says where each thing it made is.
+ */
+// ponytail: signed by no one, so Windows warns whoever downloads it. It also says nothing of
+// itself but its icon: no version or company in what Explorer shows of the program.
+function windows(root: string, app: Config, dist: string, host: string) {
+  const executable = app.name.replace(FOLDER, '-')
+  const out = join(root, 'build', executable)
+  const program = join(out, `${executable}.exe`)
+  const zip = `${out}.zip`
+  const icon = iconOf(app, 'windows')
+
+  rmSync(out, {
+    recursive: true,
+    force: true,
+  })
+  rmSync(zip, {
+    force: true,
+  })
+  mkdirSync(out, {
+    recursive: true,
+  })
+  writeFileSync(program, windowed(readFileSync(host)))
+  bundled(dist, host, join(out, 'resources'))
+
+  if (icon) {
+    tool(host, '--icon', icon, program)
+  }
+
+  // The `tar` that Windows has makes a zip of what is named one.
+  tool(
+    join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'),
+    '-a',
+    '-cf',
+    zip,
+    '-C',
+    dirname(out),
+    executable
+  )
+
+  return [out, zip]
+}
+
+/**
  * Makes the Mac app in `build` beside the app: its host, the bundle in `dist` and what macOS
  * reads about it, signed with what `by` has. With credentials there, Apple notarizes it, and
  * a zip and a disk image of it are made to hand out. It says where each thing it made is.
@@ -434,8 +509,14 @@ export function pack(
   host: string,
   by: Signer = {}
 ) {
+  if (process.platform === 'win32') {
+    return windows(root, app, dist, host)
+  }
+
   if (process.platform !== 'darwin') {
-    throw new Error('react-gpui: only a macOS app can be packaged yet')
+    throw new Error(
+      'react-gpui: only a macOS or a Windows app can be packaged yet'
+    )
   }
 
   if (!app.identifier) {
@@ -458,20 +539,7 @@ export function pack(
   })
   copyFileSync(host, join(contents, 'MacOS', executable))
   chmodSync(join(contents, 'MacOS', executable), 0o755)
-  // The host finds the bundle here when it is opened with nothing to tell it where one is.
-  cpSync(dist, join(contents, 'Resources'), {
-    recursive: true,
-  })
-  // The app starts from Hermes bytecode, with nothing to compile first. Its own host makes
-  // that of the bundle, so the engine that compiles it is the one that runs it, and the
-  // source stays out of the app.
-  tool(
-    host,
-    '--compile',
-    join(contents, 'Resources', 'index.js'),
-    join(contents, 'Resources', 'index.hbc')
-  )
-  rmSync(join(contents, 'Resources', 'index.js'))
+  bundled(dist, host, join(contents, 'Resources'))
 
   const icon = iconOf(app, 'macos')
   const name = composed(icon)
