@@ -249,6 +249,7 @@ for (const name of [
   'File',
   'FileReader',
   'FormData',
+  'WebSocket',
   'crypto',
 ]) {
   Reflect.deleteProperty(globalThis, name)
@@ -282,6 +283,7 @@ interface Sent {
   responseType: string
 }
 
+const sockets: [string, Record<string, unknown>][] = []
 const requests: Sent[] = []
 const stopped: number[] = []
 const kept = new Map<string, Uint8Array | string>()
@@ -330,6 +332,10 @@ const host: Record<string, (payload: never) => unknown> = {
         : new TextDecoder().decode(held(payload.data)),
   }),
   blobRelease: (payload: string) => kept.delete(payload),
+  socketConnect: (payload: object) => sockets.push(['connect', payload]),
+  socketSend: (payload: object) => sockets.push(['send', payload]),
+  socketClose: (payload: object) => sockets.push(['close', payload]),
+  socketBlobs: (payload: object) => sockets.push(['blobs', payload]),
 }
 
 Object.assign(globalThis, {
@@ -346,6 +352,7 @@ await import('./src/polyfills/crypto')
 await import('./src/polyfills/abort')
 await import('./src/polyfills/url')
 await import('./src/polyfills/fetch')
+await import('./src/polyfills/web-socket')
 
 const { File } = await import('./src/file')
 // Random bytes fill what is given, whatever its elements. More than the web gives at once is
@@ -572,6 +579,93 @@ assert.equal(
   assert.equal((plain.signal.reason as Error).name, 'AbortError')
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal((timed.reason as Error).name, 'TimeoutError')
+}
+
+// A socket goes to the host as React Native's native module would be told of one, and hears
+// from it by that module's events.
+{
+  const tell = (name: string, event: object) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (kind: string, payload: string) => void
+      }
+    ).__dispatch('network', JSON.stringify([name, event]))
+  const last = () => sockets.at(-1) as (typeof sockets)[number]
+  const heard: unknown[] = []
+  const socket = new WebSocket('wss://example.com/live', ['a', 'b'], {
+    headers: { authorization: 'x' },
+  })
+  const id = last()[1].socketId as number
+
+  assert.deepEqual(last(), [
+    'connect',
+    {
+      headers: { authorization: 'x' },
+      protocols: ['a', 'b'],
+      socketId: id,
+      url: 'wss://example.com/live',
+    },
+  ])
+  assert.equal(socket.readyState, WebSocket.CONNECTING)
+  assert.throws(() => socket.send('early'), /INVALID_STATE_ERR/u)
+
+  socket.onopen = () => heard.push('open')
+  socket.onmessage = (event) => heard.push(event.data)
+  socket.addEventListener('close', (event) =>
+    heard.push([event.code, event.reason])
+  )
+
+  tell('websocketOpen', { id, protocol: 'b' })
+  assert.equal(socket.readyState, WebSocket.OPEN)
+  assert.equal(socket.protocol, 'b')
+
+  // Text goes as it is, bytes as base64, and a blob by the name the host keeps it under.
+  socket.send('héllo')
+  assert.deepEqual(last(), ['send', { socketId: id, text: 'héllo' }])
+  socket.send(Uint8Array.of(255, 0))
+  assert.deepEqual(last(), ['send', { base64: '/wA=', socketId: id }])
+  socket.send(new Blob(['hi']))
+  assert.equal((last()[1].blob as Named).size, 2)
+
+  // What is heard is given as it came: text, bytes, or a blob once those are asked for. What
+  // another socket heard is not this one's.
+  tell('websocketMessage', { data: 'héllo', id, type: 'text' })
+  tell('websocketMessage', { data: 'other', id: id + 1, type: 'text' })
+  tell('websocketMessage', { data: '/wA=', id, type: 'binary' })
+  socket.binaryType = 'blob'
+  assert.deepEqual(last(), ['blobs', { on: true, socketId: id }])
+  kept.set('heard', Uint8Array.of(1, 2, 3))
+  tell('websocketMessage', {
+    data: { blobId: 'heard', offset: 0, size: 3 },
+    id,
+    type: 'blob',
+  })
+
+  assert.equal(heard[0], 'open')
+  assert.equal(heard[1], 'héllo')
+  assert.deepEqual([...new Uint8Array(heard[2] as ArrayBuffer)], [255, 0])
+  assert.equal((heard[3] as Blob).size, 3)
+  assert.equal(heard.length, 4)
+
+  // It is closing until the host says it has closed, with what the other end agreed to.
+  socket.close(4001, 'done')
+  assert.equal(socket.readyState, WebSocket.CLOSING)
+  assert.deepEqual(sockets.at(-2), [
+    'close',
+    { code: 4001, reason: 'done', socketId: id },
+  ])
+  tell('websocketClosed', { code: 4001, id, reason: 'done' })
+  assert.equal(socket.readyState, WebSocket.CLOSED)
+  assert.deepEqual(heard[4], [4001, 'done'])
+
+  // One that fails says so, then closes as one that was cut off.
+  const failed = new WebSocket('ws://nowhere')
+  const failures: unknown[] = []
+
+  failed.onerror = (event) => failures.push(event.type)
+  failed.onclose = (event) => failures.push(event.code)
+  tell('websocketFailed', { id: last()[1].socketId, message: 'refused' })
+  assert.deepEqual(failures, ['error', 1006])
 }
 
 // A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.

@@ -536,21 +536,31 @@ impl Host {
                 })
                 .detach();
             }
+            #[cfg(feature = "fetch")]
+            Effect::Socket(mut events) => {
+                cx.spawn(async move |cx| {
+                    // An app that was reloaded stops listening, which closes its socket.
+                    while let Some(event) = events.recv().await
+                        && host.upgrade().is_some()
+                    {
+                        cx.update(|cx| answer(cx, &host, "network", event));
+                    }
+                })
+                .detach();
+            }
+            // A build without the network says so to whichever asked: a request, or a socket.
             #[cfg(not(feature = "fetch"))]
             Effect::Fetch(request) => {
                 let error = "this build of react-gpui was compiled without the `fetch` feature";
+                let event = match &request["socketId"] {
+                    Json::Null => json!([
+                        "didCompleteNetworkResponse",
+                        [request["requestId"], error, false]
+                    ]),
+                    id => json!(["websocketFailed", { "id": id, "message": error }]),
+                };
 
-                cx.defer(move |cx| {
-                    answer(
-                        cx,
-                        &host,
-                        "network",
-                        json!([
-                            "didCompleteNetworkResponse",
-                            [request["requestId"], error, false]
-                        ]),
-                    )
-                });
+                cx.defer(move |cx| answer(cx, &host, "network", event));
             }
         }
     }
@@ -819,6 +829,18 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             state.dirty = true;
         }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
+        #[cfg(feature = "fetch")]
+        "socketConnect" => state
+            .effects
+            .push(Effect::Socket(crate::socket::connect(payload))),
+        #[cfg(not(feature = "fetch"))]
+        "socketConnect" => state.effects.push(Effect::Fetch(payload)),
+        #[cfg(feature = "fetch")]
+        "socketSend" => crate::socket::send(&payload),
+        #[cfg(feature = "fetch")]
+        "socketClose" => crate::socket::close(&payload),
+        #[cfg(feature = "fetch")]
+        "socketBlobs" => crate::socket::blobs(&payload),
         #[cfg(feature = "fetch")]
         "abort" => crate::fetch::abort(payload.as_u64().unwrap_or(0)),
         "fileInfo" => {

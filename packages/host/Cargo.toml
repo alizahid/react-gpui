@@ -8,7 +8,7 @@ edition = "2024"
 # Turn it off for release builds on a machine that has it (faster startup).
 default = ["fetch", "runtime-shaders"]
 runtime-shaders = ["gpui_platform/runtime_shaders"]
-fetch = ["dep:reqwest", "dep:tokio"]
+fetch = ["dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
 
 [dependencies]
 gpui = "0.3"
@@ -20,6 +20,8 @@ getrandom = "0.3"
 unicode-segmentation = "1"
 base64 = "0.22"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "multipart", "stream", "gzip"], optional = true }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"], optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink"], optional = true }
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "fs", "sync", "time"], optional = true }
 mime_guess = "2.0.5"
 

@@ -28,15 +28,25 @@ export const blobs = {
   addNetworkingHandler() {
     // Nothing to add.
   },
-  // ponytail: these three are for WebSocket, which is not here yet.
-  addWebSocketHandler(_id: number) {
-    // Nothing to add.
+  // A socket whose messages are wanted as blobs has them kept by the host, and a blob goes
+  // over one from where the host keeps it.
+  addWebSocketHandler(socketId: number) {
+    call('socketBlobs', {
+      on: true,
+      socketId,
+    })
   },
-  removeWebSocketHandler(_id: number) {
-    // Nothing to remove.
+  removeWebSocketHandler(socketId: number) {
+    call('socketBlobs', {
+      on: false,
+      socketId,
+    })
   },
-  sendOverSocket(_blob: object, _socketId: number) {
-    // Nothing to send over.
+  sendOverSocket(blob: object, socketId: number) {
+    call('socketSend', {
+      blob,
+      socketId,
+    })
   },
   createFromParts(parts: object[], blobId: string) {
     call('blobCreate', {

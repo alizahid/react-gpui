@@ -30,10 +30,10 @@ use tokio::{
 
 use crate::blob;
 
-static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
+pub(crate) static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
-        .thread_name("fetch")
+        .thread_name("network")
         .enable_all()
         .build()
         .expect("the runtime that requests are made on could not start")

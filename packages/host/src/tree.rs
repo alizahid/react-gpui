@@ -103,6 +103,9 @@ pub enum Effect {
     /// `dark` or `light` to force the app's appearance, anything else to follow the system.
     Theme(String),
     Fetch(Json),
+    /// What a socket says, as it comes.
+    #[cfg(feature = "fetch")]
+    Socket(tokio::sync::mpsc::UnboundedReceiver<Json>),
     Quit,
     Hide,
     OpenUrl(String),

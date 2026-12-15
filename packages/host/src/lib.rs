@@ -10,6 +10,8 @@ mod fetch;
 mod host;
 mod menu;
 mod scroll;
+#[cfg(feature = "fetch")]
+mod socket;
 mod stats;
 mod style;
 mod textbox;

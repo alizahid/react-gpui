@@ -288,6 +288,57 @@ declare function fetch(
   init?: RequestInit
 ): Promise<Response>
 
+// --- @react-gpui/core/polyfills/web-socket ---
+
+type ReactNativeWebSocket =
+  import('./vendor/react-native/Libraries/WebSocket/WebSocket').default
+
+/** What a socket heard: text, or bytes as its `binaryType` says to give them. */
+type WebSocketMessageEvent =
+  import('./vendor/react-native/src/private/webapis/html/events/MessageEvent').default & {
+    readonly data: string | ArrayBuffer | Blob
+  }
+
+type WebSocketCloseEvent =
+  import('./vendor/react-native/src/private/webapis/websockets/events/CloseEvent').default
+
+/**
+ * React Native's, as it wrote it. `binaryType` starts unset, which gives bytes as an
+ * `ArrayBuffer`. The third argument is React Native's own: headers to ask with.
+ */
+declare const WebSocket: {
+  new (
+    url: string,
+    protocols?: string | string[] | null,
+    options?: {
+      headers?: Record<string, string>
+    } | null
+  ): WebSocket
+  readonly CONNECTING: number
+  readonly OPEN: number
+  readonly CLOSING: number
+  readonly CLOSED: number
+}
+
+// React Native types every handler as hearing a plain event. These two say what theirs hear.
+interface WebSocket
+  extends Omit<
+    ReactNativeWebSocket,
+    'addEventListener' | 'onclose' | 'onmessage'
+  > {
+  addEventListener: ((
+    type: 'message',
+    listener: (event: WebSocketMessageEvent) => unknown
+  ) => void) &
+    ((
+      type: 'close',
+      listener: (event: WebSocketCloseEvent) => unknown
+    ) => void) &
+    ReactNativeWebSocket['addEventListener']
+  onclose: ((event: WebSocketCloseEvent) => unknown) | null
+  onmessage: ((event: WebSocketMessageEvent) => unknown) | null
+}
+
 // --- Imported files ---
 
 // The build copies an imported image beside the bundle, and the import is the path to it there,
