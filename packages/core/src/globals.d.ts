@@ -72,7 +72,12 @@ interface Uint8ArrayConstructor {
   fromBase64: (data: string) => Uint8Array<ArrayBuffer>
 }
 
-// --- @react-gpui/core/polyfills/crypto ---
+// The rest of the web's globals an app has with nothing to import.
+
+/** What the web refuses things with, by name: a `QuotaExceededError`, an `AbortError`. */
+declare class DOMException extends Error {
+  constructor(message?: string, name?: string)
+}
 
 // `@react-gpui/crypto` adds `subtle` to this.
 interface Crypto {
@@ -82,108 +87,7 @@ interface Crypto {
 
 declare const crypto: Crypto
 
-// --- @react-gpui/core/polyfills/structured-clone ---
-
 declare function structuredClone<T>(value: T): T
-
-// --- @react-gpui/core/polyfills/abort ---
-
-declare class Event {
-  constructor(
-    type: string,
-    init?: {
-      cancelable?: boolean
-    }
-  )
-  readonly type: string
-  readonly cancelable: boolean
-  readonly defaultPrevented: boolean
-  readonly timeStamp: number
-}
-
-type EventListener =
-  | ((event: Event) => void)
-  | {
-      handleEvent: (event: Event) => void
-    }
-
-declare class EventTarget {
-  addEventListener(
-    type: string,
-    listener: EventListener | null,
-    options?:
-      | boolean
-      | {
-          once?: boolean
-        }
-  ): void
-  removeEventListener(type: string, listener: EventListener | null): void
-  dispatchEvent(event: Event): boolean
-}
-
-declare class DOMException extends Error {
-  constructor(message?: string, name?: string)
-}
-
-declare class AbortSignal extends EventTarget {
-  /** A signal that aborts when the first of these does. */
-  static any(signals: Iterable<AbortSignal>): AbortSignal
-  /** A signal that aborts after this many milliseconds. */
-  static timeout(ms: number): AbortSignal
-  readonly aborted: boolean
-  readonly reason?: unknown
-  onabort: ((event: Event) => void) | null
-  throwIfAborted(): void
-}
-
-declare class AbortController {
-  readonly signal: AbortSignal
-  abort(reason?: unknown): void
-}
-
-// --- @react-gpui/core/polyfills/url ---
-
-declare class URLSearchParams {
-  constructor(
-    init?: string | Record<string, string> | Iterable<[string, string]>
-  )
-  readonly size: number
-  append(name: string, value: string): void
-  delete(name: string, value?: string): void
-  get(name: string): string | null
-  getAll(name: string): string[]
-  has(name: string, value?: string): boolean
-  set(name: string, value: string): void
-  sort(): void
-  forEach(
-    callback: (value: string, name: string, parent: URLSearchParams) => void
-  ): void
-  keys(): IterableIterator<string>
-  values(): IterableIterator<string>
-  entries(): IterableIterator<[string, string]>
-  [Symbol.iterator](): IterableIterator<[string, string]>
-  toString(): string
-}
-
-declare class URL {
-  constructor(url: string | URL, base?: string | URL)
-  static canParse(url: string | URL, base?: string | URL): boolean
-  static parse(url: string | URL, base?: string | URL): URL | null
-  href: string
-  readonly origin: string
-  protocol: string
-  username: string
-  password: string
-  host: string
-  hostname: string
-  port: string
-  pathname: string
-  search: string
-  hash: string
-  readonly searchParams: URLSearchParams
-  toString(): string
-  toJSON(): string
-}
 
 // --- Imported files ---
 

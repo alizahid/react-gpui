@@ -235,16 +235,8 @@ assert.throws(
 )
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
-for (const name of [
-  'URL',
-  'URLSearchParams',
-  'AbortController',
-  'AbortSignal',
-  'DOMException',
-  'crypto',
-]) {
-  Reflect.deleteProperty(globalThis, name)
-}
+Reflect.deleteProperty(globalThis, 'DOMException')
+Reflect.deleteProperty(globalThis, 'crypto')
 
 // The host, which gives the same random bytes every time.
 Object.assign(globalThis, {
@@ -254,9 +246,8 @@ Object.assign(globalThis, {
       : undefined,
 })
 
-await import('./src/polyfills/crypto')
-await import('./src/polyfills/abort')
-await import('./src/polyfills/url')
+// What core's own entry loads for every app.
+await import('./src/polyfills')
 
 // Random bytes fill what is given, whatever its elements. More than the web gives at once is
 // refused, and so is an array that is not of integers, each by the web's name for it.
@@ -268,23 +259,6 @@ assert.throws(() => crypto.getRandomValues(new Float32Array(1)), {
   name: 'TypeMismatchError',
 })
 assert.equal(crypto.randomUUID(), '07070707-0707-4707-8707-070707070707')
-
-const params = new URLSearchParams('?b=2&a=1&B=3&a=0')
-
-params.sort()
-assert.equal(params.toString(), 'B=3&a=1&a=0&b=2')
-
-// A URL is read by the standard: against a base, with a name that is not ASCII, and without
-// the port that its scheme has anyway.
-const url = new URL('../b?x=1#h', 'https://user:pw@Bücher.de:8080/a/c')
-
-assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de:8080/b?x=1#h')
-url.searchParams.append('y', 'a b')
-url.port = '443'
-assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de/b?x=1&y=a+b#h')
-assert.equal(url.origin, 'https://xn--bcher-kva.de')
-assert.equal(URL.canParse('nope'), false)
-assert.throws(() => new URL('nope'), TypeError)
 
 // A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.
 const dark: Runtime = {

@@ -4,9 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./host": "./src/host.ts",
-    "./polyfills": "./src/polyfills/index.ts",
-    "./polyfills/*": "./src/polyfills/*.ts"
+    "./host": "./src/host.ts"
   },
   "bin": {
     "react-gpui": "./bin/react-gpui.ts"
@@ -23,10 +21,7 @@
   },
   "dependencies": {
     "@ungap/structured-clone": "^1",
-    "abortcontroller-polyfill": "^1.7.8",
-    "event-target-shim": "^5",
-    "react-reconciler": "^0.34",
-    "whatwg-url-minimum": "^0.2.0"
+    "react-reconciler": "^0.34"
   },
   "devDependencies": {
     "@types/react": "^19",

@@ -1,8 +1,6 @@
 // crypto.getRandomValues and crypto.randomUUID, backed by the operating system's generator.
 // The rest of `crypto` is `@react-gpui/crypto`'s.
 
-// First, for the DOMException that what is refused here is refused with.
-import './abort'
 import { call, globals } from '../host'
 
 /** The most the web gives at once, which is also the most the host does. */

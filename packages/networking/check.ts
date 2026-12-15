@@ -12,7 +12,6 @@ for (const name of [
   'fetch',
   'AbortController',
   'AbortSignal',
-  'DOMException',
   'Blob',
   'File',
   'FileReader',
@@ -144,6 +143,23 @@ Object.assign(globalThis, {
 await import('./src/setup')
 
 const { File } = await import('./src/file')
+
+const params = new URLSearchParams('?b=2&a=1&B=3&a=0')
+
+params.sort()
+assert.equal(params.toString(), 'B=3&a=1&a=0&b=2')
+
+// A URL is read by the standard: against a base, with a name that is not ASCII, and without
+// the port that its scheme has anyway.
+const url = new URL('../b?x=1#h', 'https://user:pw@Bücher.de:8080/a/c')
+
+assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de:8080/b?x=1#h')
+url.searchParams.append('y', 'a b')
+url.port = '443'
+assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de/b?x=1&y=a+b#h')
+assert.equal(url.origin, 'https://xn--bcher-kva.de')
+assert.equal(URL.canParse('nope'), false)
+assert.throws(() => new URL('nope'), TypeError)
 
 const response = new Response('héllo', {
   status: 201,

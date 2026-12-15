@@ -1,4 +1,3 @@
-import '@react-gpui/core/polyfills'
 import type { Color } from '@react-gpui/core'
 import {
   App,

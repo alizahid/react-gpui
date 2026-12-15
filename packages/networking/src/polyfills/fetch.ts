@@ -5,8 +5,8 @@
 
 // In this order: whatwg-fetch looks once, as it loads, for what it can use. Its module is named
 // because a runtime that takes the package's bundled file instead may load that one first.
-import '@react-gpui/core/polyfills/abort'
-import '@react-gpui/core/polyfills/url'
+import './abort'
+import './url'
 import './xhr'
 import './streams'
 import { fetch as whole } from 'whatwg-fetch/fetch.js'

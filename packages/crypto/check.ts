@@ -226,6 +226,8 @@ Object.assign(globalThis, {
   },
 })
 
+// `crypto` itself is core's, which an app has before the package loads.
+await import('../core/src/polyfills/crypto')
 await import('./src/setup')
 
 // crypto.subtle is Peculiar's, with the host doing the cryptography. The host here is Bun's

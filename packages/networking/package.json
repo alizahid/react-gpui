@@ -1,7 +1,7 @@
 {
   "name": "@react-gpui/networking",
   "version": "0.1.0",
-  "description": "fetch, XMLHttpRequest, WebSocket, FormData, Blob, File and streams for a react-gpui app. An app that depends on it has them, with nothing to import.",
+  "description": "fetch, XMLHttpRequest, WebSocket, FormData, Blob, File, URL, AbortController and streams for a react-gpui app. An app that depends on it has them, with nothing to import.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -20,8 +20,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "abortcontroller-polyfill": "^1.7.8",
+    "event-target-shim": "^5",
     "web-streams-polyfill": "^4.5.1",
-    "whatwg-fetch": "^3.6.20"
+    "whatwg-fetch": "^3.6.20",
+    "whatwg-url-minimum": "^0.2.0"
   },
   "devDependencies": {
     "@react-gpui/core": "workspace:*",

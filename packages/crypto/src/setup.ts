@@ -3,8 +3,8 @@
 // `vendor/peculiar`, built on its webcrypto-core, and where they called Node the package's
 // Rust half does the cryptography.
 
-// First, for the `crypto` that `subtle` goes on, and the random bytes Peculiar's code asks it for.
-import '@react-gpui/core/polyfills/crypto'
+// `crypto` itself is core's, which every app has before this loads: `subtle` goes on it, and
+// Peculiar's code asks it for random bytes.
 import { CryptoKey } from 'webcrypto-core'
 import { SubtleCrypto } from './vendor/peculiar/webcrypto/subtle'
 

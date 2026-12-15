@@ -2,6 +2,7 @@
 
 // The runtime globals must exist before React loads, so this import stays first.
 import './runtime'
+import './polyfills'
 
 export {
   type AlertOptions,

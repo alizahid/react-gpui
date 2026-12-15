@@ -1,8 +1,8 @@
 /// <reference path="./packages.d.ts" />
 
-// EventTarget, Event, DOMException, AbortController and AbortSignal.
+// EventTarget, Event, AbortController and AbortSignal.
 
-// First: the package looks for the global object as `self`, which the host module names.
+// First: the package looks for the global object as `self`, which core's host module names.
 import '../host'
 import {
   AbortController,
@@ -28,12 +28,6 @@ globals.Event ??= class Event {
     this.cancelable = init?.cancelable ?? false
   }
 }
-// `AbortSignal.timeout` aborts with one of these.
-globals.DOMException ??= class DOMException extends Error {
-  constructor(message = '', name = 'Error') {
-    super(message)
-    this.name = name
-  }
-}
+// `AbortSignal.timeout` aborts with a DOMException, which core gives every app.
 globals.AbortController ??= AbortController
 globals.AbortSignal ??= AbortSignal
