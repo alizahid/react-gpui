@@ -159,7 +159,7 @@ fn compile(from: &str, to: &str) -> Result<(), String> {
     let name = Path::new(from)
         .file_name()
         .map_or(from.into(), |name| name.to_string_lossy());
-    let bytecode = host::compile(&source, &name)?;
+    let bytecode = host::compile(&source, &name, true)?;
 
     std::fs::write(to, bytecode).map_err(|error| format!("could not write {to}: {error}"))
 }

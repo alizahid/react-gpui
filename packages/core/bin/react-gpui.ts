@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // `react-gpui build [dir]` bundles an app for the host, into `dist`.
 // `react-gpui start [dir] [--platform macos|windows|linux]` bundles it, gets its host, opens
-// it, and reloads it whenever a file in it changes.
+// it, and reloads it whenever a file in it changes. Where the host is built here, it is built
+// again and the app started again whenever its Rust changes, which a reload cannot show.
 // `react-gpui package [dir]` bundles it and makes the app its users open, in `build`.
 // `react-gpui host [dir]` is for the host's own package: it builds the host that is published
 // for this system, with the Rust of the packages that one depends on in it.
@@ -37,6 +38,10 @@ const platforms = {
 }
 // Not worth a rebuild: what is built, dependencies, and dot files such as `.turbo`.
 const IGNORED = /^(?:build|dist|node_modules)(?:[\\/]|$)|(?:^|[\\/])\./u
+
+// What a host is built from, and where what is built or installed is, which is not.
+const RUST = /\.rs$|(?:^|[\\/])Cargo\.(?:toml|lock)$/u
+const BUILT = /(?:^|[\\/])(?:target|node_modules)[\\/]/u
 
 function usage(): never {
   console.error(
@@ -194,6 +199,20 @@ function cargo(
   }
 }
 
+/** Where cargo puts the host it builds from the crate `link` wrote. */
+const binaryOf = (
+  crate: {
+    name: string
+    target: string
+  },
+  profile: 'debug' | 'release'
+) =>
+  join(
+    process.env.CARGO_TARGET_DIR ?? crate.target,
+    profile,
+    process.platform === 'win32' ? `${crate.name}.exe` : crate.name
+  )
+
 /** The app's host as its users get it: the one built ahead, or its own built for release. */
 function release() {
   const linked = attempt(() => link(root))
@@ -213,11 +232,7 @@ function release() {
     process.exit(1)
   }
 
-  return join(
-    process.env.CARGO_TARGET_DIR ?? linked.target,
-    'release',
-    process.platform === 'win32' ? `${linked.name}.exe` : linked.name
-  )
+  return binaryOf(linked, 'release')
 }
 
 if (command === 'package') {
@@ -265,29 +280,57 @@ if (!(await bundle('development'))) {
 }
 
 const linked = attempt(() => link(root))
-// The host built ahead needs no Rust; the app's own is built from source by cargo, as it runs.
-const run =
-  'binary' in linked
-    ? {
-        command: [linked.binary],
-        env: process.env,
-      }
-    : cargo('run', linked)
-const host = spawn(
-  [
-    ...run.command,
-    ...('binary' in linked ? [] : ['--']),
-    join(out, 'index.js'),
-    '--dev',
-  ],
-  {
+let host: ReturnType<typeof open> | undefined
+
+/** The app's own host as it is developed, built by cargo: where it is, or nothing if it did not build. */
+async function develop(crate: Parameters<typeof cargo>[1] & { name: string }) {
+  const made = cargo('build', crate)
+  const child = spawn(made.command, {
     cwd: root,
-    env: run.env,
+    env: made.env,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+
+  return (await child.exited) === 0 ? binaryOf(crate, 'debug') : undefined
+}
+
+/** Opens the app in the host at `binary`. When the app quits, so does this. */
+function open(binary: string) {
+  const child = spawn([binary, join(out, 'index.js'), '--dev'], {
+    cwd: root,
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',
-  }
-)
+  })
+
+  child.exited.then((code) => {
+    // One that was stopped to be started again is not the end of the app.
+    if (host === child) {
+      process.exit(code)
+    }
+  })
+
+  return child
+}
+
+/** Stops the host, and waits until it has. */
+async function stop() {
+  const running = host
+
+  host = undefined
+  running?.kill()
+  await running?.exited
+}
+
+// The host built ahead needs no Rust; the app's own is built from source by cargo.
+const first = 'binary' in linked ? linked.binary : await develop(linked)
+
+if (!first) {
+  process.exit(1)
+}
+
+host = open(first)
+
 let timer: ReturnType<typeof setTimeout> | undefined
 let building = Promise.resolve()
 
@@ -316,8 +359,8 @@ watch(
       building = building.then(async () => {
         if (await bundle('development')) {
           // The host reloads the bundle for every line it reads, and quits when this process ends.
-          host.stdin.write('reload\n')
-          host.stdin.flush()
+          host?.stdin.write('reload\n')
+          host?.stdin.flush()
           console.log(`react-gpui: reloaded after a change to ${file}`)
         }
       })
@@ -325,4 +368,58 @@ watch(
   }
 )
 
-process.exit(await host.exited)
+// A reload starts the app's JavaScript again in the host that is running, so it cannot show a
+// change to the host's own Rust, or to a package's: for that the host is built again and the
+// app started again in it. A host that does not build leaves the app that is open as it was.
+// ponytail: the crates are the ones the app had when this started. An app that gains or loses
+// a package with Rust in it needs this started again.
+async function rebuild(file: string) {
+  if ('binary' in linked) {
+    return
+  }
+
+  // Windows does not let cargo write over a program that is running.
+  if (process.platform === 'win32') {
+    await stop()
+  }
+
+  const binary = await develop(linked)
+
+  if (!binary) {
+    console.error(
+      `react-gpui: the host did not build after a change to ${file}; it is built again at the next one`
+    )
+
+    return
+  }
+
+  await stop()
+  host = open(binary)
+  console.log(`react-gpui: restarted after a change to ${file}`)
+}
+
+let native: ReturnType<typeof setTimeout> | undefined
+
+/** Builds the host again, a moment after the last change to the Rust in `crate`. */
+function follow(crate: string) {
+  watch(
+    crate,
+    {
+      recursive: true,
+    },
+    (_event, file) => {
+      if (!(file && RUST.test(file)) || BUILT.test(file)) {
+        return
+      }
+
+      clearTimeout(native)
+      native = setTimeout(() => {
+        building = building.then(() => rebuild(join(crate, file)))
+      }, 50)
+    }
+  )
+}
+
+for (const crate of 'binary' in linked ? [] : linked.crates) {
+  follow(crate)
+}

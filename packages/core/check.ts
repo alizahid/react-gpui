@@ -1233,10 +1233,16 @@ assert.throws(
 
   assert.ok('manifest' in linked)
 
-  const { manifest, name, target, toolchain } = linked
+  const { crates, manifest, name, target, toolchain } = linked
   const written = readFileSync(manifest, 'utf8')
 
   assert.equal(manifest, join(app, '.react-gpui/Cargo.toml'))
+  // The crates are what `react-gpui start` watches, to build the host again when one changes.
+  assert.deepEqual(crates, [
+    join(app, 'node_modules/@react-gpui/host'),
+    join(app, 'node_modules/greet/native'),
+    join(app, 'node_modules/wraps/node_modules/deep/native'),
+  ])
   assert.equal(name, 'app-acme-My-App')
   // The host is in no workspace here, so cargo builds where it would anyway.
   assert.equal(target, join(app, '.react-gpui/target'))

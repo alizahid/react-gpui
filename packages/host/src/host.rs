@@ -177,13 +177,43 @@ impl Events {
     }
 }
 
+/// What a `<Window>` asks for that a window is only given as it is opened: every prop that
+/// `open_window` reads but the title, which a window can be given at any time.
+fn opened_with(props: &serde_json::Map<String, Json>) -> Json {
+    [
+        "background",
+        "focus",
+        "height",
+        "kind",
+        "minHeight",
+        "minWidth",
+        "minimizable",
+        "movable",
+        "resizable",
+        "show",
+        "state",
+        "titlebarTransparent",
+        "trafficLights",
+        "width",
+        "x",
+        "y",
+    ]
+    .into_iter()
+    .filter_map(|name| Some((name.to_owned(), props.get(name)?.clone())))
+    .collect::<serde_json::Map<_, _>>()
+    .into()
+}
+
 /// Compiles a bundle to Hermes bytecode, for the engine that is built into this host. `name`
-/// is what the stack traces of what runs call the source.
-pub fn compile(source: &str, name: &str) -> Result<Vec<u8>, String> {
+/// is what the stack traces of what runs call the source. Optimizing takes several times as
+/// long and makes what runs faster, which is worth it for what is compiled once, to ship.
+pub fn compile(source: &str, name: &str, optimize: bool) -> Result<Vec<u8>, String> {
     rusty_hermes::compile(
         source,
         name,
-        &CompileOptions::default().es6_block_scoping(true),
+        &CompileOptions::default()
+            .es6_block_scoping(true)
+            .optimize(optimize),
     )
     .map_err(|error| error.to_string())
 }
@@ -275,14 +305,15 @@ impl Host {
 
     /// Runs the bundle. One that is Hermes bytecode already, as a packaged app's is, runs as
     /// it is. Source is compiled first, each time it is loaded: an app that is being
-    /// developed has source, so that what runs is what was just written.
+    /// developed has source, so that what runs is what was just written. It is compiled
+    /// without optimizing, so that a change shows as soon as it can.
     pub fn eval(self: &Rc<Self>, cx: &mut App, bundle: &[u8], name: &str) {
         let bytecode = if Runtime::is_hermes_bytecode(bundle) {
             Ok(Cow::Borrowed(bundle))
         } else {
             std::str::from_utf8(bundle)
                 .map_err(|error| format!("{name} is not text: {error}"))
-                .and_then(|source| compile(source, name))
+                .and_then(|source| compile(source, name, false))
                 .map(Cow::Owned)
         };
         let result = match bytecode {
@@ -569,9 +600,14 @@ impl Host {
             |name: &str, default: bool| props.get(name).and_then(Json::as_bool).unwrap_or(default);
         let text = |name: &str| props.get(name).and_then(Json::as_str).unwrap_or_default();
 
-        if self.reuse_window(cx, id, text("title")) {
-            return;
-        }
+        let opened = opened_with(&props);
+
+        // A window that was opened with something else stays until the new one is open, and
+        // is closed then: an app that quits with its last window would quit in between.
+        let replaced = match self.reuse_window(cx, id, text("title"), &opened) {
+            Ok(()) => return,
+            Err(replaced) => replaced,
+        };
 
         let extent = size(
             px(number("width").unwrap_or(800.)),
@@ -635,12 +671,18 @@ impl Host {
         };
 
         let window = cx.open_window(options, move |window, cx| {
-            cx.new(|cx| RootView::new(id, window, cx))
+            cx.new(|cx| RootView::new(id, opened, window, cx))
         });
         let state = self.state.clone();
 
         cx.spawn(async move |cx| match window.await {
             Ok(window) => {
+                if let Some(replaced) = replaced {
+                    replaced
+                        .update(cx, |_, window, _| window.remove_window())
+                        .ok();
+                }
+
                 state.borrow_mut().windows.insert(id, window.into());
                 // Until now JavaScript has assumed the size in the `<Window>`'s props.
                 window
@@ -654,16 +696,28 @@ impl Host {
 }
 
 impl Host {
-    /// After a reload, gives the new app a window the old one left open, if there is one. The
-    /// window keeps its place, its size and the options it was opened with; only its title and
-    /// what it shows follow the new `<Window>`.
-    fn reuse_window(&self, cx: &mut App, id: u32, title: &str) -> bool {
+    /// After a reload, gives the new app a window the old one left open, if there is one that
+    /// was opened with what the new `<Window>` asks for. The window keeps its place and its
+    /// size; its title and what it shows follow the new `<Window>`. One that was opened with
+    /// something else is given back, for a new window to take its place as when the app
+    /// starts: a window cannot be given another title bar, kind or background once it is open.
+    fn reuse_window(
+        &self,
+        cx: &mut App,
+        id: u32,
+        title: &str,
+        opened: &Json,
+    ) -> Result<(), Option<AnyWindowHandle>> {
         loop {
             let Some(window) = self.state.borrow_mut().spare.pop_front() else {
-                return false;
+                return Err(None);
             };
             let size = window.update(cx, |root, window, cx| {
                 let view = root.downcast::<RootView>().ok()?;
+
+                if view.read(cx).opened != *opened {
+                    return Some(None);
+                }
 
                 view.update(cx, |view, cx| {
                     view.node = id;
@@ -671,11 +725,16 @@ impl Host {
                 });
                 window.set_window_title(title);
 
-                Some(window.viewport_size())
+                Some(Some(window.viewport_size()))
             });
 
+            // The next window is another `<Window>`'s to take, not this one's.
+            if let Ok(Some(None)) = size {
+                return Err(Some(window));
+            }
+
             // A window that was closed in the meantime fails here, and the next one is tried.
-            if let Ok(Some(size)) = size {
+            if let Ok(Some(Some(size))) = size {
                 self.state.borrow_mut().windows.insert(id, window);
                 // The new `<Window>` assumes the size in its props until it is told otherwise.
                 cx.defer(move |cx| {
@@ -685,7 +744,7 @@ impl Host {
                         .ok();
                 });
 
-                return true;
+                return Ok(());
             }
         }
     }
@@ -851,12 +910,29 @@ mod tests {
     use crate::Module;
 
     #[test]
+    fn a_window_is_opened_again_for_what_it_cannot_be_given_later() {
+        let window = json!({ "title": "Notes", "width": 800, "titlebarTransparent": false });
+        let renamed = json!({ "title": "Other", "width": 800, "titlebarTransparent": false });
+        let bare = json!({ "title": "Notes", "width": 800, "titlebarTransparent": true });
+
+        let opened = |props: &Json| opened_with(props.as_object().unwrap());
+
+        // A title is given to the window that is open. A title bar is not.
+        assert_eq!(opened(&window), opened(&renamed));
+        assert_ne!(opened(&window), opened(&bare));
+        assert_eq!(
+            opened(&window),
+            json!({ "titlebarTransparent": false, "width": 800 })
+        );
+    }
+
+    #[test]
     fn a_bundle_compiled_ahead_is_bytecode_that_runs() {
-        let bytecode = compile("let six = 6; six * 7", "index.js").unwrap();
+        let bytecode = compile("let six = 6; six * 7", "index.js", true).unwrap();
 
         assert!(Runtime::is_hermes_bytecode(&bytecode));
         assert!(!Runtime::is_hermes_bytecode(b"let six = 6; six * 7"));
-        assert!(compile("let = ;", "index.js").is_err());
+        assert!(compile("let = ;", "index.js", false).is_err());
 
         let runtime = Runtime::new().unwrap();
         let prepared = runtime

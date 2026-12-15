@@ -36,6 +36,9 @@ use crate::{
 /// The root view of one window; `node` is the id of its `<Window>`. A reload changes it.
 pub struct RootView {
     pub node: u32,
+    /// What the window was opened with that it cannot be given later: after a reload, a
+    /// `<Window>` that asks for something else gets a new window.
+    pub opened: Json,
     /// The window's own hold on the keyboard, for when nothing in it has it.
     focus: FocusHandle,
 }
@@ -93,7 +96,7 @@ pub fn report(cx: &mut App, node: u32, window: &Window) {
 }
 
 impl RootView {
-    pub fn new(node: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(node: u32, opened: Json, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe_window_bounds(window, |view, window, cx| {
             resized(cx, view.node, window.viewport_size());
             report(cx, view.node, window);
@@ -106,6 +109,7 @@ impl RootView {
 
         Self {
             node,
+            opened,
             // First in the order Tab follows, whatever `tabIndex` the stops after it have.
             focus: cx.focus_handle().tab_index(isize::MIN),
         }
