@@ -33,6 +33,12 @@ globals.console = {
   error: log('error'),
   debug: log('debug'),
   trace: log('debug'),
+  // Packages call it without asking whether it is here.
+  assert: (condition: unknown, ...args: unknown[]) => {
+    if (!condition) {
+      log('error')('Assertion failed:', ...args)
+    }
+  },
 }
 
 interface Timer {

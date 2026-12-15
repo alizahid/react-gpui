@@ -12,6 +12,10 @@ for (const name of [
   'fetch',
   'AbortController',
   'AbortSignal',
+  'EventTarget',
+  'Event',
+  'MessageEvent',
+  'EventSource',
   'Blob',
   'File',
   'FileReader',
@@ -501,6 +505,53 @@ assert.equal(
   assert.equal((plain.signal.reason as Error).name, 'AbortError')
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal((timed.reason as Error).name, 'TimeoutError')
+}
+
+// An EventSource asks with fetch, says what it hears as it comes, and stops the request as
+// it closes.
+{
+  const heard: unknown[] = []
+  const source = new EventSource('https://example.com/events')
+
+  source.onopen = () => heard.push('open')
+  source.onmessage = (event) => {
+    // What is heard is the event itself, of the classes an app has.
+    assert(event instanceof MessageEvent && event instanceof Event)
+    heard.push([event.data, event.lastEventId])
+  }
+  source.addEventListener('tick', (event) => heard.push(['tick', event.data]))
+  await new Promise((resolve) => setTimeout(resolve, 5))
+
+  const asked = requests.at(-1) as Sent
+
+  assert.equal(asked.url, 'https://example.com/events')
+  assert.equal(
+    (asked.headers as Record<string, string>).Accept,
+    'text/event-stream'
+  )
+  emit('didReceiveNetworkResponse', [
+    asked.requestId,
+    200,
+    { 'Content-Type': 'text/event-stream' },
+    asked.url,
+  ])
+
+  for (const piece of ['id: 4\ndata: one\n\nevent: ti', 'ck\ndata: two\n\n']) {
+    emit('didReceiveNetworkIncrementalData', [
+      asked.requestId,
+      new TextEncoder().encode(piece).toBase64(),
+      0,
+      -1,
+    ])
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(heard, ['open', ['one', '4'], ['tick', 'two']])
+  assert.equal(source.readyState, EventSource.OPEN)
+  stopped.length = 0
+  source.close()
+  assert.equal(source.readyState, EventSource.CLOSED)
+  assert.deepEqual(stopped, [asked.requestId])
 }
 
 // A socket goes to the host as React Native's native module would be told of one, and hears

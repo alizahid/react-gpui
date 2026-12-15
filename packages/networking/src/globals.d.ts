@@ -309,3 +309,13 @@ interface WebSocket
   onclose: ((event: WebSocketCloseEvent) => unknown) | null
   onmessage: ((event: WebSocketMessageEvent) => unknown) | null
 }
+
+// --- EventSource ---
+
+declare const MessageEvent: typeof import('./vendor/react-native/src/private/webapis/html/events/MessageEvent').default
+type MessageEvent =
+  import('./vendor/react-native/src/private/webapis/html/events/MessageEvent').default
+
+/** Events a server sends down one request that stays open, which is asked for again if it drops. */
+declare const EventSource: typeof import('eventsource').EventSource
+type EventSource = import('eventsource').EventSource

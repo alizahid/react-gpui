@@ -273,8 +273,6 @@ export class NativeRequest extends SharedObject {
         response.finish(error || undefined)
       }
 
-      // ponytail: redirects are always followed and no cookies are kept, whatever
-      // `redirect` and `credentials` ask for. Both are the host's client's to do.
       networking.sendRequest(
         init.method ?? 'GET',
         undefined,
@@ -287,7 +285,8 @@ export class NativeRequest extends SharedObject {
         (requestId) => {
           this.requestId = requestId
         },
-        init.credentials !== 'omit'
+        init.credentials !== 'omit',
+        init.redirect
       )
     })
   }

@@ -10,7 +10,7 @@ use std::{
     future::Future,
     path::{Path, PathBuf},
     pin::Pin,
-    sync::{LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
 
@@ -21,8 +21,10 @@ use react_gpui::gpui::{
 };
 use reqwest::{
     Method,
+    cookie::Jar,
     header::{CONTENT_LENGTH, CONTENT_TYPE},
     multipart::{Form, Part},
+    redirect::Policy,
 };
 use serde_json::{Map, Value as Json, json};
 use tokio::{
@@ -42,14 +44,37 @@ pub(crate) static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
         .expect("the runtime that requests are made on could not start")
 });
 
-/// It names itself, as a browser does and as some servers insist on. A request's own
-/// `user-agent` header takes this one's place.
-static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder()
-        .user_agent(concat!("react-gpui/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .expect("the client that requests are made with could not start")
+/// The cookies servers have set, which are kept until the app quits and never written down.
+static JAR: LazyLock<Arc<Jar>> = LazyLock::new(Arc::default);
+
+/// A client for each way a request can ask to be made: with the cookies or without, and
+/// following redirects or not, neither of which reqwest lets one request say for itself.
+/// Each names itself, as a browser does and as some servers insist on. A request's own
+/// `user-agent` header takes that one's place.
+// ponytail: four clients keep four sets of connections open. Follow redirects here, one
+// request at a time, if the ones that are not the usual kind ever need to share.
+static CLIENTS: LazyLock<[reqwest::Client; 4]> = LazyLock::new(|| {
+    [(false, false), (false, true), (true, false), (true, true)].map(|(cookies, follow)| {
+        let mut builder = reqwest::Client::builder()
+            .user_agent(concat!("react-gpui/", env!("CARGO_PKG_VERSION")));
+
+        if cookies {
+            builder = builder.cookie_provider(JAR.clone());
+        }
+
+        if !follow {
+            builder = builder.redirect(Policy::none());
+        }
+
+        builder
+            .build()
+            .expect("the client that requests are made with could not start")
+    })
 });
+
+fn client(cookies: bool, follow: bool) -> &'static reqwest::Client {
+    &CLIENTS[usize::from(cookies) * 2 + usize::from(follow)]
+}
 
 /// The requests under way, by the id JavaScript has for each, so that one can be stopped.
 static RUNNING: LazyLock<Mutex<HashMap<u64, AbortHandle>>> = LazyLock::new(Mutex::default);
@@ -189,7 +214,11 @@ async fn part(value: &Json, root: &Path) -> Result<Part, String> {
 
 async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
     let method = request["method"].as_str().unwrap_or("GET");
-    let mut builder = CLIENT.request(
+    // As `fetch` has them: cookies unless it says to leave them out, and a redirect followed
+    // unless it says `error`, which refuses one, or `manual`, which gives it as the answer.
+    let redirect = request["redirect"].as_str().unwrap_or("follow");
+    let cookies = request["withCredentials"].as_bool().unwrap_or(true);
+    let mut builder = client(cookies, redirect == "follow").request(
         Method::from_bytes(method.as_bytes()).map_err(describe)?,
         request["url"].as_str().unwrap_or_default(),
     );
@@ -245,6 +274,10 @@ async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
     // A 404 is a response, not a failure, as in browsers.
     let mut response = builder.send().await.map_err(describe)?;
     let mut headers = Map::new();
+
+    if redirect == "error" && response.status().is_redirection() {
+        return Err("The request was redirected, which it was told to refuse.".to_owned());
+    }
 
     for (name, value) in response.headers() {
         let Ok(value) = value.to_str() else { continue };
@@ -360,7 +393,7 @@ impl HttpClient for Client {
         let (parts, _) = request.into_parts();
         // GPUI polls this on its own threads, and the request needs Tokio's.
         let task = RUNTIME.spawn(async move {
-            let mut response = CLIENT
+            let mut response = client(true, true)
                 .request(parts.method, parts.uri.to_string())
                 .headers(parts.headers)
                 .timeout(Duration::from_secs(60))
@@ -444,5 +477,105 @@ mod tests {
         }
 
         assert_eq!(pieces, [b"one".to_vec(), b"\xff\x00".to_vec()]);
+    }
+
+    /// Asks for `path` and gives the answer's status, what it said, and why it failed.
+    fn ask(base: &str, path: &str, more: Json) -> (u64, String, String) {
+        let mut request =
+            json!({ "method": "GET", "requestId": 1, "url": format!("{base}{path}") });
+
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+
+        let mut events = run(request, PathBuf::new());
+        let (mut status, mut said) = (0, String::new());
+
+        loop {
+            let event = events.blocking_recv().unwrap();
+
+            match event[0].as_str().unwrap() {
+                "didReceiveNetworkResponse" => status = event[1][1].as_u64().unwrap(),
+                "didReceiveNetworkData" => said = event[1][1].as_str().unwrap().to_owned(),
+                "didCompleteNetworkResponse" => {
+                    return (status, said, event[1][1].as_str().unwrap().to_owned());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn cookies_are_kept_and_a_redirect_is_followed_unless_the_request_says_otherwise() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+
+        // `/set` sets a cookie, `/hop` sets another and redirects, and `/said` says which
+        // cookies came with the request.
+        thread::spawn(move || {
+            for stream in server.incoming() {
+                let mut stream = stream.unwrap();
+                let mut asked = [0; 4096];
+                let read = stream.read(&mut asked).unwrap();
+                let asked = String::from_utf8_lossy(&asked[..read]).to_lowercase();
+                let cookies = asked
+                    .lines()
+                    .find_map(|line| line.strip_prefix("cookie: "))
+                    .unwrap_or("none");
+                let answer = if asked.starts_with("get /set ") {
+                    "200 OK\r\nset-cookie: a=1; Max-Age=600\r\ncontent-length: 0\r\n\r\n".to_owned()
+                } else if asked.starts_with("get /hop ") {
+                    "302 Found\r\nlocation: /said\r\nset-cookie: b=2\r\ncontent-length: 0\r\n\r\n"
+                        .to_owned()
+                } else {
+                    format!(
+                        "200 OK\r\ncontent-length: {}\r\n\r\n{cookies}",
+                        cookies.len()
+                    )
+                };
+
+                stream
+                    .write_all(format!("HTTP/1.1 {answer}").as_bytes())
+                    .unwrap();
+            }
+        });
+
+        // None yet, then the one that was set, unless the request leaves cookies out.
+        assert_eq!(ask(&base, "/said", json!({})).1, "none");
+        assert_eq!(ask(&base, "/set", json!({})).0, 200);
+        assert_eq!(ask(&base, "/said", json!({})).1, "a=1");
+        assert_eq!(
+            ask(&base, "/said", json!({ "withCredentials": false })).1,
+            "none"
+        );
+
+        // A redirect as its own answer, and one refused. Neither request keeps its cookie.
+        let leave = json!({ "withCredentials": false });
+        let (status, _, error) = ask(
+            &base,
+            "/hop",
+            json!({ "redirect": "manual", "withCredentials": false }),
+        );
+
+        assert_eq!((status, error.as_str()), (302, ""));
+
+        let (status, _, error) = ask(
+            &base,
+            "/hop",
+            json!({ "redirect": "error", "withCredentials": false }),
+        );
+
+        assert_eq!(status, 0);
+        assert!(error.contains("redirected"), "{error}");
+        assert_eq!(ask(&base, "/hop", leave).1, "none");
+        assert_eq!(ask(&base, "/said", json!({})).1, "a=1");
+
+        // One followed, with the cookie it set on the way.
+        let (status, said, _) = ask(&base, "/hop", json!({}));
+        let mut said: Vec<_> = said.split("; ").collect();
+
+        said.sort_unstable();
+        assert_eq!((status, said), (200, vec!["a=1", "b=2"]));
     }
 }

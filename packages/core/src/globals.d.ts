@@ -10,6 +10,8 @@ declare const console: {
   error: (...args: unknown[]) => void
   debug: (...args: unknown[]) => void
   trace: (...args: unknown[]) => void
+  /** Logs an error if `condition` is not truthy, and does not throw. */
+  assert: (condition: unknown, ...args: unknown[]) => void
 }
 
 declare function setTimeout<A extends unknown[]>(

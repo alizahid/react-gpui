@@ -34,7 +34,9 @@ export const networking = {
     incrementalUpdates: boolean,
     timeout: number,
     callback: (requestId: number) => void,
-    _withCredentials: boolean
+    withCredentials: boolean,
+    // Not React Native's either: what fetch says to do with a redirect.
+    redirect?: 'error' | 'follow' | 'manual'
   ) {
     const requestId = nextRequest
 
@@ -45,18 +47,20 @@ export const networking = {
       headers,
       incrementalUpdates,
       method,
+      redirect,
       requestId,
       responseType,
       timeout,
       url,
+      withCredentials,
     })
     callback(requestId)
   },
   abortRequest(requestId: number) {
     host.call('abort', requestId)
   },
-  // ponytail: the host keeps no cookies, so there are none to clear. Turn on reqwest's cookie
-  // store if a server that signs in with a cookie has to be spoken to.
+  // ponytail: nothing calls this, so the host's cookies are never cleared: they go when the
+  // app quits. Have the host empty its jar here if an app needs to forget them sooner.
   clearCookies(callback: (result: boolean) => void) {
     callback(false)
   },
