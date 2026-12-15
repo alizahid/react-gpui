@@ -11,6 +11,9 @@
 // - `types`: the types of those globals, as the package exports them, such as `./globals`.
 //   The app's `react-gpui-env.d.ts` tells TypeScript of them.
 //
+// A package the app does not name, which is there because one it does name depends on it,
+// brings its Rust and its setup all the same.
+//
 // Where a host built ahead for this system has all of that Rust in it already, the app takes
 // that one, and needs no Rust to be installed. `@react-gpui/host` brings it in.
 
@@ -23,6 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
+import { resolveSync } from 'bun'
 import { slugOf } from './app'
 
 const NAME = /^\s*name\s*=\s*"(?<name>[^"]+)"/mu
@@ -49,6 +53,13 @@ function find(root: string, name: string) {
   return folder && dirname(realpathSync(join(folder, at)))
 }
 
+/** What the `package.json` in a folder says. One with none says nothing, as a bare bundle's. */
+function described(folder: string) {
+  const path = join(folder, 'package.json')
+
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
+}
+
 /** Writes a file unless it already says this: cargo builds again for a file that is newer. */
 function write(path: string, text: string) {
   if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
@@ -60,60 +71,100 @@ function write(path: string, text: string) {
 }
 
 /**
- * The packages the app in `root` depends on that bring something, in the order of their names,
- * each with where it is and what its `package.json` says under `"react-gpui"`.
+ * The packages that bring something to the app in `root`: the ones it depends on, and the
+ * ones those depend on, however far in, so a library that needs one brings it with it. Each
+ * comes after what it depends on itself, with where it is, what its `package.json` says under
+ * `"react-gpui"`, and whether the app names it itself.
  */
-// ponytail: only what the app itself depends on, as in React Native. A package that comes in
-// through another package brings nothing until the app names it too.
+// ponytail: one version of a package: the app's own, or else the first one met. A host has
+// room for one crate of a name, so two versions that both have Rust need more than this.
 export function linked(root: string) {
-  const described = join(root, 'package.json')
-  // A folder with a bundle to make and no `package.json` depends on nothing.
-  const app = existsSync(described)
-    ? JSON.parse(readFileSync(described, 'utf8'))
-    : {}
-
-  return Object.keys({
-    ...app.dependencies,
-    ...app.devDependencies,
-  })
-    .sort()
-    .flatMap((name) => {
-      const folder = find(root, name)
-      const manifest =
-        folder && JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
-      const brings: {
-        crate?: string
-        setup?: string
-        types?: string
-      } = manifest?.['react-gpui']
-
-      return folder && brings
-        ? [
-            {
-              ...brings,
-              folder,
-              name,
-              version: String(manifest.version),
-            },
-          ]
-        : []
+  const app = described(root)
+  // The app's own packages, which are also the ones taken wherever else they are needed.
+  const own = new Map(
+    Object.keys({
+      ...app.dependencies,
+      ...app.devDependencies,
+      ...app.optionalDependencies,
+      ...app.peerDependencies,
     })
+      .sort()
+      .flatMap((name): [string, string][] => {
+        const folder = find(root, name)
+
+        return folder ? [[name, folder]] : []
+      })
+  )
+  const met = new Set<string>()
+  const found: {
+    crate?: string
+    direct: boolean
+    folder: string
+    name: string
+    setup?: string
+    types?: string
+    version: string
+  }[] = []
+  // What the package depends on, and then the package.
+  const walk = (name: string, folder: string) => {
+    if (met.has(name)) {
+      return
+    }
+
+    met.add(name)
+
+    const manifest = described(folder)
+
+    // What a package is developed with is not installed with it, so that is left out.
+    for (const needed of Object.keys({
+      ...manifest.dependencies,
+      ...manifest.optionalDependencies,
+      ...manifest.peerDependencies,
+    }).sort()) {
+      const at = own.get(needed) ?? find(folder, needed)
+
+      if (at) {
+        walk(needed, at)
+      }
+    }
+
+    if (manifest['react-gpui']) {
+      found.push({
+        ...manifest['react-gpui'],
+        direct: own.has(name),
+        folder,
+        name,
+        version: String(manifest.version),
+      })
+    }
+  }
+
+  for (const [name, folder] of own) {
+    walk(name, folder)
+  }
+
+  return found
 }
 
-/** What the bundle loads before the app: the `setup` of each package that has one. */
+/**
+ * What the bundle loads before the app: the `setup` of each package that has one, as the file
+ * it is, since the app cannot import by name a package that only another package depends on.
+ */
 export const setups = (root: string) =>
-  linked(root).flatMap(({ name, setup }) =>
-    setup ? [posix.join(name, setup)] : []
+  linked(root).flatMap(({ folder, name, setup }) =>
+    setup ? [resolveSync(posix.join(name, setup), folder)] : []
   )
 
 /**
  * Writes `react-gpui-env.d.ts` in the app, which tells TypeScript of the globals its packages
  * set: the `types` of each that has them. An app that never had such a package gets no file.
+ * Only the packages the app names are in it: TypeScript finds no other from the app, and an
+ * app that uses a package's globals itself depends on that package.
  */
 export function env(root: string) {
   const path = join(root, 'react-gpui-env.d.ts')
-  const types = linked(root).flatMap(({ name, types: at }) =>
-    at ? [`/// <reference types="${posix.join(name, at)}" />\n`] : []
+  const types = linked(root).flatMap(({ direct, name, types: at }) =>
+    direct && at ? [`/// <reference types="${posix.join(name, at)}" />\n`] : []
   )
 
   if (types.length > 0 || existsSync(path)) {

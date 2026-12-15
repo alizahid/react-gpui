@@ -1186,6 +1186,7 @@ assert.throws(
       dependencies: {
         greet: '1',
         plain: '1',
+        wraps: '1',
       },
     })
   )
@@ -1193,9 +1194,30 @@ assert.throws(
   put('node_modules/plain/package.json', '{}')
   put(
     'node_modules/greet/package.json',
-    '{"version":"1.0.0","react-gpui":{"crate":"native","setup":"./setup","types":"./globals"}}'
+    '{"name":"greet","version":"1.0.0","react-gpui":{"crate":"native","setup":"./setup","types":"./globals"}}'
   )
-  assert.deepEqual(setups(app), ['greet/setup'])
+  put('node_modules/greet/setup.js', '')
+  // A package the app does not name, which one it does name depends on, is linked too, ahead
+  // of the one that needs it. Only its types are left out: the app cannot import it.
+  put(
+    'node_modules/wraps/package.json',
+    '{"name":"wraps","dependencies":{"deep":"1"},"react-gpui":{"setup":"./setup"}}'
+  )
+  put('node_modules/wraps/setup.js', '')
+  put(
+    'node_modules/wraps/node_modules/deep/package.json',
+    '{"name":"deep","version":"1.0.0","dependencies":{"wraps":"1"},"react-gpui":{"crate":"native","setup":"./setup","types":"./globals"}}'
+  )
+  put('node_modules/wraps/node_modules/deep/setup.js', '')
+  put(
+    'node_modules/wraps/node_modules/deep/native/Cargo.toml',
+    '[package]\nname = "deep-native"'
+  )
+  assert.deepEqual(setups(app), [
+    join(app, 'node_modules/greet/setup.js'),
+    join(app, 'node_modules/wraps/node_modules/deep/setup.js'),
+    join(app, 'node_modules/wraps/setup.js'),
+  ])
   env(app)
   assert.match(
     readFileSync(join(app, 'react-gpui-env.d.ts'), 'utf8'),
@@ -1222,13 +1244,13 @@ assert.throws(
   assert.match(written, /^name = "app-acme-My-App"$/mu)
   assert.ok(
     written.includes(
-      `react-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\ngreet-native = { path = ${JSON.stringify(join(app, 'node_modules/greet/native'))} }\n`
+      `react-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\ngreet-native = { path = ${JSON.stringify(join(app, 'node_modules/greet/native'))} }\ndeep-native = { path = ${JSON.stringify(join(app, 'node_modules/wraps/node_modules/deep/native'))} }\n`
     )
   )
   assert.doesNotMatch(written, /plain/u)
   assert.match(
     readFileSync(join(app, '.react-gpui/src/main.rs'), 'utf8'),
-    /react_gpui::main\("acme-My-App", &\[greet_native::module\]\);/u
+    /react_gpui::main\("acme-My-App", &\[greet_native::module, deep_native::module\]\);/u
   )
 
   // A host built ahead for this system is the app's, once it has all of that Rust in it, from
@@ -1260,6 +1282,7 @@ assert.throws(
   assert.deepEqual(
     built({
       devDependencies: {
+        deep: '*',
         greet: '*',
       },
       version: '1.0.5',
