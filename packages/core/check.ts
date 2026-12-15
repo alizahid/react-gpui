@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
-import { config, info, plist, signer, slugOf, wrong } from './bin/app'
+import { config, document, info, plist, signer, slugOf, wrong } from './bin/app'
 import { linearColorStop, linearGradient } from './src/background'
 import {
   insets,
@@ -1559,6 +1559,26 @@ for (const [platform, code] of [
       'a<b': ['x & y', true, 2, 1.5],
     }),
     '<dict><key>a&#60;b</key><array><string>x &#38; y</string><true/><integer>2</integer><real>1.5</real></array></dict>'
+  )
+
+  // What an app is entitled to is a key and what it is set to, written as the file `codesign`
+  // is given.
+  assert.match(
+    wrong(
+      {
+        macos: {
+          entitlements: true,
+        },
+      },
+      schema
+    ) ?? '',
+    /app\.json\.macos\.entitlements must be object, not boolean/u
+  )
+  assert.match(
+    document({
+      'com.apple.security.device.camera': true,
+    }),
+    /^<\?xml .*<plist version="1\.0"><dict><key>com\.apple\.security\.device\.camera<\/key><true\/><\/dict><\/plist>\n$/su
   )
 
   const told = info(

@@ -86,6 +86,10 @@
           "type": "string",
           "pattern": "^\\d+(\\.\\d+){0,2}$"
         },
+        "entitlements": {
+          "description": "What the app is signed as entitled to, which macOS otherwise keeps from an app that is notarized: a key and what it is set to, such as `\"com.apple.security.device.camera\": true`. What the app tells its user about it, such as `NSCameraUsageDescription`, goes in `infoPlist`.",
+          "type": "object"
+        },
         "infoPlist": {
           "description": "More for the app's `Info.plist`, or other values for what is written there: a key and what it is set to.",
           "type": "object"

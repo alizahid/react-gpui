@@ -54,6 +54,8 @@ export interface Config {
   macos: {
     buildNumber?: string
     category?: string
+    /** What the app is signed as entitled to. */
+    entitlements?: Record<string, unknown>
     /** A PNG, or an `.icon` from Icon Composer. */
     icon?: string
     infoPlist?: Record<string, unknown>
@@ -332,16 +334,38 @@ export function signer(
   }
 }
 
-/** Signs an app or a disk image, with the hardened runtime that Apple notarizes only with. */
-function sign(path: string, identity: string) {
+/** A property list as a file has it. */
+export const document = (value: unknown) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">${plist(value)}</plist>
+`
+
+/**
+ * Signs an app or a disk image: with an identity, and the hardened runtime that Apple
+ * notarizes only with, or by no one. `entitlements` is what an app is entitled to under it.
+ */
+function sign(
+  path: string,
+  identity?: string,
+  entitlements?: Record<string, unknown>
+) {
+  const file = join(
+    mkdtempSync(join(tmpdir(), 'react-gpui-')),
+    'entitlements.plist'
+  )
+
+  if (entitlements) {
+    writeFileSync(file, document(entitlements))
+  }
+
   tool(
     'codesign',
     '--force',
-    '--options',
-    'runtime',
-    '--timestamp',
+    ...(identity ? ['--options', 'runtime', '--timestamp'] : []),
+    ...(entitlements ? ['--entitlements', file] : []),
     '--sign',
-    identity,
+    identity ?? '-',
     path
   )
 }
@@ -474,16 +498,11 @@ export function pack(
     icns(icon, join(contents, 'Resources', 'icon.icns'))
   }
 
-  writeFileSync(
-    join(contents, 'Info.plist'),
-    `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">${plist(info(app, executable))}</plist>
-`
-  )
+  writeFileSync(join(contents, 'Info.plist'), document(info(app, executable)))
+  // The host is all the code there is in the app, so signing the app signs it all.
+  sign(out, by.identity, app.macos.entitlements)
   if (!by.identity) {
     // Signed by no one, which is enough to open it on the Mac that made it.
-    tool('codesign', '--force', '--sign', '-', out)
     console.log(
       'react-gpui: signed by no one, for want of a Developer ID Application certificate in the keychain: only this Mac opens it'
     )
@@ -491,8 +510,6 @@ export function pack(
     return [out]
   }
 
-  // The host is all the code there is in the app, so signing the app signs it all.
-  sign(out, by.identity)
   console.log(`react-gpui: signed with ${by.name}`)
 
   if (!by.profile) {
