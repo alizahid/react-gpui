@@ -124,12 +124,3 @@ globals.cancelAnimationFrame = clear
 globals.performance ??= {
   now: () => call<number>('now'),
 }
-globals.queueMicrotask ??= (fn: () => void) => {
-  Promise.resolve()
-    .then(fn)
-    .catch((error) =>
-      globals.setTimeout(() => {
-        throw error
-      })
-    )
-}

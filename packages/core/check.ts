@@ -236,13 +236,59 @@ assert.throws(
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
 // URL itself is parsed by the host, so it is not covered here.
-for (const name of ['URL', 'URLSearchParams', 'Headers', 'Response', 'fetch']) {
+for (const name of [
+  'URL',
+  'URLSearchParams',
+  'Headers',
+  'Request',
+  'Response',
+  'fetch',
+  'AbortController',
+  'AbortSignal',
+  'DOMException',
+]) {
   Reflect.deleteProperty(globalThis, name)
 }
 
+// The host, for the requests below: it keeps what it is sent, and knows of one file.
+interface Sent {
+  body: unknown
+  headers: [string, string][]
+  id: number
+  method: string
+}
+
+const requests: Sent[] = []
+const stopped: number[] = []
+
+Object.assign(globalThis, {
+  __host: (op: string, payload: string) => {
+    if (op === 'fetch') {
+      requests.push(JSON.parse(payload))
+    }
+    if (op === 'abort') {
+      stopped.push(JSON.parse(payload))
+    }
+    if (op === 'fileInfo') {
+      return JSON.stringify({
+        exists: true,
+        size: 2,
+        type: 'image/png',
+      })
+    }
+    if (op === 'fileRead') {
+      return JSON.stringify({
+        base64: '/wA=',
+      })
+    }
+  },
+})
+
+await import('./src/polyfills/abort')
 await import('./src/polyfills/url')
 await import('./src/polyfills/fetch')
 
+const { File } = await import('./src/file')
 const params = new URLSearchParams('?b=2&a=1&B=3&a=0')
 
 params.sort()
@@ -254,7 +300,154 @@ const response = new Response('héllo', {
 
 assert.equal(response.ok, true)
 assert.equal(await response.text(), 'héllo')
-await assert.rejects(response.text(), /already been read/u)
+await assert.rejects(response.text(), /Already read/u)
+
+// Text is read as bytes, as UTF-8.
+assert.deepEqual(
+  new Uint8Array(await new Response('hé').arrayBuffer()),
+  new TextEncoder().encode('hé')
+)
+
+// Requests go out through the host, and its answers come back.
+{
+  const last = () => requests.at(-1) as Sent
+  const answerWith = (body: object, type: string) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (kind: string, payload: string) => void
+      }
+    ).__dispatch(
+      'fetch',
+      JSON.stringify({
+        id: last().id,
+        url: 'https://example.com/',
+        status: 200,
+        statusText: 'OK',
+        headers: [['Content-Type', type]],
+        body,
+      })
+    )
+
+  const posted = fetch('https://example.com/', {
+    method: 'post',
+    body: 'héllo',
+  })
+
+  assert.equal(last().method, 'POST')
+  assert.deepEqual(last().headers, [
+    ['content-type', 'text/plain;charset=UTF-8'],
+  ])
+  assert.deepEqual(last().body, {
+    text: 'héllo',
+  })
+  answerWith(
+    {
+      text: '{"a":"é"}',
+    },
+    'application/json'
+  )
+  assert.equal((await posted).headers.get('content-type'), 'application/json')
+  assert.deepEqual(await (await posted).json(), {
+    a: 'é',
+  })
+
+  // An answer that is not text comes as base64, and is read as bytes.
+  const binary = fetch('https://example.com/')
+
+  answerWith(
+    {
+      base64: '/wA=',
+    },
+    'application/octet-stream'
+  )
+  assert.deepEqual(
+    [...new Uint8Array(await (await binary).arrayBuffer())],
+    [255, 0]
+  )
+
+  // A file goes as its path, alone or in a form. It is read only when asked for.
+  const file = new File('/tmp/photo.png')
+  const form = new FormData()
+
+  form.append('title', 'Photo')
+  form.append('photo', file)
+  form.append(
+    'note',
+    new Blob(['hi'], {
+      type: 'text/plain',
+    }),
+    'note.txt'
+  )
+  fetch('https://example.com/', {
+    method: 'POST',
+    body: form,
+  })
+  assert.deepEqual(last().headers, [])
+  assert.deepEqual(last().body, {
+    form: [
+      [
+        'title',
+        {
+          text: 'Photo',
+        },
+      ],
+      [
+        'photo',
+        {
+          file: '/tmp/photo.png',
+          name: 'photo.png',
+        },
+      ],
+      [
+        'note',
+        {
+          text: 'hi',
+          name: 'note.txt',
+          type: 'text/plain',
+        },
+      ],
+    ],
+  })
+  fetch('https://example.com/', {
+    method: 'PUT',
+    body: file,
+  })
+  assert.deepEqual(last().headers, [['content-type', 'image/png']])
+  assert.deepEqual(last().body, {
+    file: '/tmp/photo.png',
+  })
+  assert.deepEqual([...new Uint8Array(await file.arrayBuffer())], [255, 0])
+
+  const controller = new AbortController()
+
+  controller.abort('stop')
+  assert.throws(() => controller.signal.throwIfAborted(), /stop/u)
+  await assert.rejects(
+    fetch('https://example.com/', {
+      signal: controller.signal,
+    }),
+    /Aborted/u
+  )
+
+  // A request stopped while under way is stopped in the host too.
+  const under = new AbortController()
+  const stopping = fetch('https://example.com/', {
+    signal: under.signal,
+  })
+
+  under.abort()
+  await assert.rejects(stopping, /Aborted/u)
+  assert.deepEqual(stopped, [last().id])
+
+  // With no reason given there is one all the same, and a timeout has its own.
+  const plain = new AbortController()
+  const timed = AbortSignal.timeout(1)
+
+  plain.abort()
+  assert.equal((plain.signal.reason as Error).name, 'AbortError')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal((timed.reason as Error).name, 'TimeoutError')
+}
 
 // A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.
 const dark: Runtime = {

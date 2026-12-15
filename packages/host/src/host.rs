@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
     ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, TitlebarOptions, Window,
@@ -74,6 +75,15 @@ fn image(src: &str) -> Result<Image, String> {
     let bytes = std::fs::read(src).map_err(|error| format!("{src}: {error}"))?;
 
     Ok(Image::from_bytes(format, bytes))
+}
+
+/// Bytes as JavaScript takes them: as text where they are UTF-8, which most are and which
+/// costs nothing to read there, and as base64 where they are not.
+pub(crate) fn content(bytes: Vec<u8>) -> Json {
+    match String::from_utf8(bytes) {
+        Ok(text) => json!({ "text": text }),
+        Err(error) => json!({ "base64": STANDARD.encode(error.as_bytes()) }),
+    }
 }
 
 /// Answers the engine that asked, which a reload may have replaced since: a timer or a fetch
@@ -524,14 +534,12 @@ impl Host {
             }
             #[cfg(feature = "fetch")]
             Effect::Fetch(request) => {
-                // ponytail: one blocking request per background thread; fine until an app makes many at once.
-                let response = cx
-                    .background_executor()
-                    .spawn(async move { crate::fetch::run(&request) });
+                let root = self.state.borrow().root.clone();
 
                 cx.spawn(async move |cx| {
-                    let response = response.await;
-                    cx.update(|cx| answer(cx, &host, "fetch", response));
+                    if let Some(response) = crate::fetch::run(request, root).await {
+                        cx.update(|cx| answer(cx, &host, "fetch", response));
+                    }
                 })
                 .detach();
             }
@@ -815,6 +823,28 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             state.dirty = true;
         }
         "fetch" => state.effects.push(Effect::Fetch(payload)),
+        #[cfg(feature = "fetch")]
+        "abort" => crate::fetch::abort(payload.as_u64().unwrap_or(0)),
+        "fileInfo" => {
+            let path = state.root.join(payload.as_str().unwrap_or_default());
+            let found = std::fs::metadata(&path)
+                .ok()
+                .filter(|found| found.is_file());
+
+            return Some(json!({
+                "exists": found.is_some(),
+                "size": found.map_or(0, |found| found.len()),
+                "type": mime_guess::from_path(&path).first_raw().unwrap_or_default(),
+            }));
+        }
+        "fileRead" => {
+            let path = state.root.join(payload.as_str().unwrap_or_default());
+
+            return Some(match std::fs::read(&path) {
+                Ok(bytes) => content(bytes),
+                Err(error) => json!({ "error": format!("{}: {error}", path.display()) }),
+            });
+        }
         "native" => state.effects.push(Effect::Native {
             id: payload["id"].as_u64().unwrap_or(0) as u32,
             module: payload["module"].as_str().unwrap_or_default().to_owned(),
@@ -883,6 +913,12 @@ fn parse_url(payload: &Json) -> Option<Json> {
 mod tests {
     use super::*;
     use crate::Module;
+
+    #[test]
+    fn bytes_cross_as_text_where_they_are_text() {
+        assert_eq!(content("héllo".into()), json!({ "text": "héllo" }));
+        assert_eq!(content(vec![0xff, 0x00]), json!({ "base64": "/wA=" }));
+    }
 
     #[test]
     fn an_alerts_buttons_say_which_cancels() {

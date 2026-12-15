@@ -3,9 +3,9 @@
 //   import '@react-gpui/core/polyfills'
 //
 // Each one can also be imported on its own, for example '@react-gpui/core/polyfills/fetch'.
-// console, timers, queueMicrotask and performance.now are always present; React needs them.
+// console, timers and performance.now are always present; React needs them. So are Hermes's
+// own queueMicrotask, atob, btoa, TextEncoder and TextDecoder.
 
-import './base64'
 import './crypto'
 import './abort'
 import './structured-clone'

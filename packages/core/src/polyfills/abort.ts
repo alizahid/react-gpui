@@ -1,9 +1,17 @@
-// EventTarget, Event, AbortController and AbortSignal.
+/// <reference path="./packages.d.ts" />
 
-import { EventTarget as Shim } from 'event-target-shim'
+// EventTarget, Event, DOMException, AbortController and AbortSignal.
+
+// First: the package looks for the global object as `self`, which the host module names.
+import '../host'
+import {
+  AbortController,
+  AbortSignal,
+} from 'abortcontroller-polyfill/dist/abortcontroller'
+import { EventTarget } from 'event-target-shim'
 import { globals } from '../host'
 
-globals.EventTarget ??= Shim
+globals.EventTarget ??= EventTarget
 globals.Event ??= class Event {
   readonly type: string
   readonly cancelable: boolean
@@ -20,38 +28,12 @@ globals.Event ??= class Event {
     this.cancelable = init?.cancelable ?? false
   }
 }
-
-class AbortSignal extends (globals.EventTarget as typeof EventTarget) {
-  aborted = false
-  reason: unknown = undefined
-  onabort: ((event: Event) => void) | null = null
-
-  throwIfAborted() {
-    if (this.aborted) {
-      throw this.reason
-    }
+// `AbortSignal.timeout` aborts with one of these.
+globals.DOMException ??= class DOMException extends Error {
+  constructor(message = '', name = 'Error') {
+    super(message)
+    this.name = name
   }
 }
-
-class AbortController {
-  readonly signal = new AbortSignal()
-
-  abort(reason: unknown = new Error('The operation was aborted')) {
-    const { signal } = this
-
-    if (signal.aborted) {
-      return
-    }
-
-    signal.aborted = true
-    signal.reason = reason
-
-    const event = new Event('abort')
-
-    signal.onabort?.(event)
-    signal.dispatchEvent(event)
-  }
-}
-
 globals.AbortController ??= AbortController
 globals.AbortSignal ??= AbortSignal

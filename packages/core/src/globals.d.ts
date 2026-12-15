@@ -55,10 +55,16 @@ declare class TextDecoder {
   decode(input?: ArrayBuffer | ArrayBufferView): string
 }
 
-// --- @react-gpui/core/polyfills/base64 ---
-
 declare function atob(data: string): string
 declare function btoa(data: string): string
+
+interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+  toBase64: () => string
+}
+
+interface Uint8ArrayConstructor {
+  fromBase64: (data: string) => Uint8Array<ArrayBuffer>
+}
 
 // --- @react-gpui/core/polyfills/crypto ---
 
@@ -106,7 +112,15 @@ declare class EventTarget {
   dispatchEvent(event: Event): boolean
 }
 
+declare class DOMException extends Error {
+  constructor(message?: string, name?: string)
+}
+
 declare class AbortSignal extends EventTarget {
+  /** A signal that aborts when the first of these does. */
+  static any(signals: Iterable<AbortSignal>): AbortSignal
+  /** A signal that aborts after this many milliseconds. */
+  static timeout(ms: number): AbortSignal
   readonly aborted: boolean
   readonly reason?: unknown
   onabort: ((event: Event) => void) | null
@@ -163,9 +177,82 @@ declare class URL {
 
 // --- @react-gpui/core/polyfills/fetch ---
 
+type BlobPart = string | ArrayBuffer | ArrayBufferView | Blob
+
+declare class Blob {
+  constructor(
+    parts?: BlobPart[],
+    options?: {
+      type?: string
+    }
+  )
+  readonly size: number
+  readonly type: string
+  arrayBuffer(): Promise<ArrayBuffer>
+  text(): Promise<string>
+  slice(start?: number, end?: number, type?: string): Blob
+}
+
+/** Only `onload` and `onerror`: there are no events. */
+declare class FileReader {
+  readonly result: string | ArrayBuffer | null
+  readonly error: unknown
+  onload: (() => void) | null
+  onerror: (() => void) | null
+  readAsArrayBuffer(blob: Blob): void
+  readAsText(blob: Blob): void
+}
+
+/** A `File` from `@react-gpui/core` appended to one is sent from disk, and never read here. */
+declare class FormData {
+  append(name: string, value: string | Blob, filename?: string): void
+  set(name: string, value: string | Blob, filename?: string): void
+  get(name: string): string | Blob | null
+  getAll(name: string): (string | Blob)[]
+  has(name: string): boolean
+  delete(name: string): void
+  forEach(
+    callback: (value: string | Blob, name: string, parent: FormData) => void
+  ): void
+  keys(): IterableIterator<string>
+  values(): IterableIterator<string | Blob>
+  entries(): IterableIterator<[string, string | Blob]>
+  [Symbol.iterator](): IterableIterator<[string, string | Blob]>
+}
+
 type HeadersInit = Headers | Record<string, string> | Iterable<[string, string]>
 
-type BodyInit = string | ArrayBuffer | ArrayBufferView | URLSearchParams
+type BodyInit =
+  | string
+  | ArrayBuffer
+  | ArrayBufferView
+  | URLSearchParams
+  | Blob
+  | FormData
+
+/** Only the handlers below: there are no events, and no timeout or progress. */
+declare class XMLHttpRequest {
+  readonly readyState: number
+  readonly status: number
+  readonly statusText: string
+  readonly responseURL: string
+  // biome-ignore lint/suspicious/noExplicitAny: the same type as the web's, which depends on responseType
+  readonly response: any
+  readonly responseText: string
+  responseType: '' | 'arraybuffer' | 'blob' | 'json' | 'text'
+  withCredentials: boolean
+  onload: (() => void) | null
+  onerror: (() => void) | null
+  onabort: (() => void) | null
+  ontimeout: (() => void) | null
+  onreadystatechange: (() => void) | null
+  open(method: string, url: string): void
+  setRequestHeader(name: string, value: string): void
+  getResponseHeader(name: string): string | null
+  getAllResponseHeaders(): string
+  send(body?: BodyInit | null): void
+  abort(): void
+}
 
 declare class Headers {
   constructor(init?: HeadersInit)
@@ -190,7 +277,24 @@ interface RequestInit {
   signal?: AbortSignal | null
 }
 
+declare class Request {
+  constructor(input: string | URL | Request, init?: RequestInit)
+  readonly headers: Headers
+  readonly method: string
+  readonly url: string
+  readonly signal?: AbortSignal
+  readonly bodyUsed: boolean
+  arrayBuffer(): Promise<ArrayBuffer>
+  blob(): Promise<Blob>
+  text(): Promise<string>
+  // biome-ignore lint/suspicious/noExplicitAny: the same signature as the web's Request.json()
+  json(): Promise<any>
+  clone(): Request
+}
+
 declare class Response {
+  static error(): Response
+  static redirect(url: string, status?: number): Response
   constructor(
     body?: BodyInit | null,
     init?: {
@@ -206,16 +310,16 @@ declare class Response {
   readonly url: string
   readonly bodyUsed: boolean
   arrayBuffer(): Promise<ArrayBuffer>
-  bytes(): Promise<Uint8Array>
+  blob(): Promise<Blob>
   text(): Promise<string>
   // biome-ignore lint/suspicious/noExplicitAny: the same signature as the web's Response.json()
   json(): Promise<any>
   clone(): Response
 }
 
-/** Bodies are buffered whole: there is no streaming, and no `Request` class. */
+/** An answer is whole before any of it is here: there is no streaming. */
 declare function fetch(
-  input: string | URL,
+  input: string | URL | Request,
   init?: RequestInit
 ): Promise<Response>
 

@@ -17,11 +17,8 @@
   },
   "overrides": [
     {
-      // Base64 and UUID bits are bitwise by nature.
-      "includes": [
-        "packages/core/src/polyfills/base64.ts",
-        "packages/core/src/polyfills/crypto.ts"
-      ],
+      // UUID bits are bitwise by nature.
+      "includes": ["packages/core/src/polyfills/crypto.ts"],
       "linter": {
         "rules": {
           "suspicious": {
