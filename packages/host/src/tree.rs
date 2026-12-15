@@ -177,6 +177,9 @@ pub struct State {
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
     pub forced: bool,
+    /// Set when nothing in the app's host fetches an image by its URL, until the app has been
+    /// told so, which it is once.
+    pub offline: Cell<bool>,
 }
 
 /// What a ref can ask of its node: to take the keyboard, to give it up, or to come into view.
@@ -207,6 +210,7 @@ impl Default for State {
             loaded: RefCell::default(),
             theme: "light",
             forced: false,
+            offline: Cell::new(false),
         }
     }
 }
@@ -336,7 +340,16 @@ impl State {
             .and_then(Json::as_str)
             .unwrap_or_default();
 
-        source(&self.root, src)
+        let source = source(&self.root, src);
+
+        if matches!(source, Resource::Uri(_)) && self.offline.replace(false) {
+            eprintln!(
+                "react-gpui: an <Image> has a URL for its src ({src}), and this app has nothing \
+                 to fetch it with. Add @react-gpui/networking to the app's dependencies."
+            );
+        }
+
+        source
     }
 
     /// The SVG document an `<svg>` node and what is inside it make: each node an element named
@@ -613,6 +626,29 @@ mod tests {
     #[test]
     fn a_drag_told_apart_overrides_a_drag() {
         assert!(Pseudo::DragOver < Pseudo::DragAccept.min(Pseudo::DragReject));
+    }
+
+    #[test]
+    fn an_image_by_its_url_is_warned_of_once_where_nothing_fetches_it() {
+        let mut state = State::default();
+
+        state.commit(json!([
+            ["create", 1, "image"],
+            ["create", 2, "image"],
+            ["props", 1, { "src": "assets/logo.png" }],
+            ["props", 2, { "src": "https://example.com/logo.png" }],
+        ]));
+
+        // A host that fetches has nothing to say.
+        assert!(matches!(state.image(&state.nodes[&2]), Resource::Uri(_)));
+        assert!(!state.offline.get());
+
+        // One that does not says so for the first image it cannot fetch, and not for a file.
+        state.offline.set(true);
+        assert!(matches!(state.image(&state.nodes[&1]), Resource::Path(_)));
+        assert!(state.offline.get());
+        state.image(&state.nodes[&2]);
+        assert!(!state.offline.get());
     }
 
     #[test]

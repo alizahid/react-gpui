@@ -310,7 +310,13 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
     let host = Host::new(&context, modules)
         .map_err(|error| format!("could not start the JavaScript engine: {error}"))?;
 
+    // A module that fetches gives GPUI what it fetches with as it starts: an `<Image>` whose
+    // `src` is a URL is loaded with that. GPUI has the same one before and after if none did.
+    let before = cx.http_client();
+
     host.start(cx);
+
+    let offline = std::sync::Arc::ptr_eq(&before, &cx.http_client());
 
     let previous = cx.try_global::<HostHandle>().map(|previous| {
         let mut previous = previous.0.state.borrow_mut();
@@ -343,6 +349,7 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
         let mut state = host.state.borrow_mut();
 
         state.root = root;
+        state.offline.set(offline);
         state.spare = spare;
         // The app a reload replaced may have forced a theme; the new one starts with the system's.
         cx.set_window_appearance(None);
