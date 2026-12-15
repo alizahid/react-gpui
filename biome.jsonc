@@ -17,6 +17,19 @@
   },
   "overrides": [
     {
+      // React Native's code, kept as React Native wrote it.
+      "includes": ["packages/core/src/vendor/**"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      },
+      "assist": {
+        "enabled": false
+      }
+    },
+    {
       // UUID bits are bitwise by nature.
       "includes": ["packages/core/src/polyfills/crypto.ts"],
       "linter": {

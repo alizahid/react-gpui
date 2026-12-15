@@ -1,10 +1,34 @@
 // crypto.getRandomValues and crypto.randomUUID, backed by the operating system's generator.
 
 import { call, globals } from '../host'
+import DOMException from '../vendor/react-native/src/private/webapis/errors/DOMException'
+
+/** The most the web gives at once, which is also the most the host does. */
+const QUOTA = 65_536
 
 globals.crypto ??= {}
 
 globals.crypto.getRandomValues ??= <T extends ArrayBufferView>(array: T): T => {
+  // Refused as the web refuses them, and never filled in part: what the host left alone
+  // would pass for random.
+  if (
+    array instanceof Float32Array ||
+    array instanceof Float64Array ||
+    array instanceof DataView
+  ) {
+    throw new DOMException(
+      'crypto.getRandomValues fills arrays of integers only',
+      'TypeMismatchError'
+    )
+  }
+
+  if (array.byteLength > QUOTA) {
+    throw new DOMException(
+      `crypto.getRandomValues gives at most ${QUOTA} bytes at once, and ${array.byteLength} were asked for`,
+      'QuotaExceededError'
+    )
+  }
+
   const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
 
   bytes.set(call<number[]>('random', bytes.length))

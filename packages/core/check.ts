@@ -235,7 +235,6 @@ assert.throws(
 )
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
-// URL itself is parsed by the host, so it is not covered here.
 for (const name of [
   'URL',
   'URLSearchParams',
@@ -246,53 +245,136 @@ for (const name of [
   'AbortController',
   'AbortSignal',
   'DOMException',
+  'Blob',
+  'File',
+  'FileReader',
+  'FormData',
+  'crypto',
 ]) {
   Reflect.deleteProperty(globalThis, name)
 }
 
-// The host, for the requests below: it keeps what it is sent, and knows of one file.
+// The host, for the requests below: it keeps what it is sent, holds blobs, and knows of one
+// file, whose two bytes are not text.
+interface Named {
+  blobId: string
+  offset: number
+  size: number
+}
+
 interface Sent {
-  body: unknown
-  headers: [string, string][]
-  id: number
+  data: {
+    blob?: Named
+    formData?: {
+      _data?: Named & {
+        name: string
+      }
+      fieldName: string
+      headers: Record<string, string>
+      name?: string
+    }[]
+    string?: string
+  } | null
+  headers: Record<string, string>
+  incrementalUpdates: boolean
   method: string
+  requestId: number
+  responseType: string
 }
 
 const requests: Sent[] = []
 const stopped: number[] = []
+const kept = new Map<string, Uint8Array | string>()
+const held = (data: Named) => {
+  const whole = kept.get(data.blobId)
+  const bytes = typeof whole === 'string' ? Uint8Array.of(255, 0) : whole
+
+  return (bytes ?? new Uint8Array()).slice(data.offset, data.offset + data.size)
+}
+const host: Record<string, (payload: never) => unknown> = {
+  fetch: (payload: Sent) => requests.push(payload),
+  abort: (payload: number) => stopped.push(payload),
+  fileInfo: () => ({
+    exists: true,
+  }),
+  random: (payload: number) => new Array(payload).fill(7),
+  blobCreate(payload: {
+    blobId: string
+    parts: {
+      data: Named | string
+    }[]
+  }) {
+    kept.set(
+      payload.blobId,
+      Buffer.concat(
+        payload.parts.map((part) =>
+          typeof part.data === 'string'
+            ? new TextEncoder().encode(part.data)
+            : held(part.data)
+        )
+      )
+    )
+  },
+  blobFile(payload: { blobId: string; path: string }) {
+    kept.set(payload.blobId, payload.path)
+
+    return {
+      size: 2,
+      type: 'image/png',
+    }
+  },
+  blobRead: (payload: { as: string; data: Named }) => ({
+    text:
+      payload.as === 'url'
+        ? `data:;base64,${held(payload.data).toBase64()}`
+        : new TextDecoder().decode(held(payload.data)),
+  }),
+  blobRelease: (payload: string) => kept.delete(payload),
+}
 
 Object.assign(globalThis, {
-  __host: (op: string, payload: string) => {
-    if (op === 'fetch') {
-      requests.push(JSON.parse(payload))
-    }
-    if (op === 'abort') {
-      stopped.push(JSON.parse(payload))
-    }
-    if (op === 'fileInfo') {
-      return JSON.stringify({
-        exists: true,
-        size: 2,
-        type: 'image/png',
-      })
-    }
-    if (op === 'fileRead') {
-      return JSON.stringify({
-        base64: '/wA=',
-      })
-    }
+  __host(op: string, payload?: string) {
+    const answer = host[op]?.(
+      (payload === undefined ? undefined : JSON.parse(payload)) as never
+    )
+
+    return answer === undefined ? undefined : JSON.stringify(answer)
   },
 })
 
+await import('./src/polyfills/crypto')
 await import('./src/polyfills/abort')
 await import('./src/polyfills/url')
 await import('./src/polyfills/fetch')
 
 const { File } = await import('./src/file')
+// Random bytes fill what is given, whatever its elements. More than the web gives at once is
+// refused, and so is an array that is not of integers, each by the web's name for it.
+assert.deepEqual([...crypto.getRandomValues(new Uint16Array(2))], [1799, 1799])
+assert.throws(() => crypto.getRandomValues(new Uint8Array(65_537)), {
+  name: 'QuotaExceededError',
+})
+assert.throws(() => crypto.getRandomValues(new Float32Array(1)), {
+  name: 'TypeMismatchError',
+})
+assert.equal(crypto.randomUUID(), '07070707-0707-4707-8707-070707070707')
+
 const params = new URLSearchParams('?b=2&a=1&B=3&a=0')
 
 params.sort()
 assert.equal(params.toString(), 'B=3&a=1&a=0&b=2')
+
+// A URL is read by the standard: against a base, with a name that is not ASCII, and without
+// the port that its scheme has anyway.
+const url = new URL('../b?x=1#h', 'https://user:pw@Bücher.de:8080/a/c')
+
+assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de:8080/b?x=1#h')
+url.searchParams.append('y', 'a b')
+url.port = '443'
+assert.equal(url.href, 'https://user:pw@xn--bcher-kva.de/b?x=1&y=a+b#h')
+assert.equal(url.origin, 'https://xn--bcher-kva.de')
+assert.equal(URL.canParse('nope'), false)
+assert.throws(() => new URL('nope'), TypeError)
 
 const response = new Response('héllo', {
   status: 201,
@@ -302,31 +384,46 @@ assert.equal(response.ok, true)
 assert.equal(await response.text(), 'héllo')
 await assert.rejects(response.text(), /Already read/u)
 
-// Text is read as bytes, as UTF-8.
+// Text is read as bytes, as UTF-8, by way of a blob that the host holds.
 assert.deepEqual(
   new Uint8Array(await new Response('hé').arrayBuffer()),
   new TextEncoder().encode('hé')
 )
 
-// Requests go out through the host, and its answers come back.
+// A blob is its parts, and a slice of one is some of the same bytes.
+assert.equal(
+  await new Response(new Blob(['héllo ', new Blob(['wörld'])]).slice(1)).text(),
+  'éllo wörld'
+)
+
+// Requests go out through the host as React Native's native module would get them, and what
+// comes back is the events that module sends.
 {
   const last = () => requests.at(-1) as Sent
-  const answerWith = (body: object, type: string) =>
+  const tell = (name: string, ...rest: unknown[]) =>
     (
       globalThis as unknown as {
         __dispatch: (kind: string, payload: string) => void
       }
-    ).__dispatch(
-      'fetch',
-      JSON.stringify({
-        id: last().id,
-        url: 'https://example.com/',
-        status: 200,
-        statusText: 'OK',
-        headers: [['Content-Type', type]],
-        body,
-      })
+    ).__dispatch('network', JSON.stringify([name, [last().requestId, ...rest]]))
+  const answerWith = (bytes: Uint8Array, type: string) => {
+    kept.set('answer', bytes)
+    tell(
+      'didReceiveNetworkResponse',
+      200,
+      {
+        'Content-Type': type,
+      },
+      'https://example.com/'
     )
+    tell('didReceiveNetworkData', {
+      blobId: 'answer',
+      offset: 0,
+      size: bytes.length,
+      type,
+    })
+    tell('didCompleteNetworkResponse', '', false)
+  }
 
   const posted = fetch('https://example.com/', {
     method: 'post',
@@ -334,89 +431,111 @@ assert.deepEqual(
   })
 
   assert.equal(last().method, 'POST')
-  assert.deepEqual(last().headers, [
-    ['content-type', 'text/plain;charset=UTF-8'],
-  ])
-  assert.deepEqual(last().body, {
-    text: 'héllo',
+  assert.equal(last().responseType, 'blob')
+  assert.deepEqual(last().headers, {
+    'content-type': 'text/plain;charset=UTF-8',
   })
-  answerWith(
-    {
-      text: '{"a":"é"}',
-    },
-    'application/json'
-  )
+  assert.deepEqual(last().data, {
+    string: 'héllo',
+  })
+  answerWith(new TextEncoder().encode('{"a":"é"}'), 'application/json')
   assert.equal((await posted).headers.get('content-type'), 'application/json')
   assert.deepEqual(await (await posted).json(), {
     a: 'é',
   })
 
-  // An answer that is not text comes as base64, and is read as bytes.
+  // An answer stays in the host, and its bytes are read from there.
   const binary = fetch('https://example.com/')
 
-  answerWith(
-    {
-      base64: '/wA=',
-    },
-    'application/octet-stream'
-  )
+  answerWith(Uint8Array.of(255, 0), 'application/octet-stream')
   assert.deepEqual(
     [...new Uint8Array(await (await binary).arrayBuffer())],
     [255, 0]
   )
 
-  // A file goes as its path, alone or in a form. It is read only when asked for.
+  // A file goes as a blob that is only its path, alone or in a form, or as React Native has
+  // it, by its `uri`. It is read only when asked for.
   const file = new File('/tmp/photo.png')
   const form = new FormData()
 
   form.append('title', 'Photo')
   form.append('photo', file)
-  form.append(
-    'note',
-    new Blob(['hi'], {
-      type: 'text/plain',
-    }),
-    'note.txt'
-  )
+  form.append('other', {
+    name: 'other.png',
+    uri: '/tmp/other.png',
+  })
   fetch('https://example.com/', {
     method: 'POST',
     body: form,
   })
-  assert.deepEqual(last().headers, [])
-  assert.deepEqual(last().body, {
-    form: [
-      [
-        'title',
-        {
-          text: 'Photo',
-        },
-      ],
-      [
-        'photo',
-        {
-          file: '/tmp/photo.png',
-          name: 'photo.png',
-        },
-      ],
-      [
-        'note',
-        {
-          text: 'hi',
-          name: 'note.txt',
-          type: 'text/plain',
-        },
-      ],
-    ],
+
+  const [title, photo, other] = last().data?.formData ?? []
+
+  assert.deepEqual(last().headers, {})
+  assert.deepEqual(title, {
+    fieldName: 'title',
+    headers: {
+      'content-disposition': 'form-data; name="title"',
+    },
+    string: 'Photo',
+  })
+  assert.equal(kept.get(photo?._data?.blobId ?? ''), '/tmp/photo.png')
+  assert.equal(photo?._data?.name, 'photo.png')
+  assert.deepEqual(photo?.headers, {
+    'content-disposition': 'form-data; name="photo"; filename="photo.png"',
+    'content-type': 'image/png',
+  })
+  assert.deepEqual(other, {
+    fieldName: 'other',
+    headers: {
+      'content-disposition': 'form-data; name="other"; filename="other.png"',
+    },
+    name: 'other.png',
+    uri: '/tmp/other.png',
   })
   fetch('https://example.com/', {
     method: 'PUT',
     body: file,
   })
-  assert.deepEqual(last().headers, [['content-type', 'image/png']])
-  assert.deepEqual(last().body, {
-    file: '/tmp/photo.png',
+  assert.deepEqual(last().headers, {
+    'content-type': 'image/png',
   })
+  assert.equal(kept.get(last().data?.blob?.blobId ?? ''), '/tmp/photo.png')
+  assert.equal(last().data?.blob?.size, 2)
   assert.deepEqual([...new Uint8Array(await file.arrayBuffer())], [255, 0])
+
+  // The web's other ways with a form are Expo's additions to React Native's. What is appended
+  // under a file's name goes by that name, and a file keeps its own where none is given.
+  form.append('note', new Blob(['hi']), 'note.txt')
+  form.set('photo', file, 'renamed.png')
+  form.set('title', 'Other')
+  form.delete('other')
+  assert.equal(form.get('title'), 'Other')
+  assert.equal(form.has('other'), false)
+  assert.deepEqual([...form.keys()], ['title', 'photo', 'note'])
+  fetch('https://example.com/', {
+    method: 'POST',
+    body: form,
+  })
+  assert.deepEqual(
+    last().data?.formData?.map((part) => part.name),
+    [undefined, 'renamed.png', 'note.txt']
+  )
+
+  // An XMLHttpRequest that is watched has its text as it comes.
+  const watched = new XMLHttpRequest()
+  const seen: string[] = []
+
+  watched.onprogress = () => seen.push(watched.responseText)
+  watched.open('GET', 'https://example.com/')
+  watched.send()
+  assert.equal(last().incrementalUpdates, true)
+  tell('didReceiveNetworkResponse', 200, {}, 'https://example.com/')
+  tell('didReceiveNetworkIncrementalData', 'hé', 3, -1)
+  tell('didReceiveNetworkIncrementalData', 'llo', 6, -1)
+  tell('didCompleteNetworkResponse', '', false)
+  assert.deepEqual(seen, ['hé', 'héllo'])
+  assert.equal(watched.readyState, 4)
 
   const controller = new AbortController()
 
@@ -437,7 +556,13 @@ assert.deepEqual(
 
   under.abort()
   await assert.rejects(stopping, /Aborted/u)
-  assert.deepEqual(stopped, [last().id])
+  assert.deepEqual(stopped, [last().requestId])
+
+  // One that fails says so, and one that takes too long says that.
+  const failing = fetch('https://example.com/')
+
+  tell('didCompleteNetworkResponse', 'connection refused', false)
+  await assert.rejects(failing, /Network request failed/u)
 
   // With no reason given there is one all the same, and a timeout has its own.
   const plain = new AbortController()

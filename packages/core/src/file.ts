@@ -1,16 +1,6 @@
 import { call } from './host'
-import { Blob, content } from './polyfills/blob'
-
-type Read =
-  | {
-      text: string
-    }
-  | {
-      base64: string
-    }
-  | {
-      error: string
-    }
+import { fileBlob, reader } from './polyfills/native'
+import { WebFile } from './web-file'
 
 const SEPARATOR = /[/\\]/u
 
@@ -20,50 +10,34 @@ const SEPARATOR = /[/\\]/u
  * Give one to `fetch` as a body, or append it to a `FormData`, and the host sends it straight
  * from disk: its bytes never come into JavaScript. Reading it with `text()` or `arrayBuffer()`
  * does bring them in.
+ *
+ * Its `size` and `type` are as they were when it was made.
  */
-export class File extends Blob {
+export class File extends WebFile {
   readonly path: string
 
   constructor(path: string) {
-    super()
+    super([], path.split(SEPARATOR).at(-1) ?? '')
 
     this.path = path
-  }
 
-  #info() {
-    return call<{
-      exists: boolean
-      size: number
-      type: string
-    }>('fileInfo', this.path)
-  }
-
-  /** The last part of the path. */
-  get name() {
-    return this.path.split(SEPARATOR).at(-1) ?? ''
+    // The blob made just now is empty. The host puts the file behind its name.
+    Object.assign(this.data, fileBlob(this.data, path))
   }
 
   get exists() {
-    return this.#info().exists
+    return call<{
+      exists: boolean
+    }>('fileInfo', this.path).exists
   }
 
-  /** In bytes, and 0 for a file that is not there. */
-  override get size() {
-    return this.#info().size
+  text() {
+    return reader.readAsText(this.data, 'UTF-8')
   }
 
-  /** The media type its extension stands for, such as `image/png`, or nothing. */
-  override get type() {
-    return this.#info().type
-  }
+  async arrayBuffer() {
+    const url = await reader.readAsDataURL(this.data)
 
-  override [content]() {
-    const read = call<Read>('fileRead', this.path)
-
-    if ('error' in read) {
-      throw new Error(read.error)
-    }
-
-    return 'text' in read ? read.text : Uint8Array.fromBase64(read.base64)
+    return Uint8Array.fromBase64(url.split(',')[1] ?? '').buffer
   }
 }

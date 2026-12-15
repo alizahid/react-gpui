@@ -25,7 +25,8 @@
     "abortcontroller-polyfill": "^1.7.8",
     "event-target-shim": "^5",
     "react-reconciler": "^0.34",
-    "whatwg-fetch": "^3.6.20"
+    "whatwg-fetch": "^3.6.20",
+    "whatwg-url-minimum": "^0.2.0"
   },
   "devDependencies": {
     "@types/react": "^19",

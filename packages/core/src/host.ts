@@ -9,8 +9,9 @@ type Handler = (payload: unknown) => void
 // biome-ignore lint/suspicious/noExplicitAny: a global is assigned by name, before it has a type
 export const globals = globalThis as any
 
-// The name web libraries look for the global object under.
+// The names web libraries look for the global object under.
 globals.self ??= globals
+globals.global ??= globals
 
 const handlers: Record<string, Handler> = {}
 

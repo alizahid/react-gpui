@@ -1,11 +1,14 @@
-//! The host half of `fetch`. Requests run on a Tokio runtime of their own, through one client
-//! that keeps its connections open and speaks HTTP/2 where the server does.
+//! The host half of React Native's networking, which its `XMLHttpRequest` in JavaScript is
+//! written against. A request comes as its native module would be given one, and what becomes
+//! of it goes back as the events that module sends. Requests run on a Tokio runtime of their
+//! own, through one client that keeps its connections open and speaks HTTP/2 where the server
+//! does.
 
 use std::{
     collections::HashMap,
     error::Error,
     future::Future,
-    path::Path,
+    path::{Path, PathBuf},
     pin::Pin,
     sync::{LazyLock, Mutex},
     time::Duration,
@@ -15,11 +18,17 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue};
 use reqwest::{
     Method,
-    header::CONTENT_LENGTH,
+    header::{CONTENT_LENGTH, CONTENT_TYPE},
     multipart::{Form, Part},
 };
-use serde_json::{Value as Json, json};
-use tokio::{runtime::Runtime, task::AbortHandle};
+use serde_json::{Map, Value as Json, json};
+use tokio::{
+    runtime::Runtime,
+    sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
+    task::AbortHandle,
+};
+
+use crate::blob;
 
 static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
@@ -42,27 +51,55 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
 /// The requests under way, by the id JavaScript has for each, so that one can be stopped.
 static RUNNING: LazyLock<Mutex<HashMap<u64, AbortHandle>>> = LazyLock::new(Mutex::default);
 
-/// Makes a request and gives what `xhr.ts` expects, or nothing if it was stopped first.
+/// Starts a request and gives the events of it, each as `[name, [id, ...]]`, as React Native's
+/// `XMLHttpRequest` listens for them. They end when the request is over, or is stopped.
 /// A relative path to a file starts at `root`.
-pub async fn run(request: Json, root: std::path::PathBuf) -> Option<Json> {
-    let id = request["id"].clone();
-    let key = id.as_u64().unwrap_or(0);
-    let task = RUNTIME.spawn(async move { send(&request, &root).await });
+pub fn run(request: Json, root: PathBuf) -> UnboundedReceiver<Json> {
+    let (events, heard) = unbounded_channel();
+    let id = request["requestId"].as_u64().unwrap_or(0);
+    // Held until the request is listed, so that one over at once does not leave itself there.
+    let mut running = RUNNING.lock().unwrap();
+    let task = RUNTIME.spawn(async move {
+        let tell = Tell { id, events };
+        let work = send(&request, &root, &tell);
+        let limit = request["timeout"].as_f64().filter(|limit| *limit > 0.0);
+        let (error, late) = match limit {
+            Some(limit) => {
+                match tokio::time::timeout(Duration::from_secs_f64(limit / 1000.0), work).await {
+                    Ok(done) => (done.err(), false),
+                    Err(_) => (Some("The request timed out.".to_owned()), true),
+                }
+            }
+            None => (work.await.err(), false),
+        };
 
-    RUNNING.lock().unwrap().insert(key, task.abort_handle());
+        RUNNING.lock().unwrap().remove(&id);
+        tell.tell(
+            "didCompleteNetworkResponse",
+            json!([error.unwrap_or_default(), late]),
+        );
+    });
 
-    let answer = task.await;
+    running.insert(id, task.abort_handle());
 
-    RUNNING.lock().unwrap().remove(&key);
+    heard
+}
 
-    match answer {
-        Ok(Ok(mut response)) => {
-            response["id"] = id;
-            Some(response)
-        }
-        Ok(Err(error)) => Some(json!({ "id": id, "error": error })),
-        // Stopped, so nobody is waiting for it.
-        Err(_) => None,
+/// Where a request's events go.
+struct Tell {
+    id: u64,
+    events: UnboundedSender<Json>,
+}
+
+impl Tell {
+    /// `rest` is what the event says after the request's id.
+    fn tell(&self, name: &str, rest: Json) {
+        let mut args = vec![json!(self.id)];
+
+        args.extend(rest.as_array().into_iter().flatten().cloned());
+
+        // Nobody listens once the app that asked has gone.
+        let _ = self.events.send(json!([name, args]));
     }
 }
 
@@ -86,93 +123,201 @@ fn describe(error: impl Error) -> String {
     out
 }
 
-/// What JavaScript sent as `{ text }` or `{ base64 }`.
-fn bytes(value: &Json) -> Result<Vec<u8>, String> {
-    match value["base64"].as_str() {
-        Some(data) => STANDARD.decode(data).map_err(|error| error.to_string()),
-        None => Ok(value["text"].as_str().unwrap_or_default().into()),
-    }
+/// What a body, or one part of a form, is made of.
+enum Content {
+    /// Sent from disk as it goes, never read whole.
+    File(PathBuf),
+    Bytes(Vec<u8>),
 }
 
-/// One part of a form: a file sent from disk, or text or bytes from JavaScript.
+/// Reads a body as React Native describes one: `string`, `base64`, a file by its `uri`, or a
+/// blob, which a part of a form has as `_data`.
+fn content(value: &Json, root: &Path) -> Result<Content, String> {
+    if let Some(text) = value["string"].as_str() {
+        return Ok(Content::Bytes(text.into()));
+    }
+
+    if let Some(data) = value["base64"].as_str() {
+        return STANDARD
+            .decode(data)
+            .map(Content::Bytes)
+            .map_err(|error| error.to_string());
+    }
+
+    if let Some(uri) = value["uri"].as_str() {
+        return Ok(Content::File(
+            root.join(uri.strip_prefix("file://").unwrap_or(uri)),
+        ));
+    }
+
+    let named = match &value["blob"] {
+        Json::Null => &value["_data"],
+        named => named,
+    };
+    let slice = blob::find(named)?;
+
+    Ok(match slice.file() {
+        Some(path) => Content::File(path.to_owned()),
+        None => Content::Bytes(slice.read()?),
+    })
+}
+
+/// One part of a form, under the name and type React Native's `FormData` gave it.
 async fn part(value: &Json, root: &Path) -> Result<Part, String> {
-    let mut part = match value["file"].as_str() {
-        Some(path) => Part::file(root.join(path))
+    let mut part = match content(value, root)? {
+        Content::File(path) => Part::file(&path)
             .await
-            .map_err(|error| format!("{path}: {error}"))?,
-        None => Part::bytes(bytes(value)?),
+            .map_err(|error| format!("{}: {error}", path.display()))?,
+        Content::Bytes(bytes) => Part::bytes(bytes),
     };
 
-    if let Some(name) = value["name"].as_str() {
+    if let Some(name) = value["name"].as_str().or(value["_data"]["name"].as_str()) {
         part = part.file_name(name.to_owned());
     }
 
-    if let Some(kind) = value["type"].as_str().filter(|kind| !kind.is_empty()) {
+    let kind = value["headers"]["content-type"].as_str();
+
+    if let Some(kind) = kind.filter(|kind| !kind.is_empty()) {
         part = part.mime_str(kind).map_err(describe)?;
     }
 
     Ok(part)
 }
 
-async fn send(request: &Json, root: &Path) -> Result<Json, String> {
+async fn send(request: &Json, root: &Path, tell: &Tell) -> Result<(), String> {
     let method = request["method"].as_str().unwrap_or("GET");
     let mut builder = CLIENT.request(
         Method::from_bytes(method.as_bytes()).map_err(describe)?,
         request["url"].as_str().unwrap_or_default(),
     );
+    let mut typed = false;
 
-    for header in request["headers"].as_array().into_iter().flatten() {
-        if let (Some(name), Some(value)) = (header[0].as_str(), header[1].as_str()) {
+    for (name, value) in request["headers"].as_object().into_iter().flatten() {
+        if let Some(value) = value.as_str() {
+            typed |= name.eq_ignore_ascii_case("content-type");
             builder = builder.header(name, value);
         }
     }
 
-    let body = &request["body"];
+    let data = &request["data"];
 
-    if let Some(entries) = body["form"].as_array() {
+    if let Some(parts) = data["formData"].as_array() {
         let mut form = Form::new();
 
-        for entry in entries {
-            let name = entry[0].as_str().unwrap_or_default().to_owned();
+        for entry in parts {
+            let name = entry["fieldName"].as_str().unwrap_or_default().to_owned();
 
-            form = form.part(name, part(&entry[1], root).await?);
+            form = form.part(name, part(entry, root).await?);
         }
 
         builder = builder.multipart(form);
-    } else if let Some(path) = body["file"].as_str() {
-        // Read as it is sent, never whole. Its length is said, since not every server takes a
-        // body that comes in pieces of no known total.
-        let open = async {
-            let file = tokio::fs::File::open(root.join(path)).await?;
-            let length = file.metadata().await?.len();
+    } else if !data.is_null() {
+        // A blob says what it is, where the request did not.
+        let kind = data["blob"]["type"].as_str().unwrap_or_default();
 
-            std::io::Result::Ok((file, length))
+        if !(typed || kind.is_empty()) {
+            builder = builder.header(CONTENT_TYPE, kind);
+        }
+
+        builder = match content(data, root)? {
+            // Its length is said, since not every server takes a body that comes in pieces of
+            // no known total.
+            Content::File(path) => {
+                let open = async {
+                    let file = tokio::fs::File::open(&path).await?;
+                    let length = file.metadata().await?.len();
+
+                    std::io::Result::Ok((file, length))
+                };
+                let (file, length) = open
+                    .await
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+
+                builder.header(CONTENT_LENGTH, length).body(file)
+            }
+            Content::Bytes(bytes) => builder.body(bytes),
         };
-        let (file, length) = open.await.map_err(|error| format!("{path}: {error}"))?;
-
-        builder = builder.header(CONTENT_LENGTH, length).body(file);
-    } else if !body.is_null() {
-        builder = builder.body(bytes(body)?);
     }
 
     // A 404 is a response, not a failure, as in browsers.
-    let response = builder.send().await.map_err(describe)?;
-    let status = response.status();
-    let url = response.url().to_string();
-    let headers: Vec<_> = response
-        .headers()
-        .iter()
-        .filter_map(|(name, value)| Some(json!([name.as_str(), value.to_str().ok()?])))
-        .collect();
-    let body = response.bytes().await.map_err(describe)?;
+    let mut response = builder.send().await.map_err(describe)?;
+    let mut headers = Map::new();
 
-    Ok(json!({
-        "url": url,
-        "status": status.as_u16(),
-        "statusText": status.canonical_reason().unwrap_or_default(),
-        "headers": headers,
-        "body": crate::host::content(body.into()),
-    }))
+    for (name, value) in response.headers() {
+        let Ok(value) = value.to_str() else { continue };
+
+        // One that is sent twice is given once, as a list.
+        match headers.get_mut(name.as_str()) {
+            Some(Json::String(have)) => *have += &format!(", {value}"),
+            _ => drop(headers.insert(name.as_str().to_owned(), value.into())),
+        }
+    }
+
+    let kind = headers.get("content-type").cloned();
+
+    tell.tell(
+        "didReceiveNetworkResponse",
+        json!([response.status().as_u16(), headers, response.url().as_str()]),
+    );
+
+    // What the answer is wanted as, and whether to say how it is coming along. Text that is
+    // followed as it comes is given in pieces, and not again at the end.
+    let wanted = request["responseType"].as_str().unwrap_or("text");
+    let followed = request["incrementalUpdates"].as_bool().unwrap_or(false);
+    let pieces = followed && wanted == "text";
+    let length = response.content_length();
+    let total = length.map_or(-1, |total| total as i64);
+    // Room for all of it at once, where the server said how much is coming.
+    let mut bytes = Vec::with_capacity(length.map_or(0, |length| length.min(LIMIT) as usize));
+    let mut loaded = 0;
+
+    while let Some(chunk) = response.chunk().await.map_err(describe)? {
+        bytes.extend_from_slice(&chunk);
+        loaded += chunk.len();
+
+        if pieces {
+            // Only whole characters go. The start of one that the chunk ended in waits for
+            // the rest of it.
+            let whole = match std::str::from_utf8(&bytes) {
+                Err(error) if error.error_len().is_none() => error.valid_up_to(),
+                _ => bytes.len(),
+            };
+            let text = String::from_utf8_lossy(&bytes[..whole]).into_owned();
+
+            bytes.drain(..whole);
+            tell.tell(
+                "didReceiveNetworkIncrementalData",
+                json!([text, loaded, total]),
+            );
+        } else if followed {
+            tell.tell("didReceiveNetworkDataProgress", json!([loaded, total]));
+        }
+    }
+
+    if pieces && bytes.is_empty() {
+        return Ok(());
+    }
+
+    let data = match wanted {
+        "base64" => json!(STANDARD.encode(&bytes)),
+        // Kept here, and read only if JavaScript reads it.
+        "blob" => json!({
+            "size": bytes.len(),
+            "offset": 0,
+            "type": kind,
+            "blobId": blob::keep(bytes),
+        }),
+        _ if pieces => json!([String::from_utf8_lossy(&bytes), loaded, total]),
+        _ => json!(String::from_utf8_lossy(&bytes)),
+    };
+
+    if pieces {
+        tell.tell("didReceiveNetworkIncrementalData", data);
+    } else {
+        tell.tell("didReceiveNetworkData", json!([data]));
+    }
+
+    Ok(())
 }
 
 /// The most GPUI takes for an image. One byte more is read, so that it can tell and refuse.

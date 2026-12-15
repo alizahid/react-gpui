@@ -77,15 +77,6 @@ fn image(src: &str) -> Result<Image, String> {
     Ok(Image::from_bytes(format, bytes))
 }
 
-/// Bytes as JavaScript takes them: as text where they are UTF-8, which most are and which
-/// costs nothing to read there, and as base64 where they are not.
-pub(crate) fn content(bytes: Vec<u8>) -> Json {
-    match String::from_utf8(bytes) {
-        Ok(text) => json!({ "text": text }),
-        Err(error) => json!({ "base64": STANDARD.encode(error.as_bytes()) }),
-    }
-}
-
 /// Answers the engine that asked, which a reload may have replaced since: a timer or a fetch
 /// started by the old app must not land in the new one, where its id means something else.
 fn answer(cx: &mut App, host: &Weak<Host>, kind: &str, payload: Json) {
@@ -537,8 +528,10 @@ impl Host {
                 let root = self.state.borrow().root.clone();
 
                 cx.spawn(async move |cx| {
-                    if let Some(response) = crate::fetch::run(request, root).await {
-                        cx.update(|cx| answer(cx, &host, "fetch", response));
+                    let mut events = crate::fetch::run(request, root);
+
+                    while let Some(event) = events.recv().await {
+                        cx.update(|cx| answer(cx, &host, "network", event));
                     }
                 })
                 .detach();
@@ -551,8 +544,11 @@ impl Host {
                     answer(
                         cx,
                         &host,
-                        "fetch",
-                        json!({ "id": request["id"], "error": error }),
+                        "network",
+                        json!([
+                            "didCompleteNetworkResponse",
+                            [request["requestId"], error, false]
+                        ]),
                     )
                 });
             }
@@ -837,12 +833,41 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 "type": mime_guess::from_path(&path).first_raw().unwrap_or_default(),
             }));
         }
-        "fileRead" => {
-            let path = state.root.join(payload.as_str().unwrap_or_default());
+        "blobCreate" => {
+            let id = payload["blobId"].as_str().unwrap_or_default();
 
-            return Some(match std::fs::read(&path) {
-                Ok(bytes) => content(bytes),
-                Err(error) => json!({ "error": format!("{}: {error}", path.display()) }),
+            if let Err(error) = crate::blob::create(id, &payload["parts"]) {
+                eprintln!("[host] a blob could not be made: {error}");
+            }
+        }
+        "blobFile" => {
+            let path = state
+                .root
+                .join(payload["path"].as_str().unwrap_or_default());
+            let size = std::fs::metadata(&path).map_or(0, |found| found.len());
+            let kind = mime_guess::from_path(&path).first_raw().unwrap_or_default();
+
+            crate::blob::file(payload["blobId"].as_str().unwrap_or_default(), path);
+
+            return Some(json!({ "size": size, "type": kind }));
+        }
+        "blobRelease" => crate::blob::release(payload.as_str().unwrap_or_default()),
+        "blobRead" => {
+            let data = &payload["data"];
+            let read = crate::blob::find(data).and_then(|slice| slice.read());
+
+            return Some(match (read, payload["as"].as_str()) {
+                (Err(error), _) => json!({ "error": error }),
+                (Ok(bytes), Some("url")) => {
+                    let kind = data["type"].as_str().filter(|kind| !kind.is_empty());
+
+                    json!({ "text": format!(
+                        "data:{};base64,{}",
+                        kind.unwrap_or("application/octet-stream"),
+                        STANDARD.encode(bytes)
+                    ) })
+                }
+                (Ok(bytes), _) => json!({ "text": String::from_utf8_lossy(&bytes) }),
             });
         }
         "native" => state.effects.push(Effect::Native {
@@ -872,53 +897,16 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
             return Some(json!(bytes));
         }
-        #[cfg(feature = "url")]
-        "url" => return Some(parse_url(&payload).unwrap_or(Json::Null)),
         _ => eprintln!("[host] unknown op {op:?}"),
     }
 
     None
 }
 
-#[cfg(feature = "url")]
-fn parse_url(payload: &Json) -> Option<Json> {
-    let base = payload["base"]
-        .as_str()
-        .map(url::Url::parse)
-        .transpose()
-        .ok()?;
-    let url = url::Url::options()
-        .base_url(base.as_ref())
-        .parse(payload["input"].as_str()?)
-        .ok()?;
-    let port = url.port().map(|port| port.to_string()).unwrap_or_default();
-    let hostname = url.host_str().unwrap_or_default();
-
-    Some(json!({
-        "href": url.as_str(),
-        "origin": url.origin().ascii_serialization(),
-        "protocol": format!("{}:", url.scheme()),
-        "username": url.username(),
-        "password": url.password().unwrap_or_default(),
-        "host": if port.is_empty() { hostname.to_owned() } else { format!("{hostname}:{port}") },
-        "hostname": hostname,
-        "port": port,
-        "pathname": url.path(),
-        "search": url.query().filter(|query| !query.is_empty()).map(|query| format!("?{query}")).unwrap_or_default(),
-        "hash": url.fragment().filter(|hash| !hash.is_empty()).map(|hash| format!("#{hash}")).unwrap_or_default(),
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Module;
-
-    #[test]
-    fn bytes_cross_as_text_where_they_are_text() {
-        assert_eq!(content("héllo".into()), json!({ "text": "héllo" }));
-        assert_eq!(content(vec![0xff, 0x00]), json!({ "base64": "/wA=" }));
-    }
 
     #[test]
     fn an_alerts_buttons_say_which_cancels() {

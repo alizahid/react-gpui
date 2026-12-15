@@ -1,0 +1,87 @@
+// The native modules that React Native's blobs call, done by the host. Its code is in
+// `vendor/react-native`, as React Native wrote it, and reaches these where its own would be.
+// The one its requests call is in `networking.ts`.
+
+import { call, globals } from '../host'
+import type { BlobData } from '../vendor/react-native/Libraries/Blob/BlobTypes'
+
+// A blob's bytes stay in the host, under a name. When nothing in JavaScript holds what this
+// gives for a name any longer, the host lets the bytes go.
+// ponytail: the engine cannot tell how much a blob holds, so a large one may be let go late.
+// `blob.close()` lets it go at once.
+const collected = new FinalizationRegistry((blobId: string) =>
+  call('blobRelease', blobId)
+)
+
+globals.__blobCollectorProvider = (blobId: string) => {
+  const held = {}
+
+  collected.register(held, blobId)
+
+  return held
+}
+
+export const blobs = {
+  // For URL.createObjectURL, which is not here.
+  getConstants: () => ({}),
+  // The host's requests take blobs as they are.
+  addNetworkingHandler() {
+    // Nothing to add.
+  },
+  // ponytail: these three are for WebSocket, which is not here yet.
+  addWebSocketHandler(_id: number) {
+    // Nothing to add.
+  },
+  removeWebSocketHandler(_id: number) {
+    // Nothing to remove.
+  },
+  sendOverSocket(_blob: object, _socketId: number) {
+    // Nothing to send over.
+  },
+  createFromParts(parts: object[], blobId: string) {
+    call('blobCreate', {
+      blobId,
+      parts,
+    })
+  },
+  release(blobId: string) {
+    call('blobRelease', blobId)
+  },
+}
+
+// ponytail: read at once, on the thread that draws. Read in the host's own time if a blob large
+// enough to hold up a frame is ever read into JavaScript.
+function read(data: object, as: 'text' | 'url') {
+  return new Promise<string>((resolve, reject) => {
+    const answer = call<{
+      error?: string
+      text?: string
+    }>('blobRead', {
+      as,
+      data,
+    })
+
+    if (answer.text === undefined) {
+      reject(new Error(answer.error))
+    } else {
+      resolve(answer.text)
+    }
+  })
+}
+
+export const reader = {
+  readAsDataURL: (data: object) => read(data, 'url'),
+  // ponytail: always read as UTF-8, whatever encoding is asked for.
+  readAsText: (data: object, _encoding: string) => read(data, 'text'),
+}
+
+/** Puts a file behind a blob's name and says what it found there. */
+export function fileBlob(data: BlobData, path: string) {
+  return call<{
+    size: number
+    type: string
+  }>('blobFile', {
+    blobId: data.blobId,
+    path,
+  })
+}

@@ -4,6 +4,7 @@
 //! each commit to [`tree::State`] as plain data, and [`view::RootView`] turns that into GPUI
 //! elements on every frame. No JavaScript runs during layout or paint.
 
+mod blob;
 #[cfg(feature = "fetch")]
 mod fetch;
 mod host;

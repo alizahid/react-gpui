@@ -140,10 +140,10 @@ declare class URLSearchParams {
   )
   readonly size: number
   append(name: string, value: string): void
-  delete(name: string): void
+  delete(name: string, value?: string): void
   get(name: string): string | null
   getAll(name: string): string[]
-  has(name: string): boolean
+  has(name: string, value?: string): boolean
   set(name: string, value: string): void
   sort(): void
   forEach(
@@ -158,7 +158,8 @@ declare class URLSearchParams {
 
 declare class URL {
   constructor(url: string | URL, base?: string | URL)
-  static canParse(url: string, base?: string): boolean
+  static canParse(url: string | URL, base?: string | URL): boolean
+  static parse(url: string | URL, base?: string | URL): URL | null
   href: string
   readonly origin: string
   protocol: string
@@ -177,48 +178,36 @@ declare class URL {
 
 // --- @react-gpui/core/polyfills/fetch ---
 
-type BlobPart = string | ArrayBuffer | ArrayBufferView | Blob
+// These five are React Native's own classes, as it wrote them.
 
-declare class Blob {
-  constructor(
-    parts?: BlobPart[],
-    options?: {
-      type?: string
-    }
-  )
-  readonly size: number
-  readonly type: string
-  arrayBuffer(): Promise<ArrayBuffer>
-  text(): Promise<string>
-  slice(start?: number, end?: number, type?: string): Blob
-}
+// Blob and FormData are interfaces because React's types declare each as an empty one, which
+// these add to.
+type ReactNativeBlob =
+  import('./vendor/react-native/Libraries/Blob/Blob').default
+declare const Blob: typeof import('./vendor/react-native/Libraries/Blob/Blob').default
+interface Blob extends ReactNativeBlob {}
 
-/** Only `onload` and `onerror`: there are no events. */
-declare class FileReader {
-  readonly result: string | ArrayBuffer | null
-  readonly error: unknown
-  onload: (() => void) | null
-  onerror: (() => void) | null
-  readAsArrayBuffer(blob: Blob): void
-  readAsText(blob: Blob): void
-}
+/** The web's `File`, made of parts. One from `@react-gpui/core` is a file on disk instead. */
+declare const File: typeof import('./web-file').WebFile
+type File = import('./web-file').WebFile
 
-/** A `File` from `@react-gpui/core` appended to one is sent from disk, and never read here. */
-declare class FormData {
-  append(name: string, value: string | Blob, filename?: string): void
-  set(name: string, value: string | Blob, filename?: string): void
-  get(name: string): string | Blob | null
-  getAll(name: string): (string | Blob)[]
-  has(name: string): boolean
-  delete(name: string): void
-  forEach(
-    callback: (value: string | Blob, name: string, parent: FormData) => void
-  ): void
-  keys(): IterableIterator<string>
-  values(): IterableIterator<string | Blob>
-  entries(): IterableIterator<[string, string | Blob]>
-  [Symbol.iterator](): IterableIterator<[string, string | Blob]>
-}
+declare const FileReader: typeof import('./vendor/react-native/Libraries/Blob/FileReader').default
+type FileReader =
+  import('./vendor/react-native/Libraries/Blob/FileReader').default
+
+declare const XMLHttpRequest: typeof import('./vendor/react-native/Libraries/Network/XMLHttpRequest').default
+type XMLHttpRequest =
+  import('./vendor/react-native/Libraries/Network/XMLHttpRequest').default
+
+/**
+ * React Native's, with the rest of the web's methods as Expo adds them. A file goes in as a
+ * `File` from `@react-gpui/core` or, as in React Native, as its path in `uri`. Either way it is
+ * sent from disk, and never read here.
+ */
+type ExpoFormData = import('./vendor/expo/FormData').ExpoFormData
+declare const FormData: typeof import('./vendor/expo/FormData').ExpoFormData
+interface FormData extends ExpoFormData {}
+type FormDataEntryValue = string | File
 
 type HeadersInit = Headers | Record<string, string> | Iterable<[string, string]>
 
@@ -229,30 +218,6 @@ type BodyInit =
   | URLSearchParams
   | Blob
   | FormData
-
-/** Only the handlers below: there are no events, and no timeout or progress. */
-declare class XMLHttpRequest {
-  readonly readyState: number
-  readonly status: number
-  readonly statusText: string
-  readonly responseURL: string
-  // biome-ignore lint/suspicious/noExplicitAny: the same type as the web's, which depends on responseType
-  readonly response: any
-  readonly responseText: string
-  responseType: '' | 'arraybuffer' | 'blob' | 'json' | 'text'
-  withCredentials: boolean
-  onload: (() => void) | null
-  onerror: (() => void) | null
-  onabort: (() => void) | null
-  ontimeout: (() => void) | null
-  onreadystatechange: (() => void) | null
-  open(method: string, url: string): void
-  setRequestHeader(name: string, value: string): void
-  getResponseHeader(name: string): string | null
-  getAllResponseHeaders(): string
-  send(body?: BodyInit | null): void
-  abort(): void
-}
 
 declare class Headers {
   constructor(init?: HeadersInit)
