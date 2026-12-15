@@ -14,8 +14,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'bun'
 import schema from './app.schema.json' with { type: 'json' }
+import type { Config } from './bin/app'
 import {
   config,
+  desktop,
   document,
   info,
   plist,
@@ -1729,6 +1731,26 @@ for (const [platform, code] of [
     recursive: true,
   })
 }
+
+// A Linux desktop knows an app by its slug, which is what its windows say they are of.
+assert.equal(
+  desktop(
+    {
+      name: 'Notes',
+      slug: 'acme-notes',
+    } as Config,
+    '/opt/acme-notes/acme-notes',
+    'acme-notes'
+  ),
+  `[Desktop Entry]
+Type=Application
+Name=Notes
+Exec=/opt/acme-notes/acme-notes
+Icon=acme-notes
+StartupWMClass=acme-notes
+Terminal=false
+`
+)
 
 // A packaged Windows program opens no console window: the number that says which kind it is
 // is 92 bytes into the header that the program says the place of.

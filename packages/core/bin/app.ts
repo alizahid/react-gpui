@@ -1,8 +1,9 @@
 // What an app's `app.json` says, and the app that is made from it for its users to open.
 //
 // `app.json` is beside the app's `package.json`, and `app.schema.json` says what may be in it.
-// ponytail: macOS and Windows are packaged, each on its own system. Linux needs its own layout,
-// and Windows an installer: its app is a folder, and a zip of it.
+// ponytail: an app is packaged for the system it is packaged on. Windows needs an installer:
+// its app is a folder, and a zip of it. Linux has a package for Debian and Ubuntu, and none of
+// the others: no AppImage, Flatpak or RPM.
 //
 // A Mac app is signed with the Developer ID Application certificate in the keychain, or the one
 // that `APPLE_SIGNING_IDENTITY` names where there are several. Asked to, it is also notarized by
@@ -23,7 +24,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
+import { which } from 'bun'
 import schema from '../app.schema.json' with { type: 'json' }
 
 const UNSAFE = /[^a-z0-9]+/giu
@@ -498,6 +500,101 @@ function windows(root: string, app: Config, dist: string, host: string) {
 }
 
 /**
+ * What a Linux desktop reads to list an app among its others and to give its windows their
+ * icon: the app is known by its slug, which its host gives each window as the app it is of.
+ */
+export const desktop = (app: Config, program: string, icon?: string) =>
+  [
+    '[Desktop Entry]',
+    'Type=Application',
+    `Name=${app.name}`,
+    `Exec=${program}`,
+    ...(icon ? [`Icon=${icon}`] : []),
+    `StartupWMClass=${app.slug}`,
+    'Terminal=false',
+    '',
+  ].join('\n')
+
+/**
+ * Makes the Linux app in `build` beside the app: a folder with the program and, in
+ * `resources`, the bundle in `dist`, and a `.tar.gz` of the folder to hand out. Where there
+ * is `dpkg-deb`, a `.deb` too, which installs the app in `/opt` with its place among the
+ * desktop's apps and its icon. It says where each thing it made is.
+ */
+// ponytail: the `.deb` names none of the system's libraries the host needs, which a desktop
+// has; a bare system may not. It registers no URL scheme, and its icon goes in `pixmaps` at
+// the size it is, where a theme would have it at every size.
+function linux(root: string, app: Config, dist: string, host: string) {
+  const name = app.slug.toLowerCase()
+  const out = join(root, 'build', name)
+  const archive = `${out}.tar.gz`
+  const made = [out, archive]
+
+  rmSync(out, {
+    recursive: true,
+    force: true,
+  })
+  mkdirSync(out, {
+    recursive: true,
+  })
+  copyFileSync(host, join(out, name))
+  chmodSync(join(out, name), 0o755)
+  bundled(dist, host, join(out, 'resources'))
+  tool('tar', '-czf', archive, '-C', dirname(out), name)
+
+  if (which('dpkg-deb')) {
+    const stage = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+    const icon = iconOf(app, 'linux')
+    const deb = `${out}.deb`
+
+    // A folder made to work in is its maker's alone, and this one is the system's top folder
+    // as the package has it.
+    chmodSync(stage, 0o755)
+
+    for (const folder of ['DEBIAN', 'opt', 'usr/share/applications']) {
+      mkdirSync(join(stage, folder), {
+        recursive: true,
+      })
+    }
+
+    cpSync(out, join(stage, 'opt', name), {
+      recursive: true,
+    })
+
+    if (icon) {
+      mkdirSync(join(stage, 'usr/share/pixmaps'))
+      const to = join(stage, 'usr/share/pixmaps', `${name}${extname(icon)}`)
+
+      copyFileSync(icon, to)
+      chmodSync(to, 0o644)
+    }
+
+    writeFileSync(
+      join(stage, 'usr/share/applications', `${name}.desktop`),
+      desktop(app, `/opt/${name}/${name}`, icon && name)
+    )
+    writeFileSync(
+      join(stage, 'DEBIAN/control'),
+      [
+        `Package: ${name}`,
+        `Version: ${app.version}`,
+        `Architecture: ${process.arch === 'x64' ? 'amd64' : process.arch}`,
+        `Maintainer: ${app.name}`,
+        `Description: ${app.name}`,
+        '',
+      ].join('\n')
+    )
+    tool('dpkg-deb', '--root-owner-group', '--build', stage, deb)
+    rmSync(stage, {
+      recursive: true,
+    })
+    made.push(deb)
+  }
+
+  return made
+}
+
+/**
  * Makes the Mac app in `build` beside the app: its host, the bundle in `dist` and what macOS
  * reads about it, signed with what `by` has. With credentials there, Apple notarizes it, and
  * a zip and a disk image of it are made to hand out. It says where each thing it made is.
@@ -513,9 +610,13 @@ export function pack(
     return windows(root, app, dist, host)
   }
 
+  if (process.platform === 'linux') {
+    return linux(root, app, dist, host)
+  }
+
   if (process.platform !== 'darwin') {
     throw new Error(
-      'react-gpui: only a macOS or a Windows app can be packaged yet'
+      'react-gpui: only a macOS, a Windows or a Linux app can be packaged yet'
     )
   }
 

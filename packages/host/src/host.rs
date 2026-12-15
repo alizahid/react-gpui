@@ -658,6 +658,11 @@ impl Host {
                 _ => WindowBackgroundAppearance::Opaque,
             },
             window_min_size: min_size,
+            // What Linux knows a window's app by, and finds its name and icon with, in the
+            // app's entry among the desktop's.
+            app_id: cx
+                .try_global::<crate::Modules>()
+                .map(|modules| modules.0.name.clone()),
             // An app that draws its own title bar says which of it moves the window, with
             // `dragWindow`. Left to itself, macOS moves the window from a strip along its top
             // and holds back each press there to see whether it is a double click.

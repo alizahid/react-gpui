@@ -114,7 +114,7 @@
       }
     },
     "linux": {
-      "description": "What only Linux has. A Linux app is not packaged yet, so this is checked and not yet used.",
+      "description": "What only Linux has.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
