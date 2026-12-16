@@ -1,0 +1,54 @@
+export const description = 'A text field, for one line or many.'
+
+```tsx
+import { TextBox } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Name() {
+  const [name, setName] = useState('')
+
+  return (
+    <TextBox
+      onChange={(event) => setName(event.value)}
+      placeholder="Your name"
+      style={{
+        padding: 8,
+        borderWidth: 1,
+        borderRadius: 6,
+        borderColor: { default: '#cbd5e1', ':focus': '#2563eb' },
+      }}
+      value={name}
+    />
+  )
+}
+```
+
+It has no look of its own, so give it a border and padding. Selection, undo, the clipboard and input methods work as they do in the system's own fields.
+
+Leave `value` out and the field keeps its own text. Use `defaultValue` to start it with some.
+
+## Many lines
+
+```tsx
+<TextBox
+  autoResize
+  multiline
+  onSubmit={({ value }) => console.log(value)}
+  placeholder="Message"
+  style={{ maxHeight: 200, padding: 8, borderWidth: 1 }}
+/>
+```
+
+Return starts a new line here, and Command or Control with Return submits.
+
+## Props
+
+<Props of="TextBoxProps" />
+
+## Handle
+
+<Props of="FocusHandle" />
+
+## Event
+
+<Props of="TextEvent" />

@@ -1,0 +1,39 @@
+export const description = 'Give a coding agent what it needs to write react-gpui apps.'
+
+Most agents know React, but not react-gpui. Left alone they tend to write HTML or React Native. These give them the real thing to read.
+
+## AGENTS.md
+
+A new app from `bun create react-gpui` has an `AGENTS.md`, which most agents read before they start. It says what react-gpui is, what it is not, and where to look things up. A `CLAUDE.md` beside it sends Claude Code to the same file.
+
+To add one to an app you already have, put this in `AGENTS.md`:
+
+```md
+# Agents
+
+This is a desktop app made with react-gpui. It is React, drawn in native windows by GPUI.
+
+- There is no DOM, no HTML, no CSS and no React Native. Do not use `div`, `className` or `StyleSheet` from `react-native`.
+- Everything comes from `@react-gpui/core`. Look a name up in `node_modules/@react-gpui/core/src` before you use it. The comments there are the reference, and `style.gen.ts` has every style.
+- Text goes in a `<Text>`. A button is a `<View>` with an `onClick`.
+- `fetch`, storage and `crypto.subtle` need `@react-gpui/networking`, `@react-gpui/storage` and `@react-gpui/crypto`.
+- Node's modules, such as `fs`, do not exist in the app.
+- After a change, run `bun run typecheck` and `bun run build`.
+```
+
+The comments and types it points at are the ones for the version you have installed, so they are right even when these docs are newer.
+
+## These docs as text
+
+- [/llms.txt](/llms.txt) lists every page, with a line about each.
+- [/llms-full.txt](/llms-full.txt) is every page in one file.
+- Any page is Markdown with `.md` after its address, such as `/docs/components/list.md`. The props are written out in it.
+- The page's own address gives the same Markdown to an agent that asks for it in a header. Without the header it is HTML.
+
+```bash
+curl -H "Accept: text/markdown" <address of a page>
+```
+
+An address with no page is a 404 in Markdown too, with a link to `llms.txt`.
+
+To use any of these, paste its address to an agent that can read the web.

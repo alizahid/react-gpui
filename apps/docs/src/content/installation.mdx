@@ -1,0 +1,114 @@
+export const description = 'Start a new app with one command, or add react-gpui to a project by hand.'
+
+## Before you start
+
+You need [Bun](https://bun.sh), on every system. It installs the packages, bundles the app and runs the `react-gpui` command.
+
+Whether you also need Rust depends on the system:
+
+| System | What you need |
+| --- | --- |
+| macOS on Apple silicon | Bun. Rust only if the app has a [native module](/docs/packages/native-modules) of its own. |
+| Windows | Bun, Rust and the Visual Studio Build Tools. See [below](#windows). |
+| Linux | Bun, Rust and a few libraries. See [below](#linux). |
+
+macOS on Intel is not supported yet.
+
+On macOS the host comes already built. On Windows and Linux it is built from source the first time you start the app, which takes a few minutes. After that only changes are built.
+
+## Create an app
+
+```bash
+bun create react-gpui my-app
+```
+
+Or with npm:
+
+```bash
+npx create-react-gpui my-app
+```
+
+This makes a `my-app` folder with a small app in it and installs its packages. Then start it:
+
+```bash
+cd my-app
+bun dev
+```
+
+A window opens. Go on to [your first app](/docs/first-app) to see what is in the folder.
+
+## Add it by hand
+
+Install the packages:
+
+```bash
+bun add @react-gpui/core react
+bun add -d @react-gpui/host @types/react typescript
+```
+
+Add the scripts to `package.json`:
+
+```json
+{
+  "scripts": {
+    "dev": "react-gpui start",
+    "build": "react-gpui build",
+    "package": "react-gpui package"
+  }
+}
+```
+
+Add a `tsconfig.json`. Leave the `DOM` library out: there is no DOM, and react-gpui declares the globals that do exist.
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "react-gpui-env.d.ts"]
+}
+```
+
+Then write `src/index.tsx`, which must call `render`:
+
+```tsx
+import { App, render, Text, Window } from '@react-gpui/core'
+
+render(
+  <App>
+    <Window title="Hello">
+      <Text>Hello</Text>
+    </Window>
+  </App>
+)
+```
+
+## Windows
+
+Install Rust with [rustup](https://rustup.rs), and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with:
+
+- the **2026** version of the C++ build tools for x64 (MSVC 14.5x),
+- a Windows SDK, which has the shader compiler a release build needs.
+
+The 2022 Build Tools do not work. Everything compiles, and then linking fails with missing symbols such as `__std_rotate`, because the JavaScript engine is built with the newer C++ library.
+
+The host is always built for x64. Add that target to Rust if you are on an ARM computer, along with the ARM64 C++ tools. Windows on ARM runs the x64 app through emulation.
+
+```bash
+rustup target add x86_64-pc-windows-msvc
+```
+
+## Linux
+
+Install Rust with [rustup](https://rustup.rs), and the libraries GPUI is built with. On Ubuntu:
+
+```bash
+sudo apt install build-essential pkg-config cmake clang libasound2-dev libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers
+```

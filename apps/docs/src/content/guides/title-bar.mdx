@@ -1,0 +1,69 @@
+export const description = 'Draw your own title bar.'
+
+`titlebarTransparent` takes the system's title bar away, and the window's content starts at its top edge. Give the part that should move the window `dragWindow`:
+
+```tsx
+import { Text, useTrafficLights, View, Window } from '@react-gpui/core'
+import type { ReactNode } from 'react'
+
+function TitleBar() {
+  const lights = useTrafficLights()
+
+  return (
+    <View
+      dragWindow
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        height: lights ? lights.y * 2 + lights.height : 40,
+        paddingLeft: lights ? lights.x * 2 + lights.width : 12,
+      }}
+    >
+      <Text>Notes</Text>
+    </View>
+  )
+}
+
+export function Main({ children }: { children: ReactNode }) {
+  return (
+    <Window title="Notes" titlebarTransparent trafficLights={{ x: 16, y: 16 }}>
+      <TitleBar />
+      {children}
+    </Window>
+  )
+}
+```
+
+A double click on it does what one does on the system's title bar. Buttons inside it work as usual: a press on a view with `onClick` does not move the window.
+
+## macOS
+
+The close, minimize and zoom buttons stay, over your content. `trafficLights` says where they go, and `useTrafficLights` says how much room they take. It is `null` in full screen, where they are hidden, so always have a size to fall back on.
+
+## Windows and Linux
+
+There are no window buttons over the content. Draw your own:
+
+```tsx
+import { platform, Text, View } from '@react-gpui/core'
+
+export function WindowButtons() {
+  if (platform === 'macos') {
+    return null
+  }
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View onClick={(_event, app) => app.window.minimize()}>
+        <Text>Minimize</Text>
+      </View>
+      <View onClick={(_event, app) => app.window.zoom()}>
+        <Text>Maximize</Text>
+      </View>
+      <View onClick={(_event, app) => app.window.close()}>
+        <Text>Close</Text>
+      </View>
+    </View>
+  )
+}
+```

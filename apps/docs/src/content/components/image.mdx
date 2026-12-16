@@ -1,0 +1,20 @@
+export const description = 'A picture from the app, the disk or the web.'
+
+```tsx
+<Image
+  objectFit="cover"
+  onError={({ message }) => console.error(message)}
+  src="https://picsum.photos/400"
+  style={{ width: 200, height: 120, borderRadius: 8 }}
+/>
+```
+
+It shows PNG, JPEG, GIF, WebP, SVG and more. It needs no package to load one from the web. Give it a size, so that nothing moves when it arrives.
+
+See [Images and fonts](/docs/guides/assets) for putting files in the app.
+
+## Props
+
+As well as the [shared props](/docs/components/shared-props):
+
+<Props of="ImageProps" without="Interactions Moves" />

@@ -1,0 +1,5 @@
+node_modules
+dist
+build
+.react-gpui
+.DS_Store

@@ -1,0 +1,69 @@
+export const description = 'What a value in a style can depend on.'
+
+Give a value as an object, with `default` for when nothing else matches:
+
+```tsx
+<View
+  style={{
+    padding: { default: 8, md: 16 },
+    opacity: { default: 1, ':disabled': 0.5 },
+  }}
+/>
+```
+
+## States
+
+| Condition | When |
+| --- | --- |
+| `:hover` | the pointer is on the view |
+| `:active` | a button is held on it |
+| `:focus` | it has keyboard focus |
+| `:focus-visible` | it has focus, and the focus came from the keyboard |
+| `:focus-within` | it or something inside it has focus |
+| `:disabled` | it is `disabled` |
+| `:context-menu` | the context menu it opened is there |
+| `:group-hover` | the pointer is on the `group` around it |
+| `:group-active` | a button is held on that group |
+| `:group-drag-over` | something is dragged over that group |
+| `:drag-over` | something is dragged over the view |
+| `:drag-accept` | something it would take is dragged over it |
+| `:drag-reject` | something it would not take is dragged over it |
+
+The three about a group take its name: `:group-hover(card)` follows the nearest `<View group="card">`.
+
+The drag states do not change text.
+
+## Breakpoints
+
+| Condition | Window width, at least |
+| --- | --- |
+| `sm` | 640 pixels |
+| `md` | 768 pixels |
+| `lg` | 1024 pixels |
+| `xl` | 1280 pixels |
+| `2xl` | 1536 pixels |
+| `@media (min-width: 900px)` | the width you write |
+
+The widest one that matches wins. [App](/docs/components/app#custom-breakpoints) says how to change them or add one.
+
+## Platforms
+
+`macos`, `windows` and `linux` are the value on that system, in place of `default`.
+
+## Nesting
+
+A condition can hold another set of them:
+
+```tsx
+<View
+  style={{
+    padding: { default: 8, md: { default: 16, macos: 12 } },
+  }}
+/>
+```
+
+## The runtime
+
+A [StyleSheet](/docs/guides/stylesheets) can also be a function of these:
+
+<Props of="Runtime" />

@@ -3,3 +3,7 @@
 # A package's Rust half is in its `native` folder.
 members = ["packages/host", "packages/*/native"]
 resolver = "3"
+
+# What `react-gpui` does in an app, for the packages here.
+[patch.crates-io]
+react-gpui = { path = "packages/host" }

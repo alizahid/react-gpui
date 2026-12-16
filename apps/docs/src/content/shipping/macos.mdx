@@ -1,0 +1,52 @@
+export const description = 'Sign and notarize a Mac app.'
+
+`react-gpui package` makes `build/Notes.app`. It runs on Macs with Apple silicon.
+
+## Signing
+
+The app is signed with the **Developer ID Application** certificate in your keychain. Get one from your [Apple Developer account](https://developer.apple.com/account). If you have several, name one:
+
+```bash
+APPLE_SIGNING_IDENTITY="Developer ID Application: Example Ltd (TEAMID1234)" bun run package
+```
+
+Without a certificate the app is signed for your own Mac only. Other Macs will refuse to open it.
+
+## Notarizing
+
+macOS warns about an app from outside the App Store unless Apple has checked it. Save your credentials in the keychain once, under a name you choose:
+
+```bash
+xcrun notarytool store-credentials my-profile
+```
+
+Then package with `--notarize`:
+
+```bash
+APPLE_KEYCHAIN_PROFILE=my-profile bun run package --notarize
+```
+
+It uploads the app to Apple, waits for the answer, and makes a `.zip` and a `.dmg` to share.
+
+## Permissions
+
+A notarized app has to say what it uses, such as the camera. Give the entitlement, and the text macOS shows when it asks:
+
+```json
+{
+  "name": "Notes",
+  "identifier": "com.example.notes",
+  "macos": {
+    "entitlements": {
+      "com.apple.security.device.camera": true
+    },
+    "infoPlist": {
+      "NSCameraUsageDescription": "Notes uses the camera to scan documents."
+    }
+  }
+}
+```
+
+## Icon
+
+`macos.icon` takes a PNG, or an `.icon` file from Icon Composer, which needs Xcode 26 or newer.

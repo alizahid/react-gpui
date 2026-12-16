@@ -1,0 +1,12 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The reference is read from the source of the packages, so a change there builds it again.
+    "build": {
+      "dependsOn": ["transit"],
+      // Where the site is, which its links start with.
+      "env": ["SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    }
+  }
+}

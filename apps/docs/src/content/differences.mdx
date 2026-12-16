@@ -1,0 +1,38 @@
+export const description = 'What is the same, and what is not, if you know React on the web or on phones.'
+
+React itself is the same: components, hooks, context, refs and suspense. What you render is not.
+
+## From React DOM
+
+- There are no HTML elements, no DOM and no `window` or `document`. Use `<View>`, `<Text>`, `<Image>` and the rest.
+- Text goes in a `<Text>`.
+- A `<View>` is a flex column, not a block.
+- There are no CSS files and no class names. Styles are objects on `style`, and states such as `:hover` go [inside a value](/docs/guides/styling#conditions).
+- Only text styles are inherited.
+- A handler gets the event and then [the app](/docs/reference/app), with the window the event came from. There is no `preventDefault` or `stopPropagation`.
+- `position: 'fixed'` and `z-index` do not exist. [Anchored](/docs/components/anchored) and `deferred` draw over the rest of the window.
+- npm packages work when they need no DOM and no Node. State libraries, date libraries and data fetching libraries usually do.
+
+## From React Native
+
+| React Native | react-gpui |
+| --- | --- |
+| `AppRegistry.registerComponent` | `render(<App>…</App>)` |
+| `Pressable`, `TouchableOpacity` | `<View onClick>` with `:hover` and `:active` styles |
+| `TextInput` | `<TextBox>` |
+| `onChangeText={setText}` | `onChange={(event) => setText(event.value)}` |
+| `ScrollView` | `<View style={{ overflow: 'scroll' }}>` |
+| `FlatList` | `<List>` |
+| `Modal` | `<Window kind="dialog">` or `<Anchored>` |
+| `Platform.OS` | `platform` |
+| `Platform.select` | `{ default: 8, macos: 4 }` in a style |
+| `useColorScheme` | `useTheme` |
+| `useWindowDimensions` | `useWindowSize` |
+| `paddingHorizontal` | `paddingX` |
+| `backgroundColor` | `background` |
+| `Animated`, `LayoutAnimation` | the `animation` and `spring` props |
+| `AsyncStorage` | `storage` from `@react-gpui/storage` |
+
+`StyleSheet.create` exists and does more. It can be a function of the theme and the window, and its styles cannot be spread or read. See [StyleSheet and themes](/docs/guides/stylesheets).
+
+Packages with native code for React Native do not work. A package for react-gpui has [Rust](/docs/packages/native-modules) in it instead.

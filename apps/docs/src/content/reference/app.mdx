@@ -1,0 +1,51 @@
+export const description = 'Quit, open links, use the clipboard and ask for files.'
+
+Import it anywhere:
+
+```ts
+import { app } from '@react-gpui/core'
+
+app.openUrl('https://example.com')
+```
+
+Every event handler also gets it as the second argument, with the window the event came from as `app.window`:
+
+```tsx
+<View
+  onClick={async (_event, app) => {
+    const path = await app.dialog.save({ name: 'notes.txt' })
+
+    if (path) {
+      app.window.setTitle(path)
+    }
+  }}
+/>
+```
+
+## App
+
+<Props of="AppHandle" />
+
+## Window
+
+`app.window` in a handler, or the `ref` of a [`<Window>`](/docs/components/window).
+
+<Props of="WindowHandle" />
+
+## Alert
+
+What `app.window.alert` takes. It resolves to the index of the button that was pressed.
+
+<Props of="AlertOptions" />
+
+## Open dialog
+
+What `app.dialog.open` takes.
+
+<Props of="OpenDialogOptions" />
+
+## Save dialog
+
+What `app.dialog.save` takes. It returns a path and writes nothing. Writing files needs a [native module](/docs/packages/native-modules).
+
+<Props of="SaveDialogOptions" />

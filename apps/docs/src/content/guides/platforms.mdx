@@ -1,0 +1,45 @@
+export const description = 'Write for one system at a time, and know what differs between them.'
+
+## In code
+
+`platform` is `'macos'`, `'windows'` or `'linux'`:
+
+```tsx
+import { platform } from '@react-gpui/core'
+
+export const modifier = platform === 'macos' ? '⌘' : 'Ctrl'
+```
+
+## In styles
+
+A platform's name is a [condition](/docs/guides/styling#conditions). It is the value on that system in place of `default`:
+
+```tsx
+<View
+  style={{
+    height: { default: 40, macos: 28 },
+    justifyContent: { default: 'flex-start', macos: 'center' },
+  }}
+/>
+```
+
+## What differs
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Processors | Apple silicon | x64, and ARM through emulation | x64 and ARM |
+| Host already built | yes | no, needs Rust | no, needs Rust |
+| Window buttons with `titlebarTransparent` | yes | draw your own | draw your own |
+| Window `background` | `blurred`, `transparent` | `mica`, `micaAlt`, `blurred`, `transparent` | `blurred` and `transparent` where the desktop has them |
+| Weights of a variable font | all | one | one |
+| `app.hide`, `hideOthers`, `showAll` | yes | no | no |
+| `dragFiles` | yes | no | on Wayland |
+| Quits with its last window | no | yes | yes |
+| Packages as | `.app`, and `.zip` and `.dmg` when notarized | a folder and a `.zip` | a folder, a `.tar.gz` and a `.deb` |
+
+`quitMode` on [App](/docs/components/app) changes when an app quits.
+
+## Known problems
+
+- On Ubuntu, bold text in the default font shows at the regular weight. Its default font is variable. Set a `fontFamily` that has a file for each weight.
+- An app is built on the system it is for. You cannot package a Windows app on a Mac.

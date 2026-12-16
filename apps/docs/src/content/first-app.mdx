@@ -1,0 +1,113 @@
+export const description = 'What is in a new app, and how to change it.'
+
+## What is in the folder
+
+```
+my-app
+├── app.json         the app's name, identifier and icon
+├── package.json
+├── src
+│   └── index.tsx    the app
+└── tsconfig.json
+```
+
+react-gpui starts from `index.tsx` in `src`, or in the project's root when there is no `src`. A `.ts`, `.jsx` or `.js` file works too.
+
+It also makes a few folders of its own, which stay out of git: `dist` for the bundle, `build` for packaged apps, and `.react-gpui` for the host when it is built from source.
+
+## The shape of an app
+
+An app is an `<App>` with one or more `<Window>`s in it, given to `render` once:
+
+```tsx
+import { App, render, Text, View, Window } from '@react-gpui/core'
+
+function Home() {
+  return (
+    <View style={{ flex: 1, padding: 24, gap: 8 }}>
+      <Text style={{ fontSize: 24, fontWeight: 700 }}>Notes</Text>
+      <Text>Nothing here yet.</Text>
+    </View>
+  )
+}
+
+render(
+  <App>
+    <Window height={600} title="Notes" width={900}>
+      <Home />
+    </Window>
+  </App>
+)
+```
+
+`<View>` is a box and `<Text>` is text. A `<View>` lays its children out in a column unless its `flexDirection` says otherwise.
+
+## Add some state
+
+Hooks work as they do everywhere in React:
+
+```tsx
+import { Text, TextBox, View } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Notes() {
+  const [notes, setNotes] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
+
+  return (
+    <View style={{ padding: 24, gap: 8 }}>
+      <TextBox
+        onChange={(event) => setDraft(event.value)}
+        onSubmit={() => {
+          setNotes([...notes, draft])
+          setDraft('')
+        }}
+        placeholder="Write a note and press Return"
+        style={{ padding: 8, borderWidth: 1, borderColor: '#cccccc' }}
+        value={draft}
+      />
+      {notes.map((note) => (
+        <Text key={note}>{note}</Text>
+      ))}
+    </View>
+  )
+}
+```
+
+## Open a second window
+
+A window is open for as long as it is rendered, so state opens and closes it:
+
+```tsx
+import { App, Text, View, Window } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Notes() {
+  const [settings, setSettings] = useState(false)
+
+  return (
+    <App>
+      <Window title="Notes">
+        <View onClick={() => setSettings(!settings)}>
+          <Text>Settings</Text>
+        </View>
+      </Window>
+      {settings ? (
+        <Window height={300} title="Settings" width={400}>
+          <Text>Nothing to set yet.</Text>
+        </Window>
+      ) : null}
+    </App>
+  )
+}
+```
+
+## Reloading
+
+`bun dev` watches the app's folder. Save a file and the app starts again with the new code, in the windows that are already open. State is not kept.
+
+Some things cannot change in a window that is open, such as whether its title bar is transparent. Change one of those and react-gpui opens the window again. When the app builds its own host, a change to the Rust in one of its packages builds the host again and restarts the app.
+
+A change in another package of your workspace is not noticed. Save a file in the app, or start it again.
+
+`console.log` and errors go to the terminal you ran `bun dev` in.

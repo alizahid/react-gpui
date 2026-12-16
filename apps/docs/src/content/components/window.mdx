@@ -1,0 +1,46 @@
+export const description = 'A native window. It is open for as long as it is rendered.'
+
+```tsx
+<Window
+  height={600}
+  minHeight={400}
+  minWidth={600}
+  title="Notes"
+  width={900}
+>
+  <Text>Hello</Text>
+</Window>
+```
+
+Only `title` can change while a window is open. The other props are read when it opens.
+
+## Props
+
+<Props of="WindowProps" />
+
+## Handle
+
+A `ref` gives you the window's actions. A handler gets the same ones as `app.window`.
+
+<Props of="WindowHandle" />
+
+```tsx
+import { Text, Window, type WindowHandle } from '@react-gpui/core'
+import { useEffect, useRef } from 'react'
+
+export function Main() {
+  const window = useRef<WindowHandle>(null)
+
+  useEffect(() => {
+    window.current?.setTitle('Ready')
+  }, [])
+
+  return (
+    <Window ref={window} title="Loading">
+      <Text>Hello</Text>
+    </Window>
+  )
+}
+```
+
+For a title bar of your own, see [Custom title bar](/docs/guides/title-bar).

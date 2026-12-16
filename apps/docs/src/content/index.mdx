@@ -1,0 +1,47 @@
+export const description = 'Build native desktop apps for macOS, Windows and Linux with React, drawn on the GPU by GPUI.'
+
+react-gpui is a thin React renderer for [GPUI](https://www.gpui.rs), the UI framework behind the Zed editor. You write components, state and hooks as in any React app. They become GPUI elements in a native window. There is no browser and no web view.
+
+```tsx
+import { App, render, Text, View, Window } from '@react-gpui/core'
+import { useState } from 'react'
+
+function Counter() {
+  const [count, setCount] = useState(0)
+
+  return (
+    <View onClick={() => setCount(count + 1)} style={{ padding: 24 }}>
+      <Text>Pressed {count} times</Text>
+    </View>
+  )
+}
+
+render(
+  <App>
+    <Window title="Counter">
+      <Counter />
+    </Window>
+  </App>
+)
+```
+
+## How it works
+
+- **JavaScript runs in Hermes**, the engine React Native uses. An app ships as bytecode, so nothing is compiled when it opens.
+- **The host** is a Rust program with GPUI and Hermes in it. It opens the windows, lays out and draws your elements, and sends events back to React.
+- **Styles are GPUI's own**, written in camelCase on a `style` prop. They cover flexbox, grid, hover and focus states, and breakpoints.
+- **Native code is optional.** The stock host runs any app that is only JavaScript. A package can add Rust of its own, and it is linked in when you install it.
+
+## What you get
+
+- [Components](/docs/components/view) for views, text, text fields, images, icons, virtualized lists, popovers and the menu bar.
+- [Tooltips, popovers and context menus](/docs/guides/overlays), [drag and drop](/docs/guides/drag-and-drop) and [animation](/docs/guides/animation).
+- The clipboard, file dialogs, alerts and window controls on [the app object](/docs/reference/app).
+- [fetch and WebSocket](/docs/packages/networking), [storage](/docs/packages/storage) and [crypto.subtle](/docs/packages/crypto) as packages you add when you need them.
+- [One command](/docs/shipping/package) that packages the app for the system you are on.
+
+## Status
+
+react-gpui is at version 0.1, and its API can still change. macOS on Apple silicon is the most complete. [Platform differences](/docs/guides/platforms) lists what is missing on Windows and Linux.
+
+Next, [install it](/docs/installation).

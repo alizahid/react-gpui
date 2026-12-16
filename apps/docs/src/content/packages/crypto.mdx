@@ -1,0 +1,26 @@
+export const description = 'The Web Crypto API, with the cryptography done natively.'
+
+Every app has `crypto.getRandomValues` and `crypto.randomUUID`. This package adds `crypto.subtle`:
+
+```bash
+bun add @react-gpui/crypto
+```
+
+There is nothing to import:
+
+```ts
+export async function sha256(text: string) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text)
+  )
+
+  return new Uint8Array(digest).toBase64()
+}
+```
+
+## What differs from the standard
+
+- AES-GCM takes an `iv` of 12 bytes and a tag of 128 bits.
+- ECDSA signs with the hash made for its curve, such as SHA-256 for P-256.
+- RSA keys are made with the public exponent 65537.

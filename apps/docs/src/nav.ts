@@ -1,0 +1,210 @@
+// Every page, in the order they are read in. A page's text is the file of its slug in `content`.
+
+export const nav = [
+  {
+    pages: [
+      {
+        slug: '',
+        title: 'Overview',
+      },
+      {
+        slug: 'installation',
+        title: 'Installation',
+      },
+      {
+        slug: 'first-app',
+        title: 'Your first app',
+      },
+      {
+        slug: 'differences',
+        title: 'Coming from React DOM or React Native',
+      },
+      {
+        slug: 'agents',
+        title: 'Coding agents',
+      },
+    ],
+    title: 'Getting started',
+  },
+  {
+    pages: [
+      {
+        slug: 'guides/styling',
+        title: 'Styling',
+      },
+      {
+        slug: 'guides/stylesheets',
+        title: 'StyleSheet and themes',
+      },
+      {
+        slug: 'guides/events',
+        title: 'Events and focus',
+      },
+      {
+        slug: 'guides/scrolling',
+        title: 'Scrolling',
+      },
+      {
+        slug: 'guides/overlays',
+        title: 'Tooltips, popovers and menus',
+      },
+      {
+        slug: 'guides/drag-and-drop',
+        title: 'Drag and drop',
+      },
+      {
+        slug: 'guides/animation',
+        title: 'Animation',
+      },
+      {
+        slug: 'guides/assets',
+        title: 'Images and fonts',
+      },
+      {
+        slug: 'guides/title-bar',
+        title: 'Custom title bar',
+      },
+      {
+        slug: 'guides/platforms',
+        title: 'Platform differences',
+      },
+    ],
+    title: 'Guides',
+  },
+  {
+    pages: [
+      {
+        slug: 'packages/networking',
+        title: 'Networking',
+      },
+      {
+        slug: 'packages/storage',
+        title: 'Storage',
+      },
+      {
+        slug: 'packages/crypto',
+        title: 'Crypto',
+      },
+      {
+        slug: 'packages/native-modules',
+        title: 'Native modules',
+      },
+    ],
+    title: 'Packages',
+  },
+  {
+    pages: [
+      {
+        slug: 'shipping/package',
+        title: 'Packaging an app',
+      },
+      {
+        slug: 'shipping/macos',
+        title: 'macOS',
+      },
+      {
+        slug: 'shipping/windows',
+        title: 'Windows',
+      },
+      {
+        slug: 'shipping/linux',
+        title: 'Linux',
+      },
+    ],
+    title: 'Shipping',
+  },
+  {
+    pages: [
+      {
+        slug: 'components/app',
+        title: 'App',
+      },
+      {
+        slug: 'components/window',
+        title: 'Window',
+      },
+      {
+        slug: 'components/view',
+        title: 'View',
+      },
+      {
+        slug: 'components/text',
+        title: 'Text',
+      },
+      {
+        slug: 'components/text-box',
+        title: 'TextBox',
+      },
+      {
+        slug: 'components/image',
+        title: 'Image',
+      },
+      {
+        slug: 'components/svg',
+        title: 'Svg',
+      },
+      {
+        slug: 'components/list',
+        title: 'List',
+      },
+      {
+        slug: 'components/anchored',
+        title: 'Anchored',
+      },
+      {
+        slug: 'components/menu',
+        title: 'Menu',
+      },
+      {
+        slug: 'components/shared-props',
+        title: 'Shared props',
+      },
+    ],
+    title: 'Components',
+  },
+  {
+    pages: [
+      {
+        slug: 'reference/style',
+        title: 'Style properties',
+      },
+      {
+        slug: 'reference/conditions',
+        title: 'Style conditions',
+      },
+      {
+        slug: 'reference/hooks',
+        title: 'Hooks',
+      },
+      {
+        slug: 'reference/functions',
+        title: 'Functions',
+      },
+      {
+        slug: 'reference/app',
+        title: 'The app object',
+      },
+      {
+        slug: 'reference/events',
+        title: 'Event objects',
+      },
+      {
+        slug: 'reference/globals',
+        title: 'Globals',
+      },
+      {
+        slug: 'reference/cli',
+        title: 'Command line',
+      },
+      {
+        slug: 'reference/app-json',
+        title: 'app.json',
+      },
+    ],
+    title: 'Reference',
+  },
+]
+
+export const pages = nav.flatMap((section) => section.pages)
+
+export const hrefOf = (slug: string) => (slug ? `/docs/${slug}` : '/docs')

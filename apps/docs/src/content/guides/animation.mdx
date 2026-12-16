@@ -1,0 +1,80 @@
+export const description = 'Run styles over a time, or spring between two of them.'
+
+`<View>`, `<Text>` and `<Image>` take an `animation` or a `spring`. The host runs both, so they stay smooth while JavaScript is busy.
+
+## Animation
+
+An animation runs when the view is first drawn. What `from` or `to` leaves out is the view's own style:
+
+```tsx
+<View
+  animation={{
+    duration: 300,
+    easing: 'ease-out-quint',
+    from: { opacity: 0 },
+  }}
+  style={{ padding: 16 }}
+>
+  <Text>Fades in</Text>
+</View>
+```
+
+To run it again, give the view a new `key`.
+
+`repeat` runs it for as long as the view is there, and `bounce` goes there and back in one run:
+
+```tsx
+<View
+  animation={{
+    bounce: true,
+    duration: 1500,
+    easing: 'ease-in-out',
+    repeat: true,
+    to: { opacity: 0.4 },
+  }}
+  style={{ width: 200, height: 16, background: '#e2e8f0' }}
+/>
+```
+
+A list of animations runs one after the other. Only the last can repeat.
+
+## Spring
+
+A spring follows its `phase`. At `false` the view has the `from` styles, and at `true` the `to` styles. When the phase changes, the view is pulled to the other end from wherever it is, at the speed it has:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Drawer() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <View>
+      <View onClick={() => setOpen(!open)}>
+        <Text>Toggle</Text>
+      </View>
+      <View
+        spring={{
+          damping: 20,
+          phase: open,
+          stiffness: 200,
+          from: { width: 0 },
+          to: { width: 240 },
+        }}
+        style={{ height: 200, overflow: 'hidden', background: '#f1f5f9' }}
+      />
+    </View>
+  )
+}
+```
+
+More `stiffness` is faster. Less `damping` goes past the end and comes back. A `phase` can be a number, so a gesture can drive it.
+
+## Limits
+
+- The styles in `from` and `to` are plain values, with no `:hover` and no breakpoints.
+- There is no animation for a view that is taken away. Run one first, and then stop rendering the view.
+- Both are still when the system asks for reduced motion, where GPUI knows of it.
+
+All the options are on [Shared props](/docs/components/shared-props#animation).

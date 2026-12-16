@@ -1,0 +1,60 @@
+export const description = 'Keep settings and small state between runs.'
+
+```bash
+bun add @react-gpui/storage
+```
+
+## As state
+
+`useStorage` is `useState` for a value that is kept. Every component that uses the key follows it:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import { useStorage } from '@react-gpui/storage'
+
+export function Sidebar() {
+  const [open, setOpen] = useStorage('sidebar', true)
+
+  return (
+    <View onClick={() => setOpen(!open)}>
+      <Text>{open ? 'Hide' : 'Show'}</Text>
+    </View>
+  )
+}
+```
+
+## Anywhere else
+
+```ts
+import { storage } from '@react-gpui/storage'
+
+storage.set('recent', ['a.txt', 'b.txt'])
+
+const recent = storage.get<string[]>('recent')
+
+console.log(recent, storage.keys())
+storage.delete('recent')
+storage.clear()
+```
+
+| Method | What it does |
+| --- | --- |
+| `get(key)` | The value, or `undefined` when there is none. |
+| `set(key, value)` | Keeps the value. It is on disk when this returns. `undefined` deletes the key. |
+| `delete(key)` | Forgets one key. |
+| `clear()` | Forgets all of them. |
+| `keys()` | Every key that is set. |
+
+Values are JSON, so a `Date` comes back as a string. `get` returns the type you name and checks nothing.
+
+## Where it is
+
+It is one file, in a folder named after the `name` in the app's `package.json`:
+
+| System | Path |
+| --- | --- |
+| macOS | `~/Library/Application Support/<name>/storage.json` |
+| Windows | `%APPDATA%\<name>\storage.json` |
+| Linux | `~/.local/share/<name>/storage.json`, or in `$XDG_DATA_HOME` |
+
+It is plain text, so do not put passwords or tokens in it. All of it is written on every change, so do not put a lot of data in it either.

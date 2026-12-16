@@ -1,0 +1,126 @@
+export const description = 'Show something over the rest of the window.'
+
+## Tooltips
+
+Give `tooltip` any node. The host waits for the pointer to rest, puts the tooltip beside it, keeps it inside the window and takes it away again:
+
+```tsx
+<View
+  onClick={() => undefined}
+  tooltip={
+    <View style={{ padding: 8, borderRadius: 6, background: '#111111' }}>
+      <Text style={{ color: '#ffffff' }}>Saves the file</Text>
+    </View>
+  }
+>
+  <Text>Save</Text>
+</View>
+```
+
+It draws nothing of its own, so style it yourself. It inherits no colour or font from what it is on. `tooltipDelay` changes the wait, which is half a second. `tooltipVariant="interactive"` lets the pointer go into the tooltip to press something in it.
+
+## Popovers
+
+An `<Anchored>` is drawn over the window and pinned to the view it is in. It is open for as long as it is rendered:
+
+```tsx
+import { Anchored, Text, View } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Sizes() {
+  const [open, setOpen] = useState(false)
+  const [size, setSize] = useState('Medium')
+
+  return (
+    <View onClick={() => setOpen(!open)} style={{ alignSelf: 'flex-start' }}>
+      <Text>Size: {size}</Text>
+      {open ? (
+        <Anchored
+          attach="bottom-left"
+          offset={{ y: 4 }}
+          onMouseDownOut={() => setOpen(false)}
+          style={{ padding: 4, borderWidth: 1, background: '#ffffff' }}
+        >
+          {['Small', 'Medium', 'Large'].map((option) => (
+            <View
+              key={option}
+              onClick={() => {
+                setSize(option)
+                setOpen(false)
+              }}
+            >
+              <Text>{option}</Text>
+            </View>
+          ))}
+        </Anchored>
+      ) : null}
+    </View>
+  )
+}
+```
+
+`attach` is the point on the view, and `anchor` the point on the popover that goes there. If it does not fit it moves to the other side, or slides along the window's edge with `snap`.
+
+## Context menus
+
+`onContextMenu` says where the press was, and `position` puts an `<Anchored>` there:
+
+```tsx
+import { Anchored, Text, View } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function File({ name }: { name: string }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  return (
+    <View
+      onContextMenu={({ x, y }) => setMenu({ x, y })}
+      style={{ background: { ':context-menu': '#dbeafe' } }}
+    >
+      <Text>{name}</Text>
+      {menu ? (
+        <Anchored
+          onMouseDownOut={() => setMenu(null)}
+          position={menu}
+          style={{ padding: 4, borderWidth: 1, background: '#ffffff' }}
+        >
+          <View onClick={() => setMenu(null)}>
+            <Text>Delete</Text>
+          </View>
+        </Anchored>
+      ) : null}
+    </View>
+  )
+}
+```
+
+The view that was pressed has its `:context-menu` styles while the menu is open.
+
+## Dialogs
+
+For a question with buttons, use the system's own:
+
+```tsx
+<View
+  onClick={async (_event, app) => {
+    const pressed = await app.window.alert({
+      message: 'Delete this note?',
+      detail: 'You cannot undo this.',
+      level: 'warning',
+      buttons: ['Delete', 'Cancel'],
+    })
+
+    if (pressed === 0) {
+      console.log('deleted')
+    }
+  }}
+>
+  <Text>Delete</Text>
+</View>
+```
+
+For a dialog of your own, render a `<Window kind="dialog">`.
+
+## Order
+
+What is drawn later is on top, and there is no `zIndex`. `deferred={1}` on a component draws it after the rest of the window, and a higher number is drawn later.

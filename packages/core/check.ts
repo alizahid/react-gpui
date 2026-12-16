@@ -1250,6 +1250,10 @@ assert.throws(
     })
   )
   put('node_modules/@react-gpui/host/package.json', '{}')
+  put(
+    'node_modules/@react-gpui/host/Cargo.toml',
+    '[package]\nrust-version = "1.100.0"'
+  )
   put('node_modules/plain/package.json', '{}')
   put(
     'node_modules/greet/package.json',
@@ -1305,11 +1309,16 @@ assert.throws(
   assert.equal(name, 'app-acme-My-App')
   // The host is in no workspace here, so cargo builds where it would anyway.
   assert.equal(target, join(app, '.react-gpui/target'))
-  assert.equal(toolchain, undefined)
+  assert.equal(toolchain, '1.100.0')
   assert.match(written, /^name = "app-acme-My-App"$/mu)
   assert.ok(
     written.includes(
       `react-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\ngreet-native = { path = ${JSON.stringify(join(app, 'node_modules/greet/native'))} }\ndeep-native = { path = ${JSON.stringify(join(app, 'node_modules/wraps/node_modules/deep/native'))} }\n`
+    )
+  )
+  assert.ok(
+    written.endsWith(
+      `[patch.crates-io]\nreact-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\n`
     )
   )
   assert.doesNotMatch(written, /plain/u)

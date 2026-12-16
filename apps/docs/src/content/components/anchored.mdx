@@ -1,0 +1,24 @@
+export const description = 'Shows its children over the window, pinned to a view or to a place.'
+
+```tsx
+<View>
+  <Text>Menu</Text>
+  <Anchored attach="bottom-left" offset={{ y: 4 }}>
+    <Text>Under the view it is in</Text>
+  </Anchored>
+</View>
+```
+
+It takes no room in the view it is in, nothing clips it, and it stays inside the window. It is there while it is rendered.
+
+[Tooltips, popovers and menus](/docs/guides/overlays) has full examples.
+
+## Props
+
+As well as the events and the tooltip of the [shared props](/docs/components/shared-props):
+
+<Props of="AnchoredProps" without="Interactions" />
+
+## Points
+
+<Types names="EdgePoint" />

@@ -1,0 +1,93 @@
+export const description = 'Styles that follow the theme, the window and the platform without rendering again.'
+
+## StyleSheet.create
+
+`StyleSheet.create` takes styles by name, or a function that returns them. The function gets the [runtime](/docs/reference/conditions#the-runtime): the theme, the platform and the window.
+
+```tsx
+import { StyleSheet, Text, View } from '@react-gpui/core'
+
+const styles = StyleSheet.create(({ theme }) => ({
+  card: {
+    padding: 16,
+    borderRadius: 8,
+    background: theme === 'dark' ? '#1e293b' : '#ffffff',
+    color: theme === 'dark' ? '#e2e8f0' : '#0f172a',
+  },
+}))
+
+export function Card() {
+  return (
+    <View style={styles.card}>
+      <Text>Follows the system’s appearance</Text>
+    </View>
+  )
+}
+```
+
+When the system turns dark the styles change, and no component renders again. The runtime belongs to a window, so two windows can look different.
+
+## Styles with arguments
+
+A style can be a function:
+
+```tsx
+import { StyleSheet, Text, View } from '@react-gpui/core'
+
+const styles = StyleSheet.create(({ theme }) => ({
+  tab: (selected: boolean) => ({
+    padding: 8,
+    opacity: selected ? 1 : 0.6,
+    background: theme === 'dark' ? '#334155' : '#e2e8f0',
+  }),
+}))
+
+export function Tab({ label, selected }: { label: string; selected: boolean }) {
+  return (
+    <View style={styles.tab(selected)}>
+      <Text>{label}</Text>
+    </View>
+  )
+}
+```
+
+A style from a sheet is worked out where it is used, so you cannot read it or spread it. Put it in a list to add to it: `style={[styles.card, { padding: 24 }]}`.
+
+For the window's width, use a [breakpoint](/docs/guides/styling#conditions) and not `runtime.window.width`. A breakpoint never runs JavaScript.
+
+## Themes
+
+An app starts with the system's appearance. `useTheme` says which theme is in use and changes it:
+
+```tsx
+import { Text, useTheme, View } from '@react-gpui/core'
+
+export function ThemeSwitch() {
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <View onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+      <Text>Use {theme === 'dark' ? 'light' : 'dark'}</Text>
+    </View>
+  )
+}
+```
+
+`setTheme('system')` follows the system again. The choice is not kept when the app quits. [Storage](/docs/packages/storage) can keep it.
+
+## A design system
+
+Tokens are plain data. This is one way to have them follow the theme:
+
+```ts
+import { StyleSheet, type Theme } from '@react-gpui/core'
+
+const colors = {
+  dark: { surface: '#1e293b', text: '#e2e8f0' },
+  light: { surface: '#ffffff', text: '#0f172a' },
+} as const satisfies Record<Theme, Record<string, `#${string}`>>
+
+export const styles = StyleSheet.create(({ theme }) => ({
+  surface: { background: colors[theme].surface, color: colors[theme].text },
+}))
+```

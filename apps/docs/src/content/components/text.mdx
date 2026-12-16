@@ -1,0 +1,16 @@
+export const description = 'Text, which wraps to the width it has.'
+
+```tsx
+<Text style={{ fontSize: 16, lineHeight: 24 }}>
+  Put one inside another to style{' '}
+  <Text style={{ fontWeight: 700 }}>part of a paragraph</Text>.
+</Text>
+```
+
+Text takes its colour and font from the views around it. [Styling](/docs/guides/styling#text) has cutting, underlines and the rest.
+
+## Props
+
+As well as the [shared props](/docs/components/shared-props):
+
+<Props of="TextProps" without="Interactions Moves" />

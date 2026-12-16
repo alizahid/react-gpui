@@ -243,7 +243,7 @@ export const StyleSheet = {
 
 // --- Normalising for the host ---
 
-export const defaultBreakpoints: Breakpoints = {
+const defaultBreakpoints = {
   sm: 640,
   md: 768,
   lg: 1024,

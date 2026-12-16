@@ -1,0 +1,63 @@
+export const description = 'What each handler gets as its first argument.'
+
+The second argument is always [the app](/docs/reference/app), with the window the event came from.
+
+## Mouse
+
+`onClick`, `onContextMenu`, `onMouseDown`, `onMouseDownOut`, `onMouseMove` and `onMouseUp`.
+
+<Props of="MouseEvent" />
+
+`onMouseEnter` and `onMouseLeave` get only a `type`.
+
+## Keyboard
+
+`onKeyDown` and `onKeyUp`.
+
+<Props of="KeyEvent" />
+
+## Text
+
+`onChange`, `onSubmit`, `onFocus` and `onBlur` of a `<TextBox>`. The `onFocus` and `onBlur` of a `<View>` get only a `type`.
+
+<Props of="TextEvent" />
+
+## Scroll
+
+`onScroll`.
+
+<Props of="ScrollEvent" />
+
+## Layout
+
+`onLayout`.
+
+<Props of="LayoutEvent" />
+
+## Drag
+
+`onDragStart`.
+
+<Props of="DragEvent" />
+
+`onDragMove`.
+
+<Props of="DragMoveEvent" />
+
+`onDrop`.
+
+<Props of="DropEvent" />
+
+`onDropFiles`.
+
+<Props of="FileDropEvent" />
+
+## Image
+
+`onLoad`.
+
+<Props of="ImageLoadEvent" />
+
+`onError`.
+
+<Props of="ImageErrorEvent" />

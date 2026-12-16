@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# ponytail: by path, which is right for a package in this repository. One outside it needs the
-# host published as a crate.
-react-gpui = { path = "../../host" }
+# The host an app has installed: react-gpui puts it in place of one from crates.io.
+react-gpui = "0.1"
 serde_json = "1"

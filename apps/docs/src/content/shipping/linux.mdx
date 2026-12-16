@@ -1,0 +1,19 @@
+export const description = 'Package an app for Linux.'
+
+Run `bun run package` on Linux, with the [libraries](/docs/installation#linux) installed. It makes:
+
+- a folder with the app, its icon and its `.desktop` file,
+- a `.tar.gz` of it,
+- a `.deb`, when `dpkg-deb` is there to make one. It installs the app in `/opt`.
+
+The app is for the kind of processor it was built on. Build it on the oldest version of Linux you want it to run on, as it needs a system library at least as new as the one it was built with.
+
+People who run it need graphics drivers with Vulkan.
+
+## Icon
+
+`linux.icon` takes a PNG or an SVG.
+
+## Not there yet
+
+There is no AppImage, Flatpak or RPM.

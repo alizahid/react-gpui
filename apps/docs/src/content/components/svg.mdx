@@ -1,0 +1,24 @@
+export const description = 'An icon, drawn in the colour of the text around it.'
+
+```tsx
+<Svg
+  fill="none"
+  height={20}
+  stroke="currentColor"
+  strokeWidth={2}
+  viewBox="0 0 24 24"
+  width={20}
+>
+  <path d="M5 12l5 5L20 7" />
+</Svg>
+```
+
+The drawing is in one colour, whatever colours are in it. It takes the `color` of its style, or of the view it is in, so an icon in a button follows the button's `:hover`. For a drawing in its own colours, give an `.svg` file to an [Image](/docs/components/image).
+
+A lower case `<svg>` is the same element. Icon libraries that render one work, with the icon's size and colour as props.
+
+## Props
+
+It takes SVG's own attributes as React spells them, such as `viewBox` and `strokeWidth`, the events and the tooltip of the [shared props](/docs/components/shared-props), and:
+
+<Props of="SvgProps" without="Interactions" />

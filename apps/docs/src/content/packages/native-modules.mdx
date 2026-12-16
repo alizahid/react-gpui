@@ -1,0 +1,135 @@
+export const description = 'Write part of a package in Rust and call it from JavaScript.'
+
+A native module is an npm package with a Rust crate in it. Installing the package is all an app does: react-gpui finds the crates among the app's dependencies and builds a host with them in it. You need [Rust](https://rustup.rs) for this on every system.
+
+## The package
+
+```
+hello
+├── package.json
+├── native
+│   ├── Cargo.toml
+│   └── src/lib.rs
+└── src/index.ts
+```
+
+Say where the crate is in `package.json`:
+
+```json
+{
+  "name": "hello",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "*"
+  },
+  "react-gpui": {
+    "crate": "native"
+  }
+}
+```
+
+`"react-gpui"` can have three things in it:
+
+| Key | What it is |
+| --- | --- |
+| `crate` | The folder of the crate, from the package's root. |
+| `setup` | An export of the package that runs before the app does, such as `./setup`. Use it to add globals. |
+| `types` | An export with the types of those globals, such as `./globals`. |
+
+The crate asks for the host by version. The one your app has installed is put in its place:
+
+```toml
+[package]
+name = "hello"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+react-gpui = "0.1"
+```
+
+## The Rust half
+
+The crate has a `module` function that makes your `Module`:
+
+```rust
+use react_gpui::{Context, Json, Module, json};
+
+struct Hello;
+
+impl Module for Hello {
+    fn name(&self) -> &'static str {
+        "hello"
+    }
+
+    fn call(&mut self, method: &str, payload: Json) -> Result<Json, String> {
+        match method {
+            "greet" => {
+                let name = payload["name"].as_str().ok_or("greet needs a name")?;
+
+                Ok(json!(format!("Hello, {name}")))
+            }
+            _ => Err(format!("hello has no {method}")),
+        }
+    }
+}
+
+pub fn module(_context: &Context) -> Box<dyn Module> {
+    Box::new(Hello)
+}
+```
+
+`Context` has the app's `name`, the `data` folder to keep its files in, and the `root` folder its bundle is in.
+
+## The JavaScript half
+
+`native` takes the name the module has:
+
+```ts
+import { native } from '@react-gpui/core'
+
+const hello = native('hello')
+
+export const greet = (name: string) => hello.call<string>('greet', { name })
+```
+
+Payloads and answers are JSON. An `Err` in Rust is thrown as an `Error` in JavaScript.
+
+## Work that takes time
+
+`call` holds JavaScript up until it returns. For anything slow, or anything that needs GPUI, write `call_async` and call it with `callAsync`, which returns a promise:
+
+```rust
+// use react_gpui::{Reply, gpui::{App, AppContext}};
+
+fn call_async(&mut self, _method: &str, payload: Json, reply: Reply, cx: &mut App) {
+    let task = cx.background_spawn(async move { slow_work(payload) });
+
+    cx.spawn(async move |cx| {
+        let answer = task.await;
+
+        cx.update(|cx| reply.send(cx, answer));
+    })
+    .detach();
+}
+```
+
+GPUI comes with the host, as `react_gpui::gpui`.
+
+## Events
+
+To call JavaScript from Rust, take `reply.events()` and keep it. Then `events.emit(cx, "changed", json!({ "path": path }))` reaches every listener:
+
+```ts
+import { native } from '@react-gpui/core'
+
+const stop = native('hello').on<{ path: string }>('changed', ({ path }) => {
+  console.log(path)
+})
+
+stop()
+```

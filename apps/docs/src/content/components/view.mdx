@@ -1,0 +1,26 @@
+export const description = 'A box with styles and events. Everything else goes in one.'
+
+```tsx
+<View
+  onClick={() => console.log('pressed')}
+  style={{
+    padding: 12,
+    borderRadius: 8,
+    background: { default: '#2563eb', ':hover': '#1d4ed8' },
+  }}
+>
+  <Text style={{ color: '#ffffff' }}>Save</Text>
+</View>
+```
+
+A view is a flex column. There is no button component: a view with an `onClick` is one, and the keyboard works on it.
+
+## Props
+
+Every component takes the [shared props](/docs/components/shared-props), with the mouse events and tooltips among them. These are the view's own:
+
+<Props of="ViewProps" without="Interactions Moves" />
+
+## Handle
+
+<Props of="ViewHandle" />

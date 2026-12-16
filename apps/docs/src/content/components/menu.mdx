@@ -1,0 +1,53 @@
+export const description = 'The app’s menu bar.'
+
+```tsx
+import { App, Menu, Text, Window } from '@react-gpui/core'
+
+export function Notes() {
+  return (
+    <App>
+      <Menu.Root>
+        <Menu.Main label="File">
+          <Menu.Item
+            label="New note"
+            meta
+            onClick={() => console.log('new')}
+            shortcut="n"
+          />
+          <Menu.Sub label="Export">
+            <Menu.Item label="As text" />
+            <Menu.Item label="As PDF" />
+          </Menu.Sub>
+          <Menu.Separator />
+          <Menu.Item checked label="Word wrap" />
+        </Menu.Main>
+      </Menu.Root>
+      <Window title="Notes">
+        <Text>Hello</Text>
+      </Window>
+    </App>
+  )
+}
+```
+
+`<Menu.Root>` goes in `<App>`, beside the windows. Every app already has an app menu, an Edit menu and a Window menu, and yours go among them.
+
+A shortcut works wherever the focus is. `meta` is Command on macOS and Control on Windows and Linux.
+
+## Menu.Main
+
+A menu in the bar.
+
+<Props of="MenuMainProps" />
+
+## Menu.Sub
+
+A menu inside a menu. It takes the same props as `Menu.Main`.
+
+## Menu.Item
+
+<Props of="MenuItemProps" />
+
+## Menu.Separator
+
+A line between items. It takes no props.

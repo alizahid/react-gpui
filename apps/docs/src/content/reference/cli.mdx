@@ -1,0 +1,43 @@
+export const description = 'The react-gpui command, which comes with @react-gpui/core.'
+
+It runs with [Bun](https://bun.sh). `[dir]` is the app's folder, which is the current one unless you say.
+
+## react-gpui start
+
+```bash
+bunx react-gpui start [dir] [--platform macos|windows|linux]
+```
+
+Bundles the app, opens it, and reloads it when a file changes. It builds the host first when there is none built ahead. `--platform` is the system you are on, and that is the only one it can start.
+
+## react-gpui build
+
+```bash
+bunx react-gpui build [dir]
+```
+
+Bundles the app into `dist`, without starting it. It also writes `react-gpui-env.d.ts`.
+
+## react-gpui package
+
+```bash
+bunx react-gpui package [dir] [--notarize]
+```
+
+Makes an app to share, in `build`. `--notarize` sends a Mac app to Apple. See [Packaging an app](/docs/shipping/package).
+
+## Environment variables
+
+| Variable | What it is |
+| --- | --- |
+| `APPLE_SIGNING_IDENTITY` | The certificate to sign a Mac app with, when the keychain has several. |
+| `APPLE_KEYCHAIN_PROFILE` | The name your notarization credentials are saved under. |
+| `CARGO_TARGET_DIR` | Where the host is built, in place of `.react-gpui/target`. |
+
+## create-react-gpui
+
+```bash
+bun create react-gpui my-app
+```
+
+Makes a new app. `npx create-react-gpui my-app` is the same.

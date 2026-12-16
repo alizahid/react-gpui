@@ -1,0 +1,38 @@
+export const description = 'The root of every app. Its children are windows and the menu bar.'
+
+```tsx
+import { App, render, Text, Window } from '@react-gpui/core'
+
+render(
+  <App quitMode="lastWindowClosed">
+    <Window title="Notes">
+      <Text>Hello</Text>
+    </Window>
+  </App>
+)
+```
+
+## Props
+
+<Props of="AppProps" />
+
+## Custom breakpoints
+
+Tell TypeScript about a new name, and give it a width:
+
+```tsx
+import { App } from '@react-gpui/core'
+import type { ReactNode } from 'react'
+
+declare module '@react-gpui/core' {
+  interface Breakpoints {
+    tablet: number
+  }
+}
+
+export function Root({ children }: { children: ReactNode }) {
+  return <App breakpoints={{ tablet: 900 }}>{children}</App>
+}
+```
+
+Then use it in a style: `{ default: 8, tablet: 16 }`.

@@ -30,7 +30,7 @@ import { resolveSync } from 'bun'
 import { slugOf } from './app'
 
 const NAME = /^\s*name\s*=\s*"(?<name>[^"]+)"/mu
-const CHANNEL = /^\s*channel\s*=\s*"(?<channel>[^"]+)"/mu
+const RUST = /^\s*rust-version\s*=\s*"(?<version>[^"]+)"/mu
 
 /** The nearest folder at or above `from` that has `file` in it, as cargo and Node look one up. */
 function above(from: string, file: string) {
@@ -309,6 +309,10 @@ publish = false
 
 [dependencies]
 ${crates.map(({ name, path }) => `${name} = { path = ${JSON.stringify(path)} }`).join('\n')}
+
+# A package's crate asks for \`react-gpui\` by version, and gets the host that is installed.
+[patch.crates-io]
+react-gpui = { path = ${JSON.stringify(host)} }
 `
   )
   write(
@@ -333,19 +337,14 @@ fn main() {
     copyFileSync(join(workspace, 'Cargo.lock'), join(out, 'Cargo.lock'))
   }
 
-  // The host says which Rust it is built with, in a file rustup reads only from the folders
-  // above where cargo runs. The app may be somewhere else, so cargo is told.
-  const pinned = above(host, 'rust-toolchain.toml')
-
   return {
     // Where the Rust is that the host is built from, for what watches it as an app is developed.
     crates: crates.map(({ path }) => path),
     manifest: join(out, 'Cargo.toml'),
     name: `app-${slug}`,
     target: workspace ? join(workspace, 'target') : join(out, 'target'),
-    toolchain:
-      pinned &&
-      CHANNEL.exec(readFileSync(join(pinned, 'rust-toolchain.toml'), 'utf8'))
-        ?.groups?.channel,
+    // The Rust the host is built with. The app's folder may have another, so cargo is told.
+    toolchain: RUST.exec(readFileSync(join(host, 'Cargo.toml'), 'utf8'))?.groups
+      ?.version,
   }
 }

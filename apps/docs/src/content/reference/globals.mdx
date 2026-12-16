@@ -1,0 +1,30 @@
+export const description = 'What an app has with nothing to import.'
+
+JavaScript runs in Hermes, not in a browser and not in Node. Every app has the language's own globals and these:
+
+| Global | Notes |
+| --- | --- |
+| `console` | `log`, `info`, `warn`, `error`, `debug`, `trace` and `assert`, which print to the terminal |
+| `setTimeout`, `setInterval`, `setImmediate` | and the functions that clear them |
+| `requestAnimationFrame` | and `cancelAnimationFrame` |
+| `queueMicrotask` | |
+| `performance.now` | |
+| `TextEncoder`, `TextDecoder` | |
+| `atob`, `btoa` | |
+| `Uint8Array.fromBase64`, `toBase64` | |
+| `crypto.getRandomValues`, `crypto.randomUUID` | |
+| `structuredClone` | |
+| `DOMException` | |
+
+## From packages
+
+- `fetch`, `WebSocket`, `URL`, `FormData` and more come with [`@react-gpui/networking`](/docs/packages/networking).
+- `crypto.subtle` comes with [`@react-gpui/crypto`](/docs/packages/crypto).
+
+TypeScript learns of these from `react-gpui-env.d.ts`, which `react-gpui` writes beside `tsconfig.json`. If a global is missing in your editor, run `bun run build` once.
+
+## What there is not
+
+- `window`, `document` and everything else of the DOM.
+- `localStorage`. Use [`@react-gpui/storage`](/docs/packages/storage).
+- Node's modules, such as `fs` and `path`. Write a [native module](/docs/packages/native-modules) for what needs the system.

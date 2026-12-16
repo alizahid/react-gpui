@@ -1,0 +1,81 @@
+export const description = 'fetch, WebSocket and the rest of the web’s networking, as globals.'
+
+```bash
+bun add @react-gpui/networking
+```
+
+There is nothing to import. Once the app depends on the package, these are global:
+
+- `fetch`, `Headers`, `Request`, `Response` and `XMLHttpRequest`
+- `WebSocket` and `EventSource`
+- `FormData`, `Blob`, `File` and `FileReader`
+- `URL` and `URLSearchParams`
+- `AbortController`, `AbortSignal`, `Event` and `EventTarget`
+- `ReadableStream` and the other streams
+
+They are the standard ones, so data fetching libraries work on top of them.
+
+## Fetch
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { useEffect, useState } from 'react'
+
+interface Post {
+  title: string
+}
+
+export function LatestPost() {
+  const [post, setPost] = useState<Post>()
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch('https://jsonplaceholder.typicode.com/posts/1', {
+      signal: controller.signal,
+    })
+      .then((response) => response.json())
+      .then(setPost)
+      .catch(console.error)
+
+    return () => controller.abort()
+  }, [])
+
+  return <Text>{post?.title ?? 'Loading'}</Text>
+}
+```
+
+There is no origin, so there is no CORS. Use full URLs.
+
+## WebSocket
+
+```ts
+const socket = new WebSocket('wss://example.com/feed')
+
+socket.onmessage = (event) => console.log(event.data)
+socket.onopen = () => socket.send('hello')
+```
+
+## Upload a file
+
+The package exports a `File` that is a file on disk, by its path. The host sends it straight from the disk, so a large file never comes into JavaScript:
+
+```tsx
+import { app } from '@react-gpui/core'
+import { File } from '@react-gpui/networking'
+
+export async function upload() {
+  const [path] = await app.dialog.open()
+
+  if (!path) {
+    return
+  }
+
+  const form = new FormData()
+
+  form.append('file', new File(path))
+  await fetch('https://example.com/upload', { body: form, method: 'POST' })
+}
+```
+
+Its `text()` and `arrayBuffer()` read the file, and `exists` says if it is there.

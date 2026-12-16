@@ -1,0 +1,37 @@
+export const description = 'Turn your project into an app other people can open.'
+
+Say what the app is in `app.json`, beside `package.json`:
+
+```json
+{
+  "$schema": "./node_modules/@react-gpui/core/app.schema.json",
+  "name": "Notes",
+  "version": "1.0.0",
+  "identifier": "com.example.notes",
+  "icon": "icon.png"
+}
+```
+
+`identifier` is required. It is a domain you own, backwards, and then the app. Do not change it once people have the app: it is what the system knows the app by.
+
+`icon` is a square PNG, 1024 pixels a side. [app.json](/docs/reference/app-json) has every setting.
+
+Then package it:
+
+```bash
+bun run package
+```
+
+That runs `react-gpui package`, which bundles the app and puts the result in `build`. It packages for the system it runs on, so build a Mac app on a Mac, a Windows app on Windows and a Linux app on Linux.
+
+| System | What you get |
+| --- | --- |
+| [macOS](/docs/shipping/macos) | `Notes.app`, and a `.zip` and a `.dmg` when it is notarized |
+| [Windows](/docs/shipping/windows) | a `Notes` folder with `Notes.exe` in it, and a `.zip` of it |
+| [Linux](/docs/shipping/linux) | a folder, a `.tar.gz` and a `.deb` |
+
+The people who use the app need nothing else installed.
+
+## Links
+
+With `"scheme": "notes"`, a link such as `notes://today` opens the app.

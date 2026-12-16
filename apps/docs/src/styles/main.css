@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Only what makes the content readable. How the site looks is still to be decided. */
+@layer base {
+  main {
+    & a {
+      @apply text-sky-800 hover:text-black;
+    }
+
+    & h1 {
+      @apply text-3xl font-bold;
+    }
+
+    & h2 {
+      @apply mt-4 text-xl font-bold;
+    }
+
+    & h3 {
+      @apply font-bold;
+    }
+
+    & ul {
+      @apply list-[square] pl-6 space-y-1;
+    }
+
+    & ol {
+      @apply list-decimal pl-6 space-y-1;
+    }
+
+    & pre {
+      @apply overflow-x-auto border p-4 text-sm;
+    }
+
+    & :not(pre) > code {
+      @apply relative inline-flex;
+    }
+
+    & :not(pre) > code::before {
+      @apply bg-gray-100 inset-y-px -inset-x-0.5 rounded-sm absolute content-[''] -z-10;
+    }
+
+    & table {
+      @apply text-sm;
+    }
+
+    & th,
+    & td {
+      @apply border p-2 text-left border-gray-300 align-top;
+    }
+  }
+}

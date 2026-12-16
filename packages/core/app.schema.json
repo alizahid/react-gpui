@@ -102,7 +102,7 @@
       }
     },
     "windows": {
-      "description": "What only Windows has. A Windows app is not packaged yet, so this is checked and not yet used.",
+      "description": "What only Windows has.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

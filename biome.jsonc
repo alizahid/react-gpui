@@ -9,6 +9,9 @@
   },
   "linter": {
     "rules": {
+      "performance": {
+        "noJsxPropsBind": "off"
+      },
       "suspicious": {
         // It reads a field declared `= false` as always false, even when the field is set to true later.
         "noUnnecessaryConditions": "off"
@@ -17,15 +20,15 @@
   },
   "overrides": [
     {
-      // Code from React Native, Expo, Peculiar and TypeScript, kept as each wrote it.
-      "includes": ["packages/*/src/vendor/**"],
-      "linter": {
+      "assist": {
         "enabled": false
       },
       "formatter": {
         "enabled": false
       },
-      "assist": {
+      // Code from React Native, Expo, Peculiar and TypeScript, kept as each wrote it.
+      "includes": ["packages/*/src/vendor/**"],
+      "linter": {
         "enabled": false
       }
     },
@@ -66,8 +69,11 @@
       }
     },
     {
-      // The kitchen sink shows handlers inline, where they are easiest to read.
-      "includes": ["apps/kitchen-sink/**"],
+      // The kitchen sink and the starter show handlers inline, where they are easiest to read.
+      "includes": [
+        "apps/kitchen-sink/**",
+        "packages/create-react-gpui/template/**"
+      ],
       "linter": {
         "rules": {
           "performance": {

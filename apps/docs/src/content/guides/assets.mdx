@@ -1,0 +1,40 @@
+export const description = 'Put images, icons and fonts in an app.'
+
+## Images
+
+Import a file and give it to an `<Image>`. The file is copied into the app when it is bundled:
+
+```tsx
+import { Image } from '@react-gpui/core'
+import logo from './logo.png'
+
+export function Logo() {
+  return <Image src={logo} style={{ width: 64, height: 64 }} />
+}
+```
+
+`src` also takes a URL, a path into the `assets` folder, or an absolute path on disk. [Image](/docs/components/image) has the details.
+
+## The assets folder
+
+An `assets` folder beside `index.tsx` is copied into the app as it is. Use it for fonts, and for files you name at run time:
+
+```tsx
+<Image src="assets/flags/de.png" style={{ width: 24, height: 16 }} />
+```
+
+## Icons
+
+Draw an icon with [Svg](/docs/components/svg), which takes the colour of the text around it. Icon libraries for React that render a plain `<svg>` work too.
+
+## Fonts
+
+Put `.ttf`, `.otf` or `.ttc` files anywhere in `assets`. They are loaded when the app starts. Name a font by its family, as it is inside the file:
+
+```tsx
+<Text style={{ fontFamily: 'Paper Mono', fontWeight: 600 }}>$ ls</Text>
+```
+
+Fonts installed on the system work by name as well. Without a `fontFamily`, text uses the system's font.
+
+On Windows and Linux a variable font shows at one weight only. Ship a file for each weight you use if your app is for those systems.

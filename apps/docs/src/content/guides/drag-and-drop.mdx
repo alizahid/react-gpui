@@ -1,0 +1,81 @@
+export const description = 'Drag views in the app, take files from outside it, and drag files out.'
+
+`drag` makes a view one you can drag, and is what it carries. A view with `onDrop` takes it:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Board() {
+  const [done, setDone] = useState<string[]>([])
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 16 }}>
+      <View drag="Write the report" dragType="task">
+        <Text>Write the report</Text>
+      </View>
+      <View
+        accept="task"
+        onDrop={({ value }) => setDone([...done, String(value)])}
+        style={{
+          width: 200,
+          height: 200,
+          borderWidth: 1,
+          borderColor: {
+            default: '#cbd5e1',
+            ':drag-accept': '#2563eb',
+            ':drag-reject': '#dc2626',
+          },
+        }}
+      >
+        {done.map((task) => (
+          <Text key={task}>{task}</Text>
+        ))}
+      </View>
+    </View>
+  )
+}
+```
+
+`dragType` and `accept` say which views take what. Without `accept` a view takes every drag.
+
+## Styles while dragging
+
+| Condition | When |
+| --- | --- |
+| `:drag-over` | something is dragged over the view |
+| `:drag-accept` | it is something the view would take |
+| `:drag-reject` | it is something the view would not take |
+| `:group-drag-over` | something is over the [group](/docs/guides/styling#styling-what-is-inside) the view is in |
+
+These change boxes and not text. A background, a border or an opacity works, and a `color` does not.
+
+## What follows the pointer
+
+A copy of the view follows the pointer. `dragPreview` shows something else:
+
+```tsx
+<View drag={{ id: 1 }} dragPreview={<Text>One note</Text>}>
+  <Text>A long note</Text>
+</View>
+```
+
+`onDragStart` is called when a drag starts. `onDragMove` is called on a view that takes the drag for every move, wherever in the window the pointer is. Its `bounds` say where the view is, so a list can show where a drop would go.
+
+## Files
+
+Files dragged in from outside the app go to `onDropFiles`, as absolute paths:
+
+```tsx
+<View onDropFiles={({ paths }) => console.log(paths)}>
+  <Text>Drop files here</Text>
+</View>
+```
+
+`dragFiles` does the opposite. It lists the files a view becomes when it is dragged out of the window, to the file manager or to another app. It works on macOS and on Wayland.
+
+```tsx
+<View dragFiles={['/Users/someone/report.pdf']}>
+  <Text>report.pdf</Text>
+</View>
+```

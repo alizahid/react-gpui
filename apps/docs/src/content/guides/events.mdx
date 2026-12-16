@@ -1,0 +1,95 @@
+export const description = 'Mouse, keyboard and focus.'
+
+## Handlers
+
+Every handler gets the event and then the app, with the window the event came from as `app.window`:
+
+```tsx
+<View onClick={(_event, app) => app.window.minimize()}>
+  <Text>Minimize</Text>
+</View>
+```
+
+[Event objects](/docs/reference/events) has what each event carries.
+
+## Mouse
+
+`onClick`, `onMouseDown` and `onMouseUp` are for the left button. A right press, or a click with Control held on macOS, is `onContextMenu`. The position is in the window, in pixels:
+
+```tsx
+<View
+  onClick={({ clickCount, modifiers, x, y }) => {
+    console.log(clickCount, modifiers.shift, x, y)
+  }}
+/>
+```
+
+`modifiers.meta` is Command on macOS, and Control on Windows and Linux. `modifiers.control` is the Control key itself.
+
+`onMouseDownOut` is a press anywhere else in the window. It is what closes a [popover](/docs/guides/overlays).
+
+## Keyboard focus
+
+A view with an `onClick` takes focus: Tab reaches it, and Return or Space clicks it. Give any other view `focusable`, or a `tabIndex` to set its place in the order.
+
+Show focus with `:focus-visible`, which is only for focus that came from the keyboard:
+
+```tsx
+<View
+  onClick={() => undefined}
+  style={{
+    borderWidth: 2,
+    borderColor: { default: '#0000', ':focus-visible': '#2563eb' },
+  }}
+>
+  <Text>Save</Text>
+</View>
+```
+
+A ref moves focus from code:
+
+```tsx
+import { type FocusHandle, TextBox } from '@react-gpui/core'
+import { useEffect, useRef } from 'react'
+
+export function Search() {
+  const field = useRef<FocusHandle>(null)
+
+  useEffect(() => {
+    field.current?.focus()
+  }, [])
+
+  return <TextBox placeholder="Search" ref={field} />
+}
+```
+
+## Keys
+
+`onKeyDown` hears keys while focus is in the view or in something inside it:
+
+```tsx
+<View
+  focusable
+  onKeyDown={({ key, modifiers }) => {
+    if (key === 'f' && modifiers.meta) {
+      console.log('find')
+    }
+  }}
+/>
+```
+
+Nothing hears a key while nothing has focus. For a shortcut that always works, give a [menu item](/docs/components/menu) a `shortcut`.
+
+## Turning a view off
+
+`disabled` stops a view's events and takes it out of the Tab order. Of its style conditions only `:disabled` applies. The views inside it are not turned off with it.
+
+```tsx
+<View
+  disabled
+  onClick={() => undefined}
+  style={{ opacity: { default: 1, ':disabled': 0.5 } }}
+>
+  <Text>Undo</Text>
+</View>
+```

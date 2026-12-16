@@ -1,0 +1,58 @@
+export const description = 'Make a view scroll, move it from code, and know when to use a List.'
+
+A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, from its own style or from its parent:
+
+```tsx
+<View style={{ flex: 1, overflowY: 'scroll' }}>
+  <Text>A lot of text</Text>
+</View>
+```
+
+`overflowX` and `overflowY` set one axis each. A thin scrollbar shows over the content while the pointer is on the view. `scrollbar={false}` hides it.
+
+## Scroll from code
+
+```tsx
+import { Text, View, type ViewHandle } from '@react-gpui/core'
+import { useRef } from 'react'
+
+export function Log({ lines }: { lines: string[] }) {
+  const view = useRef<ViewHandle>(null)
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View ref={view} style={{ flex: 1, overflowY: 'scroll' }}>
+        {lines.map((line) => (
+          <Text key={line}>{line}</Text>
+        ))}
+      </View>
+      <View
+        onClick={() =>
+          view.current?.scrollTo({ animated: true, y: Number.POSITIVE_INFINITY })
+        }
+      >
+        <Text>Go to the end</Text>
+      </View>
+    </View>
+  )
+}
+```
+
+A place past the end is the end. `scrollBy` moves by a distance, and any view's `scrollIntoView` scrolls what is around it just enough to show it.
+
+## Follow the scrolling
+
+`onScroll` says where the view is and the furthest it can go:
+
+```tsx
+<View
+  onScroll={({ maxY, y }) => console.log(maxY - y, 'pixels left')}
+  style={{ height: 300, overflowY: 'scroll' }}
+/>
+```
+
+`snapToOffsets` lists places the view comes to rest at.
+
+## Long content
+
+A scrolling view renders all of its children. For more than a few hundred rows use a [List](/docs/components/list), which renders only the ones near the view.

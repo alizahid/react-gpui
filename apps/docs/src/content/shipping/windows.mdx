@@ -1,0 +1,16 @@
+export const description = 'Package an app for Windows.'
+
+Run `bun run package` on Windows, with the [build tools](/docs/installation#windows) installed. It makes:
+
+- `build\Notes`, a folder with `Notes.exe` and what it needs,
+- a `.zip` of that folder.
+
+The app is built for x64. It runs on Windows on ARM too, through emulation.
+
+## Icon
+
+`windows.icon` takes a PNG or an `.ico`. If you use an `.ico`, put several sizes in it, up to 256 pixels. One with only a small size looks blurry.
+
+## Not there yet
+
+There is no installer, and the `.exe` is not signed. Windows SmartScreen may warn people the first time they open it.
