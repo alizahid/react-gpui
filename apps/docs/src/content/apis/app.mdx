@@ -1,0 +1,40 @@
+export const description = 'Quit, hide, open links, and reach the window.'
+
+Import it anywhere:
+
+```ts
+import { app } from '@react-gpui/core'
+
+app.openUrl('https://example.com')
+```
+
+Every event handler also gets it as the second argument, with the window the event came from as `app.window`:
+
+```tsx
+<View
+  onClick={async (_event, app) => {
+    const pressed = await Alert.alert({
+      message: 'Close this window?',
+      buttons: ['Close', 'Cancel'],
+    })
+
+    if (pressed === 0) {
+      app.window.close()
+    }
+  }}
+/>
+```
+
+## App
+
+<Props of="AppHandle" />
+
+## Both together
+
+The second argument of a handler is an `Application`.
+
+<Types names="Application" />
+
+## Window
+
+`app.window` in a handler is the window's [handle](/docs/components/window#handle), the same one [`useWindow`](/docs/hooks/use-window) and the [`<Window>`](/docs/components/window)'s `ref` give.

@@ -1,7 +1,8 @@
 import type { Application, FocusHandle, WindowHandle } from '@react-gpui/core'
 import {
+  Alert,
   App,
-  app,
+  Dialog,
   List,
   Menu,
   render,
@@ -106,7 +107,7 @@ function Notes() {
     const path =
       !as && note.path
         ? note.path
-        : await app.dialog.save({ name: `${titleOf(note.body)}.md` })
+        : await Dialog.save({ name: `${titleOf(note.body)}.md` })
 
     if (!path) {
       return false
@@ -143,13 +144,13 @@ function Notes() {
     }
   }
 
-  /** Asks about unsaved changes, on the window that wants to lose them. Whether to go on. */
-  const settle = async (note: Note, on: Application) => {
+  /** Asks about unsaved changes. Whether to go on. */
+  const settle = async (note: Note) => {
     if (!dirty(note)) {
       return true
     }
 
-    const answer = await on.window.alert({
+    const answer = await Alert.alert({
       buttons: ['Save', 'Discard', 'Cancel'],
       detail: 'Your changes will be lost if you don’t save them.',
       level: 'warning',
@@ -163,8 +164,8 @@ function Notes() {
     return answer === 0 ? save(note) : answer === 1
   }
 
-  const remove = async (note: Note | undefined, on: Application) => {
-    if (note && (await settle(note, on))) {
+  const remove = async (note: Note | undefined) => {
+    if (note && (await settle(note))) {
       setNotes((all) => all.filter((other) => other.id !== note.id))
       setDetached(({ [note.id]: _gone, ...rest }) => rest)
     }
@@ -176,7 +177,7 @@ function Notes() {
   // ponytail: only the app's own ways of closing ask. Command-W, the red button and Command-Q
   // cannot be intercepted; the draft is in storage all the same.
   const close = async (note: Note, on: Application) => {
-    if (await settle(note, on)) {
+    if (await settle(note)) {
       on.window.close()
       setDetached(({ [note.id]: _gone, ...rest }) => rest)
     }
@@ -198,9 +199,7 @@ function Notes() {
           <Menu.Item
             label="Open…"
             meta
-            onClick={async () =>
-              open(await app.dialog.open({ multiple: true }))
-            }
+            onClick={async () => open(await Dialog.open({ multiple: true }))}
             shortcut="o"
           />
           <Menu.Separator />
@@ -228,7 +227,7 @@ function Notes() {
           <Menu.Item
             label="Delete Note"
             meta
-            onClick={(_event, on) => remove(noteIn(on.window), on)}
+            onClick={(_event, on) => remove(noteIn(on.window))}
             // With Shift: Command-Backspace is the text field's.
             shift
             shortcut="backspace"
@@ -329,7 +328,7 @@ function Notes() {
               <Button
                 label="Open…"
                 onPress={async () =>
-                  open(await app.dialog.open({ multiple: true }))
+                  open(await Dialog.open({ multiple: true }))
                 }
               />
               <Button label="Save" onPress={() => save(selected)} />
@@ -343,10 +342,7 @@ function Notes() {
                 label="Preview"
                 onPress={() => setPreview(!preview)}
               />
-              <Button
-                label="Delete"
-                onPress={(_event, on) => remove(selected, on)}
-              />
+              <Button label="Delete" onPress={() => remove(selected)} />
               <Button
                 label="Settings"
                 onPress={() => setSettings((n) => n + 1)}

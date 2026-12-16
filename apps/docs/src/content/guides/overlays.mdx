@@ -156,18 +156,17 @@ The view that was pressed has its `:context-menu` styles while the menu is open.
 
 ## Dialogs
 
-For a question with buttons, use the system's own:
+For a question with buttons, use the system's own, with [`Alert`](/docs/apis/alert):
 
 ```tsx
 <View
-  onClick={async (_event, app) => {
-    const pressed =
-      await app.window.alert({
-        message: 'Delete this note?',
-        detail: 'You cannot undo this.',
-        level: 'warning',
-        buttons: ['Delete', 'Cancel'],
-      })
+  onClick={async () => {
+    const pressed = await Alert.alert({
+      message: 'Delete this note?',
+      detail: 'You cannot undo this.',
+      level: 'warning',
+      buttons: ['Delete', 'Cancel'],
+    })
 
     if (pressed === 0) {
       console.log('deleted')

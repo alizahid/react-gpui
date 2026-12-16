@@ -1,0 +1,13 @@
+export const description = 'The system the app is running on.'
+
+`platform` is `'macos'`, `'windows'` or `'linux'`:
+
+```tsx
+import { platform, Text } from '@react-gpui/core'
+
+export function Shortcut() {
+  return <Text>{platform === 'macos' ? '⌘K' : 'Ctrl+K'}</Text>
+}
+```
+
+See [Platform differences](/docs/guides/platforms).

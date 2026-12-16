@@ -1,0 +1,27 @@
+export const description = 'Ask a question with buttons, in the system’s own dialog.'
+
+```ts
+import { Alert } from '@react-gpui/core'
+
+export async function confirm() {
+  const pressed = await Alert.alert({
+    buttons: ['Delete', 'Cancel'],
+    level: 'warning',
+    message: 'Delete this note?',
+  })
+
+  return pressed === 0
+}
+```
+
+`Alert.alert` asks on the window in front.
+
+## Alert
+
+<Props of="AlertApi" />
+
+## Options
+
+It resolves to the index of the button that was pressed.
+
+<Props of="AlertOptions" />

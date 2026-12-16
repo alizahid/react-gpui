@@ -1,0 +1,20 @@
+export const description = 'The handle of the window a component is in.'
+
+The handle of the window the component is in, the same one as the window's [`ref`](/docs/components/window#handle): `close`, `setTitle` and the rest. The window opens when its first render is shown, so call these from an effect or a handler.
+
+```tsx
+import {
+  Text,
+  useWindow,
+} from '@react-gpui/core'
+
+export function Close() {
+  const window = useWindow()
+
+  return (
+    <Text onClick={window.close}>
+      Close
+    </Text>
+  )
+}
+```

@@ -1,0 +1,17 @@
+export const description = 'Text, images and files on the system’s clipboard.'
+
+```ts
+import { Clipboard } from '@react-gpui/core'
+
+export async function shout() {
+  const text = await Clipboard.readText()
+
+  Clipboard.writeText(text.toUpperCase())
+}
+```
+
+The clipboard holds one thing at a time: text, an image, or files copied in the file manager. Each `read` gives what it is for when the clipboard holds that, and nothing when it holds something else.
+
+## Clipboard
+
+<Props of="ClipboardApi" />

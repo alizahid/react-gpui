@@ -1,0 +1,43 @@
+export const description = 'Gradients and patterns for a style’s background.'
+
+`linearGradient`, `patternSlash` and `checkerboard` make a value for a style's `background`:
+
+```ts
+import {
+  checkerboard,
+  linearColorStop,
+  linearGradient,
+  patternSlash,
+  type Style,
+} from '@react-gpui/core'
+
+export const styles = {
+  checked: {
+    background: checkerboard(
+      '#e2e8f0',
+      8
+    ),
+  },
+  sky: {
+    background: linearGradient(
+      180,
+      linearColorStop('#38bdf8', 0),
+      linearColorStop('#ffffff', 1)
+    ),
+  },
+  striped: {
+    background: patternSlash(
+      '#94a3b8',
+      2,
+      8
+    ),
+  },
+} satisfies Record<string, Style>
+```
+
+| Function | What it makes |
+| --- | --- |
+| `linearGradient(angle, from, to, colorSpace?)` | A gradient between two colours. The angle is in degrees, clockwise from pointing up. `'oklab'` mixes more evenly than `'srgb'`, the default. |
+| `linearColorStop(color, percentage)` | One end of a gradient. The percentage is from 0 to 1. |
+| `patternSlash(color, width, interval)` | Diagonal stripes, this wide and this far apart |
+| `checkerboard(color, size)` | Squares of this size |

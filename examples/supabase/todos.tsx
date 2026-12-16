@@ -1,8 +1,7 @@
 // The app itself, the way supabase-js's quickstart for React has it: a session from
 // onAuthStateChange, a table of todos kept live, a room to talk in, and files.
 
-import type { Application } from '@react-gpui/core'
-import { Text, TextBox, View } from '@react-gpui/core'
+import { Dialog, Text, TextBox, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
@@ -178,8 +177,8 @@ function Files({ folder }: { folder: string }) {
     load()
   }, [])
 
-  const upload = async (_event: unknown, app: Application) => {
-    const [path] = await app.dialog.open()
+  const upload = async () => {
+    const [path] = await Dialog.open()
     if (!path) {
       return
     }

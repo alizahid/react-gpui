@@ -1,0 +1,16 @@
+export const description = 'Whether the app is in front.'
+
+[`AppState.currentState`](/docs/apis/app-state): `'active'` while one of the app's windows is the one in use, `'background'` while none is. The component renders again when it changes.
+
+```tsx
+import {
+  Text,
+  useAppState,
+} from '@react-gpui/core'
+
+export function Status() {
+  const state = useAppState()
+
+  return <Text>{state}</Text>
+}
+```

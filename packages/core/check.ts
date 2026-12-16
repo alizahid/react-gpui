@@ -1042,11 +1042,11 @@ assert.deepEqual(
 // The clipboard gives an image as a `data:` URI and files as their paths, and nothing of a kind
 // it does not hold.
 {
-  const { app } = await import('./src/app')
+  const { Clipboard } = await import('./src/clipboard')
   const from = calls.length
-  const image = app.clipboard.readImage()
-  const files = app.clipboard.readFiles()
-  const text = app.clipboard.readText()
+  const image = Clipboard.readImage()
+  const files = Clipboard.readFiles()
+  const text = Clipboard.readText()
   const asked = calls
     .slice(from)
     .map((sent) => JSON.parse(sent.slice(sent.indexOf(' '))))
@@ -1073,13 +1073,13 @@ assert.deepEqual(
   assert.equal(await image, 'data:image/png;base64,iVBORw==')
   assert.deepEqual(await files, [])
   assert.equal(await text, '')
-  app.clipboard.writeImage('assets/logo.png')
+  Clipboard.writeImage('assets/logo.png')
   assert.equal(calls.at(-1), 'clipboardWriteImage "assets/logo.png"')
 }
 
 // A click on a notification from before anything listened is for the first that does, once.
 {
-  const { app } = await import('./src/app')
+  const { Notifications } = await import('./src/notifications')
   const click = (tag: string, actionId: string | null) =>
     (
       globalThis as unknown as {
@@ -1094,7 +1094,7 @@ assert.deepEqual(
     )
   const heard: unknown[] = []
 
-  app.showSystemNotification({
+  Notifications.show({
     tag: 'build',
     title: 'Built',
   })
@@ -1102,17 +1102,15 @@ assert.deepEqual(
     calls.at(-1),
     'showSystemNotification {"tag":"build","title":"Built"}'
   )
-  app.dismissSystemNotification('build')
+  Notifications.dismiss('build')
   assert.equal(calls.at(-1), 'dismissSystemNotification "build"')
   click('early', null)
 
-  const first = app.onSystemNotificationResponse((response) =>
-    heard.push(response)
-  )
+  const first = Notifications.addListener((response) => heard.push(response))
 
   await Promise.resolve()
 
-  const second = app.onSystemNotificationResponse(() => heard.push('second'))
+  const second = Notifications.addListener(() => heard.push('second'))
 
   await Promise.resolve()
   click('late', 'open')
@@ -1135,16 +1133,17 @@ assert.deepEqual(
 // A dialog is asked for with its options and answered by its id: the paths chosen, nothing for
 // a save that was cancelled, the index of an alert's button, or the reason there was none.
 {
-  const { app, windowApp } = await import('./src/app')
+  const { Alert } = await import('./src/alert')
+  const { Dialog } = await import('./src/dialog')
   const from = calls.length
-  const opened = app.dialog.open({
+  const opened = Dialog.open({
     multiple: true,
   })
-  const saved = app.dialog.save()
-  const pressed = windowApp(7).window.alert({
+  const saved = Dialog.save()
+  const pressed = Alert.alert({
     message: 'Sure?',
   })
-  const refused = windowApp(0).window.alert({
+  const refused = Alert.alert({
     buttons: [
       'Delete',
       {
@@ -1185,7 +1184,6 @@ assert.deepEqual(
         op: 'alert',
         buttons: ['OK'],
         message: 'Sure?',
-        window: 7,
       },
       {
         op: 'alert',
@@ -1197,7 +1195,6 @@ assert.deepEqual(
           },
         ],
         message: 'Sure?',
-        window: 0,
       },
     ]
   )
@@ -1211,12 +1208,12 @@ assert.deepEqual(
     value: 0,
   })
   answer(3, {
-    error: 'alert: the window is not open',
+    error: 'alert: no window is open',
   })
   assert.deepEqual(await opened, ['/tmp/a.txt', '/tmp/b.txt'])
   assert.equal(await saved, undefined)
   assert.equal(await pressed, 0)
-  await assert.rejects(refused, /not open/u)
+  await assert.rejects(refused, /no window/u)
 }
 
 // What is inside an `<Svg>` reaches the host as it is written: SVG's elements, with SVG's

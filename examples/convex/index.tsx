@@ -7,7 +7,7 @@ import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import { useStream } from '@convex-dev/persistent-text-streaming/react'
 import {
   App,
-  app,
+  Dialog,
   Image,
   List,
   render,
@@ -201,7 +201,7 @@ function Files() {
   const pick = async () => {
     setError('')
     try {
-      const [path] = await app.dialog.open()
+      const [path] = await Dialog.open()
       if (!path) {
         return
       }

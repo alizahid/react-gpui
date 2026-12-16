@@ -5,15 +5,11 @@ import './runtime'
 import './intl'
 import './polyfills'
 
+export { Alert, type AlertOptions } from './alert'
 export {
-  type AlertOptions,
   type AppHandle,
   type Application,
   app,
-  type OpenDialogOptions,
-  type SaveDialogOptions,
-  type SystemNotification,
-  type SystemNotificationResponse,
   type WindowHandle,
 } from './app'
 export { AppState, type AppStateStatus, useAppState } from './app-state'
@@ -25,6 +21,7 @@ export {
   linearGradient,
   patternSlash,
 } from './background'
+export { Clipboard } from './clipboard'
 export {
   type AccessibilityProps,
   Anchored,
@@ -70,6 +67,11 @@ export {
   Window,
   type WindowProps,
 } from './components'
+export {
+  Dialog,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
+} from './dialog'
 export { native } from './host'
 export {
   List,
@@ -88,6 +90,11 @@ export {
   type MenuRootProps,
   type MenuSubProps,
 } from './menu'
+export {
+  Notifications,
+  type SystemNotification,
+  type SystemNotificationResponse,
+} from './notifications'
 export { platform } from './platform'
 export { render } from './reconciler'
 export type * from './role.gen'

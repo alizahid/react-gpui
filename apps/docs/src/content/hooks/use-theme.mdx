@@ -1,0 +1,21 @@
+export const description = 'The theme in use, and a function to change it.'
+
+See [Themes](/docs/guides/stylesheets#themes).
+
+```tsx
+import {
+  Text,
+  useTheme,
+} from '@react-gpui/core'
+
+export function Theme() {
+  const { theme } = useTheme()
+
+  return <Text>{theme}</Text>
+}
+```
+
+| Returns | Type | Description |
+| --- | --- | --- |
+| `theme` | `'light' \| 'dark'` | The theme in use |
+| `setTheme` | `(theme: 'light' \| 'dark' \| 'system') => void` | Chooses one. `system` follows the system. |

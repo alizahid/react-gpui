@@ -1,0 +1,19 @@
+export const description = 'The size of the window a component is in.'
+
+The size of the window the component is in, in pixels. The component renders again on every resize, so use a [breakpoint](/docs/reference/conditions#breakpoints) when only a style depends on it.
+
+```tsx
+import {
+  Text,
+  useWindowSize,
+} from '@react-gpui/core'
+
+export function Size() {
+  const { height, width } =
+    useWindowSize()
+
+  return (
+    <Text>{`${width} × ${height}`}</Text>
+  )
+}
+```

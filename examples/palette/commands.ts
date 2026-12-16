@@ -1,4 +1,5 @@
 import type { AppHandle } from '@react-gpui/core'
+import { Clipboard } from '@react-gpui/core'
 
 export interface Context {
   app: AppHandle
@@ -126,7 +127,7 @@ const filler: Command[] = verbs.flatMap((verb) =>
         id: title,
         title,
         subtitle: 'Copies its name',
-        run: ({ app }: Context) => app.clipboard.writeText(title),
+        run: () => Clipboard.writeText(title),
       }
     })
   )

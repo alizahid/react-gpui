@@ -9,7 +9,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 - A `<View>` is a flex column, not a block.
 - There are no CSS files and no class names. Styles are objects on `style`, and states such as `:hover` go [inside a value](/docs/guides/styling#conditions).
 - Only text styles are inherited.
-- A handler gets the event and then [the app](/docs/reference/app), with the window the event came from. There is no `preventDefault` or `stopPropagation`.
+- A handler gets the event and then [the app](/docs/apis/app), with the window the event came from. There is no `preventDefault` or `stopPropagation`.
 - `position: 'fixed'` and `z-index` do not exist. [Anchored](/docs/components/anchored) and `deferred` draw over the rest of the window.
 - npm packages work when they need no DOM and no Node. State libraries, date libraries and data fetching libraries usually do.
 
@@ -32,7 +32,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | `paddingHorizontal` | `paddingX` |
 | `backgroundColor` | `background` |
 | `Animated`, `LayoutAnimation` | the `animation` and `spring` props |
-| `AppState` | [`AppState`](/docs/reference/functions#appstate), which has no `inactive` |
+| `AppState` | [`AppState`](/docs/apis/app-state), which has no `inactive` |
 | `AsyncStorage` | `storage` from `@react-gpui/storage` |
 
 `StyleSheet.create` exists and does more. It can be a function of the theme and the window, and its styles cannot be spread or read. See [StyleSheet and themes](/docs/guides/stylesheets).

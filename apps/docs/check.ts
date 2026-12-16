@@ -183,7 +183,7 @@ for (const [page, text] of texts) {
     // A sample that imports nothing is elements alone, or a few lines that need no import.
     const whole =
       code.startsWith('<') && !code.includes('import ')
-        ? `import { Anchored, Image, linearColorStop, linearGradient, Svg, Text, TextBox, View, Window } from '@react-gpui/core'\n\nexport const sample = (\n<>\n${code}</>\n)\n`
+        ? `import { Alert, Anchored, Image, linearColorStop, linearGradient, Svg, Text, TextBox, View, Window } from '@react-gpui/core'\n\nexport const sample = (\n<>\n${code}</>\n)\n`
         : `${code}\nexport {}\n`
 
     // Other samples of the libraries guide import this one.

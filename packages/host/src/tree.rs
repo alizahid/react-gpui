@@ -128,8 +128,8 @@ pub enum Effect {
     OpenDialog(Json),
     /// `dialog.save(options)`, likewise.
     SaveDialog(Json),
-    /// `window.alert(options)`, likewise, and the window if it is open.
-    Alert(Option<AnyWindowHandle>, Json),
+    /// `Alert.alert(options)`, likewise.
+    Alert(Json),
     ShowNotification(Json),
     DismissNotification(String),
     HideOthers,

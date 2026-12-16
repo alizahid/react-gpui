@@ -1,0 +1,27 @@
+export const description = 'Whether the window a component is in is the one in use.'
+
+The same for the window the component is in: it is `'background'` while another window is in front, of this app or not. Outside the window, ask its [`ref`](/docs/components/window#window-state).
+
+```tsx
+import {
+  Text,
+  useWindowState,
+} from '@react-gpui/core'
+
+export function Title() {
+  const state = useWindowState()
+
+  return (
+    <Text
+      style={{
+        opacity:
+          state === 'active'
+            ? 1
+            : 0.5,
+      }}
+    >
+      Inbox
+    </Text>
+  )
+}
+```

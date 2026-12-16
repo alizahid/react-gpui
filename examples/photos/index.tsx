@@ -6,7 +6,7 @@ import type {
 } from '@react-gpui/core'
 import {
   App,
-  app,
+  Dialog,
   render,
   Text,
   useWindowSize,
@@ -191,7 +191,7 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
         <Button
           label="Open folder…"
           onPress={async () => {
-            const paths = await app.dialog.open({
+            const paths = await Dialog.open({
               directories: true,
               multiple: true,
             })

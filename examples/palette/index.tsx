@@ -2,7 +2,16 @@
 // hotkey or menu bar icon to open the palette from.
 
 import type { WindowHandle } from '@react-gpui/core'
-import { App, app, Menu, render, Text, View, Window } from '@react-gpui/core'
+import {
+  App,
+  app,
+  Clipboard,
+  Menu,
+  render,
+  Text,
+  View,
+  Window,
+} from '@react-gpui/core'
 import { useStorage } from '@react-gpui/storage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Checks } from './checks'
@@ -122,7 +131,7 @@ function Launcher() {
                 onClick={() => {
                   const title = matches[state.selected]?.command.title
                   if (title) {
-                    app.clipboard.writeText(title)
+                    Clipboard.writeText(title)
                     patch({ open: false, hud: `Copied “${title}”` })
                   }
                 }}

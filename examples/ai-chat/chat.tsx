@@ -2,7 +2,7 @@
 // written as an object.
 
 import { useChat, experimental_useObject as useObject } from '@ai-sdk/react'
-import { app, List, Text, TextBox, View } from '@react-gpui/core'
+import { Dialog, List, Text, TextBox, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import { storage } from '@react-gpui/storage'
 import type { FileUIPart, UIMessage } from 'ai'
@@ -97,7 +97,7 @@ export function Chat() {
   }
 
   const attach = async () => {
-    const paths = await app.dialog.open({ multiple: true })
+    const paths = await Dialog.open({ multiple: true })
     const picked = await Promise.all(
       (paths ?? []).map((path) => toFilePart(new File(path)))
     )

@@ -1,0 +1,17 @@
+export const description = 'Where the window buttons are, over a title bar of your own.'
+
+Where the window's close, minimize and zoom buttons are, in a window with a [title bar of its own](/docs/guides/title-bar) on macOS: `{ x, y, width, height }`. It is `null` everywhere else, in full screen, and the first time a window renders.
+
+```tsx
+import { Text, useTrafficLights, View } from '@react-gpui/core'
+
+export function TitleBar() {
+  const lights = useTrafficLights()
+
+  return (
+    <View dragWindow style={{ paddingLeft: lights ? lights.x * 2 + lights.width : 12 }}>
+      <Text>Notes</Text>
+    </View>
+  )
+}
+```

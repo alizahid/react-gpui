@@ -49,7 +49,7 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
     host.dispatch(cx, kind, payload);
 }
 
-/// What `app.showSystemNotification` was given, as GPUI has it.
+/// What `Notifications.show` was given, as GPUI has it.
 fn notification(options: &Json) -> SystemNotification {
     let text = |value: &Json| SharedString::from(value.as_str().unwrap_or_default().to_owned());
 
@@ -587,8 +587,10 @@ impl Host {
                 });
             }
             // Deferred as every use of a window is: the one that asked may be in use now.
-            Effect::Alert(window, options) => cx.defer(move |cx| {
+            Effect::Alert(options) => cx.defer(move |cx| {
                 let id = options["id"].clone();
+                // The window in front, or any while the app is behind.
+                let window = cx.active_window().or_else(|| cx.windows().first().copied());
                 let asked = window.and_then(|window| {
                     window
                         .update(cx, |_, window, cx| {
@@ -621,7 +623,7 @@ impl Host {
                         cx,
                         &host,
                         "answer",
-                        json!({ "id": id, "error": "alert: the window is not open" }),
+                        json!({ "id": id, "error": "alert: no window is open" }),
                     ),
                 }
             }),
@@ -956,13 +958,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         )),
         "openDialog" => state.effects.push(Effect::OpenDialog(payload)),
         "saveDialog" => state.effects.push(Effect::SaveDialog(payload)),
-        "alert" => {
-            let window = payload["window"].as_u64().unwrap_or(0) as u32;
-
-            state
-                .effects
-                .push(Effect::Alert(state.windows.get(&window).copied(), payload));
-        }
+        "alert" => state.effects.push(Effect::Alert(payload)),
         "window" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let action = payload["action"].as_str().unwrap_or_default();

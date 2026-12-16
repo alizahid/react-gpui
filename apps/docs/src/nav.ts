@@ -177,24 +177,86 @@ export const nav = [
   {
     pages: [
       {
+        slug: 'apis/alert',
+        title: 'Alert',
+      },
+      {
+        slug: 'apis/app',
+        title: 'app',
+      },
+      {
+        slug: 'apis/app-state',
+        title: 'AppState',
+      },
+      {
+        slug: 'apis/backgrounds',
+        title: 'Backgrounds',
+      },
+      {
+        slug: 'apis/clipboard',
+        title: 'Clipboard',
+      },
+      {
+        slug: 'apis/dialog',
+        title: 'Dialog',
+      },
+      {
+        slug: 'apis/notifications',
+        title: 'Notifications',
+      },
+      {
+        slug: 'apis/platform',
+        title: 'platform',
+      },
+      {
+        slug: 'apis/render',
+        title: 'render',
+      },
+      {
+        slug: 'apis/stylesheet',
+        title: 'StyleSheet',
+      },
+    ],
+    title: 'APIs',
+  },
+  {
+    pages: [
+      {
+        slug: 'hooks/use-app-state',
+        title: 'useAppState',
+      },
+      {
+        slug: 'hooks/use-theme',
+        title: 'useTheme',
+      },
+      {
+        slug: 'hooks/use-traffic-lights',
+        title: 'useTrafficLights',
+      },
+      {
+        slug: 'hooks/use-window',
+        title: 'useWindow',
+      },
+      {
+        slug: 'hooks/use-window-size',
+        title: 'useWindowSize',
+      },
+      {
+        slug: 'hooks/use-window-state',
+        title: 'useWindowState',
+      },
+    ],
+    title: 'Hooks',
+  },
+  {
+    pages: [
+      {
         slug: 'reference/style',
         title: 'Style properties',
       },
       {
         slug: 'reference/conditions',
         title: 'Style conditions',
-      },
-      {
-        slug: 'reference/hooks',
-        title: 'Hooks',
-      },
-      {
-        slug: 'reference/functions',
-        title: 'Functions',
-      },
-      {
-        slug: 'reference/app',
-        title: 'The app object',
       },
       {
         slug: 'reference/events',

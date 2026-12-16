@@ -55,7 +55,7 @@ TypeScript learns of these globals from `react-gpui-env.d.ts`, which `react-gpui
 
 ## What there is not
 
-- `document` and everything else of the DOM. `window` has no events. [`AppState`](/docs/reference/functions#appstate) says when the app comes to the front, and nothing says when the network comes back.
+- `document` and everything else of the DOM. `window` has no events. [`AppState`](/docs/apis/app-state) says when the app comes to the front, and nothing says when the network comes back.
 - `localStorage`, `sessionStorage` and `indexedDB`. Give libraries [a storage adapter](/docs/guides/libraries#storage).
 - `FileList`
 - `__DEV__`. Use `process.env.NODE_ENV`.

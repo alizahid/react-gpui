@@ -1,0 +1,24 @@
+export const description = 'Styles by name, which can depend on the theme and the window.'
+
+`StyleSheet.create` takes styles by name, or a function of the [runtime](/docs/reference/conditions#the-runtime) that returns them:
+
+```tsx
+import { StyleSheet, Text, View } from '@react-gpui/core'
+
+const styles = StyleSheet.create(({ theme }) => ({
+  card: {
+    background: theme === 'dark' ? '#1e293b' : '#ffffff',
+    padding: 16,
+  },
+}))
+
+export function Card() {
+  return (
+    <View style={styles.card}>
+      <Text>Hello</Text>
+    </View>
+  )
+}
+```
+
+[StyleSheet and themes](/docs/guides/stylesheets) has the rest.

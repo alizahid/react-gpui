@@ -24,6 +24,24 @@ const config: NextConfig = {
       permanent: false,
       source: '/',
     },
+    // A page that has moved.
+    {
+      destination: '/docs/apis/app',
+      permanent: true,
+      source: '/docs/reference/app',
+    },
+    // A page that has moved.
+    {
+      destination: '/docs/apis/render',
+      permanent: true,
+      source: '/docs/reference/functions',
+    },
+    // A page that has moved.
+    {
+      destination: '/docs/hooks/use-app-state',
+      permanent: true,
+      source: '/docs/reference/hooks',
+    },
   ],
   // The reference is read from react-gpui's source with it.
   serverExternalPackages: ['typescript'],

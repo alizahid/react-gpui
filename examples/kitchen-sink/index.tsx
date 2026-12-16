@@ -9,9 +9,12 @@ import type {
   ViewHandle,
 } from '@react-gpui/core'
 import {
+  Alert,
   Anchored,
   App,
+  Clipboard,
   checkerboard,
+  Dialog,
   Image,
   List,
   linearColorStop,
@@ -1207,23 +1210,20 @@ function Actions() {
       >
         <Button
           label="Copy time"
-          onPress={(app) => app.clipboard.writeText(new Date().toISOString())}
+          onPress={() => Clipboard.writeText(new Date().toISOString())}
         />
         <Button
           label="Paste"
-          onPress={async (app) => setPasted(await app.clipboard.readText())}
+          onPress={async () => setPasted(await Clipboard.readText())}
         />
         {/* The clipboard holds one thing: text, an image, or files copied in the file manager. */}
-        <Button
-          label="Copy logo"
-          onPress={(app) => app.clipboard.writeImage(logo)}
-        />
+        <Button label="Copy logo" onPress={() => Clipboard.writeImage(logo)} />
         <Button
           label="Paste image"
-          onPress={async (app) => {
+          onPress={async () => {
             const [next, copied] = await Promise.all([
-              app.clipboard.readImage(),
-              app.clipboard.readFiles(),
+              Clipboard.readImage(),
+              Clipboard.readFiles(),
             ])
 
             setImage(next)
@@ -1236,8 +1236,8 @@ function Actions() {
         {/* The platform's own dialogs. Each resolves when its user is done with it. */}
         <Button
           label="Open…"
-          onPress={async (app) => {
-            const paths = await app.dialog.open({
+          onPress={async () => {
+            const paths = await Dialog.open({
               multiple: true,
             })
 
@@ -1246,9 +1246,9 @@ function Actions() {
         />
         <Button
           label="Save…"
-          onPress={async (app) =>
+          onPress={async () =>
             setPasted(
-              (await app.dialog.save({
+              (await Dialog.save({
                 name: 'notes.txt',
               })) ?? 'Nowhere to save'
             )
@@ -1256,9 +1256,9 @@ function Actions() {
         />
         <Button
           label="Ask"
-          onPress={async (app) => {
+          onPress={async () => {
             const buttons = ['Discard', 'Cancel']
-            const pressed = await app.window.alert({
+            const pressed = await Alert.alert({
               level: 'warning',
               message: 'Discard your changes?',
               detail: 'This is only an example: nothing is discarded.',

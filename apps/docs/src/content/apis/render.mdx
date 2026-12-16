@@ -1,0 +1,15 @@
+export const description = 'Starts the app.'
+
+```tsx
+import { App, render, Text, Window } from '@react-gpui/core'
+
+render(
+  <App>
+    <Window title="Hello">
+      <Text>Hello</Text>
+    </Window>
+  </App>
+)
+```
+
+`render(element)` starts the app. Call it once, in `index.tsx`, with an [`<App>`](/docs/components/app).
