@@ -46,7 +46,13 @@ async function crypt(sent: Crypt): Promise<unknown> {
   }
 
   if (op === 'hmac') {
-    const made = await secret({ hash, name: 'HMAC' }, ['sign', 'verify'])
+    const made = await secret(
+      {
+        hash,
+        name: 'HMAC',
+      },
+      ['sign', 'verify']
+    )
 
     return sent.signature
       ? bun.verify('HMAC', made, un(sent.signature), un(data))
@@ -55,7 +61,10 @@ async function crypt(sent: Crypt): Promise<unknown> {
 
   if (op === 'aes' && sent.mode === 'KW') {
     const kek = await secret('AES-KW', ['wrapKey', 'unwrapKey'])
-    const carried = { hash: 'SHA-256', name: 'HMAC' }
+    const carried = {
+      hash: 'SHA-256',
+      name: 'HMAC',
+    }
     const inner = sent.decrypt
       ? await bun.unwrapKey('raw', un(data), kek, 'AES-KW', carried, true, [
           'sign',
@@ -131,7 +140,9 @@ async function crypt(sent: Crypt): Promise<unknown> {
   }
 
   if (op === 'public') {
-    const how = { name: sent.type }
+    const how = {
+      name: sent.type,
+    }
     const { x } = await bun.exportKey(
       'jwk',
       await bun.importKey('pkcs8', un(key), how, true, [
@@ -144,7 +155,11 @@ async function crypt(sent: Crypt): Promise<unknown> {
         'spki',
         await bun.importKey(
           'jwk',
-          { crv: sent.type, kty: 'OKP', x },
+          {
+            crv: sent.type,
+            kty: 'OKP',
+            x,
+          },
           how,
           true,
           sent.type === 'X25519' ? [] : ['verify']
@@ -219,8 +234,16 @@ Object.assign(globalThis, {
 
     if (op === 'native' && sent.module === 'crypto') {
       crypt(sent.payload).then(
-        (value) => answered({ id: sent.id, value }),
-        (error) => answered({ error: String(error), id: sent.id })
+        (value) =>
+          answered({
+            id: sent.id,
+            value,
+          }),
+        (error) =>
+          answered({
+            error: String(error),
+            id: sent.id,
+          })
       )
     }
   },
@@ -247,13 +270,20 @@ await import('./src/setup')
 
   // A secret key: made here, read there from its JWK, and what one seals the other opens.
   const sealing = await subtle.generateKey(
-    { length: 256, name: 'AES-GCM' },
+    {
+      length: 256,
+      name: 'AES-GCM',
+    },
     true,
     ['encrypt', 'decrypt']
   )
   const sealingJwk = await subtle.exportKey('jwk', sealing)
   const iv = new Uint8Array(12).fill(1)
-  const gcm = { additionalData: data, iv, name: 'AES-GCM' }
+  const gcm = {
+    additionalData: data,
+    iv,
+    name: 'AES-GCM',
+  }
 
   assert.deepEqual(
     [sealingJwk.kty, sealingJwk.alg, sealingJwk.ext, sealingJwk.key_ops],
@@ -269,12 +299,18 @@ await import('./src/setup')
   )
   same(
     await subtle.decrypt(
-      { iv: new Uint8Array(16), name: 'AES-CBC' },
+      {
+        iv: new Uint8Array(16),
+        name: 'AES-CBC',
+      },
       await subtle.importKey('raw', new Uint8Array(16), 'AES-CBC', false, [
         'decrypt',
       ]),
       await bun.encrypt(
-        { iv: new Uint8Array(16), name: 'AES-CBC' },
+        {
+          iv: new Uint8Array(16),
+          name: 'AES-CBC',
+        },
         await bun.importKey('raw', new Uint8Array(16), 'AES-CBC', false, [
           'encrypt',
         ]),
@@ -286,15 +322,25 @@ await import('./src/setup')
 
   const hmac = await subtle.importKey(
     'jwk',
-    { alg: 'HS256', k: 'c2VjcmV0', kty: 'oct' },
-    { hash: 'SHA-256', name: 'HMAC' },
+    {
+      alg: 'HS256',
+      k: 'c2VjcmV0',
+      kty: 'oct',
+    },
+    {
+      hash: 'SHA-256',
+      name: 'HMAC',
+    },
     true,
     ['sign', 'verify']
   )
   const theirHmac = await bun.importKey(
     'raw',
     new TextEncoder().encode('secret'),
-    { hash: 'SHA-256', name: 'HMAC' },
+    {
+      hash: 'SHA-256',
+      name: 'HMAC',
+    },
     true,
     ['sign', 'verify']
   )
@@ -320,9 +366,19 @@ await import('./src/setup')
   // Keys in pairs. Each is made here and read there, and made there and read here, in every
   // form it has, and each end checks what the other signed.
   for (const how of [
-    { hash: 'SHA-256', name: 'ECDSA', namedCurve: 'P-256' },
-    { hash: 'SHA-384', name: 'ECDSA', namedCurve: 'P-384' },
-    { name: 'Ed25519' },
+    {
+      hash: 'SHA-256',
+      name: 'ECDSA',
+      namedCurve: 'P-256',
+    },
+    {
+      hash: 'SHA-384',
+      name: 'ECDSA',
+      namedCurve: 'P-384',
+    },
+    {
+      name: 'Ed25519',
+    },
     {
       hash: 'SHA-256',
       modulusLength: 2048,
@@ -413,7 +469,10 @@ await import('./src/setup')
     true,
     ['encrypt', 'decrypt']
   )) as CryptoKeyPair
-  const oaep = { label: Uint8Array.of(1), name: 'RSA-OAEP' }
+  const oaep = {
+    label: Uint8Array.of(1),
+    name: 'RSA-OAEP',
+  }
 
   assert.deepEqual(
     [
@@ -432,7 +491,10 @@ await import('./src/setup')
         await bun.importKey(
           'jwk',
           await subtle.exportKey('jwk', rsa.publicKey),
-          { hash: 'SHA-256', name: 'RSA-OAEP' },
+          {
+            hash: 'SHA-256',
+            name: 'RSA-OAEP',
+          },
           true,
           ['encrypt']
         ),
@@ -445,8 +507,13 @@ await import('./src/setup')
   // Two ends agree on a secret from their own key and the other's public one, and a key can be
   // made of it.
   for (const how of [
-    { name: 'ECDH', namedCurve: 'P-256' },
-    { name: 'X25519' },
+    {
+      name: 'ECDH',
+      namedCurve: 'P-256',
+    },
+    {
+      name: 'X25519',
+    },
   ]) {
     const here = (await subtle.generateKey(how, true, [
       'deriveBits',
@@ -471,18 +538,40 @@ await import('./src/setup')
     )
 
     same(
-      await subtle.deriveBits({ ...how, public: theirs }, here.privateKey, 256),
-      await bun.deriveBits({ ...how, public: ours }, there.privateKey, 256)
+      await subtle.deriveBits(
+        {
+          ...how,
+          public: theirs,
+        },
+        here.privateKey,
+        256
+      ),
+      await bun.deriveBits(
+        {
+          ...how,
+          public: ours,
+        },
+        there.privateKey,
+        256
+      )
     )
     assert.equal(
       (
         (await subtle.deriveKey(
-          { ...how, public: theirs },
+          {
+            ...how,
+            public: theirs,
+          },
           here.privateKey,
-          { length: 128, name: 'AES-GCM' },
+          {
+            length: 128,
+            name: 'AES-GCM',
+          },
           true,
           ['encrypt']
-        )) as CryptoKey & { algorithm: AesKeyAlgorithm }
+        )) as CryptoKey & {
+          algorithm: AesKeyAlgorithm
+        }
       ).algorithm.length,
       128
     )
@@ -490,8 +579,18 @@ await import('./src/setup')
 
   // A key from a password, and from another secret.
   for (const how of [
-    { hash: 'SHA-256', iterations: 1000, name: 'PBKDF2', salt: iv },
-    { hash: 'SHA-256', info: data, name: 'HKDF', salt: iv },
+    {
+      hash: 'SHA-256',
+      iterations: 1000,
+      name: 'PBKDF2',
+      salt: iv,
+    },
+    {
+      hash: 'SHA-256',
+      info: data,
+      name: 'HKDF',
+      salt: iv,
+    },
   ]) {
     const [ours, theirs] = await Promise.all(
       [subtle, bun].map(async (each) =>
@@ -508,7 +607,10 @@ await import('./src/setup')
 
   // A key is carried inside another, and comes out as it went in.
   const carrier = await subtle.generateKey(
-    { length: 256, name: 'AES-KW' },
+    {
+      length: 256,
+      name: 'AES-KW',
+    },
     true,
     ['wrapKey', 'unwrapKey']
   )

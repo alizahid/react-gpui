@@ -1,14 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2023"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "strict": true,
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "noEmit": true,
+    "paths": {
+      "~/*": ["./*"]
+    },
     "skipLibCheck": true,
-    "paths": { "~/*": ["./*"] }
+    "strict": true,
+    "target": "es2022"
   },
   "include": ["index.tsx", "react-gpui-env.d.ts"]
 }

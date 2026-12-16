@@ -85,7 +85,12 @@ function initQuote(): Quote {
   const price = rand(5, 500)
 
   return {
-    hist: Array.from({ length: SPARK }, () => price),
+    hist: Array.from(
+      {
+        length: SPARK,
+      },
+      () => price
+    ),
     open: price,
     price,
     tick: 0,
@@ -210,7 +215,9 @@ function Row({ index, width }: { index: number; width: number }) {
         <View
           animation={{
             duration: 400,
-            from: { background: quote.up ? FLASH_GREEN : FLASH_RED },
+            from: {
+              background: quote.up ? FLASH_GREEN : FLASH_RED,
+            },
           }}
           key={quote.tick}
           style={{
@@ -310,15 +317,20 @@ function Head({ width }: { width: number }) {
 
 // Twice over, so that when the first run has gone off the left the second is where it was.
 const TAPE = ['a', 'b'].flatMap((run) =>
-  Array.from({ length: 40 }, (_, index) => {
-    const change = rand(-4, 4)
+  Array.from(
+    {
+      length: 40,
+    },
+    (_, index) => {
+      const change = rand(-4, 4)
 
-    return {
-      change,
-      id: `tape${run}${index}`,
-      text: `${symbolOf(index * 7 + 3)} ${rand(5, 500).toFixed(2)} ${change >= 0 ? '+' : ''}${change.toFixed(2)}%`,
+      return {
+        change,
+        id: `tape${run}${index}`,
+        text: `${symbolOf(index * 7 + 3)} ${rand(5, 500).toFixed(2)} ${change >= 0 ? '+' : ''}${change.toFixed(2)}%`,
+      }
     }
-  })
+  )
 )
 const TAPE_RUN = (TAPE.length / 2) * TAPE_ITEM
 
@@ -336,9 +348,13 @@ function Tape() {
       <View
         animation={{
           duration: 40_000,
-          from: { marginLeft: 0 },
+          from: {
+            marginLeft: 0,
+          },
           repeat: true,
-          to: { marginLeft: -TAPE_RUN },
+          to: {
+            marginLeft: -TAPE_RUN,
+          },
         }}
         style={{
           alignItems: 'center',
@@ -382,14 +398,36 @@ function Stats({ rows }: { rows: number }) {
   }, [])
 
   return (
-    <View style={{ gap: 2 }}>
-      <Text style={{ color: '#f8fafc', fontSize: 18, fontWeight: 700 }}>
+    <View
+      style={{
+        gap: 2,
+      }}
+    >
+      <Text
+        style={{
+          color: '#f8fafc',
+          fontSize: 18,
+          fontWeight: 700,
+        }}
+      >
         Stocks benchmark
       </Text>
-      <Text style={{ color: GREEN, fontFamily: FONT, fontSize: 13 }}>
+      <Text
+        style={{
+          color: GREEN,
+          fontFamily: FONT,
+          fontSize: 13,
+        }}
+      >
         {`${rate} row updates/s`}
       </Text>
-      <Text style={{ color: MUTED, fontFamily: FONT, fontSize: 13 }}>
+      <Text
+        style={{
+          color: MUTED,
+          fontFamily: FONT,
+          fontSize: 13,
+        }}
+      >
         {`${rows} rows`}
       </Text>
     </View>
@@ -422,8 +460,19 @@ function IndexChart({ base, name }: { base: number; name: string }) {
   const color = sign(last - series[0])
 
   return (
-    <View style={{ flex: 1, gap: 4 }}>
-      <Text style={{ color, fontFamily: FONT, fontSize: 12 }}>
+    <View
+      style={{
+        flex: 1,
+        gap: 4,
+      }}
+    >
+      <Text
+        style={{
+          color,
+          fontFamily: FONT,
+          fontSize: 12,
+        }}
+      >
         {`${name}  ${last.toFixed(2)}`}
       </Text>
       <Bars gap={1} height={100} reference={series[0]} values={series} />
@@ -501,7 +550,13 @@ function Candles() {
   const y = (value: number) => ((max - value) / (max - min)) * CANDLE_HEIGHT
 
   return (
-    <View style={{ flex: 1, height: CANDLE_HEIGHT, position: 'relative' }}>
+    <View
+      style={{
+        flex: 1,
+        height: CANDLE_HEIGHT,
+        position: 'relative',
+      }}
+    >
       {candles.map((candle, index) => {
         const color = sign(candle.close - candle.open)
         const top = y(Math.max(candle.open, candle.close))
@@ -560,16 +615,42 @@ function Breadth() {
   )
 
   return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: GREEN, fontFamily: FONT, fontSize: 11 }}>
+    <View
+      style={{
+        gap: 4,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Text
+          style={{
+            color: GREEN,
+            fontFamily: FONT,
+            fontSize: 11,
+          }}
+        >
           {`ADV ${Math.round(advancers * 100)}%`}
         </Text>
-        <Text style={{ color: RED, fontFamily: FONT, fontSize: 11 }}>
+        <Text
+          style={{
+            color: RED,
+            fontFamily: FONT,
+            fontSize: 11,
+          }}
+        >
           {`DEC ${Math.round((1 - advancers) * 100)}%`}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', height: 10 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          height: 10,
+        }}
+      >
         <View
           style={{
             background: GREEN,
@@ -622,14 +703,34 @@ function HeatCell() {
 
 const MemoHeatCell = memo(HeatCell)
 
-const HEAT_ROW_IDS = Array.from({ length: HEAT_ROWS }, (_, row) => `heat${row}`)
-const HEAT_COL_IDS = Array.from({ length: HEAT_COLS }, (_, col) => `cell${col}`)
+const HEAT_ROW_IDS = Array.from(
+  {
+    length: HEAT_ROWS,
+  },
+  (_, row) => `heat${row}`
+)
+const HEAT_COL_IDS = Array.from(
+  {
+    length: HEAT_COLS,
+  },
+  (_, col) => `cell${col}`
+)
 
 function Heatmap() {
   return (
-    <View style={{ gap: 2 }}>
+    <View
+      style={{
+        gap: 2,
+      }}
+    >
       {HEAT_ROW_IDS.map((rowId) => (
-        <View key={rowId} style={{ flexDirection: 'row', gap: 2 }}>
+        <View
+          key={rowId}
+          style={{
+            flexDirection: 'row',
+            gap: 2,
+          }}
+        >
           {HEAT_COL_IDS.map((colId) => (
             <MemoHeatCell key={colId} />
           ))}
@@ -652,13 +753,28 @@ function Header({ rows }: { rows: number }) {
         paddingRight: METER + PAD * 2,
       }}
     >
-      <View style={{ gap: 12, width: 290 }}>
+      <View
+        style={{
+          gap: 12,
+          width: 290,
+        }}
+      >
         <Stats rows={rows} />
         <Breadth />
         <Heatmap />
       </View>
-      <View style={{ flex: 1, gap: 12 }}>
-        <View style={{ flexDirection: 'row', gap: 16 }}>
+      <View
+        style={{
+          flex: 1,
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 16,
+          }}
+        >
           <IndexChart base={5200} name="SPX" />
           <IndexChart base={18_300} name="NDX" />
           <IndexChart base={39_100} name="DJI" />
@@ -681,16 +797,43 @@ function Screen() {
   const columnWidth = Math.floor(
     (width - PAD * 2 - (columns - 1) * PAD) / columns
   )
-  const columnIds = Array.from({ length: columns }, (_, column) => column)
-  const rowIds = Array.from({ length: perColumn }, (_, row) => row)
+  const columnIds = Array.from(
+    {
+      length: columns,
+    },
+    (_, column) => column
+  )
+  const rowIds = Array.from(
+    {
+      length: perColumn,
+    },
+    (_, row) => row
+  )
 
   return (
-    <View style={{ background: '#0b0f14', height, width }}>
+    <View
+      style={{
+        background: '#0b0f14',
+        height,
+        width,
+      }}
+    >
       <Header rows={columns * perColumn} />
       <Tape />
-      <View style={{ flexDirection: 'row', gap: PAD, padding: PAD }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: PAD,
+          padding: PAD,
+        }}
+      >
         {columnIds.map((column) => (
-          <View key={`column${column}`} style={{ width: columnWidth }}>
+          <View
+            key={`column${column}`}
+            style={{
+              width: columnWidth,
+            }}
+          >
             <Head width={columnWidth} />
             {rowIds.map((row) => (
               <MemoRow

@@ -22,7 +22,9 @@ interface Schema {
   type?: string | string[]
 }
 
-const root: Schema & { $defs: Record<string, Schema> } = JSON.parse(
+const root: Schema & {
+  $defs: Record<string, Schema>
+} = JSON.parse(
   readFileSync(new URL('../style.schema.json', import.meta.url), 'utf8')
 )
 const defs = root.$defs

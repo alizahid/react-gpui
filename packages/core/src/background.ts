@@ -17,8 +17,12 @@ export type Background =
       ]
       readonly color_space?: ColorSpace
     }
-  | { readonly pattern_slash: readonly [Color, number, number] }
-  | { readonly checkerboard: readonly [Color, number] }
+  | {
+      readonly pattern_slash: readonly [Color, number, number]
+    }
+  | {
+      readonly checkerboard: readonly [Color, number]
+    }
 
 /** GPUI's `linear_color_stop`. */
 export const linearColorStop = (

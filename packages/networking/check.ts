@@ -532,7 +532,9 @@ assert.equal(
   emit('didReceiveNetworkResponse', [
     asked.requestId,
     200,
-    { 'Content-Type': 'text/event-stream' },
+    {
+      'Content-Type': 'text/event-stream',
+    },
     asked.url,
   ])
 
@@ -561,14 +563,18 @@ assert.equal(
   const last = () => sockets.at(-1) as (typeof sockets)[number]
   const heard: unknown[] = []
   const socket = new WebSocket('wss://example.com/live', ['a', 'b'], {
-    headers: { authorization: 'x' },
+    headers: {
+      authorization: 'x',
+    },
   })
   const id = last()[1].socketId as number
 
   assert.deepEqual(last(), [
     'connect',
     {
-      headers: { authorization: 'x' },
+      headers: {
+        authorization: 'x',
+      },
       protocols: ['a', 'b'],
       socketId: id,
       url: 'wss://example.com/live',
@@ -583,28 +589,65 @@ assert.equal(
     heard.push([event.code, event.reason])
   )
 
-  tell('websocketOpen', { id, protocol: 'b' })
+  tell('websocketOpen', {
+    id,
+    protocol: 'b',
+  })
   assert.equal(socket.readyState, WebSocket.OPEN)
   assert.equal(socket.protocol, 'b')
 
   // Text goes as it is, bytes as base64, and a blob by the name the host keeps it under.
   socket.send('héllo')
-  assert.deepEqual(last(), ['send', { socketId: id, text: 'héllo' }])
+  assert.deepEqual(last(), [
+    'send',
+    {
+      socketId: id,
+      text: 'héllo',
+    },
+  ])
   socket.send(Uint8Array.of(255, 0))
-  assert.deepEqual(last(), ['send', { base64: '/wA=', socketId: id }])
+  assert.deepEqual(last(), [
+    'send',
+    {
+      base64: '/wA=',
+      socketId: id,
+    },
+  ])
   socket.send(new Blob(['hi']))
   assert.equal((last()[1].blob as Named).size, 2)
 
   // What is heard is given as it came: text, bytes, or a blob once those are asked for. What
   // another socket heard is not this one's.
-  tell('websocketMessage', { data: 'héllo', id, type: 'text' })
-  tell('websocketMessage', { data: 'other', id: id + 1, type: 'text' })
-  tell('websocketMessage', { data: '/wA=', id, type: 'binary' })
+  tell('websocketMessage', {
+    data: 'héllo',
+    id,
+    type: 'text',
+  })
+  tell('websocketMessage', {
+    data: 'other',
+    id: id + 1,
+    type: 'text',
+  })
+  tell('websocketMessage', {
+    data: '/wA=',
+    id,
+    type: 'binary',
+  })
   socket.binaryType = 'blob'
-  assert.deepEqual(last(), ['blobs', { on: true, socketId: id }])
+  assert.deepEqual(last(), [
+    'blobs',
+    {
+      on: true,
+      socketId: id,
+    },
+  ])
   kept.set('heard', Uint8Array.of(1, 2, 3))
   tell('websocketMessage', {
-    data: { blobId: 'heard', offset: 0, size: 3 },
+    data: {
+      blobId: 'heard',
+      offset: 0,
+      size: 3,
+    },
     id,
     type: 'blob',
   })
@@ -620,9 +663,17 @@ assert.equal(
   assert.equal(socket.readyState, WebSocket.CLOSING)
   assert.deepEqual(sockets.at(-2), [
     'close',
-    { code: 4001, reason: 'done', socketId: id },
+    {
+      code: 4001,
+      reason: 'done',
+      socketId: id,
+    },
   ])
-  tell('websocketClosed', { code: 4001, id, reason: 'done' })
+  tell('websocketClosed', {
+    code: 4001,
+    id,
+    reason: 'done',
+  })
   assert.equal(socket.readyState, WebSocket.CLOSED)
   assert.deepEqual(heard[4], [4001, 'done'])
 
@@ -632,7 +683,10 @@ assert.equal(
 
   failed.onerror = (event) => failures.push(event.type)
   failed.onclose = (event) => failures.push(event.code)
-  tell('websocketFailed', { id: last()[1].socketId, message: 'refused' })
+  tell('websocketFailed', {
+    id: last()[1].socketId,
+    message: 'refused',
+  })
   assert.deepEqual(failures, ['error', 1006])
 }
 

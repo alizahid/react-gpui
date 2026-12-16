@@ -302,7 +302,11 @@ const linked = attempt(() => link(root))
 let host: ReturnType<typeof open> | undefined
 
 /** The app's own host as it is developed, built by cargo: where it is, or nothing if it did not build. */
-async function develop(crate: Parameters<typeof cargo>[1] & { name: string }) {
+async function develop(
+  crate: Parameters<typeof cargo>[1] & {
+    name: string
+  }
+) {
   const made = cargo('build', crate)
   const child = spawn(made.command, {
     cwd: root,

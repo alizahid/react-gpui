@@ -701,12 +701,18 @@ export type AnchoredProps = Interactions & {
    */
   attach?: EdgePoint
   /** Moves it from where it is pinned, in pixels. It turns round with it when that changes side. */
-  offset?: { x?: number; y?: number }
+  offset?: {
+    x?: number
+    y?: number
+  }
   /**
    * A place in the window to pin it to, in pixels from the window's top left corner, as a
    * mouse event's `x` and `y` are. It is used in place of `attach`.
    */
-  position?: { x: number; y: number }
+  position?: {
+    x: number
+    y: number
+  }
   /**
    * Slides it along the edge of the window when it does not fit, in place of turning it
    * round. A number keeps it that many pixels from the edge.

@@ -94,8 +94,18 @@ function Card({
         },
         borderRadius: 12,
         gridColumn: wide
-          ? { start: { line: 1 }, end: { line: -1 } }
-          : { start: 'auto', end: 'auto' },
+          ? {
+              start: {
+                line: 1,
+              },
+              end: {
+                line: -1,
+              },
+            }
+          : {
+              start: 'auto',
+              end: 'auto',
+            },
       }}
     >
       <Text
@@ -185,7 +195,10 @@ function Tip({ children }: { children: ReactNode }) {
         boxShadow: [
           {
             color: '#00000066',
-            offset: { x: 0, y: 2 },
+            offset: {
+              x: 0,
+              y: 2,
+            },
             blurRadius: 8,
             spreadRadius: 0,
             inset: false,
@@ -234,7 +247,10 @@ function Tooltips() {
         {/* The wait is half a second unless `tooltipDelay` says otherwise. */}
         <Text
           style={{
-            underline: { thickness: 1, wavy: false },
+            underline: {
+              thickness: 1,
+              wavy: false,
+            },
           }}
           tooltip={<Tip>No wait</Tip>}
           tooltipDelay={0}
@@ -244,7 +260,10 @@ function Tooltips() {
         {/* An interactive tooltip stays while the pointer is in it, so what is in it can be pressed. */}
         <Text
           style={{
-            underline: { thickness: 1, wavy: false },
+            underline: {
+              thickness: 1,
+              wavy: false,
+            },
           }}
           tooltip={
             <Button
@@ -396,7 +415,11 @@ function Groups() {
                   ':group-hover(tasks)': colors.text,
                 },
                 ...(done.includes(task)
-                  ? { strikethrough: { thickness: 1 } }
+                  ? {
+                      strikethrough: {
+                        thickness: 1,
+                      },
+                    }
                   : {}),
               }}
             >
@@ -702,7 +725,10 @@ function ContextMenus() {
             boxShadow: [
               {
                 color: '#00000066',
-                offset: { x: 0, y: 4 },
+                offset: {
+                  x: 0,
+                  y: 4,
+                },
                 blurRadius: 12,
                 spreadRadius: 0,
                 inset: false,
@@ -746,7 +772,10 @@ function Popovers() {
   const colors = useContext(Colors)
   const [open, setOpen] = useState(false)
   const [size, setSize] = useState(sizes[1])
-  const [note, setNote] = useState<{ x: number; y: number } | null>(null)
+  const [note, setNote] = useState<{
+    x: number
+    y: number
+  } | null>(null)
   // The press that closed the menu. One on the button is a press outside the menu too: the
   // menu hears of it first and closes, and the button must not then open it again. It is
   // forgotten once the button has seen a press, so the next one in the same place opens it.
@@ -759,7 +788,10 @@ function Popovers() {
     boxShadow: [
       {
         color: '#00000066',
-        offset: { x: 0, y: 4 },
+        offset: {
+          x: 0,
+          y: 4,
+        },
         blurRadius: 12,
         spreadRadius: 0,
         inset: false,
@@ -1758,7 +1790,10 @@ function Styles() {
               boxShadow: [
                 {
                   color: '#00000066',
-                  offset: { x: 0, y: 2 },
+                  offset: {
+                    x: 0,
+                    y: 2,
+                  },
                   blurRadius: 8,
                   spreadRadius: 0,
                   inset: true,
@@ -1794,7 +1829,11 @@ function Styles() {
         </View>
         <Text
           style={{
-            underline: { color: '#ef4444', thickness: 2, wavy: true },
+            underline: {
+              color: '#ef4444',
+              thickness: 2,
+              wavy: true,
+            },
           }}
         >
           wavy underline
@@ -1811,7 +1850,9 @@ function Styles() {
             width: 190,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
-            textOverflow: { truncateMiddle: '…' },
+            textOverflow: {
+              truncateMiddle: '…',
+            },
           }}
         >
           A long line of text that is cut in the middle

@@ -39,8 +39,13 @@ interface Instance {
 }
 
 const ROOT = 0
-let dragged: { dragType?: unknown; value?: unknown } = {}
-const PLAIN: { svg?: boolean } = {}
+let dragged: {
+  dragType?: unknown
+  value?: unknown
+} = {}
+const PLAIN: {
+  svg?: boolean
+} = {}
 const DRAWING: typeof PLAIN = {
   svg: true,
 }
