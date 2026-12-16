@@ -1,6 +1,6 @@
 {
   "name": "create-react-gpui",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Starts a react-gpui app: bun create react-gpui my-app",
   "type": "module",
   "bin": "./index.js",
