@@ -1,6 +1,14 @@
 {
   "name": "@react-gpui/storage",
   "version": "0.0.0",
+  "description": "Values a react-gpui app keeps on disk, by key.",
+  "homepage": "https://react-gpui.vercel.app/docs/packages/storage",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/storage"
+  },
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

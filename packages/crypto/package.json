@@ -2,6 +2,13 @@
   "name": "@react-gpui/crypto",
   "version": "0.0.0",
   "description": "crypto.subtle for a react-gpui app. An app that depends on it has it, with nothing to import.",
+  "homepage": "https://react-gpui.vercel.app/docs/packages/crypto",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/crypto"
+  },
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./setup": "./src/setup.ts",

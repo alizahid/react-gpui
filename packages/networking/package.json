@@ -2,6 +2,13 @@
   "name": "@react-gpui/networking",
   "version": "0.0.0",
   "description": "fetch, XMLHttpRequest, WebSocket, FormData, Blob, File, URL, AbortController and streams for a react-gpui app. An app that depends on it has them, with nothing to import.",
+  "homepage": "https://react-gpui.vercel.app/docs/packages/networking",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/networking"
+  },
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

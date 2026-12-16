@@ -1,6 +1,14 @@
 {
   "name": "@react-gpui/core",
   "version": "0.0.0",
+  "description": "Build native desktop apps for macOS, Windows and Linux with React, drawn on the GPU by GPUI.",
+  "homepage": "https://react-gpui.vercel.app/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/core"
+  },
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

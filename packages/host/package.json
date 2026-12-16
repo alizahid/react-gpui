@@ -2,6 +2,13 @@
   "name": "@react-gpui/host",
   "version": "0.0.0",
   "description": "The host a react-gpui app runs in: its Rust source, and the one built ahead for this system.",
+  "homepage": "https://react-gpui.vercel.app/docs/guides/platforms",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/host"
+  },
+  "license": "MIT",
   "files": [
     "Cargo.toml",
     "release.toml",

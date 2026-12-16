@@ -2,6 +2,13 @@
   "name": "@react-gpui/host-darwin-arm64",
   "version": "0.0.0",
   "description": "The react-gpui host built ahead for macOS on Apple silicon. @react-gpui/host brings it in.",
+  "homepage": "https://react-gpui.vercel.app/docs/guides/platforms",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/host-darwin-arm64"
+  },
+  "license": "MIT",
   "files": [
     "react-gpui"
   ],
