@@ -1947,6 +1947,7 @@ function Home({ children }: { children: ReactNode }) {
       <Text
         style={{
           color: colors.muted,
+          paddingX: 24,
         }}
       >
         {width} × {height} on {platform}. The cards sit side by side from the md
