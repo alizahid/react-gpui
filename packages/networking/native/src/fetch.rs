@@ -535,6 +535,9 @@ mod tests {
                     )
                 };
 
+                // It says it closes, so the client does not send the next request down it.
+                let answer = answer.replacen("\r\n", "\r\nconnection: close\r\n", 1);
+
                 stream
                     .write_all(format!("HTTP/1.1 {answer}").as_bytes())
                     .unwrap();

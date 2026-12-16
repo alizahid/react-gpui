@@ -27,7 +27,7 @@ import {
   watch,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
 import { transform } from 'esbuild'
@@ -127,6 +127,9 @@ function attempt<T>(work: () => T): T {
 const app = attempt(() => config(root))
 const variables = attempt(() => publicEnv(root))
 
+/** Every file that has gone into the bundle, for `start` to watch those outside the app. */
+const bundled = new Set<string>()
+
 /** Bundles the app into `dist`. A failed build is reported and leaves no bundle behind. */
 async function bundle(mode: 'production' | 'development') {
   // Start clean, so an asset deleted from the app is not left behind in the bundle.
@@ -154,6 +157,7 @@ async function bundle(mode: 'production' | 'development') {
     naming: 'index.js',
     format: 'iife',
     target: 'browser',
+    metafile: true,
     define: {
       ...attempt(() => variables(mode)),
       'process.env.NODE_ENV': JSON.stringify(mode),
@@ -165,6 +169,10 @@ async function bundle(mode: 'production' | 'development') {
     console.error(result.logs.join('\n'))
 
     return false
+  }
+
+  for (const file of Object.keys(result.metafile?.inputs ?? {})) {
+    bundled.add(resolve(file))
   }
 
   // Hermes cannot compile an `async function*`, which Bun leaves as it is, and one anywhere in
@@ -383,12 +391,40 @@ function reload(file: string) {
         host?.stdin.write('reload\n')
         host?.stdin.flush()
         console.log(`react-gpui: reloaded after a change to ${file}`)
+        followBundled()
       }
     })
   }, 50)
 }
 
-// ponytail: watches the app's own files. A change in a package it imports needs a save here too.
+// A package of the workspace is outside the app's folder, and is what the bundle took it from,
+// not the link to it in `node_modules`. The folders of those files are watched too.
+const followed = new Set<string>()
+
+function followBundled() {
+  for (const file of bundled) {
+    const folder = dirname(file)
+
+    if (
+      followed.has(folder) ||
+      !relative(source, file).startsWith('..') ||
+      BUILT.test(file) ||
+      !existsSync(file)
+    ) {
+      continue
+    }
+
+    followed.add(folder)
+    watch(folder, (_event, name) => {
+      if (name && bundled.has(join(folder, name))) {
+        reload(join(folder, name))
+      }
+    })
+  }
+}
+
+followBundled()
+
 watch(
   source,
   {

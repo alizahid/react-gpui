@@ -17,7 +17,7 @@ use gpui::{
     ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px, quadratic,
 };
 use gpui::{
-    AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
+    AnyElement, App, ClickEvent, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Refineable, Render, SharedString, Size, StatefulInteractiveElement,
     StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
@@ -40,6 +40,37 @@ pub struct RootView {
     pub opened: Json,
     /// The window's own hold on the keyboard, for when nothing in it has it.
     focus: FocusHandle,
+}
+
+/// Where a tree of text starts: a window's, a tooltip's, or what a drag shows by the pointer.
+#[cfg(not(target_os = "linux"))]
+fn rooted() -> Div {
+    div()
+}
+
+/// On Linux it is given the desktop's font, which is the one a browser uses. GPUI asks for IBM
+/// Plex Sans, which few systems have, and what stands in for it has one weight.
+#[cfg(target_os = "linux")]
+fn rooted() -> Div {
+    static FONT: std::sync::OnceLock<Option<SharedString>> = std::sync::OnceLock::new();
+
+    let font = FONT.get_or_init(|| {
+        // fontconfig's own answer for the interface font. Without it, GPUI's is left.
+        let found = std::process::Command::new("fc-match")
+            .args(["--format=%{family[0]}", "system-ui"])
+            .output()
+            .ok()?;
+        let family = String::from_utf8(found.stdout).ok()?;
+
+        (!family.is_empty()).then(|| family.into())
+    });
+
+    let root = div();
+
+    match font {
+        Some(font) => root.font_family(font.clone()),
+        None => root,
+    }
 }
 
 /// Tells JavaScript the size of the window whose `<Window>` is `node`.
@@ -133,7 +164,7 @@ impl Render for RootView {
         // A press on anything that does not take focus gives the keyboard back to the window,
         // away from whatever had it, as in a browser: GPUI does that for an element with focus.
         // A column, so that a `<View>` with `flex: 1` at the top fills the window.
-        let root = div()
+        let root = rooted()
             .size_full()
             .flex()
             .flex_col()
@@ -244,7 +275,7 @@ impl Render for Tip {
             .filter_map(|&child| build(&state, child, width, window, cx))
             .collect();
 
-        div().children(children)
+        rooted().children(children)
     }
 }
 
@@ -284,9 +315,9 @@ impl Render for Ghost {
 
         state.copying.set(None);
 
-        let mut ghost = div();
+        let mut ghost = rooted();
 
-        ghost.style().text = inherited.text;
+        ghost.style().text.refine(&inherited.text);
         ghost.children(copy)
     }
 }

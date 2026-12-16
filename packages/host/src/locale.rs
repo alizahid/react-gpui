@@ -3,7 +3,8 @@
 use serde_json::{Value as Json, json};
 
 pub fn settings() -> Json {
-    let locale = sys_locale::get_locale();
+    // `C` and `POSIX` are Linux's words for no locale at all, which `Intl` refuses as one.
+    let locale = sys_locale::get_locales().find(|name| !matches!(&**name, "" | "C" | "POSIX"));
     let mut settings = written(locale.as_deref().unwrap_or("en-US"));
 
     settings["locale"] = json!(locale);
@@ -127,7 +128,7 @@ fn dated(calendar: &str, digits: &str, [year, month, day]: Padding) -> Json {
 }
 
 /// The name of the digits that `zero` is the first of.
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(not(target_os = "linux"))]
 fn numbering(zero: char) -> &'static str {
     match zero {
         '٠' => "arab",
@@ -152,7 +153,8 @@ fn padding(pattern: &str) -> Padding {
     ]
 }
 
-/// The padding in a `strftime` pattern, such as `%d.%m.%Y`, which Linux uses.
+/// The padding in a `strftime` pattern, such as `%d.%m.%Y`, which Linux uses. A year of `%y` is
+/// not heard: many of glibc's locales write one where `Intl`, going by CLDR, writes all of it.
 #[cfg(any(test, target_os = "linux"))]
 fn strftime_padding(pattern: &str) -> Padding {
     let mut padding = [false; 3];
@@ -167,11 +169,10 @@ fn strftime_padding(pattern: &str) -> Padding {
         });
 
         match field {
-            Some('y') => padding[0] = true,
             Some('m') => padding[1] = !bare,
             Some('d') => padding[2] = !bare,
             // `%m/%d/%y` and `%Y-%m-%d`.
-            Some('D') => padding = [true; 3],
+            Some('D') => padding = [false, true, true],
             Some('F') => padding = [false, true, true],
             _ => {}
         }
@@ -184,7 +185,7 @@ fn strftime_padding(pattern: &str) -> Padding {
 ///
 /// ponytail: a table, not asked of the system, so a user who chose otherwise is not heard. Left
 /// out are the scripts few write numbers in, such as N'Ko and Ol Chiki.
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(all(test, target_os = "macos"), target_os = "linux"))]
 fn usual(locale: &str) -> (&'static str, &'static str) {
     let mut parts = locale.split('-');
     let language = parts.next().unwrap_or_default();
@@ -363,8 +364,8 @@ mod tests {
         assert_eq!(padding("M/d/yyyy"), [false, false, false]);
         assert_eq!(padding("dd.MM.yy"), [true, true, true]);
         assert_eq!(strftime_padding("%m/%d/%Y"), [false, true, true]);
-        assert_eq!(strftime_padding("%-d.%-m.%y"), [true, false, false]);
-        assert_eq!(strftime_padding("%e/%m/%Ey"), [true, true, false]);
+        assert_eq!(strftime_padding("%-d.%-m.%y"), [false, false, false]);
+        assert_eq!(strftime_padding("%e/%m/%Ey"), [false, true, false]);
         assert_eq!(strftime_padding("%F"), [false, true, true]);
         assert_eq!(strftime_padding("100% %"), [false, false, false]);
         assert_eq!(windows_calendar(7), "buddhist");

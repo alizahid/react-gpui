@@ -259,9 +259,35 @@ fn footprint() -> f64 {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn footprint() -> f64 {
-    0.
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let kilobytes = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))
+        .and_then(|held| held.trim().strip_suffix(" kB")?.parse::<f64>().ok());
+
+    kilobytes.unwrap_or_default() / 1024.
+}
+
+#[cfg(target_os = "windows")]
+fn footprint() -> f64 {
+    use windows_sys::Win32::System::{
+        ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS},
+        Threading::GetCurrentProcess,
+    };
+
+    let mut counters = PROCESS_MEMORY_COUNTERS::default();
+    let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    // SAFETY: the counters are filled up to the size given.
+    let filled = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size) };
+
+    // `PagefileUsage` is what the process holds of its own, as Task Manager's commit size.
+    if filled == 0 {
+        0.
+    } else {
+        counters.PagefileUsage as f64 / 1_048_576.
+    }
 }
 
 fn strings(value: &Json) -> Vec<String> {

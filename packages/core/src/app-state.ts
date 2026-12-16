@@ -8,12 +8,15 @@ export type AppStateStatus = 'active' | 'background'
 
 /** From one window of the app to another there is a moment with neither in front. */
 const SETTLE = 100
+/** A window that has just opened is reported before the system has brought it to the front. */
+const OPENING = 1000
 
 const front = new Set<number>()
 const listeners = new Set<(state: AppStateStatus) => void>()
 
 let current: AppStateStatus = 'active'
 let settling: ReturnType<typeof setTimeout> | undefined
+let opened = false
 
 function latest(): AppStateStatus {
   return front.size > 0 ? 'active' : 'background'
@@ -32,6 +35,7 @@ function settle() {
 export function setWindowActive(id: number, active: boolean) {
   if (active) {
     front.add(id)
+    opened = true
   } else {
     front.delete(id)
   }
@@ -40,7 +44,7 @@ export function setWindowActive(id: number, active: boolean) {
     clearTimeout(settling)
     settling = undefined
   } else {
-    settling ??= setTimeout(settle, SETTLE)
+    settling ??= setTimeout(settle, opened ? SETTLE : OPENING)
   }
 }
 

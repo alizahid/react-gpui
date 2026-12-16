@@ -30,7 +30,9 @@ export const colors = {
 export const GAP = 8
 export const STRIP = 76
 
-export const name = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+// Either slash: Windows' paths have both.
+export const name = (path: string) =>
+  path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
 
 /** The height of a picture for a width, kept within reason, 3:4 for one of no known shape. */
 export const heightFor = (photo: Photo, width: number) =>

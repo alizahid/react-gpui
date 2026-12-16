@@ -31,7 +31,7 @@ A platform's name is a [condition](/docs/guides/styling#conditions). It is the v
 | Host already built | yes | no, needs Rust | no, needs Rust |
 | Window buttons with `titlebarTransparent` | yes | draw your own | draw your own |
 | Window `background` | `blurred`, `transparent` | `mica`, `micaAlt`, `blurred`, `transparent` | `blurred` and `transparent` where the desktop has them |
-| Weights of a variable font | all | one | one |
+| [Weights of a variable font](/docs/guides/assets#fonts) | all | all | one, until GPUI's next release |
 | `app.hide`, `hideOthers`, `showAll` | yes | no | no |
 | `dragFiles` | yes | no | on Wayland |
 | Quits with its last window | no | yes | yes |
@@ -41,5 +41,5 @@ A platform's name is a [condition](/docs/guides/styling#conditions). It is the v
 
 ## Known problems
 
-- On Ubuntu, bold text in the default font shows at the regular weight. Its default font is variable. Set a `fontFamily` that has a file for each weight.
+- On Linux under Wayland, a window with `focus={false}` can still take the keyboard: the desktop decides.
 - An app is built on the system it is for. You cannot package a Windows app on a Mac.

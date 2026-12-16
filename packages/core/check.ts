@@ -1395,7 +1395,8 @@ assert.throws(
 
   // A host built ahead for this system is the app's, once it has all of that Rust in it, from
   // the line of releases the app's package is in. The host's package says what it was built with.
-  const ahead = `node_modules/@react-gpui/host-${process.platform}-${process.arch}`
+  const chip = process.platform === 'win32' ? 'x64' : process.arch
+  const ahead = `node_modules/@react-gpui/host-${process.platform}-${chip}`
   const built = (described: object) => {
     put('node_modules/@react-gpui/host/package.json', JSON.stringify(described))
 
@@ -1403,7 +1404,9 @@ assert.throws(
   }
 
   put(`${ahead}/package.json`, '{}')
-  put(`${ahead}/react-gpui`, '')
+  const host = process.platform === 'win32' ? 'react-gpui.exe' : 'react-gpui'
+
+  put(`${ahead}/${host}`, '')
   assert.ok(
     'manifest' in
       built({
@@ -1428,7 +1431,7 @@ assert.throws(
       version: '1.0.5',
     }),
     {
-      binary: join(app, ahead, 'react-gpui'),
+      binary: join(app, ahead, host),
     }
   )
   rmSync(app, {

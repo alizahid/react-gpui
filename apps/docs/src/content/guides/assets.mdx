@@ -37,4 +37,4 @@ Put `.ttf`, `.otf` or `.ttc` files anywhere in `assets`. They are loaded when th
 
 Fonts installed on the system work by name as well. Without a `fontFamily`, text uses the system's font.
 
-On Windows and Linux a variable font shows at one weight only. Ship a file for each weight you use if your app is for those systems.
+A variable font is drawn at the `fontWeight` you ask for on macOS and Windows. On Linux it shows at one weight only, for now: GPUI has fixed this, and react-gpui gets the fix with GPUI's next release. Until then, ship a file for each weight you use if your app is for Linux.
