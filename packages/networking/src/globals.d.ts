@@ -145,11 +145,24 @@ type TextEncoderStream =
 // these add to.
 type ReactNativeBlob =
   import('./vendor/react-native/Libraries/Blob/Blob').default
-declare const Blob: typeof import('./vendor/react-native/Libraries/Blob/Blob').default
+// React Native's types ask for every option, and the web asks for none.
+interface BlobPropertyBag {
+  lastModified?: number
+  type?: string
+}
+declare const Blob: typeof import('./vendor/react-native/Libraries/Blob/Blob').default & {
+  new (parts?: (Blob | string)[], options?: BlobPropertyBag): ReactNativeBlob
+}
 interface Blob extends ReactNativeBlob {}
 
 /** The web's `File`, made of parts. One from `@react-gpui/core` is a file on disk instead. */
-declare const File: typeof import('./web-file').WebFile
+declare const File: typeof import('./web-file').WebFile & {
+  new (
+    parts: (Blob | string)[],
+    name: string,
+    options?: BlobPropertyBag
+  ): import('./web-file').WebFile
+}
 type File = import('./web-file').WebFile
 
 declare const FileReader: typeof import('./vendor/react-native/Libraries/Blob/FileReader').default

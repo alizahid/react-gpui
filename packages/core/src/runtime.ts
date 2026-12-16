@@ -47,6 +47,12 @@ interface Timer {
   repeat?: number
 }
 
+// The `process.env.PUBLIC_` variables that are set are written into the bundle. This is for one
+// that is not, which is then `undefined` rather than an error.
+globals.process ??= {
+  env: {},
+}
+
 const timers = new Map<number, Timer>()
 let nextTimer = 1
 

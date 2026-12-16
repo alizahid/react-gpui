@@ -26,8 +26,12 @@
       "formatter": {
         "enabled": false
       },
-      // Code from React Native, Expo, Peculiar and TypeScript, kept as each wrote it.
-      "includes": ["packages/*/src/vendor/**"],
+      // Code from React Native, Expo, Peculiar and TypeScript, kept as each wrote it, and what
+      // Convex generates.
+      "includes": [
+        "packages/*/src/vendor/**",
+        "apps/convex/convex/_generated/**"
+      ],
       "linter": {
         "enabled": false
       }

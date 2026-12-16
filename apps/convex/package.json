@@ -1,0 +1,26 @@
+{
+  "name": "convex-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "backend": "CONVEX_AGENT_MODE=anonymous convex dev",
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "@convex-dev/persistent-text-streaming": "^0.3.5",
+    "@convex-dev/rate-limiter": "^0.5.0",
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "convex": "^1.51.2",
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

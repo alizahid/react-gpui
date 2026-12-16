@@ -21,6 +21,7 @@ import {
   document,
   info,
   plist,
+  publicEnv,
   signer,
   slugOf,
   windowed,
@@ -1846,6 +1847,38 @@ Terminal=false
     ).profile,
     'notary'
   )
+}
+
+// An app's variables: its `.env` files for the mode, then what the shell set. A value Bun
+// loaded from a file of another mode does not count as the shell's.
+{
+  const root = mkdtempSync(join(tmpdir(), 'react-gpui-env-'))
+  const file = (name: string, text: string) =>
+    writeFileSync(join(root, name), text)
+
+  file('.env', 'PUBLIC_A=base\nPUBLIC_B="two words" # note\nSECRET=no\n')
+  file('.env.development', 'PUBLIC_A=dev\n')
+  file('.env.production', 'PUBLIC_A=prod\n')
+
+  const variables = publicEnv(root, {
+    PUBLIC_A: 'dev',
+    PUBLIC_C: 'shell',
+    HOME: '/',
+  })
+
+  assert.deepEqual(variables('production'), {
+    'process.env.PUBLIC_A': '"prod"',
+    'process.env.PUBLIC_B': '"two words"',
+    'process.env.PUBLIC_C': '"shell"',
+  })
+
+  // Read again for each bundle, so that a change shows without a restart.
+  file('.env.local', 'PUBLIC_A=mine\n')
+  assert.equal(variables('development')['process.env.PUBLIC_A'], '"mine"')
+
+  rmSync(root, {
+    recursive: true,
+  })
 }
 
 console.log('react-gpui: all checks passed')

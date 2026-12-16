@@ -133,8 +133,11 @@ impl Render for RootView {
 
         // A press on anything that does not take focus gives the keyboard back to the window,
         // away from whatever had it, as in a browser: GPUI does that for an element with focus.
+        // A column, so that a `<View>` with `flex: 1` at the top fills the window.
         let root = div()
             .size_full()
+            .flex()
+            .flex_col()
             .track_focus(&self.focus)
             // Tab moves the keyboard on to the next field or focusable view, and Shift-Tab back.
             // A text box does this itself, before the key gets here.

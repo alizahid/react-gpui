@@ -30,7 +30,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
-import { config, pack, signer } from './app'
+import { config, pack, publicEnv, signer } from './app'
 import { ahead, env, link, setups, TARGET } from './link'
 
 const platforms = {
@@ -124,6 +124,7 @@ function attempt<T>(work: () => T): T {
 }
 
 const app = attempt(() => config(root))
+const variables = attempt(() => publicEnv(root))
 
 /** Bundles the app into `dist`. A failed build is reported and leaves no bundle behind. */
 async function bundle(mode: 'production' | 'development') {
@@ -153,6 +154,7 @@ async function bundle(mode: 'production' | 'development') {
     format: 'iife',
     target: 'browser',
     define: {
+      ...attempt(() => variables(mode)),
       'process.env.NODE_ENV': JSON.stringify(mode),
     },
     throw: false,
@@ -357,6 +359,22 @@ host = open(first)
 let timer: ReturnType<typeof setTimeout> | undefined
 let building = Promise.resolve()
 
+/** Bundles the app again and reloads it, a moment after the last change. */
+function reload(file: string) {
+  // An editor can touch several files, or one file several times, for a single save.
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    building = building.then(async () => {
+      if (await bundle('development')) {
+        // The host reloads the bundle for every line it reads, and quits when this process ends.
+        host?.stdin.write('reload\n')
+        host?.stdin.flush()
+        console.log(`react-gpui: reloaded after a change to ${file}`)
+      }
+    })
+  }, 50)
+}
+
 // ponytail: watches the app's own files. A change in a package it imports needs a save here too.
 watch(
   source,
@@ -376,20 +394,17 @@ watch(
       return
     }
 
-    // An editor can touch several files, or one file several times, for a single save.
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      building = building.then(async () => {
-        if (await bundle('development')) {
-          // The host reloads the bundle for every line it reads, and quits when this process ends.
-          host?.stdin.write('reload\n')
-          host?.stdin.flush()
-          console.log(`react-gpui: reloaded after a change to ${file}`)
-        }
-      })
-    }, 50)
+    reload(file)
   }
 )
+
+// The variables are in the app's root, which is not always where its source is, and in dot
+// files, which the watch above passes over.
+watch(root, (_event, file) => {
+  if (file?.startsWith('.env')) {
+    reload(file)
+  }
+})
 
 // A reload starts the app's JavaScript again in the host that is running, so it cannot show a
 // change to the host's own Rust, or to a package's: for that the host is built again and the

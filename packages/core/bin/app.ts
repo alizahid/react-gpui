@@ -25,6 +25,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
+import { parseEnv } from 'node:util'
 import { which } from 'bun'
 import schema from '../app.schema.json' with { type: 'json' }
 
@@ -35,6 +36,50 @@ const FOLDER = /[/:\\]/gu
 const DEVELOPER =
   /^\s*\d+\) (?<hash>[0-9A-F]{40}) "(?<name>Developer ID Application: .+)"$/gmu
 const ACCEPTED = /^\s*status: Accepted$/mu
+
+const PUBLIC = 'PUBLIC_'
+
+/**
+ * The `PUBLIC_` variables of the app in `root`, as what the bundler puts in place of each
+ * `process.env.PUBLIC_NAME`. They are in the files Vite reads, the later over the earlier:
+ * `.env`, `.env.<mode>`, `.env.local` and `.env.<mode>.local`. One set in `env` wins over all.
+ *
+ * Call this once, and what it returns for every bundle, which reads the files as they are then.
+ */
+// ponytail: Bun loads `.env` files into `env` itself, the development ones whatever is being
+// built, so a value there that a file has too is taken to be the file's. A `$NAME` that Bun
+// expands is not told apart, and neither is a shell's value that is the same as a file's.
+export function publicEnv(
+  root: string,
+  env: Record<string, string | undefined> = process.env
+) {
+  const read = (file: string) =>
+    existsSync(join(root, file))
+      ? parseEnv(readFileSync(join(root, file), 'utf8'))
+      : {}
+  const every = ['', '.development', '.production', '.test'].flatMap((mode) => [
+    read(`.env${mode}`),
+    read(`.env${mode}.local`),
+  ])
+  const shell = Object.fromEntries(
+    Object.entries(env).filter(
+      ([name, value]) => !every.some((file) => file[name] === value)
+    )
+  )
+
+  return (mode: 'production' | 'development') =>
+    Object.fromEntries(
+      Object.entries({
+        ...read('.env'),
+        ...read(`.env.${mode}`),
+        ...read('.env.local'),
+        ...read(`.env.${mode}.local`),
+        ...shell,
+      })
+        .filter(([name]) => name.startsWith(PUBLIC))
+        .map(([name, value]) => [`process.env.${name}`, JSON.stringify(value)])
+    )
+}
 
 /** A name a folder and a crate can have, whatever the app's is: `@acme/notes` is `acme-notes`. */
 export function slugOf(name: unknown) {

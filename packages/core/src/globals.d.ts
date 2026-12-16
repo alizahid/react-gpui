@@ -14,6 +14,19 @@ declare const console: {
   assert: (condition: unknown, ...args: unknown[]) => void
 }
 
+/**
+ * Not Node's: it has `env` alone, for the variables whose names start with `PUBLIC_`, which
+ * `react-gpui` writes into the bundle from the app's `.env` files.
+ */
+declare const process: {
+  env: Record<string, string | undefined>
+}
+
+// The first is for a promise's `resolve`, whose one parameter the second would ask for.
+declare function setTimeout(
+  callback: (value?: never) => void,
+  ms?: number
+): number
 declare function setTimeout<A extends unknown[]>(
   callback: (...args: A) => void,
   ms?: number,
