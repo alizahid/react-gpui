@@ -17,7 +17,7 @@ export function Nav() {
       <nav
         className={cn(
           'fixed inset-0 z-100 flex h-screen flex-col gap-8 overflow-y-auto overscroll-contain bg-white p-6 pb-18 duration-150',
-          'md:right-auto md:left-[max(0px,50%-36rem)] md:w-60 md:translate-0 md:pr-0 md:pb-6 md:opacity-100 md:transition-none',
+          'md:right-auto md:left-[max(0px,50%-36rem)] md:w-60 md:translate-0 md:pb-6 md:opacity-100 md:transition-none',
           // It fades as it slides, so that a window made narrow does not show it leaving.
           !open && '-translate-x-full opacity-0'
         )}

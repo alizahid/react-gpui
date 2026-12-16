@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+body {
+  @apply selection:bg-sky-300/25;
+}
+
 /* Only what makes the content readable. How the site looks is still to be decided. */
 @layer base {
   main {
