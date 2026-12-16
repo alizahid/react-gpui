@@ -7,8 +7,8 @@ import {
   NoEventPriority,
 } from 'react-reconciler/constants'
 import type { Application } from './app'
-import { windowApp } from './app'
-import { setWindowActive } from './app-state'
+import { nodeId, windowApp } from './app'
+import { removeWindow, setWindowActive } from './app-state'
 import { call, on, send as tell } from './host'
 import type { Motion, Runtime } from './style'
 import { currentPlatform, normalizeMotion, normalizeStyle } from './style'
@@ -54,7 +54,6 @@ const DRAWING: typeof PLAIN = {
 const instances = new Map<number, Instance>()
 /** Instances with new props. They are sent as a commit ends, when each one's window is known. */
 const stale = new Set<Instance>()
-let nextId = 1
 /** What the host is told at the end of a commit, each command as JSON already. */
 let commands: string[] = []
 
@@ -100,7 +99,12 @@ function hostProps(props: Props, runtime: () => Runtime, svg?: boolean) {
   const events: string[] = []
 
   for (const [key, prop] of Object.entries(props)) {
-    if (key === 'children' || key === 'ref' || prop === undefined) {
+    if (
+      key === 'children' ||
+      key === 'ref' ||
+      key === 'self' ||
+      prop === undefined
+    ) {
       continue
     }
 
@@ -128,8 +132,11 @@ function hostProps(props: Props, runtime: () => Runtime, svg?: boolean) {
 }
 
 function create(type: string, props: Props, svg?: boolean): Instance {
-  const id = nextId
+  // A `<Window>` comes with its id and handle, which its components have had from the start.
+  const own = props.self as { id: number; app: Application } | undefined
+  const id = own?.id ?? nodeId()
   const instance: Instance = {
+    app: own?.app,
     id,
     type,
     props,
@@ -166,8 +173,6 @@ function create(type: string, props: Props, svg?: boolean): Instance {
         y: y && Math.min(y, 1e9),
       }),
   }
-
-  nextId += 1
 
   instances.set(instance.id, instance)
   command('create', instance.id, type)
@@ -514,7 +519,7 @@ const reconciler = Reconciler({
     instances.delete(instance.id)
 
     if (instance.type === 'window') {
-      setWindowActive(instance.id, false)
+      removeWindow(instance.id)
     }
   },
 

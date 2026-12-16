@@ -27,7 +27,7 @@ import {
   windowed,
   wrong,
 } from './bin/app'
-import { AppState, setWindowActive } from './src/app-state'
+import { AppState, removeWindow, setWindowActive } from './src/app-state'
 import { linearColorStop, linearGradient } from './src/background'
 import { deviceIntl } from './src/intl'
 import {
@@ -522,6 +522,31 @@ assert.deepEqual(
   await say(null)
 }
 
+// `useWindow` gives the window's `ref` its handle, and has it from the first render.
+{
+  const { createElement, createRef } = await import('react')
+  const { useWindow, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const ref = createRef<unknown>()
+  const seen: unknown[] = []
+
+  function Probe() {
+    seen.push(useWindow())
+
+    return null
+  }
+
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+  render(createElement(Window, { ref } as never, createElement(Probe)))
+  await settled()
+  assert.ok(ref.current)
+  assert.equal(seen[0], ref.current)
+  assert.doesNotMatch(calls.at(-1) ?? '', /"self"/u)
+  render(null)
+  await settled()
+}
+
 // The app is in front while any of its windows is, and going from one to another is not leaving.
 {
   const seen: string[] = []
@@ -546,6 +571,37 @@ assert.deepEqual(
   setWindowActive(101, false)
   await settled()
   assert.deepEqual(seen, ['background', 'active'])
+}
+
+// A window says it of itself: another window of the app in front is leaving it.
+{
+  const { windowApp } = await import('./src/app')
+  const seen: string[] = []
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+  const { window: handle } = windowApp(103)
+  const listener = handle.addEventListener('change', (state) =>
+    seen.push(state)
+  )
+
+  // A window that has just opened is not in front yet, which is not leaving.
+  setWindowActive(103, false)
+  await settled()
+  setWindowActive(103, true)
+  await settled()
+  assert.deepEqual(seen, [])
+  setWindowActive(103, false)
+  setWindowActive(104, true)
+  await settled()
+  assert.equal(handle.currentState, 'background')
+  setWindowActive(103, true)
+  await settled()
+  removeWindow(103)
+  await settled()
+  assert.equal(handle.currentState, 'background')
+  assert.deepEqual(seen, ['background', 'active', 'background'])
+  listener.remove()
+  removeWindow(104)
+  assert.equal(windowApp(0).window.currentState, 'background')
 }
 
 // What a tooltip shows goes to the host as a node of its own, not as a prop, and giving a view

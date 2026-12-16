@@ -2,12 +2,15 @@ import type { DOMAttributes, ReactNode, Ref, SVGAttributes } from 'react'
 import {
   createContext,
   createElement,
+  useCallback,
   useContext,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from 'react'
-
 import type { Application, WindowHandle } from './app'
+import { nodeId, windowApp } from './app'
+import type { AppStateStatus } from './app-state'
 import { call } from './host'
 import type { Breakpoints, Motion, Runtime, StyleProp } from './style'
 import { setBreakpoints } from './style'
@@ -475,6 +478,7 @@ type TrafficLights = Runtime['window']['trafficLights']
 const WindowSize = createContext<Size | null>(null)
 // Null is an answer here, so a component outside a window gets undefined.
 const Lights = createContext<TrafficLights | undefined>(undefined)
+const Handle = createContext<WindowHandle | null>(null)
 
 /** A native window. Only `title` and `remSize` can change after it opens. */
 export function Window({ children, onClose, onResize, ...props }: WindowProps) {
@@ -483,11 +487,17 @@ export function Window({ children, onClose, onResize, ...props }: WindowProps) {
     height: props.height ?? 600,
   })
   const [lights, setLights] = useState<TrafficLights>(null)
+  const [self] = useState(() => {
+    const id = nodeId()
+
+    return { id, app: windowApp(id) }
+  })
 
   return createElement(
     'window',
     {
       ...props,
+      self,
       onClose: (_event: unknown, app: Application) => onClose?.(app),
       onResize: (next: Size, app: Application) => {
         setSize(next)
@@ -509,7 +519,13 @@ export function Window({ children, onClose, onResize, ...props }: WindowProps) {
         {
           value: lights,
         },
-        children
+        createElement(
+          Handle.Provider,
+          {
+            value: self.app.window,
+          },
+          children
+        )
       )
     )
   )
@@ -543,6 +559,40 @@ export function useTrafficLights() {
   }
 
   return lights
+}
+
+function useHandle(hook: string) {
+  const handle = useContext(Handle)
+
+  if (!handle) {
+    throw new Error(`react-gpui: ${hook} must be used inside a <Window>`)
+  }
+
+  return handle
+}
+
+/**
+ * The handle of the window this component is in, the same one as the window's `ref`: `close`,
+ * `setTitle` and the rest. The window opens when its first render is shown, so call these from
+ * an effect or a handler.
+ */
+export function useWindow(): WindowHandle {
+  return useHandle('useWindow')
+}
+
+/**
+ * Whether the window this component is in is the one in use: `active`, or `background` while
+ * another window is in front, of this app or not. The component renders again when it changes.
+ * The same as `useWindow().currentState`.
+ */
+export function useWindowState(): AppStateStatus {
+  const window = useHandle('useWindowState')
+  const subscribe = useCallback(
+    (changed: () => void) => window.addEventListener('change', changed).remove,
+    [window]
+  )
+
+  return useSyncExternalStore(subscribe, () => window.currentState)
 }
 
 // --- View ---

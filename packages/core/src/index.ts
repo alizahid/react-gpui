@@ -14,7 +14,7 @@ export {
   type SaveDialogOptions,
   type WindowHandle,
 } from './app'
-export { AppState, type AppStateStatus } from './app-state'
+export { AppState, type AppStateStatus, useAppState } from './app-state'
 export {
   type Background,
   checkerboard,
@@ -58,7 +58,9 @@ export {
   type TextEvent,
   type TextProps,
   useTrafficLights,
+  useWindow,
   useWindowSize,
+  useWindowState,
   View,
   type ViewHandle,
   type ViewProps,

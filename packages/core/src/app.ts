@@ -1,3 +1,5 @@
+import type { AppStateStatus } from './app-state'
+import { windowState } from './app-state'
 import { ask, call } from './host'
 
 export interface AlertOptions {
@@ -52,6 +54,14 @@ export interface SaveDialogOptions {
 
 export interface WindowHandle {
   /**
+   * Calls `listener` each time the window comes to the front or leaves it, until `remove()`.
+   * A window leaves it for another window, of this app or not.
+   */
+  addEventListener: (
+    type: 'change',
+    listener: (state: AppStateStatus) => void
+  ) => { remove: () => void }
+  /**
    * Asks a question in the platform's own dialog, on this window: a sheet on macOS. GPUI's
    * `Window::prompt`. Resolves to the index of the button that was pressed, and rejects when
    * the window is not open. Where the platform has no such dialog, GPUI draws one in the
@@ -59,6 +69,8 @@ export interface WindowHandle {
    */
   alert: (options: AlertOptions) => Promise<number>
   close: () => void
+  /** `active` while the window is the one in use, `background` while it is not. */
+  readonly currentState: AppStateStatus
   minimize: () => void
   setTitle: (title: string) => void
   toggleFullscreen: () => void
@@ -148,6 +160,15 @@ export const app: AppHandle = {
   },
 }
 
+let lastNode = 0
+
+/** An id for a node of the host's tree. A `<Window>` takes its own early, for its handle. */
+export function nodeId() {
+  lastNode += 1
+
+  return lastNode
+}
+
 /** `id` is the id of the `<Window>`'s host node. */
 export function windowApp(id: number): Application {
   const action = (name: string) => () =>
@@ -156,9 +177,15 @@ export function windowApp(id: number): Application {
       action: name,
     })
 
+  const state = windowState(id)
+
   return {
     ...app,
     window: {
+      addEventListener: state.addEventListener,
+      get currentState() {
+        return state.currentState
+      },
       alert: ({ buttons, ...options }) =>
         ask('alert', {
           ...options,

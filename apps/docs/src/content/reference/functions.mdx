@@ -34,7 +34,57 @@ listener.remove()
 - The app can be in the background and still be seen, beside or behind another app's windows.
 - A dialog of the system's, such as the one that opens files, can count as leaving.
 
+In a component, [`useAppState`](/docs/reference/hooks#useappstate) says the same. For one window, see [Window state](#window-state).
+
 It makes [libraries refetch](/docs/guides/libraries#focus-and-reconnecting) when the app comes back.
+
+## Window state
+
+Whether the window is the one in use. It is `'background'` while the app is behind, and while another of the app's windows is in front. [`AppState`](#appstate) is about the whole app.
+
+Inside the window, use [`useWindowState`](/docs/reference/hooks#usewindowstate). From outside, the [`<Window>`](/docs/components/window#handle)'s handle has `currentState` and `addEventListener`:
+
+```tsx
+import {
+  Text,
+  Window,
+  type WindowHandle,
+} from '@react-gpui/core'
+import {
+  useEffect,
+  useRef,
+} from 'react'
+
+export function Chat() {
+  const window =
+    useRef<WindowHandle>(null)
+
+  useEffect(() => {
+    const listener =
+      window.current?.addEventListener(
+        'change',
+        (state) => {
+          console.log(state)
+        }
+      )
+
+    return () => listener?.remove()
+  }, [])
+
+  return (
+    <Window
+      ref={window}
+      title="Chat"
+    >
+      <Text>Hello</Text>
+    </Window>
+  )
+}
+```
+
+- A window that has just opened says `'active'`. One that doesn't come to the front, as with `focus={false}`, says `'background'` about a second later.
+- A window that has closed says `'background'`.
+- A dialog of the system's, such as the one that opens files, can count as leaving.
 
 ## platform
 
