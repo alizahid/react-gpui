@@ -47,6 +47,8 @@ export function LatestPost() {
 
 There is no origin, so there is no CORS. Use full URLs.
 
+As on the web, a request that fails on the network throws a `TypeError`, which some libraries look for. `response.formData()` reads URL-encoded bodies only, not multipart ones.
+
 ## WebSocket
 
 ```ts
@@ -55,6 +57,20 @@ const socket = new WebSocket('wss://example.com/feed')
 socket.onmessage = (event) => console.log(event.data)
 socket.onopen = () => socket.send('hello')
 ```
+
+Headers can be given, as in React Native:
+
+```ts
+const socket = new WebSocket('wss://example.com/feed', undefined, {
+  headers: { authorization: 'Bearer token' },
+})
+```
+
+A connection lost once it was open fires `close` with the code 1006, and no `error`, so libraries connect again.
+
+## Blob
+
+A `Blob` can be made from text, other blobs, an `ArrayBuffer` or a typed array. React Native takes no bytes.
 
 ## Upload a file
 

@@ -17,7 +17,9 @@ JavaScript runs in Hermes, not in a browser and not in Node. Every app has the l
 | `crypto.getRandomValues`, `crypto.randomUUID` | |
 | `structuredClone` | |
 | `DOMException` | |
-| `process.env` | [Your app's `PUBLIC_` variables](/docs/reference/cli#your-apps-variables). Nothing else of `process` |
+| `process.env` | [Your app's `PUBLIC_` variables](/docs/reference/cli#your-apps-variables) and `NODE_ENV`. Nothing else of `process` |
+
+The language is Hermes's. It has no async generators, so the build rewrites each `async function*`, which many libraries have, and it works.
 
 ## `Intl`
 
@@ -29,17 +31,31 @@ const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions()
 
 It also has `calendar`, `numberingSystem`, `year`, `month` and `day`, as the device's locale writes them. Linux keeps no calendar or digits, so there they are what is usual for the locale.
 
-To format numbers, dates, plurals and lists, add polyfills such as [FormatJS's](https://formatjs.github.io/docs/polyfills) and import them first in your app. They take the device's time zone from here, and its locale if you import that language's data, English otherwise. FormatJS has none for `Intl.Collator`.
+Without it, `toLocaleDateString`, `toLocaleString` and the rest ignore the locale and time zone they are given.
 
-## From packages
+To format numbers, dates, plurals and lists, add polyfills such as [FormatJS's](https://formatjs.github.io/docs/polyfills) and import them first in your app. They take the device's time zone from here, and its locale if you import that language's data, English otherwise. FormatJS has none for `Intl.Collator`. All of them, with English, add about 1.6 MB to an app.
 
-- `fetch`, `WebSocket`, `URL`, `FormData` and more come with [`@react-gpui/networking`](/docs/packages/networking).
-- `crypto.subtle` comes with [`@react-gpui/crypto`](/docs/packages/crypto).
+## What to install
 
-TypeScript learns of these from `react-gpui-env.d.ts`, which `react-gpui` writes beside `tsconfig.json`. If a global is missing in your editor, run `bun run build` once.
+None of these is there until you do.
+
+| For | Add |
+| --- | --- |
+| `fetch`, `XMLHttpRequest`, `Headers`, `Request`, `Response` | [`@react-gpui/networking`](/docs/packages/networking) |
+| `WebSocket`, `EventSource` | `@react-gpui/networking` |
+| `URL`, `URLSearchParams` | `@react-gpui/networking` |
+| `Blob`, `File`, `FileReader`, `FormData` | `@react-gpui/networking` |
+| `AbortController`, `AbortSignal`, `Event`, `EventTarget`, streams | `@react-gpui/networking` |
+| `crypto.subtle` | [`@react-gpui/crypto`](/docs/packages/crypto) |
+| keeping data between runs | [`@react-gpui/storage`](/docs/packages/storage) |
+| formatting with `Intl` | FormatJS polyfills |
+
+TypeScript learns of these globals from `react-gpui-env.d.ts`, which `react-gpui` writes beside `tsconfig.json`. If one is missing in your editor, run `bun run build` once.
 
 ## What there is not
 
-- `document` and everything else of the DOM.
-- `localStorage`. Use [`@react-gpui/storage`](/docs/packages/storage).
+- `document` and everything else of the DOM. `window` has no events, so nothing hears that it gained focus, or that the network came back.
+- `localStorage`, `sessionStorage` and `indexedDB`. Give libraries [a storage adapter](/docs/guides/libraries#storage).
+- `FileList`.
+- `__DEV__`. Use `process.env.NODE_ENV`.
 - Node's modules, such as `fs` and `path`. Write a [native module](/docs/packages/native-modules) for what needs the system.

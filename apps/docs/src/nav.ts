@@ -65,6 +65,10 @@ export const nav = [
         title: 'Custom title bar',
       },
       {
+        slug: 'guides/libraries',
+        title: 'Using libraries',
+      },
+      {
         slug: 'guides/platforms',
         title: 'Platform differences',
       },

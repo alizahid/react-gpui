@@ -4,7 +4,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 
 ## From React DOM
 
-- There are no HTML elements, no DOM and no `window` or `document`. Use `<View>`, `<Text>`, `<Image>` and the rest.
+- There are no HTML elements, no DOM and no `document`. `window` is only a name for the global object. Use `<View>`, `<Text>`, `<Image>` and the rest.
 - Text goes in a `<Text>`.
 - A `<View>` is a flex column, not a block.
 - There are no CSS files and no class names. Styles are objects on `style`, and states such as `:hover` go [inside a value](/docs/guides/styling#conditions).
@@ -34,5 +34,15 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | `AsyncStorage` | `storage` from `@react-gpui/storage` |
 
 `StyleSheet.create` exists and does more. It can be a function of the theme and the window, and its styles cannot be spread or read. See [StyleSheet and themes](/docs/guides/stylesheets).
+
+### What libraries see
+
+A library that asks where it is running gets the answers React Native gives, so most take the same path:
+
+- `window`, `self` and `global` are the global object, and `navigator.product` is `'ReactNative'`.
+- `fetch`, `WebSocket`, `XMLHttpRequest`, `Blob` and `FormData` are React Native's own, or Expo's, once [`@react-gpui/networking`](/docs/packages/networking) is installed.
+- There is no `localStorage` or `indexedDB`, so [libraries are given storage](/docs/guides/libraries).
+
+Some things React Native has are not here: most of `Intl` ([add polyfills](/docs/reference/globals#intl)), `AppState` and `__DEV__`. See [what to install](/docs/reference/globals#what-to-install).
 
 Packages with native code for React Native do not work. A package for react-gpui has [Rust](/docs/packages/native-modules) in it instead.

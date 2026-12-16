@@ -1,0 +1,40 @@
+export const description = 'What to give popular libraries that expect a browser.'
+
+A library works when it needs no DOM and no Node. Those below are tried in the repository's `examples` folder, and some need something a browser would have given them.
+
+## Storage
+
+There is no `localStorage`, so anything a library keeps is lost at quit, or it throws. Give it [`@react-gpui/storage`](/docs/packages/storage) instead:
+
+```ts
+import { storage } from '@react-gpui/storage'
+
+export const strings = {
+  getItem: (key: string) => storage.get<string>(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+  removeItem: (key: string) => storage.delete(key),
+}
+```
+
+| Library | Where it goes |
+| --- | --- |
+| zustand | `persist(…, { name, storage: createJSONStorage(() => strings) })` |
+| jotai | `atomWithStorage(key, initial, createJSONStorage(() => strings))` |
+| Supabase | `createClient(url, key, { auth: { storage: strings } })` |
+| TanStack Query | `createAsyncStoragePersister({ storage: strings })` |
+
+redux-persist wants promises, so make its three functions `async`. urql's Graphcache takes its own [storage interface](https://nearform.com/open-source/urql/docs/graphcache/offline/) in place of `indexedDB`.
+
+The file is plain text. Sessions and tokens kept this way can be read by other programs.
+
+## Focus and reconnecting
+
+`window` has no events. TanStack Query and RTK Query do not refetch when the app comes to the front or the network returns. Set a `refetchInterval` or `pollingInterval` where data must stay fresh.
+
+## Others
+
+| Library | What to do |
+| --- | --- |
+| Supabase | Add [`@react-gpui/crypto`](/docs/packages/crypto), or PKCE sign-in is sent unhashed |
+| react-hook-form | Use `Controller`. `register` expects an `<input>` |
+| AI SDK | There is no `FileList`. Give `sendMessage` `files` as an array of file parts with data URLs |
