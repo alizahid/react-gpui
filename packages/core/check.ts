@@ -1548,6 +1548,36 @@ assert.throws(
       binary: join(app, ahead, host),
     }
   )
+
+  // One that was built before the Rust of a package last changed does not have it. A release of
+  // only the package's JavaScript is no reason to build another.
+  const released = (rust: string) => {
+    put(
+      'node_modules/greet/package.json',
+      JSON.stringify({
+        ...JSON.parse(
+          readFileSync(join(app, 'node_modules/greet/package.json'), 'utf8')
+        ),
+        'react-gpui': {
+          crate: 'native',
+          rust,
+        },
+      })
+    )
+
+    return link(app)
+  }
+
+  put(
+    `${ahead}/package.json`,
+    JSON.stringify({
+      rust: {
+        greet: '1.0.9',
+      },
+    })
+  )
+  assert.ok('binary' in released('1.0.9'))
+  assert.ok('manifest' in released('1.0.10'))
   rmSync(app, {
     recursive: true,
   })

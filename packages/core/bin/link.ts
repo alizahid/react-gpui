@@ -26,7 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
-import { resolveSync } from 'bun'
+import { resolveSync, semver } from 'bun'
 import { slugOf } from './app'
 
 const NAME = /^\s*name\s*=\s*"(?<name>[^"]+)"/mu
@@ -101,6 +101,8 @@ export function linked(root: string) {
     direct: boolean
     folder: string
     name: string
+    /** The release its Rust last changed in, which the release script writes. */
+    rust?: string
     setup?: string
     types?: string
     version: string
@@ -201,6 +203,7 @@ function prebuilt(
   host: string,
   natives: {
     name: string
+    rust?: string
     version: string
   }[]
 ) {
@@ -214,13 +217,33 @@ function prebuilt(
   const built = JSON.parse(readFileSync(join(host, 'package.json'), 'utf8'))
   const binary = join(folder, TARGET ? 'react-gpui.exe' : 'react-gpui')
 
-  return existsSync(binary) &&
-    natives.every(
-      ({ name, version }) =>
-        built.devDependencies?.[name] && line(version) === line(built.version)
+  if (
+    !(
+      existsSync(binary) &&
+      natives.every(
+        ({ name, version }) =>
+          built.devDependencies?.[name] && line(version) === line(built.version)
+      )
     )
-    ? binary
-    : undefined
+  ) {
+    return
+  }
+
+  // Each package is released on its own, so one can be here with newer Rust than is in the host.
+  const has = described(folder).rust ?? {}
+  const newer = natives.find(
+    ({ name, rust }) => rust && has[name] && semver.order(rust, has[name]) > 0
+  )
+
+  if (newer) {
+    console.warn(
+      `react-gpui: ${newer.name} is newer than the host built ahead, so the host is built from source; run \`bun update\` to get one that has it`
+    )
+
+    return
+  }
+
+  return binary
 }
 
 /**
@@ -249,16 +272,18 @@ export function link(root: string) {
   ]
   const natives: {
     name: string
+    rust?: string
     version: string
   }[] = []
 
-  for (const { crate, folder, name, version } of linked(root)) {
+  for (const { crate, folder, name, rust, version } of linked(root)) {
     if (!crate) {
       continue
     }
 
     natives.push({
       name,
+      rust,
       version,
     })
 

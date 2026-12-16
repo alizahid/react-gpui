@@ -49,6 +49,9 @@ const name = slug.replace(FIRST, (start) =>
 const { version } = JSON.parse(
   readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')
 )
+// Every package of react-gpui is in a line of releases with this one, and any of 0.1.x go
+// together: this can be at 0.1.4 where another is still at 0.1.0.
+const line = version.replace(/\d+$/u, '0')
 
 cpSync(join(import.meta.dirname, 'template'), root, {
   recursive: true,
@@ -66,8 +69,7 @@ for (const file of ['package.json', 'app.json', 'src/index.tsx']) {
     readFileSync(path, 'utf8')
       .replaceAll('template-slug', slug)
       .replaceAll('Template Name', name)
-      // Every package of react-gpui is released with this one, and they go together.
-      .replaceAll('"workspace:*"', `"~${version}"`)
+      .replaceAll('"workspace:*"', `"~${line}"`)
   )
 }
 

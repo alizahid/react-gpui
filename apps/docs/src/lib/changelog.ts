@@ -1,10 +1,19 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const TITLE = /^# Changelog\s*/u
+const HEADING = /^#/gmu
 
-/** `changelog.md`, which release-it writes on each release, without its title. */
+/** The changelog of each package, which Changesets writes, under the package's name. */
 export const changelog = () =>
-  readFileSync(join(process.cwd(), '../../changelog.md'), 'utf8')
-    .replace(TITLE, '')
-    .trim() || 'Nothing has been released yet.'
+  globSync('../../packages/*/changelog.md', {
+    cwd: process.cwd(),
+  })
+    // A host built ahead has the changes of the packages it is built from.
+    .filter((path) => !path.includes('host-'))
+    .sort()
+    .map((path) =>
+      readFileSync(join(process.cwd(), path), 'utf8')
+        .replace(HEADING, '##')
+        .trim()
+    )
+    .join('\n\n') || 'Nothing has been released yet.'

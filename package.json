@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "build": "turbo run build",
+    "changeset": "changeset",
     "check": "turbo run lint",
     "dev": "turbo run dev",
     "fix": "turbo run format",
@@ -18,16 +19,15 @@
     "lint": "ultracite check",
     "prebuilt": "turbo run prebuilt",
     "prepare": "husky",
-    "release": "GITHUB_TOKEN=${GITHUB_TOKEN:-$(gh auth token)} release-it",
-    "test": "turbo run test",
+    "release": "bun scripts/release.ts",
+    "test": "bun scripts/check-release.ts && turbo run test",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@release-it/conventional-changelog": "^12.0.2",
+    "@changesets/cli": "^3.2.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "release-it": "^21.2.0",
     "turbo": "^2.11.15",
     "typescript": "^6",
     "ultracite": "8.3.2"

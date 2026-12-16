@@ -21,6 +21,8 @@ const read = (file: string) =>
 const { version } = JSON.parse(
   readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')
 )
+// The packages an app starts with may be behind this one in its line of releases.
+const line = version.replace(/\d+$/u, '0')
 
 try {
   const made = create('My_notes')
@@ -31,8 +33,8 @@ try {
     /cd My_notes\n\s+bun install\n\s+bun dev/u
   )
   assert.equal(manifest.name, 'my-notes')
-  assert.equal(manifest.dependencies['@react-gpui/core'], `~${version}`)
-  assert.equal(manifest.devDependencies['@react-gpui/host'], `~${version}`)
+  assert.equal(manifest.dependencies['@react-gpui/core'], `~${line}`)
+  assert.equal(manifest.devDependencies['@react-gpui/host'], `~${line}`)
   assert.equal(JSON.parse(read('app.json')).name, 'My Notes')
   assert.equal(JSON.parse(read('app.json')).identifier, 'com.example.my-notes')
   assert.match(read('src/index.tsx'), /title="My Notes"/u)

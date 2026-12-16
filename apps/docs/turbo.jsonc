@@ -6,6 +6,8 @@
       "dependsOn": ["transit"],
       // Where the site is, which its links start with.
       "env": ["SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL"],
+      // The changelog is read from every package, also those it does not depend on.
+      "inputs": ["$TURBO_DEFAULT$", "../../packages/*/changelog.md"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
     }
   }
