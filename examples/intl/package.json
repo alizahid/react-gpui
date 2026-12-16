@@ -19,12 +19,12 @@
     "@formatjs/intl-relativetimeformat": "^13.0.6",
     "@formatjs/intl-segmenter": "^12.3.5",
     "@react-gpui/core": "workspace:*",
-    "react": "^19",
+    "react": "^19.3.0",
     "use-intl": "^4.16.2"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   }
 }

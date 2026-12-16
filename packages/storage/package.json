@@ -26,13 +26,13 @@
   },
   "devDependencies": {
     "@react-gpui/core": "workspace:*",
-    "@types/react": "^19",
-    "react": "^19",
-    "typescript": "^6"
+    "@types/react": "^19.3.4",
+    "react": "^19.3.0",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "@react-gpui/core": "workspace:~",
-    "react": "^19"
+    "react": "^19.3.0"
   },
   "react-gpui": {
     "crate": "native"

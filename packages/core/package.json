@@ -29,17 +29,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@types/react-reconciler": "^0.34",
-    "@types/ungap__structured-clone": "^1",
-    "@ungap/structured-clone": "^1",
+    "@types/react-reconciler": "^0.34.1",
+    "@types/ungap__structured-clone": "^1.2.0",
+    "@ungap/structured-clone": "^1.4.0",
     "esbuild": "^0.27.0",
-    "react-reconciler": "^0.34"
+    "react-reconciler": "^0.34.0"
   },
   "devDependencies": {
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "react": "^19"
+    "react": "^19.3.0"
   }
 }

@@ -14,12 +14,12 @@
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
     "@supabase/supabase-js": "^2.120.1",
-    "react": "^19"
+    "react": "^19.3.0"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/bun": "^1",
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   }
 }

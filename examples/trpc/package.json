@@ -18,15 +18,15 @@
     "@trpc/client": "^11.36.15",
     "@trpc/server": "^11.36.15",
     "@trpc/tanstack-react-query": "^11.36.15",
-    "react": "^19",
+    "react": "^19.3.0",
     "ws": "^8.23.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/bun": "^1",
-    "@types/react": "^19",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.4",
     "@types/ws": "^8.18.2",
-    "typescript": "^6"
+    "typescript": "^6.0.3"
   }
 }

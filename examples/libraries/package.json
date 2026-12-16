@@ -17,14 +17,14 @@
     "@tanstack/react-query": "^5.108.7",
     "date-fns": "^4.4.0",
     "jotai": "^3.1.0",
-    "react": "^19",
+    "react": "^19.3.0",
     "react-hook-form": "^7.93.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   }
 }

@@ -12,11 +12,11 @@
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
     "photos-module": "workspace:*",
-    "react": "^19"
+    "react": "^19.3.0"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   }
 }

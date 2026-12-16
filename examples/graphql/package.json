@@ -18,14 +18,14 @@
     "graphql-sse": "^2.6.4",
     "graphql-ws": "^6.5.0",
     "graphql-yoga": "^6.2.0",
-    "react": "^19",
+    "react": "^19.3.0",
     "rxjs": "^7.8.2",
     "urql": "^5.0.5"
   },
   "devDependencies": {
     "@react-gpui/host": "workspace:*",
-    "@types/bun": "^1",
-    "@types/react": "^19",
-    "typescript": "^6"
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
   }
 }
