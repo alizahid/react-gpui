@@ -19,6 +19,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 getrandom = "0.4"
 unicode-segmentation = "1"
+# The device's language and time zone, which `Intl` starts from.
+sys-locale = "0.3"
+iana-time-zone = "0.1"
 base64 = "0.23"
 # For `<Image maxPixelSize>`, and the icon a Windows program is given, drawn from a PNG at every
 # size. GPUI builds it.
@@ -43,3 +46,19 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSWindow",
 ] }
 raw-window-handle = "0.6"
+# How the device writes dates and numbers, for `Intl`.
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSCalendar",
+    "NSDate",
+    "NSDateFormatter",
+    "NSFormatter",
+    "NSLocale",
+    "NSNumberFormatter",
+    "NSString",
+    "NSValue",
+] }
+
+# The same of Windows.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }

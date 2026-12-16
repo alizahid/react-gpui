@@ -998,7 +998,11 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         }
         // What a `StyleSheet` style can depend on before its window has opened and reported in.
         "runtime" => {
-            return Some(json!({ "theme": state.theme, "platform": std::env::consts::OS }));
+            let mut runtime = crate::locale::settings();
+
+            runtime["theme"] = json!(state.theme);
+            runtime["platform"] = json!(std::env::consts::OS);
+            return Some(runtime);
         }
         "now" => return Some(json!(started.elapsed().as_secs_f64() * 1000.)),
         "random" => {

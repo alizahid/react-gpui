@@ -7,6 +7,7 @@
 mod host;
 mod icon;
 mod images;
+mod locale;
 mod menu;
 mod scroll;
 mod stats;

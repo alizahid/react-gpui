@@ -14,6 +14,9 @@ export const globals = globalThis as any
 // The names web libraries look for the global object under.
 globals.self ??= globals
 globals.global ??= globals
+// As React Native does. Libraries take an app with no `window` for a server, and react-query
+// then neither retries nor refetches. There is still no `document`.
+globals.window ??= globals
 
 const handlers: Record<string, Handler> = {}
 

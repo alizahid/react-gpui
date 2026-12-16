@@ -28,6 +28,7 @@ import {
   wrong,
 } from './bin/app'
 import { linearColorStop, linearGradient } from './src/background'
+import { deviceIntl } from './src/intl'
 import {
   insets,
   place,
@@ -263,6 +264,41 @@ await import('./src/polyfills')
 
 // Random bytes fill what is given, whatever its elements. More than the web gives at once is
 // refused, and so is an array that is not of integers, each by the web's name for it.
+// A library that finds no `window` takes the app for a server.
+assert.equal((globalThis as { window?: unknown }).window, globalThis)
+
+// `Intl` without a polyfill says what the device is set to, and formats nothing. A formatter a
+// polyfill puts there takes the device's language over the first it is given, as near as it can.
+const intl = deviceIntl({ locale: 'de-CH', timeZone: 'Europe/Zurich' }) as {
+  DateTimeFormat: (...args: unknown[]) => Intl.DateTimeFormat
+  NumberFormat: {
+    __defaultLocale?: string
+    __addLocaleData: (l: string) => void
+  }
+}
+const device = intl.DateTimeFormat().resolvedOptions()
+assert.equal(device.locale, 'de-CH')
+assert.equal(device.timeZone, 'Europe/Zurich')
+assert.throws(() => intl.DateTimeFormat('de'), /polyfill/u)
+
+const available = new Set<string>()
+Object.defineProperty(intl, 'NumberFormat', {
+  value: {
+    availableLocales: available,
+    __addLocaleData: (locale: string) => available.add(locale),
+  },
+})
+for (const [given, taken] of [
+  ['ar', undefined],
+  ['en', 'en'],
+  ['de', 'de'],
+  ['ja', 'de'],
+  ['de-CH', 'de-CH'],
+] as const) {
+  intl.NumberFormat.__addLocaleData(given)
+  assert.equal(intl.NumberFormat.__defaultLocale, taken)
+}
+
 assert.deepEqual([...crypto.getRandomValues(new Uint16Array(2))], [1799, 1799])
 assert.throws(() => crypto.getRandomValues(new Uint8Array(65_537)), {
   name: 'QuotaExceededError',
