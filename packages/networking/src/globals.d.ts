@@ -173,12 +173,7 @@ type FormDataEntryValue = string | File
 type HeadersInit = Headers | Record<string, string> | Iterable<[string, string]>
 
 type BodyInit =
-  | string
-  | ArrayBuffer
-  | ArrayBufferView
-  | URLSearchParams
-  | Blob
-  | FormData
+  string | ArrayBuffer | ArrayBufferView | URLSearchParams | Blob | FormData
 
 type RequestCredentials = 'include' | 'omit' | 'same-origin'
 type RequestMode = 'cors' | 'navigate' | 'no-cors' | 'same-origin'

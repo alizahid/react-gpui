@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@react-gpui/core": "workspace:*",
-    "typescript": "^5"
+    "typescript": "^6"
   },
   "peerDependencies": {
     "@react-gpui/core": "workspace:~"

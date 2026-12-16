@@ -17,9 +17,9 @@ gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11"] }
 rusty_hermes = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-getrandom = "0.3"
+getrandom = "0.4"
 unicode-segmentation = "1"
-base64 = "0.22"
+base64 = "0.23"
 # For the icon a Windows program is given, drawn from a PNG at every size. GPUI builds it.
 image = { version = "0.25", default-features = false, features = ["png"] }
 

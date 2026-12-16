@@ -8,4 +8,4 @@ edition = "2024"
 react-gpui = "0.1"
 # AWS-LC, which `@react-gpui/networking` has for TLS already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
-base64 = "0.22"
+base64 = "0.23"

@@ -20,12 +20,12 @@
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.11",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "release-it": "^21.2.0",
-    "turbo": "^2.11.14",
-    "typescript": "^5",
+    "turbo": "^2.11.15",
+    "typescript": "^6",
     "ultracite": "8.3.2"
   },
   "packageManager": "bun@1.4.5"

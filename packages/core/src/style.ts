@@ -122,12 +122,7 @@ export type Style = {
 
 /** A style, or a list of them merged left to right. Falsy entries are skipped. */
 export type StyleProp =
-  | Style
-  | SheetStyle
-  | false
-  | null
-  | undefined
-  | StyleProp[]
+  Style | SheetStyle | false | null | undefined | StyleProp[]
 
 // --- StyleSheet ---
 
