@@ -12,6 +12,8 @@ default = ["runtime-shaders"]
 runtime-shaders = ["gpui_platform/runtime_shaders"]
 
 [dependencies]
+# GPUI's roles, for their names. Keep it at the version GPUI uses.
+accesskit = { version = "0.24", features = ["serde"] }
 gpui = "0.3"
 gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11"] }
 rusty_hermes = "0.4"

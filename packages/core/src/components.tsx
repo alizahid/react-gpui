@@ -1,4 +1,10 @@
-import type { DOMAttributes, ReactNode, Ref, SVGAttributes } from 'react'
+import type {
+  AriaAttributes,
+  DOMAttributes,
+  ReactNode,
+  Ref,
+  SVGAttributes,
+} from 'react'
 import {
   createContext,
   createElement,
@@ -12,6 +18,7 @@ import type { Application, WindowHandle } from './app'
 import { nodeId, windowApp } from './app'
 import type { AppStateStatus } from './app-state'
 import { call } from './host'
+import type { Role } from './role.gen'
 import type { Breakpoints, Motion, Runtime, StyleProp } from './style'
 import { setBreakpoints } from './style'
 import type { Color } from './style.gen'
@@ -283,8 +290,59 @@ export interface ViewHandle extends FocusHandle {
 /** GPUI's `ObjectFit`. */
 export type ObjectFit = 'fill' | 'contain' | 'cover' | 'scale-down' | 'none'
 
+/**
+ * What a screen reader is told. `role` is one of GPUI's, and each `aria-*` prop is named as
+ * GPUI's method for it is. They change nothing that is drawn or what the mouse and keyboard
+ * do.
+ */
+export interface AccessibilityProps {
+  // HTML's names for what has GPUI's name here. TypeScript lets any `aria-*` attribute by
+  // unless it is declared, and these would do nothing, so they are declared as never there.
+  'aria-checked'?: never
+  /** More about it than its name, read after it. */
+  'aria-description'?: string
+  /** Says it is turned off. A `disabled` view or field says so without it. */
+  'aria-disabled'?: boolean
+  /** Whether what it opens is open. */
+  'aria-expanded'?: boolean
+  /** Keeps it, and all that is in it, from a screen reader. */
+  'aria-hidden'?: boolean
+  /**
+   * Its name. Without one, a button, link or menu item is named by the text in it. An `<Image>`
+   * or `<Svg>` without one is taken to be decoration.
+   */
+  'aria-label'?: string
+  /** The level of a `Heading`, from 1. */
+  'aria-level'?: number
+  /** The most a slider, meter or progress bar goes to. */
+  'aria-max-numeric-value'?: number
+  /** The least a slider, meter or progress bar goes to. */
+  'aria-min-numeric-value'?: number
+  /** Where a slider, meter or progress bar is. */
+  'aria-numeric-value'?: number
+  /** Whether it is the one chosen, as a tab or an option can be. */
+  'aria-selected'?: boolean
+  /**
+   * Whether a checkbox, radio button or switch is on. `mixed` is a checkbox for several things
+   * of which some are on, which VoiceOver on macOS reads as on.
+   */
+  'aria-toggled'?: boolean | 'mixed'
+  /** What is read for the value, when the number alone would not say it. */
+  'aria-value'?: string
+  'aria-valuemax'?: never
+  'aria-valuemin'?: never
+  'aria-valuenow'?: never
+  'aria-valuetext'?: never
+  /**
+   * What it is. Without one, what has an `onClick` is a `Button`, a `<Text>` is a `Label`, and a
+   * `<TextBox>` is a `TextInput`, `MultilineTextInput` or `PasswordInput`. `GenericContainer`,
+   * which GPUI never reports, leaves it out.
+   */
+  role?: Role
+}
+
 /** Every handler also gets the app, with the window the event came from as `app.window`. */
-interface Interactions {
+interface Interactions extends AccessibilityProps {
   /**
    * Paints the element after the rest of the window, so over it, wherever it is in the tree.
    * GPUI's `deferred`, and the number is its priority: of two, the higher is painted later. A
@@ -697,7 +755,10 @@ export type ViewProps = Interactions &
      * it, with `:group-hover` and `:group-active` in its own styles. So a row can show a button of
      * its own only while the pointer is somewhere on the row:
      *
-     * ```tsx <View group> <View style={{ opacity: { default: 0, ':group-hover': 1 } }} /> </View>
+     * ```tsx
+     * <View group>
+     *   <View style={{ opacity: { default: 0, ':group-hover': 1 } }} />
+     * </View>
      * ```
      *
      * Inside a group that is inside another, they are about the inner one. To be about an outer
@@ -872,7 +933,7 @@ export interface TextEvent {
   value: string
 }
 
-export interface TextBoxProps {
+export interface TextBoxProps extends AccessibilityProps {
   /**
    * Takes the keyboard when it first appears.
    * @default false
@@ -979,7 +1040,11 @@ export type SvgProps = Interactions &
   // SVG's own attributes, as React spells them: `viewBox`, `fill`, `strokeWidth`.
   Omit<
     SVGAttributes<unknown>,
-    keyof DOMAttributes<unknown> | 'className' | 'style'
+    | keyof DOMAttributes<unknown>
+    | keyof AriaAttributes
+    | 'role'
+    | 'className'
+    | 'style'
   > & {
     /** The drawing, in SVG's elements: `<path>`, `<circle>`, `<g>` and the rest. */
     children?: ReactNode

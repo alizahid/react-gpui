@@ -1,0 +1,221 @@
+//! What a screen reader is told of a node, on the AccessKit tree GPUI keeps: its `role`, one
+//! of GPUI's, and its `aria-*` props, each named as GPUI's method for it is.
+
+use gpui::{Role, StatefulInteractiveElement, Toggled};
+use serde_json::Value as Json;
+
+use crate::tree::Node;
+
+/// The role a node has: the one its `role` names, or else the one that goes with what it is.
+/// Without one it is not in the tree, and `role="GenericContainer"`, which GPUI never reports,
+/// takes it out.
+pub(crate) fn role(node: &Node) -> Option<Role> {
+    let labelled = node.props.contains_key("aria-label");
+    let own = node
+        .props
+        .get("role")
+        .and_then(Json::as_str)
+        .and_then(named);
+
+    if own == Some(Role::GenericContainer) {
+        return None;
+    }
+
+    own.or_else(|| match node.kind.as_str() {
+        // What a click does something to is a button unless it says it is something else.
+        kind if kind != "textbox" && node.events.contains("click") => Some(Role::Button),
+        "paragraph" => Some(Role::Label),
+        "image" | "svg" if labelled => Some(Role::Image),
+        "textbox" if node.flag("multiline") => Some(Role::MultilineTextInput),
+        "textbox" if node.flag("secure") => Some(Role::PasswordInput),
+        "textbox" => Some(Role::TextInput),
+        _ => None,
+    })
+    // One that says something of itself is kept, so that what it says is not lost.
+    .or_else(|| {
+        node.props
+            .keys()
+            .any(|name| name.starts_with("aria-"))
+            .then_some(Role::Group)
+    })
+}
+
+pub(crate) fn describe<E: StatefulInteractiveElement>(mut element: E, node: &Node) -> E {
+    let Some(role) = role(node) else {
+        return element;
+    };
+    let text = |name: &str| {
+        node.props
+            .get(name)
+            .and_then(Json::as_str)
+            .map(str::to_owned)
+    };
+    let number = |name: &str| node.props.get(name).and_then(Json::as_f64);
+
+    element = element.role(role);
+
+    if let Some(label) = text("aria-label") {
+        // What a piece of text says is its value.
+        element = if role == Role::Label {
+            element.aria_value(label)
+        } else {
+            element.aria_label(label)
+        };
+    }
+    if let Some(description) = text("aria-description") {
+        element = element.aria_description(description);
+    }
+    if let Some(value) = text("aria-value") {
+        element = element.aria_value(value);
+    }
+    if let Some(value) = number("aria-numeric-value") {
+        element = element.aria_numeric_value(value);
+    }
+    if let Some(value) = number("aria-min-numeric-value") {
+        element = element.aria_min_numeric_value(value);
+    }
+    if let Some(value) = number("aria-max-numeric-value") {
+        element = element.aria_max_numeric_value(value);
+    }
+    if let Some(level) = number("aria-level") {
+        element = element.aria_level(level.max(1.) as usize);
+    }
+    if let Some(selected) = flag(node, "aria-selected") {
+        element = element.aria_selected(selected);
+    }
+    if let Some(expanded) = flag(node, "aria-expanded") {
+        element = element.aria_expanded(expanded);
+    }
+    if node.props.get("aria-toggled").and_then(Json::as_str) == Some("mixed") {
+        element = element.aria_toggled(Toggled::Mixed);
+    } else if let Some(toggled) = flag(node, "aria-toggled") {
+        element = element.aria_toggled(if toggled {
+            Toggled::True
+        } else {
+            Toggled::False
+        });
+    }
+
+    // GPUI has no method for these two, so they go on the node itself.
+    let disabled = node.flag("disabled") || flag(node, "aria-disabled") == Some(true);
+    let hidden = flag(node, "aria-hidden") == Some(true);
+
+    if disabled || hidden {
+        element = element.a11y_synthetic_children(move |tree| {
+            if disabled {
+                tree.parent_node().set_disabled();
+            }
+            if hidden {
+                tree.parent_node().set_hidden();
+            }
+        });
+    }
+
+    element
+}
+
+/// A flag, which HTML also writes as a string: icon libraries made for the web give
+/// `aria-hidden="true"`.
+fn flag(node: &Node, name: &str) -> Option<bool> {
+    match node.props.get(name)? {
+        Json::Bool(value) => Some(*value),
+        Json::String(value) => value.parse().ok(),
+        _ => None,
+    }
+}
+
+/// The role GPUI calls this: `RadioButton`, `SearchInput` and the rest of `Role`.
+fn named(name: &str) -> Option<Role> {
+    let mut rest = name.chars();
+    let first = rest.next().filter(char::is_ascii_uppercase)?;
+    // AccessKit reads its roles in camel case.
+    let camel = format!("{}{}", first.to_ascii_lowercase(), rest.as_str());
+
+    serde_json::from_value(Json::String(camel)).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn of(kind: &str, props: &str, events: &[&str]) -> Option<Role> {
+        role(&Node {
+            kind: kind.to_owned(),
+            props: serde_json::from_str(props).unwrap(),
+            events: events.iter().map(|&event| event.to_owned()).collect(),
+            ..Node::default()
+        })
+    }
+
+    #[test]
+    fn a_node_has_the_role_it_names_or_the_one_that_goes_with_it() {
+        assert_eq!(of("view", "{}", &[]), None);
+        assert_eq!(of("view", "{}", &["click"]), Some(Role::Button));
+        assert_eq!(
+            of("view", r#"{"role":"Switch"}"#, &["click"]),
+            Some(Role::Switch)
+        );
+        assert_eq!(
+            of("view", r#"{"role":"GenericContainer"}"#, &["click"]),
+            None
+        );
+        assert_eq!(
+            of("view", r#"{"aria-label":"Side"}"#, &[]),
+            Some(Role::Group)
+        );
+        assert_eq!(of("image", "{}", &[]), None);
+        assert_eq!(
+            of("image", r#"{"aria-label":"A cat"}"#, &[]),
+            Some(Role::Image)
+        );
+        assert_eq!(of("paragraph", "{}", &[]), Some(Role::Label));
+        assert_eq!(of("paragraph", "{}", &["click"]), Some(Role::Button));
+        assert_eq!(of("image", "{}", &["click"]), Some(Role::Button));
+        assert_eq!(
+            of("textbox", r#"{"secure":true}"#, &[]),
+            Some(Role::PasswordInput)
+        );
+    }
+
+    #[test]
+    fn a_flag_can_be_the_string_html_writes() {
+        let node = Node {
+            props: serde_json::from_str(r#"{"aria-hidden":"true","aria-selected":false}"#).unwrap(),
+            ..Node::default()
+        };
+
+        assert_eq!(flag(&node, "aria-hidden"), Some(true));
+        assert_eq!(flag(&node, "aria-selected"), Some(false));
+    }
+
+    /// Run with `GENERATE=1` to write the file, which `bun run generate` in core does.
+    #[test]
+    fn the_schema_of_roles_typescript_takes_is_gpuis() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/src/role.gen.ts");
+        let mut union = String::new();
+
+        for role in (0..=u8::MAX).filter_map(Role::n) {
+            let camel = serde_json::to_value(role).unwrap();
+            let camel = camel.as_str().unwrap();
+            let name = camel[..1].to_uppercase() + &camel[1..];
+
+            assert_eq!(named(&name), Some(role));
+            union += &format!("\n  | '{name}'");
+        }
+
+        let typed = format!(
+            "// Generated by `bun run generate` from GPUI's roles. Do not edit.\n\n\
+             /** What something is to a screen reader: GPUI's `Role`. */\n\
+             export type Role ={union}\n"
+        );
+
+        if std::env::var_os("GENERATE").is_some() {
+            std::fs::write(path, &typed).unwrap();
+        }
+
+        assert!(
+            std::fs::read_to_string(path).unwrap() == typed,
+            "GPUI's roles have changed: run `bun run generate` in packages/core"
+        );
+    }
+}

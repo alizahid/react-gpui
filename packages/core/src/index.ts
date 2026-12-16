@@ -24,6 +24,7 @@ export {
   patternSlash,
 } from './background'
 export {
+  type AccessibilityProps,
   Anchored,
   type AnchoredProps,
   type Animation,
@@ -87,6 +88,7 @@ export {
 } from './menu'
 export { platform } from './platform'
 export { render } from './reconciler'
+export type * from './role.gen'
 export type {
   Breakpoints,
   Conditional,

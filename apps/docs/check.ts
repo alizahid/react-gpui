@@ -48,6 +48,20 @@ assert.deepEqual(
   pages.map(({ slug }) => hrefOf(slug)).sort()
 )
 
+// A sample in a doc comment opens on a line of its own: code on that line is read as the name
+// of its language, and the box it makes on the site is empty.
+const sources = join(import.meta.dirname, '../../packages/core/src')
+
+for (const file of readdirSync(sources)) {
+  if (file.endsWith('.ts') || file.endsWith('.tsx')) {
+    assert.doesNotMatch(
+      readFileSync(join(sources, file), 'utf8'),
+      /^\s*\*\s*```\w+[ \t]+\S/mu,
+      `${file} has a sample on the line that opens it`
+    )
+  }
+}
+
 /** As `src/mdx-components.tsx` makes a heading's id. */
 const idOf = (heading: string) =>
   heading.toLowerCase().replace(NOT_IN_ID, '').replaceAll(' ', '-')

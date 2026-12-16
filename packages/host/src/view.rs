@@ -19,13 +19,14 @@ use gpui::{
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
-    Pixels, Point, Refineable, Render, SharedString, Size, StatefulInteractiveElement,
+    Pixels, Point, Refineable, Render, Role, SharedString, Size, StatefulInteractiveElement,
     StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
     point, svg,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
+    a11y,
     host::{HostHandle, emit},
     images, scroll, stats, style,
     textbox::{self, TextBox, TextBoxElement},
@@ -407,7 +408,9 @@ fn build(
     let copying = state.copying.get().is_some();
 
     let element = match node.kind.as_str() {
-        "raw" => SharedString::from(node.text.clone()).into_any_element(),
+        // With an id it is text a screen reader reads, and that a button takes its name from.
+        "raw" => gpui::Text::new((id as usize).into(), SharedString::from(node.text.clone()))
+            .into_any_element(),
         "view" => {
             let children: Vec<_> = node
                 .children
@@ -558,7 +561,12 @@ fn build(
 
             collect_text(state, node, width, &mut text, &mut highlights);
 
-            let paragraph = decorate(div().id(id as usize), state, node, id, width)
+            // What it says is its value as text, and its name as anything else.
+            let said = match a11y::role(node) {
+                Some(Role::Label) => div().id(id as usize).aria_value(text.clone()),
+                _ => div().id(id as usize).aria_label(text.clone()),
+            };
+            let paragraph = decorate(said, state, node, id, width)
                 .child(StyledText::new(text).with_highlights(highlights));
 
             animated(paragraph, state, node, id)
@@ -705,6 +713,15 @@ fn build(
                 .when(enabled, |field| {
                     field.cursor(CursorStyle::IBeam).track_focus(&focus)
                 });
+
+            // A password is not read out.
+            let value = (!node.flag("secure")).then(|| input.read(cx).text());
+            let field = field
+                .when_some(value, |field, value| field.aria_value(value))
+                .when_some(
+                    node.props.get("placeholder").and_then(Json::as_str),
+                    |field, placeholder| field.aria_placeholder(placeholder.to_owned()),
+                );
 
             let field = decorate(field, state, node, id, width)
                 .when(enabled, move |field| {
@@ -858,6 +875,11 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             }
             None => element.style().refine(&rule.style),
         }
+    }
+
+    // A disabled element is still one a screen reader finds, and a copy of one is not.
+    if copying.is_none() {
+        element = a11y::describe(element, node);
     }
 
     // Before a disabled element is done with: its tooltip is often why it is disabled.

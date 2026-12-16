@@ -1,6 +1,8 @@
 // Reads react-gpui's own types, with the comments on them, so that the reference says what the
-// code does. It is read once, as the site is built.
+// code does. It is read once, as the site is built, and again in development whenever one of
+// the files it is in changes.
 
+import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 
@@ -20,13 +22,33 @@ const BAR_AT_START = /^\| /u
 
 const packages = join(process.cwd(), '../../packages')
 
+const PACKAGES = ['core', 'networking', 'storage']
+
 let program: ts.Program | undefined
+let readAt = 0
+
+/** When a file of the packages' last changed. */
+const changed = () =>
+  Math.max(
+    ...PACKAGES.flatMap((name) => {
+      const src = join(packages, name, 'src')
+
+      return readdirSync(src, {
+        recursive: true,
+      }).map((file) => statSync(join(src, String(file))).mtimeMs)
+    })
+  )
 
 function load() {
-  program ??= ts.createProgram(
-    ['core', 'networking', 'storage'].map((name) =>
-      join(packages, name, 'src/index.ts')
-    ),
+  const latest = process.env.NODE_ENV === 'development' ? changed() : 0
+
+  if (program && latest <= readAt) {
+    return program
+  }
+
+  readAt = latest
+  program = ts.createProgram(
+    PACKAGES.map((name) => join(packages, name, 'src/index.ts')),
     {
       jsx: ts.JsxEmit.ReactJSX,
       lib: ['lib.es2023.d.ts'],
@@ -122,6 +144,18 @@ const inside = (type?: ts.TypeNode) =>
     : undefined
 
 /**
+ * Whether a member is in the tables. What is React's is not, such as every attribute an SVG
+ * can have, nor what is declared `never` for TypeScript to refuse.
+ */
+const listed = (declaration?: ts.Declaration): declaration is ts.Declaration =>
+  Boolean(declaration && ours(declaration)) &&
+  !(
+    declaration &&
+    ts.isPropertySignature(declaration) &&
+    declaration.type?.kind === ts.SyntaxKind.NeverKeyword
+  )
+
+/**
  * What is in a type, with what it is made from. `without` names types it is made from whose
  * members are left out.
  */
@@ -132,8 +166,7 @@ export function members(name: string, without: string[] = []) {
     checker.getPropertiesOfType(type).flatMap((symbol): Member[] => {
       const declaration = symbol.declarations?.[0]
 
-      // Not what is React's, such as every attribute an SVG can have.
-      if (!(declaration && ours(declaration))) {
+      if (!listed(declaration)) {
         return []
       }
 

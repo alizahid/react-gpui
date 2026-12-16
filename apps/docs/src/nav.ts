@@ -45,6 +45,10 @@ export const nav = [
         title: 'Events and focus',
       },
       {
+        slug: 'guides/accessibility',
+        title: 'Accessibility',
+      },
+      {
         slug: 'guides/scrolling',
         title: 'Scrolling',
       },

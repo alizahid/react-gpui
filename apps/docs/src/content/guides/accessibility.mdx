@@ -1,0 +1,53 @@
+export const description = 'What VoiceOver and other screen readers are told.'
+
+`<View>`, `<Text>`, `<TextBox>`, `<Image>`, `<Svg>` and `<Anchored>` take the [accessibility props](/docs/components/shared-props#accessibility). `role` takes GPUI's names, such as `RadioButton` and `SearchInput`, and each `aria-*` prop is named as GPUI's method for it is, so it is `aria-toggled` and `aria-numeric-value` where HTML has `aria-checked` and `aria-valuenow`, which TypeScript refuses.
+
+## What needs no prop
+
+- Text is read.
+- What has an `onClick` is a button, named by the text in it.
+- A `<TextBox>` is a field with its text and placeholder. A `secure` one does not give its text.
+
+## Your own controls
+
+What draws its own control says what it is, and how it is set:
+
+```tsx
+import { View } from '@react-gpui/core'
+import { useState } from 'react'
+
+function Sounds() {
+  const [on, setOn] = useState(true)
+
+  return (
+    <View
+      aria-label="Sounds"
+      aria-toggled={on}
+      onClick={() => setOn(!on)}
+      role="Switch"
+    />
+  )
+}
+```
+
+A screen reader presses what has an `onClick`. It cannot move a slider yet, only read it. VoiceOver on macOS reads an `aria-toggled` of `mixed` as on.
+
+## Names
+
+`aria-label` names what has no text of its own, such as a button that is only an icon, and `aria-description` says more after the name. An `<Image>` or `<Svg>` without a label is taken to be decoration.
+
+## Leaving things out
+
+`aria-hidden` keeps a view and all that is in it from a screen reader. `role="GenericContainer"` leaves out the view alone, as for a backdrop that closes something when it is clicked:
+
+```tsx
+import { View } from '@react-gpui/core'
+
+function Backdrop({ close }: { close: () => void }) {
+  return <View onClick={close} role="GenericContainer" />
+}
+```
+
+## Roles
+
+<Types names="Role" />
