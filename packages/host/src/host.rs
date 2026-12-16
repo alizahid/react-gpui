@@ -13,9 +13,9 @@ use std::{
 
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
-    ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, TitlebarOptions, Window,
-    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point,
-    px, size,
+    ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, SharedString,
+    SystemNotification, SystemNotificationAction, TitlebarOptions, Window, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value};
 use serde_json::{Value as Json, json};
@@ -47,6 +47,34 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
     let host = cx.global::<HostHandle>().0.clone();
 
     host.dispatch(cx, kind, payload);
+}
+
+/// What `app.showSystemNotification` was given, as GPUI has it.
+fn notification(options: &Json) -> SystemNotification {
+    let text = |value: &Json| SharedString::from(value.as_str().unwrap_or_default().to_owned());
+
+    SystemNotification {
+        tag: text(&options["tag"]),
+        title: text(&options["title"]),
+        body: text(&options["body"]),
+        actions: options["actions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|action| SystemNotificationAction {
+                id: text(&action["id"]),
+                label: text(&action["label"]),
+            })
+            .collect(),
+    }
+}
+
+/// Whether this is the program of a Mac app, which macOS asks of one that shows notifications.
+fn in_an_app() -> bool {
+    std::env::current_exe().is_ok_and(|host| {
+        host.parent()
+            .is_some_and(|folder| folder.ends_with("Contents/MacOS"))
+    })
 }
 
 /// The image a `clipboard.writeImage` names: one in a `data:` URI, or a file, which is of the
@@ -479,6 +507,18 @@ impl Host {
                 }
             }
             Effect::OpenUrl(url) => cx.open_url(&url),
+            Effect::ShowNotification(options) => {
+                // GPUI drops it, and says so only in a log that nothing reads.
+                if cfg!(target_os = "macos") && !in_an_app() {
+                    eprintln!(
+                        "react-gpui: macOS shows the notifications of a packaged app only, so \
+                         none in development"
+                    );
+                }
+
+                cx.show_system_notification(notification(&options));
+            }
+            Effect::DismissNotification(tag) => cx.dismiss_system_notification(&tag).detach(),
             Effect::ClipboardWrite(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Effect::ClipboardWriteImage(src) => match image(&src) {
                 Ok(image) => cx.write_to_clipboard(ClipboardItem::new_image(&image)),
@@ -888,6 +928,10 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "hideOthers" => state.effects.push(Effect::HideOthers),
         "showAll" => state.effects.push(Effect::ShowAll),
         "openUrl" => state.effects.push(Effect::OpenUrl(
+            payload.as_str().unwrap_or_default().to_owned(),
+        )),
+        "showSystemNotification" => state.effects.push(Effect::ShowNotification(payload)),
+        "dismissSystemNotification" => state.effects.push(Effect::DismissNotification(
             payload.as_str().unwrap_or_default().to_owned(),
         )),
         "clipboardWrite" => state.effects.push(Effect::ClipboardWrite(

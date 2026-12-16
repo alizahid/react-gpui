@@ -130,6 +130,8 @@ pub enum Effect {
     SaveDialog(Json),
     /// `window.alert(options)`, likewise, and the window if it is open.
     Alert(Option<AnyWindowHandle>, Json),
+    ShowNotification(Json),
+    DismissNotification(String),
     HideOthers,
     ShowAll,
     /// A menu changed, so the menu bar is rebuilt.

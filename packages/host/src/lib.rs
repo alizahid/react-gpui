@@ -161,7 +161,7 @@ pub fn main(name: &str, modules: &[Factory]) {
         );
         std::process::exit(2);
     };
-    let name = named(&path).unwrap_or_else(|| name.to_owned());
+    let name = manifest(&path)["slug"].as_str().unwrap_or(name).to_owned();
 
     run(&path, dev.is_some(), &name, modules);
 }
@@ -199,12 +199,12 @@ fn packaged() -> Option<String> {
         .then(|| bundle.to_string_lossy().into_owned())
 }
 
-/// The app's name as `app.json` beside its bundle has it, which `react-gpui` writes there.
-fn named(bundle: &str) -> Option<String> {
-    let app = std::fs::read_to_string(Path::new(bundle).with_file_name("app.json")).ok()?;
-    let app: Json = serde_json::from_str(&app).ok()?;
-
-    app.get("slug")?.as_str().map(str::to_owned)
+/// What `app.json` beside a bundle says of the app, which `react-gpui` writes there.
+fn manifest(bundle: &str) -> Json {
+    std::fs::read_to_string(Path::new(bundle).with_file_name("app.json"))
+        .ok()
+        .and_then(|app| serde_json::from_str(&app).ok())
+        .unwrap_or_default()
 }
 
 /// Runs the bundle at `path` until the app quits. In `dev` mode every line on standard input
@@ -212,16 +212,31 @@ fn named(bundle: &str) -> Option<String> {
 pub fn run(path: &str, dev: bool, name: &str, modules: &[Factory]) {
     let path = path.to_owned();
     let modules = Modules(Context::new(name), modules.to_vec());
+    let app = manifest(&path);
+    // Windows and Linux ask who it is that shows a notification.
+    let identifier = app["identifier"].as_str().unwrap_or(name).to_owned();
+    let title = app["name"].as_str().unwrap_or(name).to_owned();
 
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(host::closed).detach();
         cx.set_global(modules);
+        cx.set_app_identity(&identifier, &title);
 
         if let Err(error) = load(cx, &path) {
             eprintln!("{error}");
             std::process::exit(1);
         }
 
+        // Before the app has finished launching, as macOS wants, so that the click on a
+        // notification that started it is heard.
+        cx.on_system_notification_response(|response, cx| {
+            let payload = json!({
+                "tag": &*response.tag,
+                "actionId": response.action_id.as_deref(),
+            });
+
+            host::emit(cx, "notification", payload);
+        });
         cx.activate(true);
 
         if dev {

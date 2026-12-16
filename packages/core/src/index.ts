@@ -12,6 +12,8 @@ export {
   app,
   type OpenDialogOptions,
   type SaveDialogOptions,
+  type SystemNotification,
+  type SystemNotificationResponse,
   type WindowHandle,
 } from './app'
 export { AppState, type AppStateStatus, useAppState } from './app-state'

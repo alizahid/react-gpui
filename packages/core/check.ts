@@ -1077,6 +1077,61 @@ assert.deepEqual(
   assert.equal(calls.at(-1), 'clipboardWriteImage "assets/logo.png"')
 }
 
+// A click on a notification from before anything listened is for the first that does, once.
+{
+  const { app } = await import('./src/app')
+  const click = (tag: string, actionId: string | null) =>
+    (
+      globalThis as unknown as {
+        __dispatch: (...args: string[]) => void
+      }
+    ).__dispatch(
+      'notification',
+      JSON.stringify({
+        actionId,
+        tag,
+      })
+    )
+  const heard: unknown[] = []
+
+  app.showSystemNotification({
+    tag: 'build',
+    title: 'Built',
+  })
+  assert.equal(
+    calls.at(-1),
+    'showSystemNotification {"tag":"build","title":"Built"}'
+  )
+  app.dismissSystemNotification('build')
+  assert.equal(calls.at(-1), 'dismissSystemNotification "build"')
+  click('early', null)
+
+  const first = app.onSystemNotificationResponse((response) =>
+    heard.push(response)
+  )
+
+  await Promise.resolve()
+
+  const second = app.onSystemNotificationResponse(() => heard.push('second'))
+
+  await Promise.resolve()
+  click('late', 'open')
+  first.remove()
+  second.remove()
+  click('after', null)
+  assert.deepEqual(heard, [
+    {
+      actionId: undefined,
+      tag: 'early',
+    },
+    {
+      actionId: 'open',
+      tag: 'late',
+    },
+    'second',
+  ])
+}
+
 // A dialog is asked for with its options and answered by its id: the paths chosen, nothing for
 // a save that was cancelled, the index of an alert's button, or the reason there was none.
 {

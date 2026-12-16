@@ -1,6 +1,6 @@
 import type { AppStateStatus } from './app-state'
 import { windowState } from './app-state'
-import { ask, call } from './host'
+import { ask, call, on } from './host'
 
 export interface AlertOptions {
   /**
@@ -50,6 +50,33 @@ export interface SaveDialogOptions {
   directory?: string
   /** The name it starts with. */
   name?: string
+}
+
+export interface SystemNotification {
+  /** Buttons on it, first to last. A platform that cannot show them shows it without. */
+  actions?: {
+    /** The `actionId` of the response when this one is pressed. */
+    id: string
+    label: string
+  }[]
+  /** Text under the title. */
+  body?: string
+  /**
+   * Its name, which a response says. One shown with the tag of an earlier one takes its place,
+   * where the platform can.
+   */
+  tag: string
+  title: string
+}
+
+export interface SystemNotificationResponse {
+  /**
+   * The `id` of the button that was pressed, or `undefined` for a click on the notification
+   * itself.
+   */
+  actionId?: string
+  /** The notification's `tag`. */
+  tag: string
 }
 
 export interface WindowHandle {
@@ -115,15 +142,30 @@ export interface AppHandle {
      */
     save: (options?: SaveDialogOptions) => Promise<string | undefined>
   }
+  /** Takes away the notification with this `tag`, where the platform can. */
+  dismissSystemNotification: (tag: string) => void
   /** Hides the app's windows without quitting (macOS). */
   hide: () => void
   /** Hides every other app (macOS). */
   hideOthers: () => void
+  /**
+   * Calls `listener` each time a notification of the app's, or a button on one, is clicked,
+   * until `remove()`. A click from before anything listened is for the first that does.
+   */
+  onSystemNotificationResponse: (
+    listener: (response: SystemNotificationResponse) => void
+  ) => { remove: () => void }
   /** Opens a URL in the app the system has registered for it, usually the browser. */
   openUrl: (url: string) => void
   quit: () => void
   /** Shows the apps `hideOthers` hid (macOS). */
   showAll: () => void
+  /**
+   * Shows a notification of the system's. GPUI's `show_system_notification`. macOS asks the
+   * user's permission the first time, and shows none for an app that is not packaged. Nothing
+   * says whether it was shown.
+   */
+  showSystemNotification: (notification: SystemNotification) => void
 }
 
 /** What event handlers get as their second argument: the app, plus the window the event came from. */
@@ -139,6 +181,31 @@ async function read<T>(what: 'text' | 'image' | 'files', empty: T) {
   )
 }
 
+const responses = new Set<(response: SystemNotificationResponse) => void>()
+// A click on a notification can start the app, and be heard of before anything listens.
+let unheard: SystemNotificationResponse[] | undefined = []
+
+function hear(response: SystemNotificationResponse) {
+  if (unheard) {
+    unheard.push(response)
+
+    return
+  }
+
+  for (const listener of [...responses]) {
+    listener(response)
+  }
+}
+
+on(
+  'notification',
+  ({ actionId, tag }: { actionId: string | null; tag: string }) =>
+    hear({
+      actionId: actionId ?? undefined,
+      tag,
+    })
+)
+
 /** App-level actions, usable anywhere. Inside an event handler, the second argument also has `window`. */
 export const app: AppHandle = {
   quit: () => call('quit'),
@@ -146,6 +213,26 @@ export const app: AppHandle = {
   hideOthers: () => call('hideOthers'),
   showAll: () => call('showAll'),
   openUrl: (url) => call('openUrl', url),
+  showSystemNotification: (notification) =>
+    call('showSystemNotification', notification),
+  dismissSystemNotification: (tag) => call('dismissSystemNotification', tag),
+  onSystemNotificationResponse: (listener) => {
+    // Of its own, so that one function added twice is two listeners, each with its `remove`.
+    const added = (response: SystemNotificationResponse) => listener(response)
+    const held = unheard
+
+    responses.add(added)
+    unheard = undefined
+
+    // Not from in here, where whoever listens does not have `remove` yet.
+    queueMicrotask(() => held?.forEach(hear))
+
+    return {
+      remove: () => {
+        responses.delete(added)
+      },
+    }
+  },
   clipboard: {
     readFiles: () => read<string[]>('files', []),
     readImage: () => read<string | undefined>('image', undefined),
