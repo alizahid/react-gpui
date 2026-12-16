@@ -12,11 +12,28 @@ export const description = 'A native window. It is open for as long as it is ren
 </Window>
 ```
 
-Only `title` can change while a window is open. The other props are read when it opens.
+Only `title` and `remSize` can change while a window is open. The other props are read when it opens.
 
 ## Props
 
 <Props of="WindowProps" />
+
+## Rem size
+
+`remSize` is what `1rem` is in the window, in pixels. Text with no `fontSize` is `1rem`, so it follows too. Lengths in pixels stay as they are.
+
+```tsx
+<Window remSize={18} title="Notes">
+  <View
+    style={{
+      padding: '1rem',
+      width: '20rem',
+    }}
+  >
+    <Text>18 pixel text</Text>
+  </View>
+</Window>
+```
 
 ## Handle
 

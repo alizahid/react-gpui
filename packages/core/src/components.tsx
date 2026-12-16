@@ -415,6 +415,11 @@ export interface WindowProps {
   onResize?: (size: Size, app: Application) => void
   /** The window's actions, for code that is not an event handler. */
   ref?: Ref<WindowHandle>
+  /**
+   * What `1rem` is in this window, in pixels. Text with no `fontSize` is this size too.
+   * @default 16
+   */
+  remSize?: number
   /** @default true */
   resizable?: boolean
   /**
@@ -471,7 +476,7 @@ const WindowSize = createContext<Size | null>(null)
 // Null is an answer here, so a component outside a window gets undefined.
 const Lights = createContext<TrafficLights | undefined>(undefined)
 
-/** A native window. Only `title` can change after it opens; the other props are read once. */
+/** A native window. Only `title` and `remSize` can change after it opens. */
 export function Window({ children, onClose, onResize, ...props }: WindowProps) {
   const [size, setSize] = useState<Size>({
     width: props.width ?? 800,

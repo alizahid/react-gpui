@@ -189,6 +189,10 @@ impl Render for RootView {
         let Some(node) = state.nodes.get(&self.node) else {
             return root;
         };
+        // What `1rem` is, for everything built from here on. Set at each frame, so it follows the
+        // prop, and goes back to the default when the prop is taken away.
+        let rem = node.props.get("remSize").and_then(Json::as_f64);
+        window.set_rem_size(px(rem.unwrap_or(16.) as f32));
         // Parsed by `components.tsx`, like every colour in a style.
         let background = node.props.get("backgroundColor").and_then(style::color);
 

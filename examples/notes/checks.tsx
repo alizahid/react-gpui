@@ -333,6 +333,41 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return size
   },
+  'second window: remSize is what 1rem is': async (stage) => {
+    const widths: number[] = []
+    // Renders the window, then waits up to two seconds for its new size.
+    const render = async (remSize?: number) => {
+      const before = widths.length
+
+      stage.open(
+        <Window
+          height={200}
+          key="rem"
+          remSize={remSize}
+          title="rem"
+          width={360}
+        >
+          <View
+            onLayout={(event) => widths.push(event.width)}
+            style={{ height: '1rem', width: '2rem' }}
+          />
+        </Window>
+      )
+
+      for (let i = 0; i < 40 && widths.length === before; i += 1) {
+        // biome-ignore lint/performance/noAwaitInLoops: waiting for a frame
+        await sleep(50)
+      }
+    }
+
+    await render(20)
+    await render(32)
+    await render()
+    stage.open(null)
+    expect(widths.join() === '40,64,32', `2rem was ${widths}`)
+
+    return '40px, 64px, then 32px without the prop'
+  },
   'window closed natively, then asked for again': async (stage) => {
     const handle = { current: null as WindowHandle | null }
     let layouts = 0

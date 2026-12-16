@@ -90,6 +90,9 @@ This protects a copy of the file, in a backup or on a stolen disk. It does not p
 
 When the keyring is locked or missing, or you say no to it, every method throws and the file is left as it is. A Linux system needs a Secret Service for storage to work.
 
-macOS ties the key to the app's signature, so it asks again for a build signed differently: a host you have just rebuilt, or an app signed by no one. Choose **Always Allow**.
+> [!NOTE]
+> macOS ties the key to the app's signature. People who use your app are not asked for it, also after an update, as long as each version is [signed with your Developer ID](/docs/shipping/macos#signing) and keeps its bundle identifier.
+>
+> A build signed differently is asked about: a host you have just rebuilt, or an app signed with no certificate. Choose **Always Allow**.
 
 A file that the key cannot open, such as one copied from another computer, is renamed to `storage.bin.unreadable` and the store starts empty. A plain `storage.json` from an earlier version is encrypted and removed the first time it is read.
