@@ -12,10 +12,9 @@ use std::{
 use gpui::{
     Anchor, Animation, AnimationExt, AnyView, AppContext, CursorStyle, DispatchPhase,
     DragMoveEvent, Edges, Entity, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
-    ImageSource, ImgResourceLoader, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, Resource,
-    ScrollEvent, SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage,
-    WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear,
-    pulsating_between, px, quadratic,
+    ImageSource, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, ScrollEvent, SpringAnimation,
+    SpringAnimationElement, SpringConfig, StyledImage, WindowControlArea, anchored, bounce,
+    ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px, quadratic,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, HighlightStyle, InteractiveElement, IntoElement,
@@ -28,7 +27,7 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
-    scroll, stats, style,
+    images, scroll, stats, style,
     textbox::{self, TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
 };
@@ -545,8 +544,14 @@ fn build(
                 None => {
                     let source = state.image(node);
 
-                    loaded(state, node, id, &source, window, cx);
-                    img(ImageSource::Resource(source))
+                    let key = (source, node.max_pixels());
+
+                    loaded(state, node, id, &key, window, cx);
+                    img(move |window: &mut Window, cx: &mut App| {
+                        let decoded = images::load(&key, window, cx)?;
+
+                        Some(decoded.map(|(image, _)| image))
+                    })
                 }
             }
             .object_fit(fit);
@@ -1355,10 +1360,11 @@ fn loaded(
     state: &State,
     node: &Node,
     id: u32,
-    source: &Resource,
+    key: &images::Key,
     window: &mut Window,
     cx: &mut App,
 ) {
+    let source = &key.0;
     let listens = node.events.contains("load") || node.events.contains("error");
 
     if !listens || state.loaded.borrow().get(&id) == Some(source) {
@@ -1366,18 +1372,15 @@ fn loaded(
     }
 
     // Nothing yet while it loads. The image asks for another frame when that is over.
-    let Some(result) = window.get_asset::<ImgResourceLoader>(source, cx) else {
+    let Some(result) = images::load(key, window, cx) else {
         return;
     };
     let (kind, mut event) = match result {
-        Ok(image) => {
-            let size = image.size(0);
-
-            (
-                "load",
-                json!({ "width": size.width.0, "height": size.height.0 }),
-            )
-        }
+        // The file's size, whatever size it was decoded at.
+        Ok((_, size)) => (
+            "load",
+            json!({ "width": size.width.0, "height": size.height.0 }),
+        ),
         Err(error) => ("error", json!({ "message": error.to_string() })),
     };
 
@@ -1411,7 +1414,13 @@ fn focus(
     // One that could take it before still has to give it up and say so. Any other is done here,
     // and asking it for the keyboard changes nothing.
     if !enabled && !focuses.contains_key(&id) {
-        return (None, asked(state, id) == Some(Ask::Show));
+        let show = asked(state, id, Ask::Show);
+        state
+            .wanted
+            .borrow_mut()
+            .retain(|&(wanted, _)| wanted != id);
+
+        return (None, show);
     }
 
     let (handle, had) = focuses
@@ -1464,25 +1473,27 @@ fn obey(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let asked = asked(state, id);
+    let focus = asked(state, id, Ask::Focus);
+    let blur = asked(state, id, Ask::Blur);
+    let show = asked(state, id, Ask::Show);
 
-    if enabled && asked == Some(Ask::Focus) {
+    if enabled && focus {
         window.focus(handle, cx);
-    } else if handle.is_focused(window) && (!enabled || asked == Some(Ask::Blur)) {
+    } else if handle.is_focused(window) && (!enabled || blur) {
         window.blur(cx);
     }
 
-    asked == Some(Ask::Show)
-        || handle.is_focused(window) && (asked == Some(Ask::Focus) || scroll::following(window))
+    show || handle.is_focused(window) && (focus || scroll::following(window))
 }
 
-/// What JavaScript has asked of this node with its ref, if anything. It is told once.
-fn asked(state: &State, id: u32) -> Option<Ask> {
-    let (_, ask) = state.wanted.get().filter(|&(wanted, _)| wanted == id)?;
+/// Whether JavaScript has asked this of this node with its ref. It is told once.
+fn asked(state: &State, id: u32, ask: Ask) -> bool {
+    let mut wanted = state.wanted.borrow_mut();
+    let before = wanted.len();
 
-    state.wanted.set(None);
+    wanted.retain(|&request| request != (id, ask));
 
-    Some(ask)
+    wanted.len() != before
 }
 
 fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> Json {

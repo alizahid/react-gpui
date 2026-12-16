@@ -86,8 +86,19 @@ impl TextBox {
             .unwrap_or_default()
             .to_owned();
 
+        // GPUI is told before the listeners below are listening, so `onFocus` is not heard:
+        // it is sent after the frame, if the field still has the keyboard. A window that is not
+        // yet in front gets it from the listener, when it comes to the front.
         if props.flag("autoFocus") {
             window.focus(&focus, cx);
+            cx.defer_in(window, |this, window, cx| {
+                if this.blinking.is_none()
+                    && this.focus.is_focused(window)
+                    && window.is_window_active()
+                {
+                    this.focused(window, cx);
+                }
+            });
         }
 
         Self {
@@ -112,24 +123,7 @@ impl TextBox {
             moved: Instant::now(),
             blinking: None,
             _subscriptions: [
-                cx.on_focus(&focus, window, |this, window, cx| {
-                    this.moved = Instant::now();
-                    this.blinking = Some(cx.spawn_in(window, async move |this, cx| {
-                        loop {
-                            cx.background_executor().timer(BLINK).await;
-
-                            let blinked = cx.update(|window, cx| {
-                                window.refresh();
-                                this.update(cx, |this, _| this.lit = !this.lit).is_ok()
-                            });
-
-                            if !matches!(blinked, Ok(true)) {
-                                break;
-                            }
-                        }
-                    }));
-                    this.emit(cx, "focus");
-                }),
+                cx.on_focus(&focus, window, Self::focused),
                 cx.on_blur(&focus, window, |this, window, cx| {
                     this.selecting = None;
                     this.blinking = None;
@@ -139,6 +133,26 @@ impl TextBox {
             ],
             focus,
         }
+    }
+
+    /// The field has the keyboard: its caret blinks, and JavaScript is told.
+    fn focused(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.moved = Instant::now();
+        self.blinking = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(BLINK).await;
+
+                let blinked = cx.update(|window, cx| {
+                    window.refresh();
+                    this.update(cx, |this, _| this.lit = !this.lit).is_ok()
+                });
+
+                if !matches!(blinked, Ok(true)) {
+                    break;
+                }
+            }
+        }));
+        self.emit(cx, "focus");
     }
 
     /// Takes what the node's props say, every frame. A `value` that differs from the text wins:
@@ -158,6 +172,9 @@ impl TextBox {
         if let Some(value) = text("value").filter(|&value| value != self.content) {
             self.content = value.to_owned();
             self.marked = None;
+            self.undo.clear();
+            self.redo.clear();
+            self.run = None;
 
             if ![self.selected.start, self.selected.end]
                 .iter()
@@ -435,7 +452,9 @@ impl TextBox {
             _ => return false,
         }
 
-        true
+        // A field of one line has nowhere to go up or down to, so those are for what is
+        // around it too, such as a list it searches.
+        self.multiline || !matches!(key, "up" | "down")
     }
 
     pub fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window) {

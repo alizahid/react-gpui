@@ -12,6 +12,7 @@ use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource, S
 use serde_json::{Map, Value as Json};
 
 use crate::{
+    images::Key,
     scroll::{Laid, Scroll},
     textbox::TextBox,
 };
@@ -68,6 +69,16 @@ impl Node {
             .get(name)
             .and_then(Json::as_bool)
             .unwrap_or(false)
+    }
+
+    /// An `<Image>`'s `maxPixelSize`. An SVG has none: it is drawn from shapes, and GPUI draws it
+    /// at a scale of its own that a smaller copy would lose.
+    /// ponytail: an SVG is told by its name. One under another name is shrunk like any image.
+    pub fn max_pixels(&self) -> Option<u32> {
+        let src = self.props.get("src").and_then(Json::as_str)?;
+        let most = self.props.get("maxPixelSize").and_then(Json::as_f64)?;
+
+        (most >= 1. && !src.ends_with(".svg")).then_some(most.round() as u32)
     }
 
     /// The image an `<Image>` holds in its `src` itself, as what `clipboard.readImage` gives is.
@@ -137,6 +148,13 @@ pub struct State {
     pub windows: HashMap<u32, AnyWindowHandle>,
     /// Windows left open by the app a reload replaced, oldest first, for the new app to take over.
     pub spare: VecDeque<AnyWindowHandle>,
+    /// How many windows are on their way to being open.
+    pub opening: usize,
+    /// Windows to close once those are: an app that quits with its last window would quit in
+    /// between, where one `<Window>` takes another's place.
+    pub closing: Vec<AnyWindowHandle>,
+    /// What a ref asked of a window that was not open yet, to do once it is.
+    pub early: Vec<Json>,
     pub effects: Vec<Effect>,
     /// Set when the tree changed and the windows need another frame.
     pub dirty: bool,
@@ -151,8 +169,7 @@ pub struct State {
     pub focuses: RefCell<HashMap<u32, (FocusHandle, bool)>>,
     /// What JavaScript has asked of a node with `ref.focus()`, `ref.blur()` or
     /// `ref.scrollIntoView()`. It is done when the node is next painted.
-    /// ponytail: one at a time, the last one asked. A queue if two in one frame ever matter.
-    pub wanted: Cell<Option<(u32, Ask)>>,
+    pub wanted: RefCell<Vec<(u32, Ask)>>,
     /// The `<View>` that wears its `:context-menu` styles, and the menu it opened. The view is
     /// the last one whose `onContextMenu` was called. Its menu is the first `<Anchored>` made or
     /// changed after that: the view is this for as long as that one is there, or until the next
@@ -196,12 +213,15 @@ impl Default for State {
             nodes: HashMap::from([(ROOT, Node::default())]),
             windows: HashMap::new(),
             spare: VecDeque::new(),
+            opening: 0,
+            closing: Vec::new(),
+            early: Vec::new(),
             effects: Vec::new(),
             dirty: false,
             root: PathBuf::new(),
             inputs: RefCell::default(),
             focuses: RefCell::default(),
-            wanted: Cell::new(None),
+            wanted: RefCell::default(),
             menu: Cell::new(None),
             dragged: RefCell::new(None),
             copying: Cell::new(None),
@@ -350,6 +370,19 @@ impl State {
         }
 
         source
+    }
+
+    /// Every file and URL an `<Image>` in the tree has, on screen or not.
+    pub fn images(&self) -> HashSet<Key> {
+        self.nodes
+            .values()
+            .filter(|node| node.kind == "image")
+            .filter_map(|node| {
+                let src = node.props.get("src").and_then(Json::as_str)?;
+
+                Some((source(&self.root, src), node.max_pixels()))
+            })
+            .collect()
     }
 
     /// The SVG document an `<svg>` node and what is inside it make: each node an element named
@@ -546,9 +579,7 @@ impl State {
             self.laid.get_mut().remove(&id);
             self.loaded.get_mut().remove(&id);
 
-            if self.wanted.get().is_some_and(|(wanted, _)| wanted == id) {
-                self.wanted.set(None);
-            }
+            self.wanted.get_mut().retain(|&(wanted, _)| wanted != id);
             // The menu closed, or the view it was for went.
             if self
                 .menu

@@ -30,6 +30,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync } from 'bun'
+import { transform } from 'esbuild'
 import { config, pack, publicEnv, signer } from './app'
 import { ahead, env, link, setups, TARGET } from './link'
 
@@ -165,6 +166,18 @@ async function bundle(mode: 'production' | 'development') {
 
     return false
   }
+
+  // Hermes cannot compile an `async function*`, which Bun leaves as it is, and one anywhere in
+  // the bundle keeps the whole app from starting. esbuild writes each as a plain generator.
+  const [output] = result.outputs
+  const lowered = await transform(await output.text(), {
+    charset: 'utf8',
+    supported: {
+      'async-generator': false,
+    },
+  })
+
+  writeFileSync(output.path, lowered.code)
 
   if (existsSync(join(source, 'assets'))) {
     cpSync(join(source, 'assets'), join(out, 'assets'), {

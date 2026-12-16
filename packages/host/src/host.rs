@@ -380,7 +380,12 @@ impl Host {
             )
         };
 
-        for effect in effects {
+        // Windows are closed last, once it is known whether others are on their way.
+        let (closes, effects): (Vec<_>, Vec<_>) = effects
+            .into_iter()
+            .partition(|effect| matches!(effect, Effect::CloseWindow(_)));
+
+        for effect in effects.into_iter().chain(closes) {
             self.perform(cx, effect);
         }
 
@@ -393,6 +398,10 @@ impl Host {
                 with_window(cx, window, |window| window.remove_window());
             }
 
+            // What the commit took out of the tree may now go from memory.
+            let shown = self.state.borrow().images();
+
+            crate::images::trim(&shown, cx);
             cx.refresh_windows();
         }
     }
@@ -413,7 +422,15 @@ impl Host {
                 .detach();
             }
             Effect::OpenWindow(id) => self.open_window(cx, id),
-            Effect::CloseWindow(window) => with_window(cx, window, |window| window.remove_window()),
+            Effect::CloseWindow(window) => {
+                let mut state = self.state.borrow_mut();
+
+                if state.opening > 0 {
+                    state.closing.push(window);
+                } else {
+                    with_window(cx, window, |window| window.remove_window());
+                }
+            }
             Effect::SetTitle(window, title) => {
                 with_window(cx, window, move |window| window.set_window_title(&title))
             }
@@ -680,6 +697,8 @@ impl Host {
         });
         let state = self.state.clone();
 
+        state.borrow_mut().opening += 1;
+
         cx.spawn(async move |cx| match window.await {
             Ok(window) => {
                 if let Some(replaced) = replaced {
@@ -689,12 +708,16 @@ impl Host {
                 }
 
                 state.borrow_mut().windows.insert(id, window.into());
+                cx.update(|cx| opened_one(cx, &state, Some(id)));
                 // Until now JavaScript has assumed the size in the `<Window>`'s props.
                 window
                     .update(cx, |_, window, cx| crate::view::report(cx, id, window))
                     .ok();
             }
-            Err(error) => eprintln!("could not open the window: {error}"),
+            Err(error) => {
+                eprintln!("could not open the window: {error}");
+                cx.update(|cx| opened_one(cx, &state, None));
+            }
         })
         .detach();
     }
@@ -752,6 +775,80 @@ impl Host {
                 return Ok(());
             }
         }
+    }
+}
+
+/// One window that was on its way is open, or failed to: does what was asked of it in the
+/// meantime, and closes what waited for the last of them.
+fn opened_one(cx: &mut App, state: &RefCell<State>, id: Option<u32>) {
+    let (early, closing) = {
+        let mut state = state.borrow_mut();
+
+        state.opening -= 1;
+
+        let (early, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut state.early)
+            .into_iter()
+            .partition(|payload| payload["id"].as_u64() == id.map(u64::from));
+
+        state.early = rest;
+
+        let closing = if state.opening == 0 {
+            std::mem::take(&mut state.closing)
+        } else {
+            Vec::new()
+        };
+
+        (early, closing)
+    };
+    let host = cx.global::<HostHandle>().0.clone();
+
+    for payload in early {
+        let window = id.and_then(|id| state.borrow().windows.get(&id).copied());
+
+        if let Some(window) = window {
+            host.perform(cx, window_effect(window, &payload));
+        }
+    }
+
+    for window in closing {
+        with_window(cx, window, |window| window.remove_window());
+    }
+}
+
+/// What a call on a window's ref, or `app.window`, asks of it.
+fn window_effect(window: AnyWindowHandle, payload: &Json) -> Effect {
+    match payload["action"].as_str().unwrap_or_default() {
+        "setTitle" => Effect::SetTitle(
+            window,
+            payload["title"].as_str().unwrap_or_default().to_owned(),
+        ),
+        action => Effect::Window(window, action.to_owned()),
+    }
+}
+
+/// Tells a `<Window>` that the user closed its window. One React removed is gone from the tree
+/// by now, so nothing is said of it.
+pub fn closed(cx: &mut App, window: gpui::WindowId) {
+    let Some(host) = cx.try_global::<HostHandle>().map(|host| host.0.clone()) else {
+        return;
+    };
+    let id = {
+        let mut state = host.state.borrow_mut();
+        let id = state
+            .windows
+            .iter()
+            .find(|(_, handle)| handle.window_id() == window)
+            .map(|(&id, _)| id);
+
+        if let Some(id) = id {
+            state.windows.remove(&id);
+        }
+
+        id
+    };
+
+    if let Some(id) = id {
+        cx.defer(move |cx| emit(cx, "event", json!({ "id": id, "type": "close" })));
     }
 }
 
@@ -826,28 +923,37 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let action = payload["action"].as_str().unwrap_or_default();
 
-            // ponytail: a call made before the window has opened (a ref used in a mount effect) is dropped.
             match state.windows.get(&id) {
-                Some(&window) if action == "setTitle" => state.effects.push(Effect::SetTitle(
-                    window,
-                    payload["title"].as_str().unwrap_or_default().to_owned(),
-                )),
-                Some(&window) => state
-                    .effects
-                    .push(Effect::Window(window, action.to_owned())),
+                Some(&window) => state.effects.push(window_effect(window, &payload)),
+                // A ref used before the window is open, as in a mount effect.
+                None if state.nodes.contains_key(&id) && state.opening > 0 => {
+                    state.early.push(payload);
+                }
+                // The effect that opens it may still be waiting to run.
+                None if state.effects.iter().any(
+                    |effect| matches!(effect, Effect::OpenWindow(opening) if *opening == id),
+                ) =>
+                {
+                    state.early.push(payload);
+                }
                 None => eprintln!("[host] {action}: window {id} is not open"),
             }
         }
         // `ref.focus()` and `ref.blur()`. The windows are painted again, and the node does it then.
         "focus" => {
-            state.wanted.set(Some((
-                payload["id"].as_u64().unwrap_or(0) as u32,
-                if payload["focus"].as_bool().unwrap_or(true) {
-                    crate::tree::Ask::Focus
-                } else {
-                    crate::tree::Ask::Blur
-                },
-            )));
+            let id = payload["id"].as_u64().unwrap_or(0) as u32;
+            let ask = if payload["focus"].as_bool().unwrap_or(true) {
+                crate::tree::Ask::Focus
+            } else {
+                crate::tree::Ask::Blur
+            };
+            let wanted = state.wanted.get_mut();
+
+            // One thing has the keyboard, so only the last to be asked to take it is heard.
+            if ask == crate::tree::Ask::Focus {
+                wanted.retain(|&(_, asked)| asked != ask);
+            }
+            wanted.push((id, ask));
             state.dirty = true;
         }
         // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
@@ -856,7 +962,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
 
             if payload["show"].as_bool() == Some(true) {
-                state.wanted.set(Some((id, crate::tree::Ask::Show)));
+                state.wanted.get_mut().push((id, crate::tree::Ask::Show));
             } else if state.nodes.contains_key(&id) {
                 // A view that has not been painted yet starts where it is put.
                 let scroll = state.scrolls.get_mut().entry(id).or_default();

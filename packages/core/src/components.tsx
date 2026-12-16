@@ -375,6 +375,12 @@ export interface WindowProps {
   minimizable?: boolean
   minWidth?: number
   movable?: boolean
+  /**
+   * The window was closed: by its close button, a system shortcut or `close()`. Not called
+   * when you take the `<Window>` out. It is gone already, so take the `<Window>` out, or give
+   * it a new `key` to open it again.
+   */
+  onClose?: (app: Application) => void
   onResize?: (size: Size, app: Application) => void
   /** The window's actions, for code that is not an event handler. */
   ref?: Ref<WindowHandle>
@@ -423,7 +429,7 @@ const WindowSize = createContext<Size | null>(null)
 const Lights = createContext<TrafficLights | undefined>(undefined)
 
 /** A native window. Only `title` can change after it opens; the other props are read once. */
-export function Window({ children, onResize, ...props }: WindowProps) {
+export function Window({ children, onClose, onResize, ...props }: WindowProps) {
   const [size, setSize] = useState<Size>({
     width: props.width ?? 800,
     height: props.height ?? 600,
@@ -434,6 +440,7 @@ export function Window({ children, onResize, ...props }: WindowProps) {
     'window',
     {
       ...props,
+      onClose: (_event: unknown, app: Application) => onClose?.(app),
       onResize: (next: Size, app: Application) => {
         setSize(next)
         onResize?.(next, app)
@@ -827,6 +834,16 @@ export type ImageProps = Interactions &
      * image, or it is over 32 MB. It is not tried again until the app is reloaded.
      */
     onError?: (event: ImageErrorEvent, app: Application) => void
+    /**
+     * The most pixels the image's longer side is decoded to, to spare memory where a large file
+     * is drawn small. In the image's pixels, not points: a box 160 wide is sharp on a high-density
+     * screen at 320. The shape is kept and nothing is enlarged. Without it the file is decoded at
+     * full size.
+     *
+     * `onLoad` still gives the file's own size. Give the image a size in its `style`: without one
+     * it is laid out at the size it was decoded at. SVGs and animations are not affected.
+     */
+    maxPixelSize?: number
     /** When the image is ready to show, once for each `src`. */
     onLoad?: (event: ImageLoadEvent, app: Application) => void
     /**

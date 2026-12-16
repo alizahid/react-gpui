@@ -49,6 +49,12 @@ import type {BlobData, BlobOptions} from './BlobTypes';
  *
  * Reference: https://developer.mozilla.org/en-US/docs/Web/API/Blob
  */
+// react-gpui: the web's reads, which `polyfills/blob.ts` puts on the prototype.
+interface Blob {
+  arrayBuffer(): Promise<ArrayBuffer>
+  text(): Promise<string>
+}
+
 class Blob {
   _data: BlobData | null | undefined;
 

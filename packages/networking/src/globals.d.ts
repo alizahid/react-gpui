@@ -210,8 +210,10 @@ declare class Headers {
 
 interface RequestInit {
   body?: BodyInit | null
+  credentials?: RequestCredentials
   headers?: HeadersInit
   method?: string
+  redirect?: RequestRedirect
   signal?: AbortSignal | null
 }
 
@@ -243,6 +245,7 @@ declare class Response {
   )
   readonly headers: Headers
   readonly ok: boolean
+  readonly redirected: boolean
   readonly status: number
   readonly statusText: string
   readonly url: string

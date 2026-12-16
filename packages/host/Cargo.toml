@@ -20,7 +20,8 @@ serde_json = "1"
 getrandom = "0.4"
 unicode-segmentation = "1"
 base64 = "0.23"
-# For the icon a Windows program is given, drawn from a PNG at every size. GPUI builds it.
+# For `<Image maxPixelSize>`, and the icon a Windows program is given, drawn from a PNG at every
+# size. GPUI builds it.
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 # For GPUI's schema of its styles, which core's TypeScript types are generated from. GPUI builds it.

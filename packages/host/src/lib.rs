@@ -6,6 +6,7 @@
 
 mod host;
 mod icon;
+mod images;
 mod menu;
 mod scroll;
 mod stats;
@@ -22,7 +23,7 @@ use std::{
 
 // A module names GPUI's types through this, so that they are the host's own.
 pub use gpui;
-use gpui::{App, Global, ImageSource};
+use gpui::{App, Global};
 pub use serde_json::{Value as Json, json};
 
 pub use crate::host::{Events, Reply};
@@ -210,6 +211,7 @@ pub fn run(path: &str, dev: bool, name: &str, modules: &[Factory]) {
     let modules = Modules(Context::new(name), modules.to_vec());
 
     gpui_platform::application().run(move |cx: &mut App| {
+        cx.on_window_closed(host::closed).detach();
         cx.set_global(modules);
 
         if let Err(error) = load(cx, &path) {
@@ -370,26 +372,17 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
         let mut previous = previous.0.state.borrow_mut();
         let mut windows: Vec<_> = previous.windows.drain().collect();
         let mut spare = std::mem::take(&mut previous.spare);
-        let images: Vec<_> = previous
-            .nodes
-            .values()
-            .filter(|node| node.kind == "image")
-            .map(|node| previous.image(node))
-            .collect();
 
         // Ids count up, so this is the order the windows were opened in.
         windows.sort_by_key(|&(id, _)| id);
         spare.extend(windows.into_iter().map(|(_, window)| window));
-        (spare, images)
+        spare
     });
     let reload = previous.is_some();
-    let (spare, images) = previous.unwrap_or_default();
+    let spare = previous.unwrap_or_default();
 
-    // GPUI keeps every image it has loaded. The ones on screen are dropped, so that an image
-    // that changed on disk is read again.
-    for image in images {
-        ImageSource::Resource(image).remove_asset(cx);
-    }
+    // So that an image that changed on disk is read again.
+    images::clear(cx);
 
     load_fonts(cx, &root.join("assets"));
 

@@ -10,3 +10,22 @@ import { WebFile } from '../web-file'
 globals.Blob = Blob
 globals.File = WebFile
 globals.FileReader = FileReader
+
+// React Native's blob has no `text()` or `arrayBuffer()` of its own.
+const read = <T>(blob: Blob, as: 'readAsText' | 'readAsArrayBuffer') =>
+  new Promise<T>((resolve, reject) => {
+    const reader = new FileReader()
+
+    reader.onload = () => resolve(reader.result as T)
+    reader.onerror = () => reject(reader.error)
+    reader[as](blob)
+  })
+
+Object.assign(Blob.prototype, {
+  arrayBuffer(this: Blob) {
+    return read<ArrayBuffer>(this, 'readAsArrayBuffer')
+  },
+  text(this: Blob) {
+    return read<string>(this, 'readAsText')
+  },
+})

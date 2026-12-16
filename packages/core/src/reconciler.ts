@@ -553,6 +553,7 @@ const reconciler = Reconciler({
   preloadInstance: () => true,
   startSuspendingCommit: noop,
   suspendInstance: noop,
+  suspendOnActiveViewTransition: noop,
   waitForCommitToBeReady: () => null,
   requestPostPaintCallback: noop,
 
