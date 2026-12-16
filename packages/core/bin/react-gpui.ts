@@ -166,7 +166,10 @@ async function bundle(mode: 'production' | 'development') {
   })
 
   if (!result.success) {
-    console.error(result.logs.join('\n'))
+    // Each as it is, and not as text, which would leave out the file and the line.
+    for (const log of result.logs) {
+      console.error(log)
+    }
 
     return false
   }
@@ -280,7 +283,15 @@ function release() {
 
 if (command === 'package') {
   // Found before anything is built, so that what is missing is said at once.
-  const by = attempt(() => signer(values.notarize ?? false))
+  const by = attempt(() => {
+    if (process.platform === 'darwin' && !app.identifier) {
+      throw new Error(
+        'react-gpui: an app needs an identifier to be packaged; give it one in app.json, such as "com.example.notes"'
+      )
+    }
+
+    return signer(values.notarize ?? false)
+  })
 
   if (!(await bundle('production'))) {
     process.exit(1)

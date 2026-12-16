@@ -389,6 +389,20 @@ export const document = (value: unknown) =>
 <plist version="1.0">${plist(value)}</plist>
 `
 
+/** A folder to work in, which goes when this process does: a staged app is a whole one. */
+function scratch() {
+  const folder = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+
+  process.on('exit', () =>
+    rmSync(folder, {
+      recursive: true,
+      force: true,
+    })
+  )
+
+  return folder
+}
+
 /**
  * Signs an app or a disk image: with an identity, and the hardened runtime that Apple
  * notarizes only with, or by no one. `entitlements` is what an app is entitled to under it.
@@ -398,10 +412,7 @@ function sign(
   identity?: string,
   entitlements?: Record<string, unknown>
 ) {
-  const file = join(
-    mkdtempSync(join(tmpdir(), 'react-gpui-')),
-    'entitlements.plist'
-  )
+  const file = join(scratch(), 'entitlements.plist')
 
   if (entitlements) {
     writeFileSync(file, document(entitlements))
@@ -444,7 +455,7 @@ function submit(archive: string, profile: string) {
 
 /** The icon a Mac app has, made from one PNG in every size macOS asks for. */
 function icns(png: string, to: string) {
-  const set = join(mkdtempSync(join(tmpdir(), 'react-gpui-')), 'icon.iconset')
+  const set = join(scratch(), 'icon.iconset')
 
   mkdirSync(set)
 
@@ -465,9 +476,6 @@ function icns(png: string, to: string) {
   }
 
   tool('iconutil', '-c', 'icns', set, '-o', to)
-  rmSync(dirname(set), {
-    recursive: true,
-  })
 }
 
 /**
@@ -588,7 +596,7 @@ function linux(root: string, app: Config, dist: string, host: string) {
   tool('tar', '-czf', archive, '-C', dirname(out), name)
 
   if (which('dpkg-deb')) {
-    const stage = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+    const stage = scratch()
     const icon = iconOf(app, 'linux')
     const deb = `${out}.deb`
 
@@ -630,9 +638,6 @@ function linux(root: string, app: Config, dist: string, host: string) {
       ].join('\n')
     )
     tool('dpkg-deb', '--root-owner-group', '--build', stage, deb)
-    rmSync(stage, {
-      recursive: true,
-    })
     made.push(deb)
   }
 
@@ -662,12 +667,6 @@ export function pack(
   if (process.platform !== 'darwin') {
     throw new Error(
       'react-gpui: only a macOS, a Windows or a Linux app can be packaged yet'
-    )
-  }
-
-  if (!app.identifier) {
-    throw new Error(
-      'react-gpui: an app needs an identifier to be packaged; give it one in app.json, such as "com.example.notes"'
     )
   }
 
@@ -706,7 +705,7 @@ export function pack(
       '--minimum-deployment-target',
       app.macos.minimumSystemVersion ?? '11.0',
       '--output-partial-info-plist',
-      join(mkdtempSync(join(tmpdir(), 'react-gpui-')), 'Info.plist')
+      join(scratch(), 'Info.plist')
     )
   } else if (icon) {
     icns(icon, join(contents, 'Resources', 'icon.icns'))
@@ -743,7 +742,7 @@ export function pack(
 
   // The disk image opens to the app beside the folder it is dragged to. It is signed and
   // notarized itself, since it is what a browser marks as downloaded.
-  const folder = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+  const folder = scratch()
 
   tool('ditto', out, join(folder, basename(out)))
   symlinkSync('/Applications', join(folder, 'Applications'))
