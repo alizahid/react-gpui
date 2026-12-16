@@ -1,5 +1,9 @@
 // What can be checked from code, in real windows. Each check shows here and prints to the
 // terminal. What needs a key or a click is not here.
+//
+// macOS does not draw a window that is covered, minimized or on another Space, so nothing in
+// one is laid out until it shows again, and only the window in use hears focus. A check that
+// fails for want of either is skipped, and says so: leave the windows in front to run them all.
 
 import type {
   FocusHandle,
@@ -44,6 +48,20 @@ const probe = StyleSheet.create(({ theme }) => {
   return { box: { height: 4, opacity: theme === 'dark' ? 1 : 0.5 } }
 })
 
+/** The checks that need their window drawn, and those that need it in use as well. */
+const DRAWN =
+  /^(?:TextBox|scroll|ref\.|controlled|List|second window: remSize)/u
+const IN_USE = /^(?:ref\.|controlled)/u
+
+/** Whether the checks window is the one in use, and whether it has been all of this check. */
+const use = { now: true, since: true }
+const watch = StyleSheet.create(({ window }) => {
+  use.now = window.active
+  use.since &&= window.active
+
+  return { box: {} }
+})
+
 interface Stage {
   /** Renders beside the checks window: another window. */
   open: (node: ReactNode) => void
@@ -70,6 +88,55 @@ const height = (stage: Stage, key: string, value: string) =>
       </View>
     )
   )
+
+/**
+ * Whether the window that `put` renders in draws what is put in it. Asked twice over, since a
+ * new window draws once even if it is covered.
+ */
+async function draws(put: (node: ReactNode) => void) {
+  const once = () =>
+    Promise.race([
+      given<boolean>((done) =>
+        put(
+          <View
+            key={`drawn ${performance.now()}`}
+            onLayout={() => done(true)}
+            style={{ height: 1 }}
+          />
+        )
+      ),
+      sleep(1000).then(() => false),
+    ])
+
+  return (await once()) && (await once())
+}
+
+/** Why a check that failed could not have passed, if it could not. */
+async function hindered(name: string, stage: Stage) {
+  if (IN_USE.test(name) && !use.since) {
+    return 'the window was not the one in use'
+  }
+
+  if (!DRAWN.test(name)) {
+    return
+  }
+
+  // One that draws in a window of its own is asked about a window like it.
+  const drawn = await draws(
+    name.startsWith('second window')
+      ? (node) =>
+          stage.open(
+            <Window height={200} key="drawn" title="drawn" width={360}>
+              {node}
+            </Window>
+          )
+      : stage.show
+  )
+
+  stage.open(null)
+
+  return drawn ? undefined : 'the window was covered, so it was not drawn'
+}
 
 function Size({ done }: { done: (size: string) => void }) {
   const size = useWindowSize()
@@ -434,8 +501,10 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
 interface Result {
   detail: string
-  ok: boolean
+  state: 'PASS' | 'FAIL' | 'SKIP'
 }
+
+const COLORS = { PASS: '#16a34a', FAIL: '#dc2626', SKIP: '#d97706' } as const
 
 export function Checks({ onClose }: { onClose: () => void }) {
   const [results, setResults] = useState<Record<string, Result>>({})
@@ -448,12 +517,14 @@ export function Checks({ onClose }: { onClose: () => void }) {
 
   const run = async () => {
     const stage: Stage = { show, open, setTheme, theme: () => now.current }
-    let failed = 0
+    const counts = { PASS: 0, FAIL: 0, SKIP: 0 }
 
     setResults({})
 
     for (const [name, check] of Object.entries(checks)) {
       let result: Result
+
+      use.since = use.now
 
       try {
         // biome-ignore lint/performance/noAwaitInLoops: one at a time, to say which broke
@@ -464,21 +535,23 @@ export function Checks({ onClose }: { onClose: () => void }) {
           }),
         ])
 
-        result = { ok: true, detail }
+        result = { state: 'PASS', detail }
       } catch (error) {
-        failed += 1
-        result = { ok: false, detail: String(error) }
+        const why = await hindered(name, stage)
+
+        result = why
+          ? { state: 'SKIP', detail: why }
+          : { state: 'FAIL', detail: String(error) }
       }
 
-      console.log(
-        `[check] ${result.ok ? 'PASS' : 'FAIL'} ${name}: ${result.detail}`
-      )
+      counts[result.state] += 1
+      console.log(`[check] ${result.state} ${name}: ${result.detail}`)
       setResults((all) => ({ ...all, [name]: result }))
     }
 
     show(null)
     open(null)
-    console.log(`[check] done, ${failed} failed`)
+    console.log(`[check] done, ${counts.FAIL} failed, ${counts.SKIP} skipped`)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when first shown
@@ -495,16 +568,17 @@ export function Checks({ onClose }: { onClose: () => void }) {
             <Button label="Close" onPress={onClose} />
           </View>
           <View style={[styles.pane, { overflow: 'scroll', gap: 4 }]}>
-            {Object.entries(results).map(([name, { ok, detail }]) => (
+            {Object.entries(results).map(([name, { state, detail }]) => (
               <View key={name}>
-                <Text style={{ color: ok ? '#16a34a' : '#dc2626' }}>
-                  {ok ? 'PASS' : 'FAIL'} {name}
+                <Text style={{ color: COLORS[state] }}>
+                  {state} {name}
                 </Text>
                 <Text style={[styles.line, styles.muted]}>{detail}</Text>
               </View>
             ))}
           </View>
           <View style={{ height: 120, overflow: 'hidden' }}>{fixture}</View>
+          <View style={watch.box} />
         </View>
       </Window>
       {extra}
