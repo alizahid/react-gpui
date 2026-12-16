@@ -22,9 +22,7 @@ use aws_lc_rs::{
         self, KeySize, OaepPrivateDecryptingKey, OaepPublicEncryptingKey, PrivateDecryptingKey,
         PublicEncryptingKey,
     },
-    signature::{
-        self, EcdsaKeyPair, Ed25519KeyPair, KeyPair as _, RsaPssSaltLength, UnparsedPublicKey,
-    },
+    signature::{self, EcdsaKeyPair, Ed25519KeyPair, KeyPair as _, RsaPssSaltLength},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use react_gpui::{Context, Json, Module, Reply, gpui::App, json};
@@ -142,12 +140,12 @@ pub fn run(request: &Json) -> Result<Json, String> {
         }
         "generate" => generate(text("type"), request)?,
         "sign" => give(&sign(request, &bytes("key")?, &bytes("data")?)?),
-        "verify" => {
-            let algorithm = verifying(request)?;
-            let key = UnparsedPublicKey::new(algorithm, bytes("key")?);
-
-            json!(key.verify(&bytes("data")?, &bytes("signature")?).is_ok())
-        }
+        "verify" => json!(verify(
+            request,
+            &bytes("key")?,
+            &bytes("data")?,
+            &bytes("signature")?,
+        )?),
         "derive" => {
             let key = bytes("key")?;
             let private = match text("namedCurve") {
@@ -526,44 +524,49 @@ fn sign(request: &Json, key: &[u8], data: &[u8]) -> Result<Vec<u8>, String> {
     })
 }
 
-/// What checks the signatures [`sign`] makes.
-fn verifying(request: &Json) -> Result<&'static dyn signature::VerificationAlgorithm, String> {
+/// Whether a signature, of the kind [`sign`] makes, is good.
+fn verify(request: &Json, key: &[u8], data: &[u8], signature: &[u8]) -> Result<bool, String> {
     let text = |name: &str| request[name].as_str().unwrap_or_default();
 
-    Ok(match (text("name"), text("namedCurve"), text("hash")) {
-        ("ECDSA", "P-256", "SHA-256") => &signature::ECDSA_P256_SHA256_FIXED,
-        ("ECDSA", "P-384", "SHA-384") => &signature::ECDSA_P384_SHA384_FIXED,
-        ("ECDSA", "P-521", "SHA-256") => &signature::ECDSA_P521_SHA256_FIXED,
-        ("ECDSA", "P-521", "SHA-384") => &signature::ECDSA_P521_SHA384_FIXED,
-        ("ECDSA", "P-521", "SHA-512") => &signature::ECDSA_P521_SHA512_FIXED,
-        ("ECDSA", curve, hash) => return Err(unpaired(curve, hash)),
-        ("Ed25519", ..) => &signature::ED25519,
-        ("RSASSA-PKCS1-v1_5", _, "SHA-1") => {
-            &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY
-        }
-        ("RSASSA-PKCS1-v1_5", _, "SHA-256") => &signature::RSA_PKCS1_2048_8192_SHA256,
-        ("RSASSA-PKCS1-v1_5", _, "SHA-384") => &signature::RSA_PKCS1_2048_8192_SHA384,
-        ("RSASSA-PKCS1-v1_5", _, "SHA-512") => &signature::RSA_PKCS1_2048_8192_SHA512,
-        ("RSA-PSS", _, hash) => {
-            let algorithm = match hash {
-                "SHA-256" => signature::RSA_PSS_2048_8192_SHA256,
-                "SHA-384" => signature::RSA_PSS_2048_8192_SHA384,
-                "SHA-512" => signature::RSA_PSS_2048_8192_SHA512,
-                other => return Err(unknown("hash", other)),
-            };
-
-            match request["saltLength"].as_u64() {
-                // Leaked, a few bytes for each salt length an app uses: the algorithm has to
-                // outlive this call, and there are only so many lengths.
-                Some(salt) => Box::leak(Box::new(
-                    algorithm.copy_with_pss_salt_length(RsaPssSaltLength::Custom(salt as _)),
-                )),
-                None => Box::leak(Box::new(algorithm)),
+    // RSA-PSS with its salt length is made for this call, and dropped with it.
+    let pss;
+    let algorithm: &dyn signature::VerificationAlgorithm =
+        match (text("name"), text("namedCurve"), text("hash")) {
+            ("ECDSA", "P-256", "SHA-256") => &signature::ECDSA_P256_SHA256_FIXED,
+            ("ECDSA", "P-384", "SHA-384") => &signature::ECDSA_P384_SHA384_FIXED,
+            ("ECDSA", "P-521", "SHA-256") => &signature::ECDSA_P521_SHA256_FIXED,
+            ("ECDSA", "P-521", "SHA-384") => &signature::ECDSA_P521_SHA384_FIXED,
+            ("ECDSA", "P-521", "SHA-512") => &signature::ECDSA_P521_SHA512_FIXED,
+            ("ECDSA", curve, hash) => return Err(unpaired(curve, hash)),
+            ("Ed25519", ..) => &signature::ED25519,
+            ("RSASSA-PKCS1-v1_5", _, "SHA-1") => {
+                &signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY
             }
-        }
-        (name, _, hash) if name.starts_with("RSA") => return Err(unknown("hash", hash)),
-        (name, ..) => return Err(unknown("name", name)),
-    })
+            ("RSASSA-PKCS1-v1_5", _, "SHA-256") => &signature::RSA_PKCS1_2048_8192_SHA256,
+            ("RSASSA-PKCS1-v1_5", _, "SHA-384") => &signature::RSA_PKCS1_2048_8192_SHA384,
+            ("RSASSA-PKCS1-v1_5", _, "SHA-512") => &signature::RSA_PKCS1_2048_8192_SHA512,
+            ("RSA-PSS", _, hash) => {
+                let algorithm = match hash {
+                    "SHA-256" => signature::RSA_PSS_2048_8192_SHA256,
+                    "SHA-384" => signature::RSA_PSS_2048_8192_SHA384,
+                    "SHA-512" => signature::RSA_PSS_2048_8192_SHA512,
+                    other => return Err(unknown("hash", other)),
+                };
+
+                pss = match request["saltLength"].as_u64() {
+                    Some(salt) => {
+                        algorithm.copy_with_pss_salt_length(RsaPssSaltLength::Custom(salt as _))
+                    }
+                    None => algorithm,
+                };
+
+                &pss
+            }
+            (name, _, hash) if name.starts_with("RSA") => return Err(unknown("hash", hash)),
+            (name, ..) => return Err(unknown("name", name)),
+        };
+
+    Ok(algorithm.verify_sig(key, data, signature).is_ok())
 }
 
 // ponytail: AWS-LC signs in the web's form only with the hash made for the curve, which is

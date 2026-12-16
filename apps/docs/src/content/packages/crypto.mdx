@@ -22,5 +22,8 @@ export async function sha256(text: string) {
 ## What differs from the standard
 
 - AES-GCM takes an `iv` of 12 bytes and a tag of 128 bits.
-- ECDSA signs with the hash made for its curve, such as SHA-256 for P-256.
-- RSA keys are made with the public exponent 65537.
+- AES-CTR refuses data long enough to wrap the counter.
+- AES-KW takes a key of 128 or 256 bits.
+- ECDSA signs and verifies with SHA-256 on P-256, SHA-384 on P-384, and SHA-256, SHA-384 or SHA-512 on P-521.
+- RSA keys are 2048 to 8192 bits. New ones are 2048, 3072, 4096 or 8192 bits, with the public exponent 65537.
+- RSA with SHA-1 cannot sign. Of its signatures, only RSASSA-PKCS1-v1_5 ones can be verified.
