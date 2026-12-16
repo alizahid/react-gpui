@@ -1,0 +1,31 @@
+{
+  "name": "graphql-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@apollo/client": "^4.3.11",
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "@urql/exchange-graphcache": "^9.0.3",
+    "graphql": "^17.1.0",
+    "graphql-sse": "^2.6.4",
+    "graphql-ws": "^6.5.0",
+    "graphql-yoga": "^6.2.0",
+    "react": "^19",
+    "rxjs": "^7.8.2",
+    "urql": "^5.0.5"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "trpc-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "@tanstack/query-async-storage-persister": "^5.108.7",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query-persist-client": "^5.108.7",
+    "@trpc/client": "^11.36.15",
+    "@trpc/server": "^11.36.15",
+    "@trpc/tanstack-react-query": "^11.36.15",
+    "react": "^19",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "@types/ws": "^8.18.2",
+    "typescript": "^6"
+  }
+}

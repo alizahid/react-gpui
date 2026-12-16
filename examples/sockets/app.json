@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/@react-gpui/core/app.schema.json",
+  "name": "Sockets",
+  "identifier": "dev.react-gpui.sockets"
+}

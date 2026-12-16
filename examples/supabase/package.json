@@ -1,0 +1,25 @@
+{
+  "name": "supabase-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/crypto": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "@supabase/supabase-js": "^2.120.1",
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

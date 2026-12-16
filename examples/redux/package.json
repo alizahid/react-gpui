@@ -1,0 +1,26 @@
+{
+  "name": "redux-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "@reduxjs/toolkit": "^2.16.0",
+    "react": "^19",
+    "react-redux": "^9.3.1",
+    "redux-persist": "^6.0.0"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "ai-chat-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/react": "^4.0.203",
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "ai": "^7.1.7",
+    "react": "^19",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/bun": "^1",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}
