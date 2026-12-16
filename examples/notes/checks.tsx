@@ -131,12 +131,15 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return `${big.length} characters in ${Math.round(performance.now() - started)}ms`
   },
-  'storage: unicode, on disk': async () => {
+  'storage: unicode, encrypted on disk': async () => {
     storage.set('check', { unicode })
-    const file = JSON.parse(await readText(`${dataFolder()}/storage.json`))
+    const kept = storage.get<{ unicode: string }>('check')
+    // Reading it as text fails, which also says that the file is there.
+    const read = await readText(`${dataFolder()}/storage.bin`).catch(String)
 
     storage.delete('check')
-    expect(file.check?.unicode === unicode, 'not in storage.json')
+    expect(kept?.unicode === unicode, 'differs')
+    expect(read.includes('valid UTF-8'), 'storage.bin reads as text')
     expect(storage.get('check') === undefined, 'not deleted')
 
     return 'written when set returns'

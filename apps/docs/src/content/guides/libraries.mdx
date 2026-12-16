@@ -89,7 +89,7 @@ export const persister =
 
 redux-persist wants promises, so make its three functions `async`. urql's Graphcache takes its own [storage interface](https://nearform.com/open-source/urql/docs/graphcache/offline/) in place of `indexedDB`.
 
-The file is plain text. Sessions and tokens kept this way can be read by other programs.
+The file is encrypted, with its key in the system's keyring. See [what that protects](/docs/packages/storage#encryption) before you keep sessions and tokens in it.
 
 ## Focus and reconnecting
 

@@ -7,3 +7,7 @@ edition = "2024"
 # The host an app has installed: react-gpui puts it in place of one from crates.io.
 react-gpui = "0.1"
 serde_json = "1"
+# AWS-LC, which `@react-gpui/networking` has for TLS already.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
+# Keychain, Credential Manager and Secret Service, where the encryption key is kept.
+keyring = "4"

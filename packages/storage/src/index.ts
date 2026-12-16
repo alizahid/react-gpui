@@ -7,10 +7,11 @@ const { subscribe, ...store } = createStorage(native('storage'))
 /**
  * Values that are still there the next time the app runs, each under a key. They are kept in
  * one file in the app's data folder, which is named after the app's `package.json` name:
- * `~/Library/Application Support/<name>/storage.json` on macOS.
+ * `~/Library/Application Support/<name>/storage.bin` on macOS. The file is encrypted, with a
+ * key that is kept in the system's keyring. Without the keyring, every method throws.
  *
- * It is for settings and small state. The file is plain text, so it is not for secrets, and
- * it is written whole on every change, so it is not for a lot of data.
+ * It is for settings and small state. The file is written whole on every change, so it is
+ * not for a lot of data.
  */
 export const storage = store
 

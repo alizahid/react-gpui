@@ -1,4 +1,4 @@
-export const description = 'Keep settings and small state between runs.'
+export const description = 'Keep settings and small state between runs, encrypted.'
 
 ```bash
 bun add @react-gpui/storage
@@ -67,8 +67,29 @@ It is one file, in a folder named after the `name` in the app's `package.json`:
 
 | System | Path |
 | --- | --- |
-| macOS | `~/Library/Application Support/<name>/storage.json` |
-| Windows | `%APPDATA%\<name>\storage.json` |
-| Linux | `~/.local/share/<name>/storage.json`, or in `$XDG_DATA_HOME` |
+| macOS | `~/Library/Application Support/<name>/storage.bin` |
+| Windows | `%APPDATA%\<name>\storage.bin` |
+| Linux | `~/.local/share/<name>/storage.bin`, or in `$XDG_DATA_HOME` |
 
-It is plain text, so do not put passwords or tokens in it. All of it is written on every change, so do not put a lot of data in it either.
+All of it is written on every change, so do not put a lot of data in it.
+
+## Encryption
+
+The file is encrypted with AES-256-GCM. The first run makes a random key and keeps it in the system's keyring, under the app's name:
+
+| System | Where the key is |
+| --- | --- |
+| macOS | Keychain |
+| Windows | Credential Manager |
+| Linux | Secret Service, such as GNOME Keyring or KWallet |
+
+This protects a copy of the file, in a backup or on a stolen disk. It does not protect against every program that runs as you:
+
+- On macOS, the Keychain asks before another program reads the key.
+- On Windows and Linux, a program that runs as you can read the key, once the keyring is unlocked.
+
+When the keyring is locked or missing, or you say no to it, every method throws and the file is left as it is. A Linux system needs a Secret Service for storage to work.
+
+macOS ties the key to the app's signature, so it asks again for a build signed differently: a host you have just rebuilt, or an app signed by no one. Choose **Always Allow**.
+
+A file that the key cannot open, such as one copied from another computer, is renamed to `storage.bin.unreadable` and the store starts empty. A plain `storage.json` from an earlier version is encrypted and removed the first time it is read.

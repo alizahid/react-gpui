@@ -11,9 +11,6 @@ export const KEY = process.env.PUBLIC_SUPABASE_KEY ?? 'sb_publishable_local'
 /**
  * Where supabase-js keeps the session. It has no `localStorage` here, and without this the
  * session is in memory and gone at quit.
- *
- * ponytail: `storage` is a plain text file. A real app wants the system's keychain, which
- * react-gpui does not have.
  */
 export const sessionStore = {
   getItem: (key: string) => storage.get<string>(key) ?? null,
