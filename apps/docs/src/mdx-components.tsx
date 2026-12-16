@@ -61,11 +61,13 @@ const ALERT = /^\[!(?<kind>NOTE|WARNING)\]\s*/u
 
 const alerts = {
   NOTE: {
-    className: 'border-sky-600 bg-sky-50',
+    className:
+      'border-(--teal-6) bg-(--teal-3) [&>*:first-child]:text-(--teal-11)',
     title: 'Note',
   },
   WARNING: {
-    className: 'border-amber-500 bg-amber-50',
+    className:
+      'border-(--amber-6) bg-(--amber-3) [&>*:first-child]:text-(--amber-11)',
     title: 'Warning',
   },
 }
@@ -80,7 +82,7 @@ function Blockquote({ children }: ComponentProps<'blockquote'>) {
 
   if (!marker) {
     return (
-      <blockquote className="border-l-4 border-gray-300 py-1 pl-4 text-gray-600">
+      <blockquote className="border-l-4 border-(--sage-6) bg-(--sage-3) px-4 py-3">
         {children}
       </blockquote>
     )
@@ -90,9 +92,7 @@ function Blockquote({ children }: ComponentProps<'blockquote'>) {
   const { className, title } = alerts[kind]
 
   return (
-    <blockquote
-      className={cn('space-y-1 border-l-4 py-2 pr-3 pl-4', className)}
-    >
+    <blockquote className={cn('space-y-1 border-l-4 px-4 py-3', className)}>
       <strong className="block">{title}</strong>
       <p>
         {String(opening).slice(marker[0].length)}

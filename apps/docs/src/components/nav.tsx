@@ -31,8 +31,8 @@ export function Nav() {
             {pages.map((page) => (
               <Link
                 className={cn(
-                  'text-sm hover:text-sky-700',
-                  hrefOf(page.slug) === path && 'text-sky-700'
+                  'text-sm ring-(--teal-8) ring-offset-1 outline-none hover:text-(--teal-11) focus-visible:ring-2',
+                  hrefOf(page.slug) === path && 'text-(--teal-11)'
                 )}
                 href={hrefOf(page.slug)}
                 key={page.slug}

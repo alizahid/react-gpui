@@ -77,10 +77,13 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 
       <Content />
 
-      <footer className="mt-8 mb-12 flex justify-between md:mb-0">
+      <footer className="mt-8 mb-12 flex flex-col justify-between gap-4 md:mb-0 md:flex-row">
         {previous ? (
-          <Link className="flex items-center" href={hrefOf(previous.slug)}>
-            <svg fill="none" height="15" viewBox="0 0 15 15" width="15">
+          <Link
+            className="flex items-center leading-tight ring-offset-4"
+            href={hrefOf(previous.slug)}
+          >
+            <svg className="size-5 shrink-0" viewBox="0 0 15 15">
               <title>Previous</title>
 
               <path
@@ -98,10 +101,13 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         )}
 
         {next ? (
-          <Link className="flex items-center" href={hrefOf(next.slug)}>
+          <Link
+            className="flex items-center justify-end leading-tight ring-offset-4"
+            href={hrefOf(next.slug)}
+          >
             <span>{next.title}</span>
 
-            <svg fill="none" height="15" viewBox="0 0 15 15" width="15">
+            <svg className="size-5 shrink-0" viewBox="0 0 15 15">
               <title>Next</title>
 
               <path
