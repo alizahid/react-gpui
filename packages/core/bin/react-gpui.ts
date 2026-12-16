@@ -236,20 +236,22 @@ function cargo(
 }
 
 /** Where cargo puts the host it builds from the crate `link` wrote. */
-const binaryOf = (
+// A function declaration, as `release` is: `host` calls it from above.
+function binaryOf(
   crate: {
     name: string
     target: string
   },
   profile: 'debug' | 'release'
-) =>
-  join(
+) {
+  return join(
     process.env.CARGO_TARGET_DIR ?? crate.target,
     // Cargo builds for a target it is given by name in a folder of that name.
     TARGET ?? '',
     profile,
     process.platform === 'win32' ? `${crate.name}.exe` : crate.name
   )
+}
 
 /** The app's host as its users get it: the one built ahead, or its own built for release. */
 function release() {
@@ -260,11 +262,14 @@ function release() {
   }
 
   const made = cargo('build', linked)
-  const built = spawnSync([...made.command, '--release'], {
-    cwd: root,
-    env: made.env,
-    stdio: ['ignore', 'inherit', 'inherit'],
-  })
+  const built = spawnSync(
+    [...made.command, '--release', '--config', linked.profile],
+    {
+      cwd: root,
+      env: made.env,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    }
+  )
 
   if (built.exitCode !== 0) {
     process.exit(1)

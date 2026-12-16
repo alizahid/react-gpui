@@ -227,7 +227,7 @@ function prebuilt(
  * Finds the host for the app in `root`. It is the one built ahead, as `binary`, or the crate
  * for one, which this writes into `.react-gpui` there: then it says where its manifest is,
  * what cargo calls what it builds, where cargo should build it, which Rust to build it with,
- * and where the crates are that it is built from.
+ * what to build it for release by, and where the crates are that it is built from.
  */
 export function link(root: string) {
   const app = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -342,6 +342,8 @@ fn main() {
     crates: crates.map(({ path }) => path),
     manifest: join(out, 'Cargo.toml'),
     name: `app-${slug}`,
+    // Given to cargo, since it takes no profile from the crate of a dependency.
+    profile: join(host, 'release.toml'),
     target: workspace ? join(workspace, 'target') : join(out, 'target'),
     // The Rust the host is built with. The app's folder may have another, so cargo is told.
     toolchain: RUST.exec(readFileSync(join(host, 'Cargo.toml'), 'utf8'))?.groups

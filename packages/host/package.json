@@ -4,6 +4,7 @@
   "description": "The host a react-gpui app runs in: its Rust source, and the one built ahead for this system.",
   "files": [
     "Cargo.toml",
+    "release.toml",
     "src"
   ],
   "scripts": {

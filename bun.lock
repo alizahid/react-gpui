@@ -68,6 +68,18 @@
         "typescript": "^6",
       },
     },
+    "examples/benchmark-react-gpui": {
+      "name": "benchmark-react-gpui",
+      "dependencies": {
+        "@react-gpui/core": "workspace:*",
+        "react": "^19",
+      },
+      "devDependencies": {
+        "@react-gpui/host": "workspace:*",
+        "@types/react": "^19",
+        "typescript": "^6",
+      },
+    },
     "examples/convex": {
       "name": "convex-demo",
       "dependencies": {
@@ -1040,6 +1052,8 @@
     "basic-ftp": ["basic-ftp@6.2.6", "", {}, "sha512-0EjZCaodOz6yiokv2JA1VyKGNdGxULZ+GGlPgG9tm4d+T/bHtX1hUch8CumDneBfpIbiSdn7TaCGwpM+gwsOlw=="],
 
     "before-after-hook": ["before-after-hook@4.0.0", "", {}, "sha512-q6tR3RPqIB1pMiTRMFcZwuG5T8vwp+vUvEG0vuI6B+Rikh5BfPp2fQ82c925FOs+b0lcFQ8CFrL+KbilfZFhOQ=="],
+
+    "benchmark-react-gpui": ["benchmark-react-gpui@workspace:examples/benchmark-react-gpui"],
 
     "braces": ["braces@3.0.3", "", { "dependencies": { "fill-range": "^7.1.1" } }, "sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA=="],
 

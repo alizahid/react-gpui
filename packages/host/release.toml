@@ -1,0 +1,55 @@
+# How a host is built for release: `react-gpui` gives this to cargo with `--config`, for an app's
+# own host and for the ones built ahead. Debug builds are left as they are.
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+# As small as it goes, but for what is below.
+opt-level = "z"
+
+# What runs on every frame, or works through a lot of data, is built to be fast instead.
+[profile.release.package]
+react-gpui.opt-level = 3
+rusty_hermes.opt-level = 3
+libhermes-sys.opt-level = 3
+serde_json.opt-level = 3
+base64.opt-level = 3
+
+# Layout, text and drawing.
+gpui.opt-level = 3
+gpui_platform.opt-level = 3
+gpui_platform_apple.opt-level = 3
+gpui_platform_macos.opt-level = 3
+gpui_platform_linux.opt-level = 3
+gpui_platform_windows.opt-level = 3
+gpui_renderer_wgpu.opt-level = 3
+gpui_renderer_d3d11.opt-level = 3
+gpui_scheduler.opt-level = 3
+gpui_sum_tree.opt-level = 3
+gpui_util.opt-level = 3
+gpui_shared_string.opt-level = 3
+gpui_refineable.opt-level = 3
+taffy.opt-level = 3
+harfrust.opt-level = 3
+skrifa.opt-level = 3
+read-fonts.opt-level = 3
+cosmic-text.opt-level = 3
+swash.opt-level = 3
+wgpu.opt-level = 3
+wgpu-core.opt-level = 3
+wgpu-hal.opt-level = 3
+
+# Images and SVGs.
+image.opt-level = 3
+image-webp.opt-level = 3
+png.opt-level = 3
+fdeflate.opt-level = 3
+miniz_oxide.opt-level = 3
+zune-core.opt-level = 3
+zune-jpeg.opt-level = 3
+gif.opt-level = 3
+weezl.opt-level = 3
+resvg.opt-level = 3
+usvg.opt-level = 3
+tiny-skia.opt-level = 3
+tiny-skia-path.opt-level = 3

@@ -1,0 +1,14 @@
+# Hello world on GPUI alone: what `benchmark-react-gpui` is measured against. Build it for
+# release the way a react-gpui host is built:
+#
+#     cargo build --release -p benchmark-gpui --config packages/host/release.toml
+[package]
+name = "benchmark-gpui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The same GPUI, with the same features, as the host has.
+[dependencies]
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }

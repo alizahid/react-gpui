@@ -1,7 +1,7 @@
 # The Rust side of the monorepo. Cargo.lock, rust-toolchain.toml and target/ stay here at the root.
 [workspace]
 # A package's Rust half is in its `native` folder.
-members = ["packages/host", "packages/*/native"]
+members = ["packages/host", "packages/*/native", "examples/benchmark-gpui"]
 resolver = "3"
 
 # What `react-gpui` does in an app, for the packages here.
