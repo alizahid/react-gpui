@@ -17,6 +17,31 @@ export const description = 'Text, which wraps to the width it has'
 
 Text takes its colour and font from the views around it. [Styling](/docs/guides/styling#text) has cutting, underlines and the rest.
 
+## Links
+
+A `<Text>` in a `<Text>` can have an `onClick`, and the pointer is a hand over it:
+
+```tsx
+import { app, Text } from '@react-gpui/core'
+
+function Terms() {
+  return (
+    <Text>
+      Read the{' '}
+      <Text
+        onClick={() => app.openUrl('https://example.com')}
+        style={{ underline: { thickness: 1, wavy: false } }}
+      >
+        terms
+      </Text>
+      .
+    </Text>
+  )
+}
+```
+
+One inside another hears the click first, then those around it, as views do. Tab does not reach a link in a paragraph, and a screen reader reads it as part of the text, not as something to press.
+
 ## Props
 
 As well as the [shared props](/docs/components/shared-props), with the [accessibility props](/docs/components/shared-props#accessibility) among them:

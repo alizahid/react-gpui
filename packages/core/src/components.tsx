@@ -913,14 +913,18 @@ export type TextProps = Interactions &
   Moves & {
     /**
      * On a `<Text>` nested in another `<Text>`, only `color`, `textBackgroundColor`,
-     * `fontWeight`, `fontStyle`, `underline` and `strikethrough` apply, and events are ignored.
+     * `fontWeight`, `fontStyle`, `underline` and `strikethrough` apply, and of the events only
+     * `onClick` is heard.
      */
     style?: StyleProp
     ref?: Ref<NodeHandle>
     children?: ReactNode
   }
 
-/** Text. Nest `<Text>` inside `<Text>` to style part of a paragraph. */
+/**
+ * Text. Nest `<Text>` inside `<Text>` to style part of a paragraph, or to make part of it one
+ * to click, as a link is.
+ */
 export function Text(props: TextProps) {
   return element('paragraph', props)
 }

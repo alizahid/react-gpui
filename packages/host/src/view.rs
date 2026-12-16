@@ -4,7 +4,6 @@
 use std::{
     cell::Cell,
     collections::{BTreeMap, HashMap},
-    ops::Range,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -17,7 +16,7 @@ use gpui::{
     ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px, quadratic,
 };
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
+    AnyElement, App, ClickEvent, Context, Div, InteractiveElement, InteractiveText, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Refineable, Render, Role, SharedString, Size, StatefulInteractiveElement,
     StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
@@ -29,6 +28,7 @@ use crate::{
     a11y,
     host::{HostHandle, emit},
     images, scroll, stats, style,
+    text::{self, Paragraph},
     textbox::{self, TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
 };
@@ -557,19 +557,71 @@ fn build(
             );
         }
         "paragraph" => {
-            let (mut text, mut highlights) = (String::new(), Vec::new());
-
-            collect_text(state, node, width, &mut text, &mut highlights);
+            let said = Paragraph::of(state, node, width);
+            let text = said.text.clone();
 
             // What it says is its value as text, and its name as anything else.
-            let said = match a11y::role(node) {
+            let element = match a11y::role(node) {
                 Some(Role::Label) => div().id(id as usize).aria_value(text.clone()),
                 _ => div().id(id as usize).aria_label(text.clone()),
             };
-            let paragraph = decorate(said, state, node, id, width)
-                .child(StyledText::new(text).with_highlights(highlights));
+            let paragraph = decorate(element, state, node, id, width);
+            let styled = StyledText::new(text).with_highlights(said.highlights);
 
-            animated(paragraph, state, node, id)
+            // Something to click in it makes it GPUI's `InteractiveText`, for the hand over what
+            // can be clicked. A copy hears nothing.
+            let drawn = if said.links.is_empty() || copying {
+                styled.into_any_element()
+            } else {
+                let layout = styled.layout().clone();
+                let (ranges, ids): (Vec<_>, Vec<_>) = said.links.into_iter().unzip();
+                let text = InteractiveText::new(id as usize, styled)
+                    .on_click(ranges.clone(), |_, _, _| {});
+
+                // The clicks are heard by a view around it, not by `InteractiveText`, which
+                // loses one let go before it has drawn again, as a tap on a trackpad can be.
+                // Being inside the paragraph, it hears of a click before the paragraph does.
+                let pressed = (layout.clone(), ranges.clone());
+
+                div()
+                    .id(id as usize)
+                    // A press on a link is its own, as on a view with an `onClick`.
+                    .on_mouse_down(MouseButton::Left, move |event, _, _| {
+                        let (layout, ranges) = &pressed;
+                        let on = layout.index_for_position(event.position);
+
+                        if PRESSED.get().is_none()
+                            && on.is_ok_and(|at| ranges.iter().any(|range| range.contains(&at)))
+                        {
+                            PRESSED.set(Some(id));
+                        }
+                    })
+                    .on_click(move |event, _, cx| {
+                        let ClickEvent::Mouse(click) = event else {
+                            return;
+                        };
+                        let (Ok(down), Ok(up)) = (
+                            layout.index_for_position(click.down.position),
+                            layout.index_for_position(click.up.position),
+                        ) else {
+                            return;
+                        };
+
+                        for (range, &link) in ranges.iter().zip(&ids) {
+                            if range.contains(&down) && range.contains(&up) {
+                                let mut payload =
+                                    mouse(link, "click", event.position(), event.modifiers());
+
+                                payload["clickCount"] = json!(event.click_count());
+                                emit(cx, "event", payload);
+                            }
+                        }
+                    })
+                    .child(text)
+                    .into_any_element()
+            };
+
+            animated(paragraph.child(drawn), state, node, id)
         }
         "image" => {
             let fit = match node.props.get("objectFit").and_then(Json::as_str) {
@@ -795,54 +847,6 @@ fn edit<A>(
     move |_, window, cx| input.update(cx, |input, cx| act(input, window, cx))
 }
 
-/// Flattens a `<Text>` and the `<Text>`s nested in it into one string plus styled ranges.
-fn collect_text(
-    state: &State,
-    node: &Node,
-    width: f32,
-    text: &mut String,
-    highlights: &mut Vec<(Range<usize>, HighlightStyle)>,
-) {
-    for child in node.children.iter().filter_map(|id| state.nodes.get(id)) {
-        if child.kind == "raw" {
-            text.push_str(&child.text);
-            continue;
-        }
-
-        // What its tooltip shows is not part of what a `<Text>` says.
-        if child.kind == "tooltip" {
-            continue;
-        }
-
-        let start = text.len();
-
-        collect_text(state, child, width, text, highlights);
-
-        let mut style = StyleRefinement::default();
-
-        for rule in child
-            .rules
-            .iter()
-            .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
-        {
-            style.refine(&rule.style);
-        }
-
-        let highlight = HighlightStyle {
-            color: style.text.color,
-            font_weight: style.text.font_weight,
-            font_style: style.text.font_style,
-            background_color: style.text.background_color,
-            underline: style.text.underline,
-            strikethrough: style.text.strikethrough,
-            ..Default::default()
-        };
-
-        // An inner <Text> is collected before its parent, so its range comes first and wins.
-        highlights.push((start..text.len(), highlight));
-    }
-}
-
 /// Applies a node's styles and events to its element.
 fn decorate<E: Styled + StatefulInteractiveElement>(
     mut element: E,
@@ -878,7 +882,14 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     // A disabled element is still one a screen reader finds, and a copy of one is not.
-    if copying.is_none() {
+    // Where a paragraph is drawn by `InteractiveText`, that says the text itself, and the
+    // paragraph is in the tree only if it has more to say.
+    let said_within = node.kind == "paragraph"
+        && a11y::role(node) == Some(Role::Label)
+        && !node.props.keys().any(|name| name.starts_with("aria-"))
+        && text::linked(state, node);
+
+    if copying.is_none() && !said_within {
         element = a11y::describe(element, node);
     }
 
