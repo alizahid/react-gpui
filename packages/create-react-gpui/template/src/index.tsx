@@ -13,10 +13,16 @@ const styles = StyleSheet.create(({ theme }) => ({
   button: {
     paddingX: 16,
     paddingY: 8,
+    borderColor: {
+      default: '#00000000',
+      ':focus-visible': theme === 'dark' ? '#ffffff' : '#111111',
+    },
     borderRadius: 8,
+    borderWidth: 2,
     background: {
       default: '#2563eb',
       ':hover': '#1d4ed8',
+      ':active': '#1e40af',
     },
     color: '#ffffff',
     cursor: 'pointing-hand',
