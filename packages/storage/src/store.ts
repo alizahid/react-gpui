@@ -29,10 +29,12 @@ export function createStorage(backend: Backend) {
   }
 
   const remove = (key: string) => {
-    if (all().delete(key)) {
+    // The disk first, here and below: a write that fails throws, and changes nothing here.
+    if (all().has(key)) {
       backend.call('delete', {
         key,
       })
+      all().delete(key)
       changed([key])
     }
   }
@@ -42,8 +44,8 @@ export function createStorage(backend: Backend) {
     clear() {
       const keys = [...all().keys()]
 
-      all().clear()
       backend.call('clear')
+      all().clear()
       changed(keys)
     },
     /** Forgets a key. */
@@ -70,11 +72,13 @@ export function createStorage(backend: Backend) {
       // object, which they may go on to change.
       const kept = JSON.parse(text)
 
-      all().set(key, kept)
+      const before = all()
+
       backend.call('set', {
         key,
         value: kept,
       })
+      before.set(key, kept)
       changed([key])
     },
     /** Calls `listener` whenever a key's value changes. Returns what stops it. */

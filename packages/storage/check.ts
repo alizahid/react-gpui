@@ -61,4 +61,22 @@ storage.set('size', 2)
 assert.deepEqual(seen, ['size', 'size'])
 assert.deepEqual(storage.keys(), ['size'])
 
+// A write that fails is thrown, and what was there before still is.
+const full = createStorage({
+  call: <T>(method: string) => {
+    if (method !== 'all') {
+      throw new Error('disk full')
+    }
+
+    return {
+      theme: 'dark',
+    } as T
+  },
+})
+
+assert.throws(() => full.set('theme', 'light'), /disk full/u)
+assert.throws(() => full.delete('theme'), /disk full/u)
+assert.throws(() => full.clear(), /disk full/u)
+assert.equal(full.get('theme'), 'dark')
+
 console.log('storage: all checks passed')
