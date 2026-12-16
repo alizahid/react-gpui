@@ -67,7 +67,12 @@ export {
   Window,
   type WindowProps,
 } from './components'
-export { Files, type GetPathOptions, type PickOptions } from './files'
+export {
+  Files,
+  type GetPathOptions,
+  type PickedFile,
+  type PickOptions,
+} from './files'
 export { native } from './host'
 export {
   List,

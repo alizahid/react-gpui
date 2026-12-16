@@ -105,15 +105,15 @@ import { Files } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 
 export async function upload() {
-  const [path] = await Files.pick()
+  const [picked] = await Files.pick()
 
-  if (!path) {
+  if (!picked) {
     return
   }
 
   const form = new FormData()
 
-  form.append('file', new File(path))
+  form.append('file', new File(picked.path))
   await fetch(
     'https://example.com/upload',
     { body: form, method: 'POST' }

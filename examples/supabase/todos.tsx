@@ -178,11 +178,11 @@ function Uploads({ folder }: { folder: string }) {
   }, [])
 
   const upload = async () => {
-    const [path] = await Files.pick()
-    if (!path) {
+    const [picked] = await Files.pick()
+    if (!picked) {
       return
     }
-    const file = new File(path)
+    const file = new File(picked.path)
     const { error } = await supabase.storage
       .from('files')
       .upload(`${folder}/${file.name}`, file, { upsert: true })

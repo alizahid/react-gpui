@@ -1136,6 +1136,12 @@ assert.deepEqual(
   const { Alert } = await import('./src/alert')
   const { Files } = await import('./src/files')
   const from = calls.length
+  const picked = {
+    name: 'a.txt',
+    path: '/tmp/a.txt',
+    size: 3,
+    type: 'text/plain',
+  }
   const opened = Files.pick({
     multiple: true,
   })
@@ -1199,7 +1205,7 @@ assert.deepEqual(
     ]
   )
   answer(0, {
-    value: ['/tmp/a.txt', '/tmp/b.txt'],
+    value: [picked],
   })
   answer(1, {
     value: null,
@@ -1210,7 +1216,7 @@ assert.deepEqual(
   answer(3, {
     error: 'alert: no window is open',
   })
-  assert.deepEqual(await opened, ['/tmp/a.txt', '/tmp/b.txt'])
+  assert.deepEqual(await opened, [picked])
   assert.equal(await saved, undefined)
   assert.equal(await pressed, 0)
   await assert.rejects(refused, /no window/u)

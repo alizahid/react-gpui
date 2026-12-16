@@ -181,16 +181,6 @@ function Stream() {
   )
 }
 
-const TYPES: Record<string, string> = {
-  gif: 'image/gif',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  svg: 'image/svg+xml',
-  txt: 'text/plain',
-  webp: 'image/webp',
-}
-
 function Uploads() {
   const files = useQuery(api.files.list)
   const uploadUrl = useMutation(api.files.uploadUrl)
@@ -201,16 +191,15 @@ function Uploads() {
   const pick = async () => {
     setError('')
     try {
-      const [path] = await Files.pick()
-      if (!path) {
+      const [picked] = await Files.pick()
+      if (!picked) {
         return
       }
-      const file = new File(path)
-      const extension = file.name.split('.').at(-1)?.toLowerCase() ?? ''
+      const file = new File(picked.path)
       const response = await fetch(await uploadUrl(), {
         method: 'POST',
         headers: {
-          'Content-Type': TYPES[extension] ?? 'application/octet-stream',
+          'Content-Type': picked.type || 'application/octet-stream',
         },
         body: file,
       })

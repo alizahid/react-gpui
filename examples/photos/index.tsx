@@ -191,12 +191,12 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
         <Button
           label="Open folder…"
           onPress={async () => {
-            const paths = await Files.pick({
+            const chosen = await Files.pick({
               directories: true,
               multiple: true,
             })
-            if (paths.length) {
-              await add(paths)
+            if (chosen.length) {
+              await add(chosen.map(({ path }) => path))
             }
           }}
         />

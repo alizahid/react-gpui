@@ -4,14 +4,18 @@ export const description = 'Pick files and directories, and ask where to save on
 import { Files } from '@react-gpui/core'
 
 export async function choose() {
-  const paths = await Files.pick({
+  const files = await Files.pick({
     multiple: true,
   })
   const target = await Files.getPath({
     name: 'notes.txt',
   })
 
-  console.log(paths, target)
+  for (const { name, path, size, type } of files) {
+    console.log(name, path, size, type)
+  }
+
+  console.log(target)
 }
 ```
 
@@ -20,6 +24,12 @@ For a question with buttons, see [Alert](/docs/apis/alert).
 ## Files
 
 <Props of="FilesApi" />
+
+## A picked file
+
+What `Files.pick` resolves to, one for each that was chosen
+
+<Props of="PickedFile" />
 
 ## Pick options
 

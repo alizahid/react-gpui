@@ -25,6 +25,8 @@ unicode-segmentation = "1"
 sys-locale = "0.3"
 iana-time-zone = "0.1"
 base64 = "0.23"
+# The type of a picked file, by its name. The networking package names an upload's with it.
+mime_guess = "2"
 # For `<Image maxPixelSize>`, and the icon a Windows program is given, drawn from a PNG at every
 # size. GPUI builds it.
 image = { version = "0.25", default-features = false, features = ["png"] }

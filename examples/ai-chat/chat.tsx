@@ -97,9 +97,9 @@ export function Chat() {
   }
 
   const attach = async () => {
-    const paths = await Files.pick({ multiple: true })
+    const chosen = await Files.pick({ multiple: true })
     const picked = await Promise.all(
-      (paths ?? []).map((path) => toFilePart(new File(path)))
+      chosen.map(({ path }) => toFilePart(new File(path)))
     )
     setFiles((before) => [...before, ...picked])
   }

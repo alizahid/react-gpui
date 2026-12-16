@@ -144,6 +144,12 @@ function Notes() {
     }
   }
 
+  const choose = async () => {
+    const files = await Files.pick({ multiple: true })
+
+    await open(files.map(({ path }) => path))
+  }
+
   /** Asks about unsaved changes. Whether to go on. */
   const settle = async (note: Note) => {
     if (!dirty(note)) {
@@ -199,7 +205,7 @@ function Notes() {
           <Menu.Item
             label="Open…"
             meta
-            onClick={async () => open(await Files.pick({ multiple: true }))}
+            onClick={async () => choose()}
             shortcut="o"
           />
           <Menu.Separator />
@@ -325,10 +331,7 @@ function Notes() {
           <View style={styles.pane}>
             <View style={styles.toolbar}>
               <Button label="New" onPress={create} />
-              <Button
-                label="Open…"
-                onPress={async () => open(await Files.pick({ multiple: true }))}
-              />
+              <Button label="Open…" onPress={async () => choose()} />
               <Button label="Save" onPress={() => save(selected)} />
               <Button label="Save As…" onPress={() => save(selected, true)} />
               <Button

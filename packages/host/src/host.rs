@@ -77,6 +77,25 @@ fn in_an_app() -> bool {
     })
 }
 
+/// What `Files.pick` says of each path that was chosen. Its type is by its name, as for a
+/// file that is uploaded.
+fn picked(path: &Path) -> Json {
+    let data = std::fs::metadata(path).ok();
+    let directory = data.as_ref().is_some_and(|data| data.is_dir());
+    let kind = if directory {
+        "inode/directory"
+    } else {
+        mime_guess::from_path(path).first_raw().unwrap_or_default()
+    };
+
+    json!({
+        "name": path.file_name().unwrap_or(path.as_os_str()).to_string_lossy(),
+        "path": path.to_string_lossy(),
+        "size": data.filter(|data| data.is_file()).map_or(0, |data| data.len()),
+        "type": kind,
+    })
+}
+
 /// The image a `clipboard.writeImage` names: one in a `data:` URI, or a file, which is of the
 /// format its name says.
 /// ponytail: not one at a URL. Fetch it in JavaScript and give its bytes as a `data:` URI.
@@ -571,7 +590,7 @@ impl Host {
                     paths
                         .unwrap_or_default()
                         .iter()
-                        .map(|path| path.to_string_lossy().into_owned())
+                        .map(|path| picked(path))
                         .collect()
                 });
             }
@@ -1061,6 +1080,21 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_picked_file_says_its_name_size_and_type() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let file = super::picked(&manifest.join("Cargo.toml"));
+
+        assert_eq!(file["name"], "Cargo.toml");
+        assert_eq!(file["type"], "text/x-toml");
+        assert!(file["size"].as_u64() > Some(0));
+
+        let directory = super::picked(&manifest.join("src"));
+
+        assert_eq!(directory["type"], "inode/directory");
+        assert_eq!(directory["size"], 0);
+    }
+
     use super::*;
     use crate::Module;
 

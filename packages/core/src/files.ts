@@ -1,5 +1,19 @@
 import { ask } from './host'
 
+export interface PickedFile {
+  /** Its name, with the extension: `notes.txt`. */
+  name: string
+  /** Where it is, as an absolute path. */
+  path: string
+  /** How many bytes it holds. 0 for a directory. */
+  size: number
+  /**
+   * Its MIME type, by its extension: `image/png`. It is `''` for an extension that is not
+   * known, and `inode/directory` for a directory.
+   */
+  type: string
+}
+
 export interface PickOptions {
   /**
    * Whether a directory can be chosen.
@@ -35,10 +49,10 @@ export interface FilesApi {
    */
   getPath: (options?: GetPathOptions) => Promise<string | undefined>
   /**
-   * Asks for files or directories that are there. GPUI's `prompt_for_paths`. Resolves to their
-   * paths, or to an empty list when nothing was chosen.
+   * Asks for files or directories that are there. GPUI's `prompt_for_paths`. Resolves to what
+   * was chosen, or to an empty list when nothing was.
    */
-  pick: (options?: PickOptions) => Promise<string[]>
+  pick: (options?: PickOptions) => Promise<PickedFile[]>
 }
 
 export const Files: FilesApi = {

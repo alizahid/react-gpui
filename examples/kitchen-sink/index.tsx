@@ -1237,11 +1237,15 @@ function Actions() {
         <Button
           label="Open…"
           onPress={async () => {
-            const paths = await Files.pick({
+            const chosen = await Files.pick({
               multiple: true,
             })
 
-            setPasted(paths.join(', ') || 'Nothing was opened')
+            setPasted(
+              chosen
+                .map(({ name, size, type }) => `${name} (${type}, ${size} B)`)
+                .join(', ') || 'Nothing was opened'
+            )
           }}
         />
         <Button
