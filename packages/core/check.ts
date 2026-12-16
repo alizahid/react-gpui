@@ -266,6 +266,8 @@ await import('./src/polyfills')
 // refused, and so is an array that is not of integers, each by the web's name for it.
 // A library that finds no `window` takes the app for a server.
 assert.equal((globalThis as { window?: unknown }).window, globalThis)
+// Bun has a `navigator` of its own, so this is only that one is there to be read.
+assert.ok((globalThis as { navigator?: unknown }).navigator)
 
 // `Intl` without a polyfill says what the device is set to, and formats nothing. A formatter a
 // polyfill puts there takes the device's language over the first it is given, as near as it can.

@@ -32,7 +32,13 @@ if (globals.fetch === whole) {
         )
       }
 
-      throw error
+      // The web fails with a `TypeError` when the network does, which libraries tell apart
+      // by. An error that is one already is a mistake in what was asked.
+      if (error instanceof TypeError || !(error instanceof Error)) {
+        throw error
+      }
+
+      throw new TypeError(error.message, { cause: error })
     }
   }
 }

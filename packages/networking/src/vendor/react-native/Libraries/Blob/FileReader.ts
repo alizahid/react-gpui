@@ -131,7 +131,9 @@ class FileReader extends EventTarget {
         }
         this._blob = null;
 
-        const base64 = text.split(',')[1];
+        // react-gpui: a type can have a comma, and base64 has none. React Native takes what is
+        // after the first, and the read then never ends.
+        const base64 = text.slice(text.lastIndexOf(',') + 1);
         const typedArray = toByteArray(base64);
 
         // $FlowFixMe[incompatible-type]

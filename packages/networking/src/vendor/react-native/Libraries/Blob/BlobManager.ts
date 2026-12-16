@@ -65,10 +65,16 @@ class BlobManager {
 
     const blobId = uuidv4();
     const items = parts.map(part => {
+      // react-gpui: React Native refuses bytes. They go to the host as base64.
       if (part instanceof ArrayBuffer || ArrayBuffer.isView(part)) {
-        throw new Error(
-          "Creating blobs from 'ArrayBuffer' and 'ArrayBufferView' are not supported",
-        );
+        const bytes = ArrayBuffer.isView(part)
+          ? new Uint8Array(part.buffer, part.byteOffset, part.byteLength)
+          : new Uint8Array(part);
+        return {
+          data: (bytes as Uint8Array & {toBase64: () => string}).toBase64(),
+          size: bytes.byteLength,
+          type: 'base64',
+        };
       }
       if (part instanceof Blob) {
         return {
@@ -88,6 +94,8 @@ class BlobManager {
          * https://fburl.com/workplace/6291gfvu */
         // @ts-expect-error
         return acc + global.unescape(encodeURI(curr.data)).length;
+      } else if (curr.type === 'base64') {
+        return acc + (curr as {size: number}).size;
       } else {
         /* $FlowFixMe[prop-missing] Natural Inference rollout. See
          * https://fburl.com/workplace/6291gfvu */

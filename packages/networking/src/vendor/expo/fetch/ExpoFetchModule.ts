@@ -140,7 +140,7 @@ export class NativeResponse extends SharedObject<NativeResponseEvents> {
 
     if (this.over) {
       if (this.over.error !== undefined) {
-        throw new Error(this.over.error)
+        throw new TypeError(`network error: ${this.over.error}`)
       }
 
       return held
@@ -178,7 +178,7 @@ export class NativeResponse extends SharedObject<NativeResponseEvents> {
       // the web has whoever is reading fail with that.
       throw (
         (this as { abortReason?: unknown }).abortReason ??
-        new Error(this.over.error)
+        new TypeError(`network error: ${this.over.error}`)
       )
     }
 

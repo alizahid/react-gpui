@@ -19,3 +19,18 @@ globals.Event ??= Event
 // `AbortSignal.timeout` aborts with a DOMException, which core gives every app.
 globals.AbortController ??= AbortController
 globals.AbortSignal ??= AbortSignal
+
+// The package calls its listeners with an event that has no `target`, and libraries read the
+// reason from there: Redux Toolkit's timeout does nothing without it.
+const signals = AbortSignal.prototype as unknown as {
+  dispatchEvent: (event: object) => boolean
+}
+const { dispatchEvent } = signals
+
+signals.dispatchEvent = function (event) {
+  for (const name of ['target', 'currentTarget']) {
+    Object.defineProperty(event, name, { configurable: true, value: this })
+  }
+
+  return dispatchEvent.call(this, event)
+}

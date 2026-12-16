@@ -17,6 +17,10 @@ globals.global ??= globals
 // As React Native does. Libraries take an app with no `window` for a server, and react-query
 // then neither retries nor refetches. There is still no `document`.
 globals.window ??= globals
+// And with `window` comes this: React Native's name for itself, which libraries look for.
+globals.navigator ??= {
+  product: 'ReactNative',
+}
 
 const handlers: Record<string, Handler> = {}
 

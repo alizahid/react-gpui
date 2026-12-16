@@ -4,6 +4,7 @@
 // ponytail: a reload leaves the old app's blobs here, which only a long session of developing
 // would notice. Clear them with the engine if it does.
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -76,6 +77,11 @@ pub fn create(id: &str, parts: &Json) -> Result<(), String> {
     for part in parts.as_array().into_iter().flatten() {
         match part["type"].as_str() {
             Some("blob") => bytes.extend(find(&part["data"])?.read()?),
+            Some("base64") => bytes.extend(
+                STANDARD
+                    .decode(part["data"].as_str().unwrap_or_default())
+                    .map_err(|error| error.to_string())?,
+            ),
             _ => bytes.extend_from_slice(part["data"].as_str().unwrap_or_default().as_bytes()),
         }
     }
@@ -123,6 +129,16 @@ mod tests {
     #[test]
     fn a_blob_is_its_parts_and_a_slice_is_some_of_it() {
         create("a", &json!([{ "type": "string", "data": "héllo " }])).unwrap();
+
+        // Bytes, which JavaScript sends as base64.
+        create("bytes", &json!([{ "type": "base64", "data": "AP8=" }])).unwrap();
+        assert_eq!(
+            find(&json!({ "blobId": "bytes", "offset": 0, "size": 2 }))
+                .unwrap()
+                .read()
+                .unwrap(),
+            [0, 255]
+        );
 
         let slice = json!({ "blobId": "a", "offset": 1, "size": 2 });
         let parts = json!([

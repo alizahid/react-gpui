@@ -105,9 +105,7 @@ async fn run(
     events: &UnboundedSender<Json>,
     mut ordered: UnboundedReceiver<Order>,
 ) -> Result<(u16, String), String> {
-    let mut ask = request["url"]
-        .as_str()
-        .unwrap_or_default()
+    let mut ask = with_path(request["url"].as_str().unwrap_or_default())
         .into_client_request()
         .map_err(|error| error.to_string())?;
     let protocols: Vec<&str> = request["protocols"]
@@ -237,13 +235,30 @@ async fn run(
             }
             // A ping is answered without being asked.
             Some(Ok(_)) => continue,
-            Some(Err(error)) => return Err(error.to_string()),
+            // Lost once it was open. The web says only that it closed, abnormally: an `error`
+            // first would have libraries give up where they would have connected again.
+            Some(Err(_)) => return Ok((ABNORMAL, String::new())),
             None => return Ok((ABNORMAL, String::new())),
         };
         let mut event = data;
 
         event["id"] = json!(id);
         tell(json!(["websocketMessage", event]))?;
+    }
+}
+
+/// An address with a query and no path, `ws://host?a=1`, is given the path `/`. The request
+/// would otherwise ask for `?a=1`, which no server takes.
+fn with_path(url: &str) -> String {
+    let host = url.find("://").map_or(0, |found| found + 3);
+
+    match url[host..].find(['/', '?', '#']) {
+        Some(end) if url[host + end..].starts_with('?') => {
+            let (before, query) = url.split_at(host + end);
+
+            format!("{before}/{query}")
+        }
+        _ => url.to_owned(),
     }
 }
 
@@ -310,6 +325,13 @@ mod tests {
     use tokio_tungstenite::accept_async;
 
     use super::*;
+
+    #[test]
+    fn a_query_gets_a_path() {
+        assert_eq!(with_path("ws://a:1?b=/c"), "ws://a:1/?b=/c");
+        assert_eq!(with_path("ws://a:1/p?b"), "ws://a:1/p?b");
+        assert_eq!(with_path("ws://a:1"), "ws://a:1");
+    }
 
     #[test]
     fn a_socket_says_what_it_hears_and_closes_as_the_other_end_agrees() {

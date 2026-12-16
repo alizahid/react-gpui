@@ -311,7 +311,7 @@ export class FetchResponse extends ConcreteNativeResponse implements Response {
             });
 
             this.addListener('didFailWithError', (error: string) => {
-              this.errorBodyStream(controller, new Error(error));
+              this.errorBodyStream(controller, new TypeError(`network error: ${error}`));
             });
           },
 

@@ -5,6 +5,7 @@ JavaScript runs in Hermes, not in a browser and not in Node. Every app has the l
 | Global | Notes |
 | --- | --- |
 | `window`, `self`, `global` | names for the global object, which libraries look for. There is no DOM behind `window` |
+| `navigator.product` | `'ReactNative'`, which libraries look for. Nothing else of `navigator` |
 | `console` | `log`, `info`, `warn`, `error`, `debug`, `trace` and `assert`, which print to the terminal |
 | `setTimeout`, `setInterval`, `setImmediate` | and the functions that clear them |
 | `requestAnimationFrame` | and `cancelAnimationFrame` |
