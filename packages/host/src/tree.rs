@@ -4,6 +4,7 @@ use std::{
     cell::{Cell, OnceCell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
+    rc::Rc,
     sync::Arc,
 };
 
@@ -12,7 +13,7 @@ use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource, S
 use serde_json::{Map, Value as Json};
 
 use crate::{
-    images::Key,
+    images::{Drawing, Key},
     scroll::{Laid, Scroll},
     textbox::TextBox,
 };
@@ -61,6 +62,8 @@ pub struct Node {
     pub props: Map<String, Json>,
     /// The image its `src` holds, if that is a `data:` URI: read once for each `src`.
     pub(crate) embedded: OnceCell<Option<Arc<Image>>>,
+    /// What an `<Svg>` was last drawn as.
+    pub(crate) drawing: Rc<RefCell<Option<Drawing>>>,
 }
 
 impl Node {
@@ -95,8 +98,12 @@ impl Node {
     fn set_props(&mut self, mut props: Map<String, Json>) {
         self.events = strings(props.remove("events"));
         self.rules = rules(props.remove("style"));
+
+        if self.props.get("src") != props.get("src") {
+            self.embedded = OnceCell::new();
+        }
+
         self.props = props;
-        self.embedded = OnceCell::new();
     }
 }
 
@@ -372,6 +379,15 @@ impl State {
         }
 
         source
+    }
+
+    /// Every image an `<Image>` in the tree holds in its `src` itself.
+    pub fn embeds(&self) -> HashSet<Arc<Image>> {
+        self.nodes
+            .values()
+            .filter(|node| node.kind == "image")
+            .filter_map(Node::embedded)
+            .collect()
     }
 
     /// Every file and URL an `<Image>` in the tree has, on screen or not.

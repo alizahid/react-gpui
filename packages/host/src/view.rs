@@ -20,7 +20,7 @@ use gpui::{
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Refineable, Render, Role, SharedString, Size, StatefulInteractiveElement,
     StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
-    point, svg,
+    point,
 };
 use serde_json::{Value as Json, json};
 
@@ -655,7 +655,7 @@ fn build(
 
             animated(image, state, node, id)
         }
-        // GPUI's `svg`: a drawing in one colour, which is the text colour where it is. That is
+        // As GPUI's `svg`, a drawing in one colour: the text colour where it is. That is
         // the node's own or, as for text, that of what it is inside, a button's `:hover` too.
         "svg" => {
             let document = state.svg(id);
@@ -688,20 +688,11 @@ fn build(
                 element = element.h(height);
             }
 
-            // GPUI's own takes the colour it is given and none from around it, so it is made
-            // once the colour here is known, which is when this is about to be painted.
+            // The colour here is known once this is painted, and no sooner.
+            let drawing = node.drawing.clone();
             let drawn = canvas(
-                move |bounds, window, cx| {
-                    let mut drawing = svg()
-                        .data(document.as_bytes())
-                        .size_full()
-                        .text_color(window.text_style().color)
-                        .into_any_element();
-
-                    drawing.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
-                    drawing
-                },
-                |_, mut drawing, window, cx| drawing.paint(window, cx),
+                |_, _, _| (),
+                move |bounds, (), window, cx| images::draw(&drawing, document, bounds, window, cx),
             )
             .size_full();
 

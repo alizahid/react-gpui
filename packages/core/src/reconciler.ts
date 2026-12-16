@@ -21,9 +21,16 @@ interface Instance {
   app?: Application
   /** What a ref can do. The host ignores them for a node that cannot take the keyboard. */
   blur: () => void
+  /**
+   * What is inside it, until React puts it on the screen. The host is told of nothing before
+   * that: React throws away a render that is interrupted or that suspends, and says nothing.
+   */
+  children?: Instance[]
   /** Whether its style has a `StyleSheet` style in it, which follows the window's runtime. */
   dynamic?: boolean
   focus: () => void
+  /** Hidden before the host had it. */
+  hidden?: boolean
   id: number
   parent?: Instance
   props: Props
@@ -36,6 +43,8 @@ interface Instance {
   sent: string
   /** An element inside an `<svg>`: a part of the drawing, whose props are SVG's attributes. */
   svg?: boolean
+  /** Only on a piece of text, until the host has it. */
+  text?: string
   type: string
 }
 
@@ -141,6 +150,7 @@ function create(type: string, props: Props, svg?: boolean): Instance {
     type,
     props,
     svg,
+    children: [],
     sent: '',
     blur: () =>
       call('focus', {
@@ -174,11 +184,45 @@ function create(type: string, props: Props, svg?: boolean): Instance {
       }),
   }
 
-  instances.set(instance.id, instance)
-  command('create', instance.id, type)
-  update(instance, props)
-
   return instance
+}
+
+/** Tells the host of an instance and all inside it, the first time React puts it on the screen. */
+function mount(instance: Instance) {
+  const { children, id, text, type } = instance
+
+  if (!children) {
+    return
+  }
+
+  instance.children = undefined
+  command('create', id, type)
+
+  // React does not say when a piece of text goes, so nothing here may hold one. It has no
+  // props and no events to look it up for.
+  if (text === undefined) {
+    instances.set(id, instance)
+    stale.add(instance)
+  } else {
+    command('text', id, text)
+  }
+
+  if (instance.hidden) {
+    command('hidden', id, true)
+  }
+
+  for (const child of children) {
+    mount(child)
+    command('append', id, child.id)
+  }
+}
+
+function hide(instance: Instance, hidden: boolean) {
+  if (instance.children) {
+    instance.hidden = hidden
+  } else {
+    command('hidden', instance.id, hidden)
+  }
 }
 
 /** Whether two styles say the same: the one object, or plain objects of the same plain values. */
@@ -361,7 +405,27 @@ subscribe(() => {
 })
 
 function attach(parent: Instance, child: Instance, before?: Instance) {
+  const { children } = parent
+
+  if (children) {
+    // It moves if it is in there already.
+    if (child.parent === parent && children.includes(child)) {
+      children.splice(children.indexOf(child), 1)
+    }
+
+    child.parent = parent
+    children.splice(
+      before ? children.indexOf(before) : children.length,
+      0,
+      child
+    )
+
+    return
+  }
+
   child.parent = parent
+  mount(child)
+
   if (before) {
     command('insert', parent.id, child.id, before.id)
   } else {
@@ -397,7 +461,12 @@ interface HostEvent {
 // What a frame found out, such as the sizes of views, comes as a list: React renders once for it.
 on('event', (events: HostEvent | HostEvent[]) => {
   for (const event of [events].flat()) {
-    handle(event)
+    // One handler that throws does not keep the rest of the list from theirs.
+    try {
+      handle(event)
+    } catch (error) {
+      console.error(error)
+    }
   }
 })
 
@@ -489,18 +558,22 @@ const reconciler = Reconciler({
   createTextInstance: (text: string) => {
     const instance = create('raw', {})
 
-    command('text', instance.id, text)
+    instance.text = text
 
     return instance
   },
 
   appendInitialChild: attach,
   appendChild: attach,
-  appendChildToContainer: (_: unknown, child: Instance) =>
-    command('append', ROOT, child.id),
+  appendChildToContainer: (_: unknown, child: Instance) => {
+    mount(child)
+    command('append', ROOT, child.id)
+  },
   insertBefore: attach,
-  insertInContainerBefore: (_: unknown, child: Instance, before: Instance) =>
-    command('insert', ROOT, child.id, before.id),
+  insertInContainerBefore: (_: unknown, child: Instance, before: Instance) => {
+    mount(child)
+    command('insert', ROOT, child.id, before.id)
+  },
   removeChild: (parent: Instance, child: Instance) =>
     command('remove', parent.id, child.id),
   removeChildFromContainer: (_: unknown, child: Instance) =>
@@ -523,12 +596,10 @@ const reconciler = Reconciler({
     }
   },
 
-  hideInstance: (instance: Instance) => command('hidden', instance.id, true),
-  hideTextInstance: (instance: Instance) =>
-    command('hidden', instance.id, true),
-  unhideInstance: (instance: Instance) => command('hidden', instance.id, false),
-  unhideTextInstance: (instance: Instance) =>
-    command('hidden', instance.id, false),
+  hideInstance: (instance: Instance) => hide(instance, true),
+  hideTextInstance: (instance: Instance) => hide(instance, true),
+  unhideInstance: (instance: Instance) => hide(instance, false),
+  unhideTextInstance: (instance: Instance) => hide(instance, false),
   resetTextContent: noop,
   commitMount: noop,
 

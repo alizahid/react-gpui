@@ -3,13 +3,14 @@
 //! in the tree is showing, and of the rest only the last used, up to [`SPARE`].
 
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet},
-    sync::Arc,
+    sync::{Arc, Weak},
 };
 
 use gpui::{
-    App, Asset, AssetLogger, DevicePixels, Global, ImageAssetLoader, ImageCacheError, RenderImage,
-    Resource, Size, Window,
+    App, Asset, AssetLogger, Bounds, Corners, DevicePixels, Global, Image, ImageAssetLoader,
+    ImageCacheError, Pixels, RenderImage, Resource, Rgba, Size, SvgSize, Window, size,
 };
 use image::Frame;
 
@@ -78,6 +79,8 @@ const SPARE: usize = 128 * 1024 * 1024;
 #[derive(Default)]
 struct Images {
     used: HashMap<Key, u64>,
+    /// Those from a `data:` URI, which GPUI itself decodes and keeps.
+    embedded: HashSet<Arc<Image>>,
     /// Counts loads, to tell which image was used last.
     clock: u64,
 }
@@ -96,8 +99,15 @@ pub fn load(key: &Key, window: &mut Window, cx: &mut App) -> Option<Decoded> {
     window.use_asset::<Decode>(key, cx)
 }
 
-/// Drops images nothing shows, the longest unused first, until the rest of those fit.
-pub fn trim(shown: &HashSet<Key>, cx: &mut App) {
+/// Drops images nothing shows, the longest unused first, until the rest of those fit. One from a
+/// `data:` URI goes at once: JavaScript has it, if it is to be shown again.
+pub fn trim(shown: &HashSet<Key>, embeds: &HashSet<Arc<Image>>, cx: &mut App) {
+    let known = std::mem::replace(&mut cx.default_global::<Images>().embedded, embeds.clone());
+
+    for image in known.difference(embeds) {
+        image.clone().remove_asset(cx);
+    }
+
     let unshown: Vec<_> = cx
         .default_global::<Images>()
         .used
@@ -161,6 +171,104 @@ fn over<T>(mut images: Vec<(u64, usize, T)>, room: usize) -> Vec<T> {
         .collect()
 }
 
+/// A document, the size it is drawn at and the colour it is drawn in.
+type Drawn = (String, Size<DevicePixels>, [u8; 4]);
+
+/// An `<Svg>` as it was last drawn.
+pub type Drawing = (Drawn, Arc<RenderImage>);
+
+/// What the `<Svg>`s on screen are drawn as, so that those that look the same share one.
+#[derive(Default)]
+struct Drawings(HashMap<Drawn, Weak<RenderImage>>);
+
+impl Global for Drawings {}
+
+/// Paints an SVG in the text colour. GPUI's own `svg` never lets go of a drawing it has made, so
+/// one that changes, as a chart does, would take more memory for as long as the app runs. GPUI
+/// does let go of an image, once nothing has it: here that is `last`, which the node keeps.
+pub fn draw(
+    last: &RefCell<Option<Drawing>>,
+    document: String,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let scale = window.scale_factor();
+    let pixels = bounds
+        .size
+        .map(|side| DevicePixels((f32::from(side) * scale).round() as i32));
+
+    if pixels.width.0 <= 0 || pixels.height.0 <= 0 {
+        return;
+    }
+
+    let Rgba { r, g, b, a } = window.text_style().color.into();
+    let color = [b, g, r, a].map(|part| (part * 255.).round() as u8);
+    let wanted = (document, pixels, color);
+    let held = last
+        .borrow()
+        .as_ref()
+        .filter(|(drawn, _)| *drawn == wanted)
+        .map(|(_, image)| image.clone());
+    let image = held.or_else(|| {
+        let shared = cx.default_global::<Drawings>().0.get(&wanted);
+        let image = match shared.and_then(Weak::upgrade) {
+            Some(image) => image,
+            None => {
+                let image = rasterize(&wanted, cx)?;
+                let drawings = &mut cx.default_global::<Drawings>().0;
+
+                drawings.retain(|_, image| image.strong_count() > 0);
+                drawings.insert(wanted.clone(), Arc::downgrade(&image));
+                image
+            }
+        };
+
+        *last.borrow_mut() = Some((wanted, image.clone()));
+
+        Some(image)
+    });
+    let Some(image) = image else {
+        return;
+    };
+
+    // As wide as the space for it, in its own shape, and in the middle.
+    let drawn = image
+        .size(0)
+        .map(|side| Pixels::from(side.0 as f32 / scale));
+    let place = Bounds::centered_at(bounds.center(), size(bounds.size.width, drawn.height));
+
+    window
+        .paint_image(place, place, Corners::default(), image, 0, false)
+        .ok();
+}
+
+/// The document's shapes, all in the one colour.
+fn rasterize((document, pixels, color): &Drawn, cx: &App) -> Option<Arc<RenderImage>> {
+    let renderer = cx.svg_renderer();
+    let drawn = renderer
+        .parse_svg(document.as_bytes())
+        .and_then(|svg| renderer.render_parsed(&svg, SvgSize::Size(*pixels)))
+        .ok()?;
+    let size = drawn.size(0);
+    let mut bytes = drawn.as_bytes(0)?.to_vec();
+
+    tint(&mut bytes, *color);
+
+    let image = image::ImageBuffer::from_raw(size.width.0 as u32, size.height.0 as u32, bytes)?;
+
+    Some(Arc::new(RenderImage::new(vec![Frame::new(image)])))
+}
+
+/// Gives every pixel the colour, and leaves how much of it there is.
+fn tint(bytes: &mut [u8], [b, g, r, a]: [u8; 4]) {
+    for pixel in bytes.as_chunks_mut::<4>().0 {
+        let alpha = (u16::from(pixel[3]) * u16::from(a) + 127) / 255;
+
+        *pixel = [b, g, r, alpha as u8];
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +280,14 @@ mod tests {
         assert_eq!(over(images(), 12), Vec::<&str>::new());
         assert_eq!(over(images(), 11), ["old"]);
         assert_eq!(over(images(), 4), ["middle", "old"]);
+    }
+
+    #[test]
+    fn a_drawing_has_one_colour_and_its_own_edges() {
+        let mut bytes = [9, 9, 9, 255, 0, 0, 0, 128, 7, 7, 7, 0];
+
+        tint(&mut bytes, [1, 2, 3, 128]);
+        assert_eq!(bytes, [1, 2, 3, 128, 1, 2, 3, 64, 1, 2, 3, 0]);
     }
 
     #[test]

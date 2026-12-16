@@ -446,9 +446,13 @@ impl Host {
             }
 
             // What the commit took out of the tree may now go from memory.
-            let shown = self.state.borrow().images();
+            let (shown, embeds) = {
+                let state = self.state.borrow();
 
-            crate::images::trim(&shown, cx);
+                (state.images(), state.embeds())
+            };
+
+            crate::images::trim(&shown, &embeds, cx);
             cx.refresh_windows();
         }
     }
@@ -766,6 +770,25 @@ impl Host {
                     replaced
                         .update(cx, |_, window, _| window.remove_window())
                         .ok();
+                }
+
+                // React may have removed its `<Window>` in the meantime, or a reload replaced the
+                // app. Nothing has this window then, and nothing else would close it.
+                let gone = cx.update(|cx| {
+                    let host = cx.global::<HostHandle>().0.clone();
+                    let gone =
+                        !Rc::ptr_eq(&host.state, &state) || !state.borrow().nodes.contains_key(&id);
+
+                    if gone {
+                        opened_one(cx, &state, None);
+                        host.perform(cx, Effect::CloseWindow(window.into()));
+                    }
+
+                    gone
+                });
+
+                if gone {
+                    return;
                 }
 
                 state.borrow_mut().windows.insert(id, window.into());

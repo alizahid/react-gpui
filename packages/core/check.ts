@@ -2063,4 +2063,57 @@ Terminal=false
   })
 }
 
+// The host hears of what React puts on the screen and of nothing else. A render that suspends is
+// thrown away without a word, and whatever the host had of it would stay for good.
+{
+  const sent: unknown[][] = []
+
+  Object.assign(globalThis, {
+    __host: (op: string, payload: string) => {
+      if (op === 'commit') {
+        sent.push(...JSON.parse(payload))
+      }
+    },
+  })
+
+  const { createElement: h, Suspense, use } = await import('react')
+  const { render } = await import('./src/reconciler')
+  // React holds back what replaces a fallback for up to 300 ms.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
+  const texts = () =>
+    sent.filter(([op]) => op === 'text').map(([, , text]) => text)
+  let wake: (text: string) => void = () => undefined
+  const late = new Promise<string>((resolve) => {
+    wake = resolve
+  })
+  const Late = () => use(late)
+
+  render(
+    h(
+      Suspense,
+      {
+        fallback: h('view', null, 'wait'),
+      },
+      h('view', null, 'early', h(Late))
+    )
+  )
+  await settle()
+  assert.deepEqual(texts(), ['wait'])
+
+  wake('late')
+  await settle()
+  assert.deepEqual(texts(), ['wait', 'early', 'late'])
+
+  // Each is made once, and is somewhere in the tree. Text has no props to send.
+  const created = sent.filter(([op]) => op === 'create')
+  const placed = sent.filter(([op]) => op === 'append' || op === 'insert')
+
+  assert.equal(created.length, 5)
+  assert.deepEqual(
+    new Set(placed.map(([, , id]) => id)),
+    new Set(created.map(([, id]) => id))
+  )
+  assert.equal(sent.filter(([op]) => op === 'props').length, 2)
+}
+
 console.log('react-gpui: all checks passed')

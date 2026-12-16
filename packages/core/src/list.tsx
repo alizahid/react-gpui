@@ -384,7 +384,24 @@ function usePlaced<T>(
     ? memory.total / memory.sizes.size
     : ESTIMATE
   // biome-ignore lint/correctness/useExhaustiveDependencies: the keys are the data's, and a `keyExtractor` written in place is another function every render
-  const keys = useMemo(() => data.map(props.keyExtractor ?? keyOf), [data])
+  const keys = useMemo(() => {
+    const now = data.map(props.keyExtractor ?? keyOf)
+
+    // Sizes outlive their items, for a filter that is cleared again. Not for good: a list whose
+    // items come and go, as a log's do, would keep one for each it ever had.
+    if (memory.sizes.size > 2 * now.length + 1000) {
+      const here = new Set(now)
+
+      for (const [key, size] of memory.sizes) {
+        if (!here.has(key)) {
+          memory.sizes.delete(key)
+          memory.total -= size
+        }
+      }
+    }
+
+    return now
+  }, [data])
   // biome-ignore lint/correctness/useExhaustiveDependencies: `measured` counts the changes to `memory.sizes`, which is the same map throughout
   const layout = useMemo(
     () =>
