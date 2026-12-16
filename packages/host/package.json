@@ -2,7 +2,7 @@
   "name": "@react-gpui/host",
   "version": "0.1.0",
   "description": "The host a react-gpui app runs in: its Rust source, and the one built ahead for this system.",
-  "homepage": "https://react-gpui.vercel.app/docs/guides/platforms",
+  "homepage": "https://react-gpui.dev/docs/guides/platforms",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alizahid/react-gpui.git",

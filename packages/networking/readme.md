@@ -6,4 +6,4 @@
 bun add @react-gpui/networking
 ```
 
-[Documentation](https://react-gpui.vercel.app/docs/packages/networking)
+[Documentation](https://react-gpui.dev/docs/packages/networking)

@@ -2,7 +2,7 @@
   "name": "@react-gpui/core",
   "version": "0.1.0",
   "description": "Build native desktop apps for macOS, Windows and Linux with React, drawn on the GPU by GPUI.",
-  "homepage": "https://react-gpui.vercel.app/docs",
+  "homepage": "https://react-gpui.dev/docs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alizahid/react-gpui.git",

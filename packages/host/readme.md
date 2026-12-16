@@ -6,4 +6,4 @@ The native program a react-gpui app runs in. An app has it among its `devDepende
 bun add -d @react-gpui/host
 ```
 
-[Documentation](https://react-gpui.vercel.app/docs/guides/platforms)
+[Documentation](https://react-gpui.dev/docs/guides/platforms)

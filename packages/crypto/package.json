@@ -2,7 +2,7 @@
   "name": "@react-gpui/crypto",
   "version": "0.1.0",
   "description": "crypto.subtle for a react-gpui app. An app that depends on it has it, with nothing to import.",
-  "homepage": "https://react-gpui.vercel.app/docs/packages/crypto",
+  "homepage": "https://react-gpui.dev/docs/packages/crypto",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alizahid/react-gpui.git",

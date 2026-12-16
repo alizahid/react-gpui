@@ -8,4 +8,4 @@ cd my-app
 bun dev
 ```
 
-[Documentation](https://react-gpui.vercel.app/docs/installation)
+[Documentation](https://react-gpui.dev/docs/installation)

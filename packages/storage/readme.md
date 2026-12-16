@@ -6,4 +6,4 @@ Values a react-gpui app keeps on disk, by key.
 bun add @react-gpui/storage
 ```
 
-[Documentation](https://react-gpui.vercel.app/docs/packages/storage)
+[Documentation](https://react-gpui.dev/docs/packages/storage)

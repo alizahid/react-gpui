@@ -8,4 +8,4 @@ bun create react-gpui my-app
 
 The API can still change between minor versions.
 
-[Documentation](https://react-gpui.vercel.app/docs)
+[Documentation](https://react-gpui.dev/docs)
