@@ -157,10 +157,15 @@ export function Notes() {
 
 ## Reloading
 
-`bun dev` watches the app's folder. Save a file and the app starts again with the new code, in the windows that are already open. State is not kept.
+`bun dev` watches your files and live reloads the app. There is no Fast Refresh or hot module replacement: your JavaScript starts again from the beginning, so state is not kept.
 
-Some things cannot change in a window that is open, such as whether its title bar is transparent. Change one of those and react-gpui opens the window again. When the app builds its own host, a change to the Rust in one of its packages builds the host again and restarts the app.
+| What you save | What happens |
+| --- | --- |
+| A file in the app's folder | The app reloads in the windows that are already open. |
+| A file the app imports from another package of your workspace | The same. |
+| A `.env` file | The same, with the new [variables](/docs/reference/cli#your-apps-variables). |
+| Rust in a [native module](/docs/packages/native-modules), or in another package with Rust in it | The host is built again and the app restarts. |
 
-A change in another package of your workspace is not noticed. Save a file in the app, or start it again.
+Some things cannot change in a window that is open, such as whether its title bar is transparent. Change one of those and react-gpui opens the window again.
 
-`console.log` and errors go to the terminal you ran `bun dev` in.
+A save that does not bundle leaves the app running the code it had, with the error in the terminal. `console.log` and errors go to the terminal you ran `bun dev` in. After adding or removing a package that has Rust in it, stop `bun dev` and start it again.

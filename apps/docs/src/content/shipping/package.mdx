@@ -32,6 +32,19 @@ That runs `react-gpui package`, which bundles the app and puts the result in `bu
 
 The people who use the app need nothing else installed.
 
+## Size
+
+An app that only says hello is about 15 MB on a Mac with Apple silicon, and about half that as a zip. The same app written in Rust with GPUI alone is about 6 MB. The difference is what it takes to run JavaScript:
+
+| What is in it | About |
+| --- | --- |
+| [Hermes](https://github.com/facebook/hermes), the JavaScript engine that runs your app | 4 MB |
+| react-gpui, and the parts of GPUI it keeps because your JavaScript may use them, such as image and SVG decoding | 3 MB |
+| Networking (`fetch` and `WebSocket`, with TLS), which the host built ahead has in it whether or not you use it. Storage and crypto add only about 0.1 MB more. | 2.5 MB |
+| Your JavaScript bundle, with React in it | 0.3 MB and up |
+
+Most of this is there once, so a bigger app grows mainly by what you add to it: its JavaScript, images and fonts.
+
 ## Links
 
 With `"scheme": "notes"`, a link such as `notes://today` opens the app.

@@ -507,6 +507,8 @@ react-gpui writes a reference to the types into the app's `react-gpui-env.d.ts`.
 
 `println!` and `eprintln!` in Rust go to that terminal.
 
+Builds are kept in `.react-gpui`, so only the first one builds everything, and a change to your own Rust is quick to build in `bun dev`. `bun run package` takes longer, even after a small change, because a release build optimizes the whole program at once.
+
 The first `bun dev` writes a crate for the host to `.react-gpui`. Check and test your module through it, with the Rust version the host asks for in its `Cargo.toml`:
 
 ```bash
