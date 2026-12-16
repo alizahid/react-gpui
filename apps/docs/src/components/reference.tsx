@@ -28,7 +28,12 @@ function Reference({ rows }: { rows: Row[] }) {
               <Code>{type}</Code>
             </td>
             {defaulted ? (
-              <td>{fallback ? <code>{fallback}</code> : null}</td>
+              <td>
+                {/* A value broken at a hyphen reads as another one. */}
+                {fallback ? (
+                  <code className="whitespace-nowrap">{fallback}</code>
+                ) : null}
+              </td>
             ) : null}
             <td className="space-y-2">
               <Markdown>{description}</Markdown>
