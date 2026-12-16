@@ -8,6 +8,26 @@ export const description = 'Everything core exports that is not a component or a
 
 Actions on the app, the clipboard and dialogs. See [The app object](/docs/reference/app).
 
+## AppState
+
+Whether the app is in front, as React Native's `AppState` says it. `currentState` is `'active'` while one of the app's windows is the one in use, and `'background'` while none is:
+
+```ts
+import { AppState } from '@react-gpui/core'
+
+const listener = AppState.addEventListener('change', (state) => {
+  console.log(state === 'active' ? 'in front' : 'behind')
+})
+
+listener.remove()
+```
+
+- Going from one window of the app to another is not a change.
+- The app can be in the background and still be seen, beside or behind another app's windows.
+- A dialog of the system's, such as the one that opens files, can count as leaving.
+
+It makes [libraries refetch](/docs/guides/libraries#focus-and-reconnecting) when the app comes back.
+
 ## platform
 
 `'macos'`, `'windows'` or `'linux'`. See [Platform differences](/docs/guides/platforms).

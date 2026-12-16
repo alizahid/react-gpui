@@ -27,6 +27,7 @@ import {
   windowed,
   wrong,
 } from './bin/app'
+import { AppState, setWindowActive } from './src/app-state'
 import { linearColorStop, linearGradient } from './src/background'
 import { deviceIntl } from './src/intl'
 import {
@@ -519,6 +520,32 @@ assert.deepEqual(
   assert.deepEqual(seen, [null, lights, null])
   render(null)
   await say(null)
+}
+
+// The app is in front while any of its windows is, and going from one to another is not leaving.
+{
+  const seen: string[] = []
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 150))
+  const listener = AppState.addEventListener('change', (state) =>
+    seen.push(state)
+  )
+
+  setWindowActive(101, true)
+  await settled()
+  setWindowActive(101, false)
+  setWindowActive(102, true)
+  await settled()
+  assert.deepEqual(seen, [])
+  setWindowActive(102, false)
+  await settled()
+  assert.equal(AppState.currentState, 'background')
+  setWindowActive(101, true)
+  await settled()
+  assert.deepEqual(seen, ['background', 'active'])
+  listener.remove()
+  setWindowActive(101, false)
+  await settled()
+  assert.deepEqual(seen, ['background', 'active'])
 }
 
 // What a tooltip shows goes to the host as a node of its own, not as a prop, and giving a view

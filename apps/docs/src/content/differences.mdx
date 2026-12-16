@@ -31,6 +31,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | `paddingHorizontal` | `paddingX` |
 | `backgroundColor` | `background` |
 | `Animated`, `LayoutAnimation` | the `animation` and `spring` props |
+| `AppState` | [`AppState`](/docs/reference/functions#appstate), which has no `inactive` |
 | `AsyncStorage` | `storage` from `@react-gpui/storage` |
 
 `StyleSheet.create` exists and does more. It can be a function of the theme and the window, and its styles cannot be spread or read. See [StyleSheet and themes](/docs/guides/stylesheets).
@@ -43,6 +44,6 @@ A library that asks where it is running gets the answers React Native gives, so 
 - `fetch`, `WebSocket`, `XMLHttpRequest`, `Blob` and `FormData` are React Native's own, or Expo's, once [`@react-gpui/networking`](/docs/packages/networking) is installed.
 - There is no `localStorage` or `indexedDB`, so [libraries are given storage](/docs/guides/libraries).
 
-Some things React Native has are not here: most of `Intl` ([add polyfills](/docs/reference/globals#intl)), `AppState` and `__DEV__`. See [what to install](/docs/reference/globals#what-to-install).
+Some things React Native has are not here: most of `Intl` ([add polyfills](/docs/reference/globals#intl)) and `__DEV__`. See [what to install](/docs/reference/globals#what-to-install).
 
 Packages with native code for React Native do not work. A package for react-gpui has [Rust](/docs/packages/native-modules) in it instead.

@@ -1,8 +1,17 @@
 // A small feed on tRPC and TanStack Query, with checks of what tRPC is used for running
 // beside it. It needs `bun run server`.
 
-import { App, render, Text, TextBox, View, Window } from '@react-gpui/core'
 import {
+  App,
+  AppState,
+  render,
+  Text,
+  TextBox,
+  View,
+  Window,
+} from '@react-gpui/core'
+import {
+  focusManager,
   QueryClient,
   QueryClientProvider,
   useInfiniteQuery,
@@ -15,6 +24,16 @@ import { useEffect, useState } from 'react'
 import { checks } from './checks'
 import { makeClient, TRPCProvider, useTRPC } from './client'
 import { Line, sleep, stage } from './harness'
+
+// Queries are fetched again when the app comes to the front. TanStack Query listens to `window`
+// for it, which has no events here.
+focusManager.setEventListener((setFocused) => {
+  const listener = AppState.addEventListener('change', (state) => {
+    setFocused(state === 'active')
+  })
+
+  return () => listener.remove()
+})
 
 const surface = { padding: 8, borderRadius: 6, background: '#1e293b' } as const
 

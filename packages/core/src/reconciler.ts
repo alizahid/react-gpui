@@ -8,6 +8,7 @@ import {
 } from 'react-reconciler/constants'
 import type { Application } from './app'
 import { windowApp } from './app'
+import { setWindowActive } from './app-state'
 import { call, on, send as tell } from './host'
 import type { Motion, Runtime } from './style'
 import { currentPlatform, normalizeMotion, normalizeStyle } from './style'
@@ -409,6 +410,11 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
     }
 
     restyle(target, state)
+    setWindowActive(id, state.active)
+  }
+
+  if (type === 'close') {
+    setWindowActive(id, false)
   }
 
   // The host says when a drag starts, where it goes and where it is dropped. What was dragged
@@ -504,7 +510,13 @@ const reconciler = Reconciler({
   ) => update(instance, props),
   commitTextUpdate: (instance: Instance, _old: string, text: string) =>
     command('text', instance.id, text),
-  detachDeletedInstance: (instance: Instance) => instances.delete(instance.id),
+  detachDeletedInstance: (instance: Instance) => {
+    instances.delete(instance.id)
+
+    if (instance.type === 'window') {
+      setWindowActive(instance.id, false)
+    }
+  },
 
   hideInstance: (instance: Instance) => command('hidden', instance.id, true),
   hideTextInstance: (instance: Instance) =>

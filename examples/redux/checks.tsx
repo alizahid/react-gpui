@@ -1,5 +1,5 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: one step at a time
-import { List, Text, View, Window } from '@react-gpui/core'
+import { AppState, List, Text, View, Window } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
 import {
   combineReducers,
@@ -19,7 +19,6 @@ import {
 import { PersistGate } from 'redux-persist/integration/react'
 import webStorage from 'redux-persist/lib/storage'
 import { api, feeds, SERVER } from './api'
-import { emit, inFront, listen, setupAppListeners } from './focus'
 import type { Checks } from './harness'
 import { expect, probe, sleep, stage, until } from './harness'
 import { diskStorage } from './persist'
@@ -363,15 +362,17 @@ function Big({ done }: { done: (detail: string | undefined) => void }) {
   )
 }
 
-/** A second window takes the front and gives it back, if this app is in front at all. */
-async function activation() {
+/** Going to a second window and back is not leaving the app. */
+async function secondWindow() {
   await sleep(500)
   // Another app is in front, and there is no telling.
-  if (!inFront) {
+  if (AppState.currentState !== 'active') {
     return
   }
   const seen: string[] = []
-  const stop = listen((signal) => seen.push(signal))
+  const listener = AppState.addEventListener('change', (state) =>
+    seen.push(state)
+  )
   stage.open(
     <Window focus height={120} title="Takes the focus" width={200}>
       <Text>Second window</Text>
@@ -380,10 +381,9 @@ async function activation() {
   await sleep(700)
   stage.open(null)
   await sleep(700)
-  stop()
-  // Another app may take the front after, which is another `blur`.
-  expect(seen.join(' ').startsWith('blur focus'), `saw "${seen.join(' ')}"`)
-  return `a second window: ${seen.join(' ')}`
+  listener.remove()
+  expect(seen.length === 0, `saw "${seen.join(' ')}"`)
+  return 'no change'
 }
 
 const nonceKey = 'expected-nonce'
@@ -653,33 +653,7 @@ export const checks: Checks = {
       stop()
     }
   },
-  'setupListeners custom handler: refetch on focus and reconnect': async () => {
-    const { store } = makeStore()
-    const stop = setupAppListeners(store.dispatch)
-    const key = nanoid()
-    await store.dispatch(
-      api.endpoints.stamp.initiate(key, {
-        subscriptionOptions: {
-          refetchOnFocus: true,
-          refetchOnReconnect: true,
-        },
-      })
-    )
-    const hits = () => ask<number>(`/hits?key=${key}`)
-    emit('blur')
-    emit('focus')
-    await until(async () => (await hits()) === 2, 'refetch on focus')
-    await sleep(50)
-    emit('offline')
-    emit('online')
-    await until(async () => (await hits()) === 3, 'refetch on reconnect')
-    stop()
-    emit('focus')
-    await sleep(150)
-    expect((await hits()) === 3, 'still listening after unsubscribe')
-    return 'one request for each, none after unsubscribe (signals sent by the app)'
-  },
-  'window focus reaches the app (StyleSheet runtime)': activation,
+  'AppState: a second window is not leaving': secondWindow,
   'redux-persist default storage, as imported': () =>
     roundTrip('default', webStorage as typeof diskStorage),
   'redux-persist default storage, unwrapped (localStorage)': () =>

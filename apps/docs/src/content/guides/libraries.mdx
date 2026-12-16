@@ -29,7 +29,46 @@ The file is plain text. Sessions and tokens kept this way can be read by other p
 
 ## Focus and reconnecting
 
-`window` has no events. TanStack Query and RTK Query do not refetch when the app comes to the front or the network returns. Set a `refetchInterval` or `pollingInterval` where data must stay fresh.
+`window` has no events, so tell libraries with [`AppState`](/docs/reference/functions#appstate) when the app comes to the front. Do it once, in `index.tsx`.
+
+TanStack Query, which tRPC uses too:
+
+```ts
+import { AppState } from '@react-gpui/core'
+import { focusManager } from '@tanstack/react-query'
+
+focusManager.setEventListener((setFocused) => {
+  const listener = AppState.addEventListener('change', (state) => {
+    setFocused(state === 'active')
+  })
+
+  return () => listener.remove()
+})
+```
+
+RTK Query, for queries with `refetchOnFocus`:
+
+```ts
+import { AppState } from '@react-gpui/core'
+import { setupListeners } from '@reduxjs/toolkit/query'
+
+type Dispatch = Parameters<typeof setupListeners>[0]
+
+/** Call it with `store.dispatch`. */
+export function refetchOnFocus(storeDispatch: Dispatch) {
+  return setupListeners(storeDispatch, (dispatch, { onFocus, onFocusLost }) => {
+    const listener = AppState.addEventListener('change', (state) => {
+      dispatch(state === 'active' ? onFocus() : onFocusLost())
+    })
+
+    return () => listener.remove()
+  })
+}
+```
+
+People go between desktop apps often. TanStack Query's `staleTime` keeps it from fetching each time.
+
+Nothing says when the network comes back. Set a `refetchInterval` or `pollingInterval` where data must stay fresh.
 
 ## Others
 

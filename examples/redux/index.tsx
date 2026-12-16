@@ -16,7 +16,7 @@ import { Provider } from 'react-redux'
 import { PersistGate } from 'redux-persist/integration/react'
 import { api, SERVER } from './api'
 import { checks } from './checks'
-import { setupAppListeners, WindowFocus } from './focus'
+import { setupAppListeners } from './focus'
 import { box, colors, sleep, stage } from './harness'
 import {
   increment,
@@ -225,7 +225,6 @@ function Root() {
                 <Todos />
                 <Live />
                 <Clicks />
-                <WindowFocus />
               </View>
               <Results />
             </View>

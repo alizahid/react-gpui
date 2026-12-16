@@ -14,6 +14,7 @@ export {
   type SaveDialogOptions,
   type WindowHandle,
 } from './app'
+export { AppState, type AppStateStatus } from './app-state'
 export {
   type Background,
   checkerboard,
