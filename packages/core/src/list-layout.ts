@@ -56,16 +56,25 @@ export function insets(style: Spacing = {}) {
 
 /** When an item counts as viewable. With neither threshold, any part of it showing does. */
 export interface ViewabilityConfig {
-  /** How much of the item must show, from 0 to 100. */
+  /**
+   * How much of the item must show, from 0 to 100.
+   * @default 0
+   */
   itemVisiblePercentThreshold?: number
-  /** How long, in milliseconds, an item must stay viewable before it is reported. */
+  /**
+   * How long, in milliseconds, an item must stay viewable before it is reported.
+   * @default 0
+   */
   minimumViewTime?: number
   /**
    * How much of the list's view the item must cover, from 0 to 100. An item that shows whole
    * counts however little it covers. It replaces `itemVisiblePercentThreshold`.
    */
   viewAreaCoveragePercentThreshold?: number
-  /** Nothing is reported until the list has been scrolled. */
+  /**
+   * Nothing is reported until the list has been scrolled.
+   * @default false
+   */
   waitForInteraction?: boolean
 }
 

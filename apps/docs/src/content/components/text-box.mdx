@@ -1,4 +1,4 @@
-export const description = 'A text field, for one line or many.'
+export const description = 'A text field, for one line or many'
 
 ```tsx
 import { TextBox } from '@react-gpui/core'
@@ -9,13 +9,18 @@ export function Name() {
 
   return (
     <TextBox
-      onChange={(event) => setName(event.value)}
+      onChange={(event) =>
+        setName(event.value)
+      }
       placeholder="Your name"
       style={{
         padding: 8,
         borderWidth: 1,
         borderRadius: 6,
-        borderColor: { default: '#cbd5e1', ':focus': '#2563eb' },
+        borderColor: {
+          default: '#cbd5e1',
+          ':focus': '#2563eb',
+        },
       }}
       value={name}
     />
@@ -33,9 +38,15 @@ Leave `value` out and the field keeps its own text. Use `defaultValue` to start 
 <TextBox
   autoResize
   multiline
-  onSubmit={({ value }) => console.log(value)}
+  onSubmit={({ value }) =>
+    console.log(value)
+  }
   placeholder="Message"
-  style={{ maxHeight: 200, padding: 8, borderWidth: 1 }}
+  style={{
+    maxHeight: 200,
+    padding: 8,
+    borderWidth: 1,
+  }}
 />
 ```
 

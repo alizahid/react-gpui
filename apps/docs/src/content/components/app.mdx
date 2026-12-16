@@ -1,7 +1,12 @@
 export const description = 'The root of every app. Its children are windows and the menu bar.'
 
 ```tsx
-import { App, render, Text, Window } from '@react-gpui/core'
+import {
+  App,
+  render,
+  Text,
+  Window,
+} from '@react-gpui/core'
 
 render(
   <App quitMode="lastWindowClosed">
@@ -30,9 +35,19 @@ declare module '@react-gpui/core' {
   }
 }
 
-export function Root({ children }: { children: ReactNode }) {
-  return <App breakpoints={{ tablet: 900 }}>{children}</App>
+export function Root({
+  children,
+}: {
+  children: ReactNode
+}) {
+  return (
+    <App breakpoints={{ tablet: 900 }}>
+      {children}
+    </App>
+  )
 }
 ```
 
 Then use it in a style: `{ default: 8, tablet: 16 }`.
+
+<Props of="Breakpoints" />

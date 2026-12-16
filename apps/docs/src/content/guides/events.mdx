@@ -1,11 +1,15 @@
-export const description = 'Mouse, keyboard and focus.'
+export const description = 'Mouse, keyboard and focus'
 
 ## Handlers
 
 Every handler gets the event and then the app, with the window the event came from as `app.window`:
 
 ```tsx
-<View onClick={(_event, app) => app.window.minimize()}>
+<View
+  onClick={(_event, app) =>
+    app.window.minimize()
+  }
+>
   <Text>Minimize</Text>
 </View>
 ```
@@ -18,8 +22,18 @@ Every handler gets the event and then the app, with the window the event came fr
 
 ```tsx
 <View
-  onClick={({ clickCount, modifiers, x, y }) => {
-    console.log(clickCount, modifiers.shift, x, y)
+  onClick={({
+    clickCount,
+    modifiers,
+    x,
+    y,
+  }) => {
+    console.log(
+      clickCount,
+      modifiers.shift,
+      x,
+      y
+    )
   }}
 />
 ```
@@ -39,7 +53,10 @@ Show focus with `:focus-visible`, which is only for focus that came from the key
   onClick={() => undefined}
   style={{
     borderWidth: 2,
-    borderColor: { default: '#0000', ':focus-visible': '#2563eb' },
+    borderColor: {
+      default: '#0000',
+      ':focus-visible': '#2563eb',
+    },
   }}
 >
   <Text>Save</Text>
@@ -49,17 +66,29 @@ Show focus with `:focus-visible`, which is only for focus that came from the key
 A ref moves focus from code:
 
 ```tsx
-import { type FocusHandle, TextBox } from '@react-gpui/core'
-import { useEffect, useRef } from 'react'
+import {
+  type FocusHandle,
+  TextBox,
+} from '@react-gpui/core'
+import {
+  useEffect,
+  useRef,
+} from 'react'
 
 export function Search() {
-  const field = useRef<FocusHandle>(null)
+  const field =
+    useRef<FocusHandle>(null)
 
   useEffect(() => {
     field.current?.focus()
   }, [])
 
-  return <TextBox placeholder="Search" ref={field} />
+  return (
+    <TextBox
+      placeholder="Search"
+      ref={field}
+    />
+  )
 }
 ```
 
@@ -88,7 +117,12 @@ Nothing hears a key while nothing has focus. For a shortcut that always works, g
 <View
   disabled
   onClick={() => undefined}
-  style={{ opacity: { default: 1, ':disabled': 0.5 } }}
+  style={{
+    opacity: {
+      default: 1,
+      ':disabled': 0.5,
+    },
+  }}
 >
   <Text>Undo</Text>
 </View>

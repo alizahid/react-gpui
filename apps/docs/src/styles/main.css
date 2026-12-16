@@ -27,16 +27,25 @@
       @apply list-decimal pl-6 space-y-1;
     }
 
+    /* On a phone, what is still too long wraps. Tables scroll sideways instead. */
     & pre {
-      @apply overflow-x-auto border p-4 text-sm;
+      @apply overflow-x-auto border p-4 text-sm max-md:whitespace-pre-wrap max-md:wrap-anywhere max-md:p-3 max-md:text-xs;
+    }
+
+    & code {
+      @apply max-md:wrap-anywhere;
     }
 
     & :not(pre) > code {
-      @apply relative inline-flex;
+      @apply relative inline-block;
+    }
+
+    & :target {
+      @apply bg-sky-50;
     }
 
     & :not(pre) > code::before {
-      @apply bg-gray-100 inset-y-px -inset-x-0.5 rounded-sm absolute content-[''] -z-10;
+      @apply bg-gray-100 inset-y-px -inset-x-0.5 absolute content-[''] -z-10;
     }
 
     & table {
@@ -46,6 +55,11 @@
     & th,
     & td {
       @apply border p-2 text-left border-gray-300 align-top;
+
+      /* Code widens its column: it is laid out over lines already. */
+      & code {
+        @apply wrap-normal;
+      }
     }
   }
 }

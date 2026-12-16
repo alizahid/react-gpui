@@ -13,6 +13,7 @@ export interface MenuRootProps {
 
 export interface MenuMainProps {
   children?: ReactNode
+  /** @default false */
   disabled?: boolean
   label: string
 }
@@ -20,16 +21,26 @@ export interface MenuMainProps {
 export type MenuSubProps = MenuMainProps
 
 export interface MenuItemProps {
+  /** @default false */
   alt?: boolean
-  /** Shows a tick beside the item. */
+  /**
+   * Shows a tick beside the item.
+   * @default false
+   */
   checked?: boolean
+  /** @default false */
   control?: boolean
+  /** @default false */
   disabled?: boolean
   label: string
-  /** Command on macOS, Control on Windows and Linux. */
+  /**
+   * Command on macOS, Control on Windows and Linux.
+   * @default false
+   */
   meta?: boolean
   /** `app.window` is the window in front when the item was chosen. */
   onClick?: (event: MenuEvent, app: Application) => void
+  /** @default false */
   shift?: boolean
   /** The key that triggers the item: a letter or digit, or a name such as `enter`, `f1` or `left`. */
   shortcut?: string

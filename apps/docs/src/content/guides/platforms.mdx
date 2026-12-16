@@ -7,7 +7,8 @@ export const description = 'Write for one system at a time, and know what differ
 ```tsx
 import { platform } from '@react-gpui/core'
 
-export const modifier = platform === 'macos' ? '⌘' : 'Ctrl'
+export const modifier =
+  platform === 'macos' ? '⌘' : 'Ctrl'
 ```
 
 ## In styles
@@ -18,7 +19,10 @@ A platform's name is a [condition](/docs/guides/styling#conditions). It is the v
 <View
   style={{
     height: { default: 40, macos: 28 },
-    justifyContent: { default: 'flex-start', macos: 'center' },
+    justifyContent: {
+      default: 'flex-start',
+      macos: 'center',
+    },
   }}
 />
 ```
@@ -29,6 +33,7 @@ A platform's name is a [condition](/docs/guides/styling#conditions). It is the v
 | --- | --- | --- | --- |
 | Processors | Apple silicon | x64, and ARM through emulation | x64 and ARM |
 | Host already built | yes | no, needs Rust | no, needs Rust |
+| [Menu bar](/docs/components/menu) | yes | no, only its shortcuts | no, only its shortcuts |
 | Window buttons with `titlebarTransparent` | yes | draw your own | draw your own |
 | Window `background` | `blurred`, `transparent` | `mica`, `micaAlt`, `blurred`, `transparent` | `blurred` and `transparent` where the desktop has them |
 | [Weights of a variable font](/docs/guides/assets#fonts) | all | all | one, until GPUI's next release |

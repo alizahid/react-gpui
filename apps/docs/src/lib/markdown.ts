@@ -3,15 +3,16 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-
 import { hrefOf, nav, pages } from '~/nav'
+import { changelog } from './changelog'
 import type { Row, System } from './rows'
 import { propsOf, settingsOf } from './rows'
 import { description, site } from './site'
 import { source } from './types'
 
 const ATTRIBUTE = /(?<name>\w+)="(?<value>[^"]*)"/gu
-const COMPONENT = /^<(?<name>AppJson|Props|Types)(?<attributes>[^>]*)\/>$/gmu
+const COMPONENT =
+  /^<(?<name>AppJson|Changelog|Props|Types)(?<attributes>[^>]*)\/>$/gmu
 const DESCRIPTION = /^export const description = '(?<text>.+)'\n+/u
 const LINK = /\]\((?<path>\/[^)#]*)(?<heading>#[^)]+)?\)/gu
 
@@ -21,8 +22,8 @@ export const markdownHrefOf = (slug: string) => `${site}${hrefOf(slug)}.md`
 // A list and not a table, as a description can have paragraphs and code in it.
 const list = (rows: Row[]) =>
   rows
-    .map(({ description: text, name, type }) =>
-      `- \`${name}\`: \`${type}\`${text ? `\n\n${text}` : ''}`.replaceAll(
+    .map(({ default: fallback, description: text, name, type }) =>
+      `- \`${name}\`: \`${type}\`${fallback ? `, default \`${fallback}\`` : ''}${text ? `\n\n${text}` : ''}`.replaceAll(
         /\n(?=.)/gu,
         '\n  '
       )
@@ -31,6 +32,7 @@ const list = (rows: Row[]) =>
 
 const written: Record<string, (props: Record<string, string>) => string> = {
   AppJson: ({ of }) => list(settingsOf(of as System | undefined)),
+  Changelog: () => changelog(),
   Props: ({ of = '', without }) => list(propsOf(of, without)),
   Types: ({ names = '' }) =>
     `\`\`\`ts\n${names.split(' ').map(source).join('\n\n')}\n\`\`\``,

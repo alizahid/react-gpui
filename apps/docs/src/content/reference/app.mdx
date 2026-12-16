@@ -13,7 +13,9 @@ Every event handler also gets it as the second argument, with the window the eve
 ```tsx
 <View
   onClick={async (_event, app) => {
-    const path = await app.dialog.save({ name: 'notes.txt' })
+    const path = await app.dialog.save({
+      name: 'notes.txt',
+    })
 
     if (path) {
       app.window.setTitle(path)
@@ -26,9 +28,15 @@ Every event handler also gets it as the second argument, with the window the eve
 
 <Props of="AppHandle" />
 
+## Both together
+
+The second argument of a handler is an `Application`.
+
+<Types names="Application" />
+
 ## Window
 
-`app.window` in a handler, or the `ref` of a [`<Window>`](/docs/components/window).
+`app.window` in a handler, or the `ref` of a [`<Window>`](/docs/components/window)
 
 <Props of="WindowHandle" />
 
@@ -40,7 +48,7 @@ What `app.window.alert` takes. It resolves to the index of the button that was p
 
 ## Open dialog
 
-What `app.dialog.open` takes.
+What `app.dialog.open` takes
 
 <Props of="OpenDialogOptions" />
 

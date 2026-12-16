@@ -2,7 +2,6 @@ import '~/styles/main.css'
 
 import { cn } from 'cn'
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
 import { mono, sans } from '~/assets/fonts'
 import { description, site } from '~/lib/site'
 
@@ -25,7 +24,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html className={cn(sans.variable, mono.variable)} lang="en">
       <body>{children}</body>

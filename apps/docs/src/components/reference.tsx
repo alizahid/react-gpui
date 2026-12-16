@@ -1,28 +1,35 @@
+import { typeId } from '~/lib/anchors'
 import type { Row, System } from '~/lib/rows'
-import { propsOf, settingsOf } from '~/lib/rows'
-import { source } from '~/lib/types'
+import { propsOf, settingsOf, typesOf } from '~/lib/rows'
+import { Code } from './code'
 import { Markdown } from './markdown'
 import { Table } from './table'
 
 function Reference({ rows }: { rows: Row[] }) {
+  const defaulted = rows.some((row) => row.default)
+
   return (
     <Table className="w-full min-w-2xl">
       <thead>
         <tr>
           <th>Name</th>
           <th>Type</th>
+          {defaulted ? <th>Default</th> : null}
           <th>Description</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ description, name, type }) => (
+        {rows.map(({ default: fallback, description, name, type }) => (
           <tr key={name}>
             <td>
               <code>{name}</code>
             </td>
             <td>
-              <code>{type}</code>
+              <Code>{type}</Code>
             </td>
+            {defaulted ? (
+              <td>{fallback ? <code>{fallback}</code> : null}</td>
+            ) : null}
             <td className="space-y-2">
               <Markdown>{description}</Markdown>
             </td>
@@ -46,9 +53,37 @@ export const AppJson = ({ of }: { of?: System }) => (
   <Reference rows={settingsOf(of)} />
 )
 
-/** Types as they are written in the code. */
-export const Types = ({ names }: { names: string }) => (
-  <Markdown>
-    {`\`\`\`ts\n${names.split(' ').map(source).join('\n\n')}\n\`\`\``}
-  </Markdown>
-)
+/** A table of types that are not objects, such as the values a style can take. */
+export function Types({ names }: { names: string }) {
+  const rows = typesOf(names.split(' '))
+  const described = rows.some(({ description }) => description)
+
+  return (
+    <Table className="w-full min-w-2xl">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Definition</th>
+          {described ? <th>Description</th> : null}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ description, name, type }) => (
+          <tr id={typeId(name)} key={name}>
+            <td>
+              <code>{name}</code>
+            </td>
+            <td>
+              <Code>{type}</Code>
+            </td>
+            {described ? (
+              <td className="space-y-2">
+                <Markdown>{description}</Markdown>
+              </td>
+            ) : null}
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  )
+}

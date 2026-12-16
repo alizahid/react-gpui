@@ -3,7 +3,10 @@ export const description = 'Shows its children over the window, pinned to a view
 ```tsx
 <View>
   <Text>Menu</Text>
-  <Anchored attach="bottom-left" offset={{ y: 4 }}>
+  <Anchored
+    attach="bottom-left"
+    offset={{ y: 4 }}
+  >
     <Text>Under the view it is in</Text>
   </Anchored>
 </View>

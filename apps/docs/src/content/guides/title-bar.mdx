@@ -3,7 +3,12 @@ export const description = 'Draw your own title bar.'
 `titlebarTransparent` takes the system's title bar away, and the window's content starts at its top edge. Give the part that should move the window `dragWindow`:
 
 ```tsx
-import { Text, useTrafficLights, View, Window } from '@react-gpui/core'
+import {
+  Text,
+  useTrafficLights,
+  View,
+  Window,
+} from '@react-gpui/core'
 import type { ReactNode } from 'react'
 
 function TitleBar() {
@@ -15,8 +20,12 @@ function TitleBar() {
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        height: lights ? lights.y * 2 + lights.height : 40,
-        paddingLeft: lights ? lights.x * 2 + lights.width : 12,
+        height: lights
+          ? lights.y * 2 + lights.height
+          : 40,
+        paddingLeft: lights
+          ? lights.x * 2 + lights.width
+          : 12,
       }}
     >
       <Text>Notes</Text>
@@ -24,9 +33,17 @@ function TitleBar() {
   )
 }
 
-export function Main({ children }: { children: ReactNode }) {
+export function Main({
+  children,
+}: {
+  children: ReactNode
+}) {
   return (
-    <Window title="Notes" titlebarTransparent trafficLights={{ x: 16, y: 16 }}>
+    <Window
+      title="Notes"
+      titlebarTransparent
+      trafficLights={{ x: 16, y: 16 }}
+    >
       <TitleBar />
       {children}
     </Window>
@@ -45,7 +62,11 @@ The close, minimize and zoom buttons stay, over your content. `trafficLights` sa
 There are no window buttons over the content. Draw your own:
 
 ```tsx
-import { platform, Text, View } from '@react-gpui/core'
+import {
+  platform,
+  Text,
+  View,
+} from '@react-gpui/core'
 
 export function WindowButtons() {
   if (platform === 'macos') {
@@ -53,14 +74,31 @@ export function WindowButtons() {
   }
 
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <View onClick={(_event, app) => app.window.minimize()}>
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: 8,
+      }}
+    >
+      <View
+        onClick={(_event, app) =>
+          app.window.minimize()
+        }
+      >
         <Text>Minimize</Text>
       </View>
-      <View onClick={(_event, app) => app.window.zoom()}>
+      <View
+        onClick={(_event, app) =>
+          app.window.zoom()
+        }
+      >
         <Text>Maximize</Text>
       </View>
-      <View onClick={(_event, app) => app.window.close()}>
+      <View
+        onClick={(_event, app) =>
+          app.window.close()
+        }
+      >
         <Text>Close</Text>
       </View>
     </View>

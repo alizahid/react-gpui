@@ -1,4 +1,4 @@
-export const description = 'The Web Crypto API, with the cryptography done natively.'
+export const description = 'The Web Crypto API, with the cryptography done natively'
 
 Every app has `crypto.getRandomValues` and `crypto.randomUUID`. This package adds `crypto.subtle`:
 
@@ -9,13 +9,18 @@ bun add @react-gpui/crypto
 There is nothing to import:
 
 ```ts
-export async function sha256(text: string) {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(text)
-  )
+export async function sha256(
+  text: string
+) {
+  const digest =
+    await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(text)
+    )
 
-  return new Uint8Array(digest).toBase64()
+  return new Uint8Array(
+    digest
+  ).toBase64()
 }
 ```
 

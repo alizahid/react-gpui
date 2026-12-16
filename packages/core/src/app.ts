@@ -15,17 +15,29 @@ export interface AlertOptions {
   )[]
   /** Smaller text under the message. */
   detail?: string
-  /** How grave it is, which the platform shows in its own way. `info` unless said. */
+  /**
+   * How grave it is, which the platform shows in its own way.
+   * @default 'info'
+   */
   level?: 'critical' | 'info' | 'warning'
   message: string
 }
 
 export interface OpenDialogOptions {
-  /** Whether a directory can be chosen. Not unless said. */
+  /**
+   * Whether a directory can be chosen.
+   * @default false
+   */
   directories?: boolean
-  /** Whether a file can be chosen. It can unless said. */
+  /**
+   * Whether a file can be chosen.
+   * @default true
+   */
   files?: boolean
-  /** Whether more than one can be chosen. Not unless said. */
+  /**
+   * Whether more than one can be chosen.
+   * @default false
+   */
   multiple?: boolean
   /** The label of the button that chooses, in place of the platform's "Open". */
   prompt?: string

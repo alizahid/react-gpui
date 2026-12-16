@@ -11,7 +11,9 @@ export const description = 'Style any component with an object on its style prop
     background: '#f1f5f9',
   }}
 >
-  <Text style={{ fontWeight: 600 }}>Inbox</Text>
+  <Text style={{ fontWeight: 600 }}>
+    Inbox
+  </Text>
 </View>
 ```
 
@@ -22,7 +24,7 @@ The names are GPUI's in camelCase, and the types come from GPUI. [Style properti
 | Value | What it is |
 | --- | --- |
 | `16` or `'16px'` | pixels |
-| `'1rem'` | a multiple of the window's base font size, 16 pixels |
+| `'1rem'` | always 16 pixels. A `fontSize` set on a view does not change it. |
 | `'50%'` | a part of the parent's size |
 | `'auto'` | for sizes, margins and insets |
 
@@ -57,11 +59,26 @@ Layout is flexbox and grid. A `<View>` is a flex container with `flexDirection: 
 For a grid, say how many columns there are:
 
 ```tsx
-<View style={{ display: 'grid', gridColumns: 3, gap: 16 }}>
+<View
+  style={{
+    display: 'grid',
+    gridColumns: 3,
+    gap: 16,
+  }}
+>
   <Text>One</Text>
   <Text>Two</Text>
-  <View style={{ gridColumn: { start: { line: 1 }, end: { line: -1 } } }}>
-    <Text>The whole of the next row</Text>
+  <View
+    style={{
+      gridColumn: {
+        start: { line: 1 },
+        end: { line: -1 },
+      },
+    }}
+  >
+    <Text>
+      The whole of the next row
+    </Text>
   </View>
 </View>
 ```
@@ -89,15 +106,17 @@ A value can be an object of conditions, in the style of StyleX:
     },
   }}
 >
-  <Text style={{ color: '#ffffff' }}>Save</Text>
+  <Text style={{ color: '#ffffff' }}>
+    Save
+  </Text>
 </View>
 ```
 
 There are three kinds:
 
-- **States** such as `:hover`, `:active`, `:focus-visible` and `:disabled`.
+- **States** such as `:hover`, `:active`, `:focus-visible` and `:disabled`
 - **Breakpoints** by the window's width: `sm`, `md`, `lg`, `xl` and `2xl`, or `@media (min-width: 900px)`. The widest one that matches wins.
-- **Platforms**: `macos`, `windows` and `linux`.
+- **Platforms**: `macos`, `windows` and `linux`
 
 They nest, so this is a hover colour for macOS alone:
 
@@ -106,7 +125,10 @@ They nest, so this is a hover colour for macOS alone:
   style={{
     background: {
       default: '#ffffff',
-      ':hover': { default: '#f1f5f9', macos: '#e2e8f0' },
+      ':hover': {
+        default: '#f1f5f9',
+        macos: '#e2e8f0',
+      },
     },
   }}
 />
@@ -121,9 +143,22 @@ States and breakpoints are worked out by the host. A hover or a resize runs no J
 Give a view `group` and its children can follow what the pointer does to it:
 
 ```tsx
-<View group style={{ flexDirection: 'row', gap: 8 }}>
+<View
+  group
+  style={{
+    flexDirection: 'row',
+    gap: 8,
+  }}
+>
   <Text>report.pdf</Text>
-  <View style={{ opacity: { default: 0, ':group-hover': 1 } }}>
+  <View
+    style={{
+      opacity: {
+        default: 0,
+        ':group-hover': 1,
+      },
+    }}
+  >
     <Text>Delete</Text>
   </View>
 </View>
@@ -136,10 +171,20 @@ For groups inside groups, name one: `group="card"`, then `:group-hover(card)`.
 `style` takes a list. Later ones win, and `false`, `null` and `undefined` are skipped:
 
 ```tsx
-import { type Style, type StyleProp, Text, View } from '@react-gpui/core'
+import {
+  type Style,
+  type StyleProp,
+  Text,
+  View,
+} from '@react-gpui/core'
 
-const base: Style = { padding: 8, borderRadius: 6 }
-const chosen: Style = { background: '#dbeafe' }
+const base: Style = {
+  padding: 8,
+  borderRadius: 6,
+}
+const chosen: Style = {
+  background: '#dbeafe',
+}
 
 export function Row({
   selected,
@@ -149,7 +194,13 @@ export function Row({
   style?: StyleProp
 }) {
   return (
-    <View style={[base, selected && chosen, style]}>
+    <View
+      style={[
+        base,
+        selected && chosen,
+        style,
+      ]}
+    >
       <Text>Row</Text>
     </View>
   )
@@ -166,12 +217,23 @@ These are inherited by everything inside a view: `color`, `fontFamily`, `fontSiz
 
 ```tsx
 <View style={{ width: 200 }}>
-  <Text style={{ underline: { thickness: 1, wavy: false } }}>A link</Text>
+  <Text
+    style={{
+      underline: {
+        thickness: 1,
+        wavy: false,
+      },
+    }}
+  >
+    A link
+  </Text>
   <Text
     style={{
       overflow: 'hidden',
       whiteSpace: 'nowrap',
-      textOverflow: { truncateMiddle: '…' },
+      textOverflow: {
+        truncateMiddle: '…',
+      },
     }}
   >
     /Users/someone/Documents/a-long-file-name.pdf

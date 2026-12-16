@@ -43,7 +43,9 @@ Install the packages:
 
 ```bash
 bun add @react-gpui/core react
-bun add -d @react-gpui/host @types/react typescript
+bun add -d \
+  @react-gpui/host \
+  @types/react typescript
 ```
 
 Add the scripts to `package.json`:
@@ -79,7 +81,12 @@ Add a `tsconfig.json`. Leave the `DOM` library out: there is no DOM, and react-g
 Then write `src/index.tsx`, which must call `render`:
 
 ```tsx
-import { App, render, Text, Window } from '@react-gpui/core'
+import {
+  App,
+  render,
+  Text,
+  Window,
+} from '@react-gpui/core'
 
 render(
   <App>
@@ -95,7 +102,7 @@ render(
 Install Rust with [rustup](https://rustup.rs), and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with:
 
 - the **2026** version of the C++ build tools for x64 (MSVC 14.5x),
-- a Windows SDK, which has the shader compiler a release build needs.
+- a Windows SDK, which has the shader compiler a release build needs
 
 The 2022 Build Tools do not work. Everything compiles, and then linking fails with missing symbols such as `__std_rotate`, because the JavaScript engine is built with the newer C++ library.
 
@@ -110,5 +117,11 @@ rustup target add x86_64-pc-windows-msvc
 Install Rust with [rustup](https://rustup.rs), and the libraries GPUI is built with. On Ubuntu:
 
 ```bash
-sudo apt install build-essential pkg-config cmake clang libasound2-dev libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers
+sudo apt install \
+  build-essential pkg-config cmake clang \
+  libasound2-dev libfontconfig-dev \
+  libwayland-dev libxkbcommon-dev \
+  libxkbcommon-x11-dev libx11-xcb-dev \
+  libxcb1-dev libvulkan1 \
+  mesa-vulkan-drivers
 ```

@@ -1,19 +1,30 @@
-export const description = 'A long list that renders only the items near the view.'
+export const description = 'A long list that renders only the items near the view'
 
 ```tsx
-import { List, Text } from '@react-gpui/core'
+import {
+  List,
+  Text,
+} from '@react-gpui/core'
 
-const people = Array.from({ length: 10_000 }, (_, index) => ({
-  id: index,
-  name: `Person ${index + 1}`,
-}))
+const people = Array.from(
+  { length: 10_000 },
+  (_, index) => ({
+    id: index,
+    name: `Person ${index + 1}`,
+  })
+)
 
 export function People() {
   return (
     <List
-      contentStyle={{ gap: 8, padding: 16 }}
+      contentStyle={{
+        gap: 8,
+        padding: 16,
+      }}
       data={people}
-      renderItem={({ item }) => <Text>{item.name}</Text>}
+      renderItem={({ item }) => (
+        <Text>{item.name}</Text>
+      )}
       style={{ flex: 1 }}
     />
   )
@@ -27,11 +38,20 @@ An item's `key` or `id` tells it apart from the others. Use `keyExtractor` when 
 ## Load more at the end
 
 ```tsx
-import { List, Text } from '@react-gpui/core'
+import {
+  List,
+  Text,
+} from '@react-gpui/core'
 import { useState } from 'react'
 
 export function Feed() {
-  const [items, setItems] = useState(() => Array.from({ length: 50 }, (_, id) => ({ id })))
+  const [items, setItems] = useState(
+    () =>
+      Array.from(
+        { length: 50 },
+        (_, id) => ({ id })
+      )
+  )
 
   return (
     <List
@@ -40,12 +60,17 @@ export function Feed() {
       onEndReached={() =>
         setItems([
           ...items,
-          ...Array.from({ length: 50 }, (_, index) => ({
-            id: items.length + index,
-          })),
+          ...Array.from(
+            { length: 50 },
+            (_, index) => ({
+              id: items.length + index,
+            })
+          ),
         ])
       }
-      renderItem={({ item }) => <Text>Item {item.id}</Text>}
+      renderItem={({ item }) => (
+        <Text>Item {item.id}</Text>
+      )}
       style={{ flex: 1 }}
     />
   )
@@ -57,9 +82,19 @@ export function Feed() {
 These keep a list at its newest message, and keep your place when older ones are added above:
 
 ```tsx
-import { List, Text } from '@react-gpui/core'
+import {
+  List,
+  Text,
+} from '@react-gpui/core'
 
-export function Chat({ messages }: { messages: { id: string; text: string }[] }) {
+export function Chat({
+  messages,
+}: {
+  messages: {
+    id: string
+    text: string
+  }[]
+}) {
   return (
     <List
       alignItemsAtEnd
@@ -67,7 +102,9 @@ export function Chat({ messages }: { messages: { id: string; text: string }[] })
       initialScrollAtEnd
       maintainScrollAtEnd
       maintainVisibleContentPosition
-      renderItem={({ item }) => <Text>{item.text}</Text>}
+      renderItem={({ item }) => (
+        <Text>{item.text}</Text>
+      )}
       style={{ flex: 1 }}
     />
   )
@@ -87,3 +124,7 @@ export function Chat({ messages }: { messages: { id: string; text: string }[] })
 ## Viewability
 
 <Props of="ViewabilityConfig" />
+
+## Types
+
+<Types names="ViewToken Key ScrollOptions ListContentStyle" />

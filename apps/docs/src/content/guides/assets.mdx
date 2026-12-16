@@ -9,7 +9,12 @@ import { Image } from '@react-gpui/core'
 import logo from './logo.png'
 
 export function Logo() {
-  return <Image src={logo} style={{ width: 64, height: 64 }} />
+  return (
+    <Image
+      src={logo}
+      style={{ width: 64, height: 64 }}
+    />
+  )
 }
 ```
 
@@ -17,10 +22,13 @@ export function Logo() {
 
 ## The assets folder
 
-An `assets` folder beside `index.tsx` is copied into the app as it is. Use it for fonts, and for files you name at run time:
+An `assets` folder beside `index.tsx` is copied into the app as it is. Use it for fonts, and for files you name at runtime:
 
 ```tsx
-<Image src="assets/flags/de.png" style={{ width: 24, height: 16 }} />
+<Image
+  src="assets/flags/de.png"
+  style={{ width: 24, height: 16 }}
+/>
 ```
 
 ## Icons
@@ -32,9 +40,17 @@ Draw an icon with [Svg](/docs/components/svg), which takes the colour of the tex
 Put `.ttf`, `.otf` or `.ttc` files anywhere in `assets`. They are loaded when the app starts. Name a font by its family, as it is inside the file:
 
 ```tsx
-<Text style={{ fontFamily: 'Paper Mono', fontWeight: 600 }}>$ ls</Text>
+<Text
+  style={{
+    fontFamily: 'Paper Mono',
+    fontWeight: 600,
+  }}
+>
+  $ ls
+</Text>
 ```
 
 Fonts installed on the system work by name as well. Without a `fontFamily`, text uses the system's font.
 
-A variable font is drawn at the `fontWeight` you ask for on macOS and Windows. On Linux it shows at one weight only, for now: GPUI has fixed this, and react-gpui gets the fix with GPUI's next release. Until then, ship a file for each weight you use if your app is for Linux.
+> [!WARNING]
+> A variable font is drawn at the `fontWeight` you ask for on macOS and Windows. On Linux it shows at one weight only, for now: GPUI has fixed this, and react-gpui gets the fix with GPUI's next release. Until then, ship a file for each weight you use if your app is for Linux.

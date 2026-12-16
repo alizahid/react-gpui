@@ -7,7 +7,9 @@ export const description = 'Sign and notarize a Mac app.'
 The app is signed with the **Developer ID Application** certificate in your keychain. Get one from your [Apple Developer account](https://developer.apple.com/account). If you have several, name one:
 
 ```bash
-APPLE_SIGNING_IDENTITY="Developer ID Application: Example Ltd (TEAMID1234)" bun run package
+APPLE_SIGNING_IDENTITY="Developer ID Application: \
+Example Ltd (TEAMID1234)" \
+  bun run package
 ```
 
 Without a certificate the app is signed for your own Mac only. Other Macs will refuse to open it.
@@ -17,13 +19,15 @@ Without a certificate the app is signed for your own Mac only. Other Macs will r
 macOS warns about an app from outside the App Store unless Apple has checked it. Save your credentials in the keychain once, under a name you choose:
 
 ```bash
-xcrun notarytool store-credentials my-profile
+xcrun notarytool \
+  store-credentials my-profile
 ```
 
 Then package with `--notarize`:
 
 ```bash
-APPLE_KEYCHAIN_PROFILE=my-profile bun run package --notarize
+APPLE_KEYCHAIN_PROFILE=my-profile \
+  bun run package --notarize
 ```
 
 It uploads the app to Apple, waits for the answer, and makes a `.zip` and a `.dmg` to share.

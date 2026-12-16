@@ -1,4 +1,4 @@
-export const description = 'Every property a style can have.'
+export const description = 'Every property a style can have'
 
 A length is a number of pixels, or a string such as `'50%'`, `'1rem'` or `'auto'`. Any value can also be given [by condition](/docs/reference/conditions). [Styling](/docs/guides/styling) has examples.
 
@@ -6,20 +6,52 @@ A length is a number of pixels, or a string such as `'50%'`, `'1rem'` or `'auto'
 
 <Props of="StyleFields" />
 
-## Types
-
-Lengths and colours:
+## Lengths and colors
 
 <Types names="Color Length DefiniteLength AbsoluteLength" />
 
-Layout:
+## Layout
 
-<Types names="Display Position Overflow Visibility FlexDirection FlexWrap AlignItems AlignContent GridTemplate GridTemplateMinSize RangeOfGridPlacement GridPlacement" />
+<Types names="Display Position Overflow Visibility FlexDirection FlexWrap AlignItems AlignContent GridTemplateMinSize GridPlacement" />
 
-Boxes:
+### GridTemplate
 
-<Types names="Background BorderStyle BoxShadow Point CursorStyle" />
+<Props of="GridTemplate" />
 
-Text:
+### RangeOfGridPlacement
 
-<Types names="FontWeight FontStyle FontFallbacks TextAlign WhiteSpace TextOverflow UnderlineStyle StrikethroughStyle" />
+<Props of="RangeOfGridPlacement" />
+
+## Boxes
+
+<Types names="Background ColorSpace BorderStyle CursorStyle" />
+
+### LinearColorStop
+
+<Props of="LinearColorStop" />
+
+### BoxShadow
+
+<Props of="BoxShadow" />
+
+### Point
+
+<Props of="Point" />
+
+## Text
+
+<Types names="FontWeight FontStyle FontFallbacks TextAlign WhiteSpace TextOverflow" />
+
+### UnderlineStyle
+
+<Props of="UnderlineStyle" />
+
+### StrikethroughStyle
+
+<Props of="StrikethroughStyle" />
+
+## Style objects
+
+What the `style` prop takes
+
+<Types names="Style StyleProp" />

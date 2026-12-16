@@ -3,20 +3,38 @@ export const description = 'Drag views in the app, take files from outside it, a
 `drag` makes a view one you can drag, and is what it carries. A view with `onDrop` takes it:
 
 ```tsx
-import { Text, View } from '@react-gpui/core'
+import {
+  Text,
+  View,
+} from '@react-gpui/core'
 import { useState } from 'react'
 
 export function Board() {
-  const [done, setDone] = useState<string[]>([])
+  const [done, setDone] = useState<
+    string[]
+  >([])
 
   return (
-    <View style={{ flexDirection: 'row', gap: 16 }}>
-      <View drag="Write the report" dragType="task">
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: 16,
+      }}
+    >
+      <View
+        drag="Write the report"
+        dragType="task"
+      >
         <Text>Write the report</Text>
       </View>
       <View
         accept="task"
-        onDrop={({ value }) => setDone([...done, String(value)])}
+        onDrop={({ value }) =>
+          setDone([
+            ...done,
+            String(value),
+          ])
+        }
         style={{
           width: 200,
           height: 200,
@@ -55,7 +73,10 @@ These change boxes and not text. A background, a border or an opacity works, and
 A copy of the view follows the pointer. `dragPreview` shows something else:
 
 ```tsx
-<View drag={{ id: 1 }} dragPreview={<Text>One note</Text>}>
+<View
+  drag={{ id: 1 }}
+  dragPreview={<Text>One note</Text>}
+>
   <Text>A long note</Text>
 </View>
 ```
@@ -67,7 +88,11 @@ A copy of the view follows the pointer. `dragPreview` shows something else:
 Files dragged in from outside the app go to `onDropFiles`, as absolute paths:
 
 ```tsx
-<View onDropFiles={({ paths }) => console.log(paths)}>
+<View
+  onDropFiles={({ paths }) =>
+    console.log(paths)
+  }
+>
   <Text>Drop files here</Text>
 </View>
 ```
@@ -75,7 +100,11 @@ Files dragged in from outside the app go to `onDropFiles`, as absolute paths:
 `dragFiles` does the opposite. It lists the files a view becomes when it is dragged out of the window, to the file manager or to another app. It works on macOS and on Wayland.
 
 ```tsx
-<View dragFiles={['/Users/someone/report.pdf']}>
+<View
+  dragFiles={[
+    '/Users/someone/report.pdf',
+  ]}
+>
   <Text>report.pdf</Text>
 </View>
 ```

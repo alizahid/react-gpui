@@ -1,27 +1,91 @@
-export const description = 'What to give popular libraries that expect a browser.'
+export const description = 'What to give popular libraries that expect a browser'
 
 A library works when it needs no DOM and no Node. Those below are tried in the repository's `examples` folder, and some need something a browser would have given them.
 
 ## Storage
 
-There is no `localStorage`, so anything a library keeps is lost at quit, or it throws. Give it [`@react-gpui/storage`](/docs/packages/storage) instead:
+There is no `localStorage`, so anything a library keeps is lost at quit, or it throws. Give it [`@react-gpui/storage`](/docs/packages/storage) instead. Put this in `strings.ts`:
 
 ```ts
 import { storage } from '@react-gpui/storage'
 
 export const strings = {
-  getItem: (key: string) => storage.get<string>(key) ?? null,
-  setItem: (key: string, value: string) => storage.set(key, value),
-  removeItem: (key: string) => storage.delete(key),
+  getItem: (key: string) =>
+    storage.get<string>(key) ?? null,
+  setItem: (
+    key: string,
+    value: string
+  ) => storage.set(key, value),
+  removeItem: (key: string) =>
+    storage.delete(key),
 }
 ```
 
-| Library | Where it goes |
-| --- | --- |
-| zustand | `persist(…, { name, storage: createJSONStorage(() => strings) })` |
-| jotai | `atomWithStorage(key, initial, createJSONStorage(() => strings))` |
-| Supabase | `createClient(url, key, { auth: { storage: strings } })` |
-| TanStack Query | `createAsyncStoragePersister({ storage: strings })` |
+zustand:
+
+```ts
+import { create } from 'zustand'
+import {
+  createJSONStorage,
+  persist,
+} from 'zustand/middleware'
+import { strings } from './strings'
+
+export const useCounter = create(
+  persist(() => ({ count: 0 }), {
+    name: 'counter',
+    storage: createJSONStorage(
+      () => strings
+    ),
+  })
+)
+```
+
+jotai:
+
+```ts
+import {
+  atomWithStorage,
+  createJSONStorage,
+} from 'jotai/utils'
+import { strings } from './strings'
+
+export const countAtom = atomWithStorage(
+  'count',
+  0,
+  createJSONStorage<number>(
+    () => strings
+  )
+)
+```
+
+Supabase:
+
+```ts
+import { createClient } from '@supabase/supabase-js'
+import { strings } from './strings'
+
+const url = 'https://you.supabase.co'
+const key = 'your-publishable-key'
+
+export const supabase = createClient(
+  url,
+  key,
+  { auth: { storage: strings } }
+)
+```
+
+TanStack Query, to keep what it fetched:
+
+```ts
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
+import { strings } from './strings'
+
+export const persister =
+  createAsyncStoragePersister({
+    storage: strings,
+  })
+```
 
 redux-persist wants promises, so make its three functions `async`. urql's Graphcache takes its own [storage interface](https://nearform.com/open-source/urql/docs/graphcache/offline/) in place of `indexedDB`.
 
@@ -37,13 +101,19 @@ TanStack Query, which tRPC uses too:
 import { AppState } from '@react-gpui/core'
 import { focusManager } from '@tanstack/react-query'
 
-focusManager.setEventListener((setFocused) => {
-  const listener = AppState.addEventListener('change', (state) => {
-    setFocused(state === 'active')
-  })
+focusManager.setEventListener(
+  (setFocused) => {
+    const listener =
+      AppState.addEventListener(
+        'change',
+        (state) => {
+          setFocused(state === 'active')
+        }
+      )
 
-  return () => listener.remove()
-})
+    return () => listener.remove()
+  }
+)
 ```
 
 RTK Query, for queries with `refetchOnFocus`:
@@ -52,17 +122,35 @@ RTK Query, for queries with `refetchOnFocus`:
 import { AppState } from '@react-gpui/core'
 import { setupListeners } from '@reduxjs/toolkit/query'
 
-type Dispatch = Parameters<typeof setupListeners>[0]
+type Dispatch = Parameters<
+  typeof setupListeners
+>[0]
 
 /** Call it with `store.dispatch`. */
-export function refetchOnFocus(storeDispatch: Dispatch) {
-  return setupListeners(storeDispatch, (dispatch, { onFocus, onFocusLost }) => {
-    const listener = AppState.addEventListener('change', (state) => {
-      dispatch(state === 'active' ? onFocus() : onFocusLost())
-    })
+export function refetchOnFocus(
+  storeDispatch: Dispatch
+) {
+  return setupListeners(
+    storeDispatch,
+    (
+      dispatch,
+      { onFocus, onFocusLost }
+    ) => {
+      const listener =
+        AppState.addEventListener(
+          'change',
+          (state) => {
+            dispatch(
+              state === 'active'
+                ? onFocus()
+                : onFocusLost()
+            )
+          }
+        )
 
-    return () => listener.remove()
-  })
+      return () => listener.remove()
+    }
+  )
 }
 ```
 
@@ -74,6 +162,6 @@ Nothing says when the network comes back. Set a `refetchInterval` or `pollingInt
 
 | Library | What to do |
 | --- | --- |
-| Supabase | Add [`@react-gpui/crypto`](/docs/packages/crypto), or PKCE sign-in is sent unhashed |
-| react-hook-form | Use `Controller`. `register` expects an `<input>` |
-| AI SDK | There is no `FileList`. Give `sendMessage` `files` as an array of file parts with data URLs |
+| Supabase | Add [`@react-gpui/crypto`](/docs/packages/crypto), or PKCE sign-in is sent unhashed. |
+| react-hook-form | Use `Controller`. `register` expects an `<input>`. |
+| AI SDK | There is no `FileList`. Give `sendMessage` `files` as an array of file parts with data URLs. |

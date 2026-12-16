@@ -1,27 +1,40 @@
-export const description = 'Write part of a package in Rust and call it from JavaScript.'
+export const description = 'Write part of an app in Rust and call it from JavaScript.'
 
-A native module is an npm package with a Rust crate in it. Installing the package is all an app does: react-gpui finds the crates among the app's dependencies and builds a host with them in it. You need [Rust](https://rustup.rs) for this on every system.
+A native module is a package with two halves: a Rust crate that does the work, and a JavaScript file that calls it. Installing the package is all an app does. react-gpui finds the crates among the app's dependencies and builds a host with them in it.
 
-## The package
+Write one when you need something JavaScript cannot do, such as reading files, using a system API or a Rust library, or heavy work that would hold up the interface.
+
+You need [Rust](https://rustup.rs) on every system, macOS included, and on [Windows](/docs/installation#windows) and [Linux](/docs/installation#linux) what building the host needs. An app with a module of its own builds its own host, which takes a few minutes the first time.
+
+## Your first module
+
+This adds a `hello` module to an app made with `bun create react-gpui`. These are the files:
 
 ```
-hello
+my-app
 ├── package.json
-├── native
-│   ├── Cargo.toml
-│   └── src/lib.rs
-└── src/index.ts
+├── src/index.tsx
+└── modules
+    └── hello
+        ├── package.json
+        ├── index.ts     JavaScript
+        └── native
+            ├── Cargo.toml
+            └── src/lib.rs  Rust
 ```
 
-Say where the crate is in `package.json`:
+### 1. The package
+
+`modules/hello/package.json` says which folder the crate is in:
 
 ```json
 {
   "name": "hello",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./index.ts"
   },
   "peerDependencies": {
     "@react-gpui/core": "*"
@@ -32,15 +45,9 @@ Say where the crate is in `package.json`:
 }
 ```
 
-`"react-gpui"` can have three things in it:
+### 2. The crate
 
-| Key | What it is |
-| --- | --- |
-| `crate` | The folder of the crate, from the package's root. |
-| `setup` | An export of the package that runs before the app does, such as `./setup`. Use it to add globals. |
-| `types` | An export with the types of those globals, such as `./globals`. |
-
-The crate asks for the host by version. The one your app has installed is put in its place:
+`modules/hello/native/Cargo.toml`:
 
 ```toml
 [package]
@@ -52,12 +59,16 @@ edition = "2024"
 react-gpui = "0.1"
 ```
 
-## The Rust half
+The crate asks for `react-gpui` by version, and gets the host your app has installed.
 
-The crate has a `module` function that makes your `Module`:
+### 3. The Rust half
+
+`modules/hello/native/src/lib.rs` has a type that implements `Module`, and a `module` function that makes it:
 
 ```rust
-use react_gpui::{Context, Json, Module, json};
+use react_gpui::{
+    Context, Json, Module, json,
+};
 
 struct Hello;
 
@@ -66,70 +77,496 @@ impl Module for Hello {
         "hello"
     }
 
-    fn call(&mut self, method: &str, payload: Json) -> Result<Json, String> {
+    fn call(
+        &mut self,
+        method: &str,
+        payload: Json,
+    ) -> Result<Json, String> {
         match method {
             "greet" => {
-                let name = payload["name"].as_str().ok_or("greet needs a name")?;
+                let name = payload["name"]
+                    .as_str()
+                    .ok_or("greet needs a name")?;
 
                 Ok(json!(format!("Hello, {name}")))
             }
-            _ => Err(format!("hello has no {method}")),
+            _ => {
+                Err(format!("hello has no {method}"))
+            }
         }
     }
 }
 
-pub fn module(_context: &Context) -> Box<dyn Module> {
+pub fn module(
+    _context: &Context,
+) -> Box<dyn Module> {
     Box::new(Hello)
 }
 ```
 
-`Context` has the app's `name`, the `data` folder to keep its files in, and the `root` folder its bundle is in.
+### 4. The JavaScript half
 
-## The JavaScript half
-
-`native` takes the name the module has:
+`modules/hello/index.ts` wraps each method in a typed function, so the rest of the app never sees method names:
 
 ```ts
 import { native } from '@react-gpui/core'
 
 const hello = native('hello')
 
-export const greet = (name: string) => hello.call<string>('greet', { name })
+export const greet = (name: string) =>
+  hello.call<string>('greet', { name })
 ```
 
-Payloads and answers are JSON. An `Err` in Rust is thrown as an `Error` in JavaScript.
+The string given to `native` is what `name` returns in Rust.
 
-## Work that takes time
+### 5. Add it to the app
 
-`call` holds JavaScript up until it returns. For anything slow, or anything that needs GPUI, write `call_async` and call it with `callAsync`, which returns a promise:
+In the app's `package.json`, make `modules` part of the app and depend on the package:
 
-```rust
-// use react_gpui::{Reply, gpui::{App, AppContext}};
-
-fn call_async(&mut self, _method: &str, payload: Json, reply: Reply, cx: &mut App) {
-    let task = cx.background_spawn(async move { slow_work(payload) });
-
-    cx.spawn(async move |cx| {
-        let answer = task.await;
-
-        cx.update(|cx| reply.send(cx, answer));
-    })
-    .detach();
+```json
+{
+  "workspaces": ["modules/*"],
+  "dependencies": {
+    "hello": "workspace:*"
+  }
 }
 ```
 
-GPUI comes with the host, as `react_gpui::gpui`.
+Keep the dependencies you already have. Then install:
 
-## Events
+```bash
+bun install
+```
 
-To call JavaScript from Rust, take `reply.events()` and keep it. Then `events.emit(cx, "changed", json!({ "path": path }))` reaches every listener:
+### 6. Use it
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { greet } from 'hello'
+
+export function Greeting() {
+  return <Text>{greet('Ada')}</Text>
+}
+```
+
+Start the app with `bun dev`. If it was running already, stop it first: which modules an app has is read when it starts.
+
+## How a call works
+
+| JavaScript | Rust | Use it for |
+| --- | --- | --- |
+| `call(method, payload)` | `call` | quick work. It returns the answer at once. |
+| `callAsync(method, payload)` | `call_async` | slow work, and anything that needs GPUI. It returns a promise |
+| `on(event, listener)` | `Events::emit` | telling JavaScript that something happened |
+
+A module needs only the methods it uses. `name` is the one you must write.
+
+- Payloads and answers are JSON. A call with no payload arrives as `Json::Null`, and `Ok(Json::Null)` is `null` in JavaScript.
+- An `Err` in Rust is thrown in JavaScript as an `Error` with that message.
+- A name cannot have a `.` in it, as `name.method` is how a call finds its module.
+- The app has one instance of your module, so its fields keep state between calls. A reload makes a new one.
+
+## Typed payloads
+
+For more than a field or two, let [serde](https://serde.rs) read the payload. Add it to the crate:
+
+```toml
+[dependencies]
+react-gpui = "0.1"
+serde_json = "1"
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+```
+
+```rust
+use react_gpui::{Json, json};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Resize {
+    path: String,
+    max_width: u32,
+}
+
+fn resize(
+    payload: Json,
+) -> Result<Json, String> {
+    let Resize { path, max_width } =
+        serde_json::from_value(payload)
+            .map_err(|e| format!("resize: {e}"))?;
+
+    Ok(json!({
+        "path": path,
+        "width": max_width,
+    }))
+}
+```
+
+Binary data does not go through JSON well. Write it to a file and pass the path, or encode it as base64.
+
+## Work that takes time
+
+`call` holds JavaScript up until it returns. For anything slow, write `call_async`. It runs on the main thread, so do the work on a background thread and send the answer back with `reply`:
+
+```rust
+use react_gpui::{
+    Json, Module, Reply,
+    gpui::{App, AppContext},
+    json,
+};
+
+struct Files;
+
+fn read(payload: Json) -> Result<Json, String> {
+    let path = payload["path"]
+        .as_str()
+        .ok_or("read needs a path")?;
+
+    std::fs::read_to_string(path)
+        .map(|text| json!(text))
+        .map_err(|e| format!("{path}: {e}"))
+}
+
+impl Module for Files {
+    fn name(&self) -> &'static str {
+        "files"
+    }
+
+    fn call_async(
+        &mut self,
+        method: &str,
+        payload: Json,
+        reply: Reply,
+        cx: &mut App,
+    ) {
+        if method != "read" {
+            let error = format!("no {method}");
+
+            return reply.send(cx, Err(error));
+        }
+
+        let task = cx.background_spawn(async move {
+            read(payload)
+        });
+
+        cx.spawn(async move |cx| {
+            let answer = task.await;
+
+            cx.update(|cx| reply.send(cx, answer));
+        })
+        .detach();
+    }
+}
+```
 
 ```ts
 import { native } from '@react-gpui/core'
 
-const stop = native('hello').on<{ path: string }>('changed', ({ path }) => {
-  console.log(path)
-})
+const files = native('files')
 
-stop()
+export const readText = (
+  path: string
+) =>
+  files.callAsync<string>('read', {
+    path,
+  })
 ```
+
+Send a reply on every path. A promise with no reply never settles.
+
+## Events
+
+To call JavaScript from Rust, keep `reply.events()` and emit on it. An event goes to every listener of that name.
+
+Events come from a `Reply`, so JavaScript asks for them with a `callAsync`:
+
+```rust
+use std::time::Duration;
+
+use react_gpui::{
+    Events, Json, Module, Reply,
+    gpui::{App, Task},
+    json,
+};
+
+#[derive(Default)]
+struct Clock {
+    /// Dropping it stops the ticking,
+    /// as a reload does.
+    ticking: Option<Task<()>>,
+}
+
+fn ticks(
+    events: Events,
+    cx: &mut App,
+) -> Task<()> {
+    cx.spawn(async move |cx| {
+        let second = Duration::from_secs(1);
+
+        for count in 1.. {
+            cx.background_executor()
+                .timer(second)
+                .await;
+
+            let tick = json!({ "count": count });
+
+            cx.update(|cx| {
+                events.emit(cx, "tick", tick)
+            });
+        }
+    })
+}
+
+impl Module for Clock {
+    fn name(&self) -> &'static str {
+        "clock"
+    }
+
+    fn call_async(
+        &mut self,
+        method: &str,
+        _payload: Json,
+        reply: Reply,
+        cx: &mut App,
+    ) {
+        match method {
+            "start" => {
+                let events = reply.events();
+
+                self.ticking =
+                    Some(ticks(events, cx));
+            }
+            "stop" => self.ticking = None,
+            _ => {
+                let error = format!("no {method}");
+
+                return reply.send(cx, Err(error));
+            }
+        }
+
+        reply.send(cx, Ok(Json::Null));
+    }
+}
+```
+
+`on` returns a function that stops listening, which is what an effect returns:
+
+```tsx
+import {
+  native,
+  Text,
+} from '@react-gpui/core'
+import {
+  useEffect,
+  useState,
+} from 'react'
+
+const clock = native('clock')
+
+export function Seconds() {
+  const [count, setCount] = useState(0)
+
+  useEffect(() => {
+    const off = clock.on<{
+      count: number
+    }>('tick', (tick) =>
+      setCount(tick.count)
+    )
+
+    clock.callAsync('start')
+
+    return () => {
+      off()
+      clock.callAsync('stop')
+    }
+  }, [])
+
+  return <Text>{count}</Text>
+}
+```
+
+## The app and GPUI
+
+`module` gets a `Context` that says which app it is in. Keep what you need from it:
+
+| Field | What it is |
+| --- | --- |
+| `name` | the app's name |
+| `data` | the folder for the app's data. It may not exist yet. |
+| `root` | the folder the app's bundle is in, where relative paths start |
+
+```rust
+use std::path::PathBuf;
+
+use react_gpui::{Context, Module};
+
+struct Database {
+    path: PathBuf,
+}
+
+impl Module for Database {
+    fn name(&self) -> &'static str {
+        "database"
+    }
+}
+
+pub fn module(
+    context: &Context,
+) -> Box<dyn Module> {
+    Box::new(Database {
+        path: context
+            .data
+            .join("database.sqlite"),
+    })
+}
+```
+
+`call_async` also gets GPUI's `App`, which can do what a GPUI app can, such as opening a URL or using the clipboard. `start` is called once with it, before your app runs. GPUI comes with the host as `react_gpui::gpui`. Do not add your own `gpui` dependency, as its types would not be the host's.
+
+## One system at a time
+
+Gate code and dependencies the way any Rust crate does, and answer with an `Err` elsewhere:
+
+```toml
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+```
+
+```rust
+#[cfg(target_os = "macos")]
+fn battery() -> Result<u8, String> {
+    // Ask macOS here
+    Ok(100)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn battery() -> Result<u8, String> {
+    Err("battery is for macOS".to_owned())
+}
+```
+
+## Globals
+
+A package can add globals, so that an app uses it with nothing to import. `"react-gpui"` in `package.json` has three keys:
+
+| Key | What it is |
+| --- | --- |
+| `crate` | the folder of the crate, from the package's root |
+| `setup` | an export that runs before the app does. It sets the globals. |
+| `types` | an export with the types of those globals |
+
+```json
+{
+  "name": "hello",
+  "exports": {
+    ".": "./index.ts",
+    "./setup": "./setup.ts",
+    "./globals": "./globals.d.ts"
+  },
+  "react-gpui": {
+    "crate": "native",
+    "setup": "./setup",
+    "types": "./globals"
+  }
+}
+```
+
+`setup.ts`:
+
+```ts
+import { native } from '@react-gpui/core'
+
+const hello = native('hello')
+
+Object.assign(globalThis, {
+  greet: (name: string) =>
+    hello.call<string>('greet', {
+      name,
+    }),
+})
+```
+
+`globals.d.ts`:
+
+```ts
+declare global {
+  function greet(name: string): string
+}
+
+export {}
+```
+
+react-gpui writes a reference to the types into the app's `react-gpui-env.d.ts`. All three keys are optional, so a package can be only globals, with no crate.
+
+## Developing
+
+`bun dev` watches the crate. Save a Rust file and the host is built again and the app restarted. A host that does not build leaves the open app as it was, with the errors in the terminal.
+
+`println!` and `eprintln!` in Rust go to that terminal.
+
+The first `bun dev` writes a crate for the host to `.react-gpui`. Check and test your module through it, with the Rust version the host asks for in its `Cargo.toml`:
+
+```bash
+cargo +1.100.0 clippy \
+  --manifest-path .react-gpui/Cargo.toml
+```
+
+```bash
+cargo +1.100.0 test -p hello \
+  --manifest-path .react-gpui/Cargo.toml
+```
+
+A module is plain Rust, so a test makes one and calls it:
+
+```rust
+#[cfg(test)]
+mod tests {
+    use react_gpui::json;
+
+    use super::*;
+
+    #[test]
+    fn greets() {
+        assert_eq!(
+            Hello.call(
+                "greet",
+                json!({ "name": "Ada" })
+            ),
+            Ok(json!("Hello, Ada"))
+        );
+    }
+}
+```
+
+## Sharing a module
+
+A module that more than one app uses is an npm package like any other. Ship the crate's source, not a build of it:
+
+```json
+{
+  "name": "my-module",
+  "files": ["index.ts", "native"],
+  "peerDependencies": {
+    "@react-gpui/core": "~0.1.0"
+  }
+}
+```
+
+- Each app that installs it builds it, so the people building those apps need Rust.
+- A package that only another package depends on is built in too.
+- Two packages cannot have crates of the same name, and an app gets one version of each package.
+
+The `notes` and `photos` apps in the repository's `examples` folder have modules to read, as do the `storage`, `crypto` and `networking` packages.
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| `no module named "hello" is built into this app's host` | the app depends on the package, `package.json` has `"react-gpui": { "crate": … }`, `name` returns `"hello"`, and `bun dev` was started again |
+| `hello has no greet` | the method name is the same in both halves |
+| `hello has no crate in …` | `crate` points to the folder with `Cargo.toml` in it |
+| `cannot find function module` | the crate has a `pub fn module(context: &Context)` in `lib.rs`, and its library has the package's name |
+| a global has no type | `types` is set, the app names the package itself, and the app was bundled once since |

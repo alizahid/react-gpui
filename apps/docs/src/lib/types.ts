@@ -5,6 +5,18 @@ import { join } from 'node:path'
 import ts from 'typescript'
 
 const SPACE = /\s+/gu
+// A string in double quotes with no quote in it, written as the rest of the code writes one.
+const DOUBLE_QUOTED = /"(?<text>[^"'`]*)"/gu
+
+// What cannot be written to says nothing to someone reading what a value is.
+const READONLY = /\breadonly (?=[\w[{(])/gu
+
+const tidy = (type: string) =>
+  type
+    .replace(SPACE, ' ')
+    .replace(READONLY, '')
+    .replace(DOUBLE_QUOTED, "'$<text>'")
+const BAR_AT_START = /^\| /u
 
 const packages = join(process.cwd(), '../../packages')
 
@@ -34,21 +46,26 @@ const ours = (node: ts.Node) =>
   node.getSourceFile().fileName.startsWith(packages) &&
   !node.getSourceFile().fileName.includes('node_modules')
 
-/** The interface or the type of this name, exported or not. */
+/** The interface or the type of this name. One that is exported is taken over one that is not. */
 function find(name: string) {
-  for (const file of load().getSourceFiles()) {
-    for (const statement of ours(file) ? file.statements : []) {
-      if (
+  const found = load()
+    .getSourceFiles()
+    .flatMap((file) => (ours(file) ? [...file.statements] : []))
+    .filter(
+      (statement) =>
         (ts.isInterfaceDeclaration(statement) ||
           ts.isTypeAliasDeclaration(statement)) &&
         statement.name.text === name
-      ) {
-        return statement
-      }
-    }
+    ) as (ts.InterfaceDeclaration | ts.TypeAliasDeclaration)[]
+  const exported = found.find((node) =>
+    node.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)
+  )
+
+  if (!found[0]) {
+    throw new Error(`docs: react-gpui has no type called ${name}`)
   }
 
-  throw new Error(`docs: react-gpui has no type called ${name}`)
+  return exported ?? found[0]
 }
 
 const printer = ts.createPrinter({
@@ -61,12 +78,39 @@ const print = (node: ts.Node) =>
 /** A type as it is written in the code, without its comments. */
 export const source = (name: string) => print(find(name))
 
+/** What a type is, on one line, and the comment on it. */
+export function alias(name: string) {
+  const node = find(name)
+  const symbol = load().getTypeChecker().getSymbolAtLocation(node.name)
+  const written = ts.isTypeAliasDeclaration(node)
+    ? print(node.type)
+    : `{ ${node.members.map(print).join(' ')} }`
+
+  return {
+    description: ts.displayPartsToString(
+      symbol?.getDocumentationComment(load().getTypeChecker())
+    ),
+    type: tidy(written).replace(BAR_AT_START, ''),
+  }
+}
+
 export interface Member {
+  /** What it is when left out, from the comment's `@default`. */
+  default?: string
   /** The comment on it, in Markdown. */
   description: string
   name: string
   optional: boolean
   type: string
+}
+
+/** What the comment on a member says it is when left out. */
+function defaultOf(symbol: ts.Symbol, checker: ts.TypeChecker) {
+  const tag = symbol
+    .getJsDocTags(checker)
+    .find(({ name }) => name === 'default')
+
+  return tag && ts.displayPartsToString(tag.text)
 }
 
 /** The members of an object in a type which are objects with comments of their own. */
@@ -106,6 +150,7 @@ export function members(name: string, without: string[] = []) {
         ? declaration.type
         : undefined
       const member = {
+        default: defaultOf(symbol, checker),
         description: ts.displayPartsToString(
           symbol.getDocumentationComment(checker)
         ),
@@ -113,12 +158,13 @@ export function members(name: string, without: string[] = []) {
         optional: ts.isPropertySignature(declaration)
           ? Boolean(declaration.questionToken)
           : false,
-        type: (typed
-          ? print(typed)
-          : checker.typeToString(
-              checker.getTypeOfSymbolAtLocation(symbol, declaration)
-            )
-        ).replace(SPACE, ' '),
+        type: tidy(
+          typed
+            ? print(typed)
+            : checker.typeToString(
+                checker.getTypeOfSymbolAtLocation(symbol, declaration)
+              )
+        ),
       }
       const nested = inside(typed)
 

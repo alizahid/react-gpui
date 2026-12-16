@@ -2,14 +2,29 @@
 
 import schema from '@react-gpui/core/app.schema.json'
 
-import { members } from './types'
+import { alias, members } from './types'
 
 export interface Row {
+  default?: string
   /** In Markdown. */
   description: string
   name: string
   type: string
 }
+
+const NEXT_CASE = /\n(?=For )/gu
+/** Types by name, with what each is and the first paragraph of the comment on it. */
+export const typesOf = (names: string[]): Row[] =>
+  names.map((name) => {
+    const { description, type } = alias(name)
+
+    return {
+      // GPUI ends no line with a period before the next "For …", so those stay apart.
+      description: description.split('\n\n')[0].replaceAll(NEXT_CASE, '  \n'),
+      name,
+      type,
+    }
+  })
 
 /**
  * What is in one of react-gpui's types, what is required first. `without` are types it is made
@@ -18,8 +33,9 @@ export interface Row {
 export const propsOf = (type: string, without?: string): Row[] =>
   members(type, without?.split(' '))
     .toSorted((a, b) => Number(a.optional) - Number(b.optional))
-    .map(({ optional, ...member }) => ({
+    .map(({ description, optional, ...member }) => ({
       ...member,
+      description,
       name: optional ? `${member.name}?` : member.name,
     }))
 

@@ -1,10 +1,10 @@
-export const description = 'What is in a new app, and how to change it.'
+export const description = 'What is in a new app, and how to change it'
 
 ## What is in the folder
 
 ```
 my-app
-├── app.json         the app's name, identifier and icon
+├── app.json         name, identifier, icon
 ├── package.json
 ├── src
 │   └── index.tsx    the app
@@ -20,12 +20,31 @@ It also makes a few folders of its own, which stay out of git: `dist` for the bu
 An app is an `<App>` with one or more `<Window>`s in it, given to `render` once:
 
 ```tsx
-import { App, render, Text, View, Window } from '@react-gpui/core'
+import {
+  App,
+  render,
+  Text,
+  View,
+  Window,
+} from '@react-gpui/core'
 
 function Home() {
   return (
-    <View style={{ flex: 1, padding: 24, gap: 8 }}>
-      <Text style={{ fontSize: 24, fontWeight: 700 }}>Notes</Text>
+    <View
+      style={{
+        flex: 1,
+        padding: 24,
+        gap: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 24,
+          fontWeight: 700,
+        }}
+      >
+        Notes
+      </Text>
       <Text>Nothing here yet.</Text>
     </View>
   )
@@ -33,7 +52,11 @@ function Home() {
 
 render(
   <App>
-    <Window height={600} title="Notes" width={900}>
+    <Window
+      height={600}
+      title="Notes"
+      width={900}
+    >
       <Home />
     </Window>
   </App>
@@ -47,23 +70,37 @@ render(
 Hooks work as they do everywhere in React:
 
 ```tsx
-import { Text, TextBox, View } from '@react-gpui/core'
+import {
+  Text,
+  TextBox,
+  View,
+} from '@react-gpui/core'
 import { useState } from 'react'
 
 export function Notes() {
-  const [notes, setNotes] = useState<string[]>([])
+  const [notes, setNotes] = useState<
+    string[]
+  >([])
   const [draft, setDraft] = useState('')
 
   return (
-    <View style={{ padding: 24, gap: 8 }}>
+    <View
+      style={{ padding: 24, gap: 8 }}
+    >
       <TextBox
-        onChange={(event) => setDraft(event.value)}
+        onChange={(event) =>
+          setDraft(event.value)
+        }
         onSubmit={() => {
           setNotes([...notes, draft])
           setDraft('')
         }}
         placeholder="Write a note and press Return"
-        style={{ padding: 8, borderWidth: 1, borderColor: '#cccccc' }}
+        style={{
+          padding: 8,
+          borderWidth: 1,
+          borderColor: '#cccccc',
+        }}
         value={draft}
       />
       {notes.map((note) => (
@@ -79,22 +116,38 @@ export function Notes() {
 A window is open for as long as it is rendered, so state opens and closes it:
 
 ```tsx
-import { App, Text, View, Window } from '@react-gpui/core'
+import {
+  App,
+  Text,
+  View,
+  Window,
+} from '@react-gpui/core'
 import { useState } from 'react'
 
 export function Notes() {
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] =
+    useState(false)
 
   return (
     <App>
       <Window title="Notes">
-        <View onClick={() => setSettings(!settings)}>
+        <View
+          onClick={() =>
+            setSettings(!settings)
+          }
+        >
           <Text>Settings</Text>
         </View>
       </Window>
       {settings ? (
-        <Window height={300} title="Settings" width={400}>
-          <Text>Nothing to set yet.</Text>
+        <Window
+          height={300}
+          title="Settings"
+          width={400}
+        >
+          <Text>
+            Nothing to set yet.
+          </Text>
         </Window>
       ) : null}
     </App>

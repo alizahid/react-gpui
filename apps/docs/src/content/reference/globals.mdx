@@ -1,11 +1,11 @@
-export const description = 'What an app has with nothing to import.'
+export const description = 'What an app has with nothing to import'
 
 JavaScript runs in Hermes, not in a browser and not in Node. Every app has the language's own globals and these:
 
 | Global | Notes |
 | --- | --- |
-| `window`, `self`, `global` | names for the global object, which libraries look for. There is no DOM behind `window` |
-| `navigator.product` | `'ReactNative'`, which libraries look for. Nothing else of `navigator` |
+| `window`, `self`, `global` | names for the global object, which libraries look for. There is no DOM behind `window`. |
+| `navigator.product` | `'ReactNative'`, which libraries look for. Nothing else of `navigator`. |
 | `console` | `log`, `info`, `warn`, `error`, `debug`, `trace` and `assert`, which print to the terminal |
 | `setTimeout`, `setInterval`, `setImmediate` | and the functions that clear them |
 | `requestAnimationFrame` | and `cancelAnimationFrame` |
@@ -17,7 +17,7 @@ JavaScript runs in Hermes, not in a browser and not in Node. Every app has the l
 | `crypto.getRandomValues`, `crypto.randomUUID` | |
 | `structuredClone` | |
 | `DOMException` | |
-| `process.env` | [Your app's `PUBLIC_` variables](/docs/reference/cli#your-apps-variables) and `NODE_ENV`. Nothing else of `process` |
+| `process.env` | [Your app's `PUBLIC_` variables](/docs/reference/cli#your-apps-variables) and `NODE_ENV`. Nothing else of `process`. |
 
 The language is Hermes's. It has no async generators, so the build rewrites each `async function*`, which many libraries have, and it works.
 
@@ -26,7 +26,8 @@ The language is Hermes's. It has no async generators, so the build rewrites each
 Hermes is built without it. There is only what the device itself knows:
 
 ```ts
-const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions()
+const { locale, timeZone } =
+  Intl.DateTimeFormat().resolvedOptions()
 ```
 
 It also has `calendar`, `numberingSystem`, `year`, `month` and `day`, as the device's locale writes them. Linux keeps no calendar or digits, so there they are what is usual for the locale.
@@ -56,6 +57,6 @@ TypeScript learns of these globals from `react-gpui-env.d.ts`, which `react-gpui
 
 - `document` and everything else of the DOM. `window` has no events. [`AppState`](/docs/reference/functions#appstate) says when the app comes to the front, and nothing says when the network comes back.
 - `localStorage`, `sessionStorage` and `indexedDB`. Give libraries [a storage adapter](/docs/guides/libraries#storage).
-- `FileList`.
+- `FileList`
 - `__DEV__`. Use `process.env.NODE_ENV`.
 - Node's modules, such as `fs` and `path`. Write a [native module](/docs/packages/native-modules) for what needs the system.

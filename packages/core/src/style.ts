@@ -13,10 +13,15 @@ import { fields } from './style.gen'
  * ```
  */
 export interface Breakpoints {
+  /** @default 1536 */
   '2xl': number
+  /** @default 1024 */
   lg: number
+  /** @default 768 */
   md: number
+  /** @default 640 */
   sm: number
+  /** @default 1280 */
   xl: number
 }
 

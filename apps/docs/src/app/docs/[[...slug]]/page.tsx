@@ -6,14 +6,8 @@ import type { ComponentType } from 'react'
 import { markdownHrefOf } from '~/lib/markdown'
 import { hrefOf, pages } from '~/nav'
 
-interface Props {
-  params: Promise<{
-    slug?: string[]
-  }>
-}
-
 /** The page at an address: what `nav` says of it, and what its file in `content` has. */
-async function read({ params }: Props) {
+async function read({ params }: PageProps<'/docs/[[...slug]]'>) {
   const slug = (await params).slug?.join('/') ?? ''
   const index = pages.findIndex((page) => page.slug === slug)
 
@@ -43,7 +37,9 @@ export const generateStaticParams = () =>
     slug: slug ? slug.split('/') : [],
   }))
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
+export async function generateMetadata(
+  props: PageProps<'/docs/[[...slug]]'>
+): Promise<Metadata> {
   const { description, slug, title } = await read(props)
 
   return {
@@ -63,12 +59,19 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 }
 
-export default async function Page(props: Props) {
-  const { Content, description, next, previous, title } = await read(props)
+export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
+  const { Content, description, next, previous, slug, title } =
+    await read(props)
 
   return (
     <>
-      <h1>{title}</h1>
+      <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-between md:gap-4">
+        <h1>{title}</h1>
+
+        <a className="self-start text-sm" href={`${hrefOf(slug)}.md`}>
+          View as Markdown
+        </a>
+      </div>
 
       <p>{description}</p>
 

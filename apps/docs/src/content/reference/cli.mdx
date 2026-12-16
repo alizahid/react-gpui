@@ -1,11 +1,12 @@
-export const description = 'The react-gpui command, which comes with @react-gpui/core.'
+export const description = 'The react-gpui command, which comes with @react-gpui/core'
 
 It runs with [Bun](https://bun.sh). `[dir]` is the app's folder, which is the current one unless you say.
 
 ## react-gpui start
 
 ```bash
-bunx react-gpui start [dir] [--platform macos|windows|linux]
+bunx react-gpui start [dir] \
+  [--platform macos|windows|linux]
 ```
 
 Bundles the app, opens it, and reloads it when a file changes. It builds the host first when there is none built ahead. `--platform` is the system you are on, and that is the only one it can start.
@@ -21,7 +22,8 @@ Bundles the app into `dist`, without starting it. It also writes `react-gpui-env
 ## react-gpui package
 
 ```bash
-bunx react-gpui package [dir] [--notarize]
+bunx react-gpui package [dir] \
+  [--notarize]
 ```
 
 Makes an app to share, in `build`. `--notarize` sends a Mac app to Apple. See [Packaging an app](/docs/shipping/package).
@@ -54,9 +56,9 @@ Anyone who has the app can read what is in its bundle, so keep secrets on a serv
 
 | Variable | What it is |
 | --- | --- |
-| `APPLE_SIGNING_IDENTITY` | The certificate to sign a Mac app with, when the keychain has several. |
-| `APPLE_KEYCHAIN_PROFILE` | The name your notarization credentials are saved under. |
-| `CARGO_TARGET_DIR` | Where the host is built, in place of `.react-gpui/target`. |
+| `APPLE_SIGNING_IDENTITY` | The certificate to sign a Mac app with, when the keychain has several |
+| `APPLE_KEYCHAIN_PROFILE` | The name your notarization credentials are saved under |
+| `CARGO_TARGET_DIR` | Where the host is built, in place of `.react-gpui/target` |
 
 ## create-react-gpui
 

@@ -1,63 +1,69 @@
-export const description = 'What each handler gets as its first argument.'
+export const description = 'What each handler gets as its first argument'
 
 The second argument is always [the app](/docs/reference/app), with the window the event came from.
 
 ## Mouse
 
-`onClick`, `onContextMenu`, `onMouseDown`, `onMouseDownOut`, `onMouseMove` and `onMouseUp`.
+`onClick`, `onContextMenu`, `onMouseDown`, `onMouseDownOut`, `onMouseMove` and `onMouseUp`
 
 <Props of="MouseEvent" />
 
 `onMouseEnter` and `onMouseLeave` get only a `type`.
 
+<Types names="HoverEvent" />
+
 ## Keyboard
 
-`onKeyDown` and `onKeyUp`.
+`onKeyDown` and `onKeyUp`
 
 <Props of="KeyEvent" />
 
 ## Text
 
-`onChange`, `onSubmit`, `onFocus` and `onBlur` of a `<TextBox>`. The `onFocus` and `onBlur` of a `<View>` get only a `type`.
+`onChange`, `onSubmit`, `onFocus` and `onBlur` of a `<TextBox>`
 
 <Props of="TextEvent" />
 
+The `onFocus` and `onBlur` of a `<View>` get only a `type`.
+
+<Types names="FocusEvent" />
+
 ## Scroll
 
-`onScroll`.
+`onScroll`
 
 <Props of="ScrollEvent" />
 
 ## Layout
 
-`onLayout`.
+`onLayout`
 
 <Props of="LayoutEvent" />
 
 ## Drag
 
-`onDragStart`.
+### onDragStart
 
 <Props of="DragEvent" />
 
-`onDragMove`.
+### onDragMove
 
 <Props of="DragMoveEvent" />
 
-`onDrop`.
+### onDrop
 
 <Props of="DropEvent" />
 
-`onDropFiles`.
+### onDropFiles
 
 <Props of="FileDropEvent" />
 
 ## Image
 
-`onLoad`.
+### onLoad
 
 <Props of="ImageLoadEvent" />
 
-`onError`.
+### onError
 
 <Props of="ImageErrorEvent" />

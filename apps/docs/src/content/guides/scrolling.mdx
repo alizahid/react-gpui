@@ -3,7 +3,12 @@ export const description = 'Make a view scroll, move it from code, and know when
 A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, from its own style or from its parent:
 
 ```tsx
-<View style={{ flex: 1, overflowY: 'scroll' }}>
+<View
+  style={{
+    flex: 1,
+    overflowY: 'scroll',
+  }}
+>
   <Text>A lot of text</Text>
 </View>
 ```
@@ -13,22 +18,39 @@ A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, fro
 ## Scroll from code
 
 ```tsx
-import { Text, View, type ViewHandle } from '@react-gpui/core'
+import {
+  Text,
+  View,
+  type ViewHandle,
+} from '@react-gpui/core'
 import { useRef } from 'react'
 
-export function Log({ lines }: { lines: string[] }) {
+export function Log({
+  lines,
+}: {
+  lines: string[]
+}) {
   const view = useRef<ViewHandle>(null)
 
   return (
     <View style={{ flex: 1 }}>
-      <View ref={view} style={{ flex: 1, overflowY: 'scroll' }}>
+      <View
+        ref={view}
+        style={{
+          flex: 1,
+          overflowY: 'scroll',
+        }}
+      >
         {lines.map((line) => (
           <Text key={line}>{line}</Text>
         ))}
       </View>
       <View
         onClick={() =>
-          view.current?.scrollTo({ animated: true, y: Number.POSITIVE_INFINITY })
+          view.current?.scrollTo({
+            animated: true,
+            y: Number.POSITIVE_INFINITY,
+          })
         }
       >
         <Text>Go to the end</Text>
@@ -46,8 +68,13 @@ A place past the end is the end. `scrollBy` moves by a distance, and any view's 
 
 ```tsx
 <View
-  onScroll={({ maxY, y }) => console.log(maxY - y, 'pixels left')}
-  style={{ height: 300, overflowY: 'scroll' }}
+  onScroll={({ maxY, y }) =>
+    console.log(maxY - y, 'pixels left')
+  }
+  style={{
+    height: 300,
+    overflowY: 'scroll',
+  }}
 />
 ```
 

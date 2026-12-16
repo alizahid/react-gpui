@@ -23,6 +23,10 @@ export const nav = [
         slug: 'agents',
         title: 'Coding agents',
       },
+      {
+        slug: 'changelog',
+        title: 'Changelog',
+      },
     ],
     title: 'Getting started',
   },

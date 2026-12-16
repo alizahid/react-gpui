@@ -31,7 +31,9 @@ The comments and types it points at are the ones for the version you have instal
 - The page's own address gives the same Markdown to an agent that asks for it in a header. Without the header it is HTML.
 
 ```bash
-curl -H "Accept: text/markdown" <address of a page>
+curl \
+  -H "Accept: text/markdown" \
+  <address of a page>
 ```
 
 An address with no page is a 404 in Markdown too, with a link to `llms.txt`.

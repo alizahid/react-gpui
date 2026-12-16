@@ -1,11 +1,14 @@
-export const description = 'The hooks react-gpui adds to React’s.'
+export const description = 'The hooks react-gpui adds to React’s'
 
 ## useTheme
 
 The theme in use, and a function to change it. See [Themes](/docs/guides/stylesheets#themes).
 
 ```tsx
-import { Text, useTheme } from '@react-gpui/core'
+import {
+  Text,
+  useTheme,
+} from '@react-gpui/core'
 
 export function Theme() {
   const { theme } = useTheme()
@@ -16,7 +19,7 @@ export function Theme() {
 
 | Returns | Type | Description |
 | --- | --- | --- |
-| `theme` | `'light' \| 'dark'` | The theme in use. |
+| `theme` | `'light' \| 'dark'` | The theme in use |
 | `setTheme` | `(theme: 'light' \| 'dark' \| 'system') => void` | Chooses one. `system` follows the system. |
 
 ## useWindowSize
@@ -24,12 +27,18 @@ export function Theme() {
 The size of the window the component is in, in pixels. The component renders again on every resize, so use a [breakpoint](/docs/reference/conditions#breakpoints) when only a style depends on it.
 
 ```tsx
-import { Text, useWindowSize } from '@react-gpui/core'
+import {
+  Text,
+  useWindowSize,
+} from '@react-gpui/core'
 
 export function Size() {
-  const { height, width } = useWindowSize()
+  const { height, width } =
+    useWindowSize()
 
-  return <Text>{`${width} × ${height}`}</Text>
+  return (
+    <Text>{`${width} × ${height}`}</Text>
+  )
 }
 ```
 
@@ -39,4 +48,4 @@ Where the window's close, minimize and zoom buttons are, in a window with a [tit
 
 ## useStorage
 
-State that is kept between runs, from [`@react-gpui/storage`](/docs/packages/storage).
+State that is kept between runs, from [`@react-gpui/storage`](/docs/packages/storage)

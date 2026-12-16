@@ -16,6 +16,7 @@ import { join, sep } from 'node:path'
 
 import { NextRequest } from 'next/server'
 
+import { format } from './src/lib/format'
 import { shiki } from './src/lib/shiki'
 import { hrefOf, pages } from './src/nav'
 import { proxy } from './src/proxy'
@@ -77,6 +78,32 @@ for (const [page, text] of texts) {
       )
     }
   }
+}
+
+// How a type is laid out in a table.
+for (const [written, shown] of [
+  ["'a' | 'b'", "| 'a'\n| 'b'"],
+  [
+    '() => Promise<string | undefined>',
+    '() => Promise<\n  | string\n  | undefined\n>',
+  ],
+  [
+    '(event: ImageErrorEvent, app: Application) => void',
+    '(\n  event: ImageErrorEvent,\n  app: Application\n) => void',
+  ],
+  ['{ x?: number; y?: number; }', '{\n  x?: number\n  y?: number\n}'],
+  ["{ type: 'a' | 'b'; }", "{\n  type:\n    | 'a'\n    | 'b'\n}"],
+  ["(to: 'a' | 'b') => void", "(\n  to:\n    | 'a'\n    | 'b'\n) => void"],
+  ['(string | number)[]', '(\n  | string\n  | number\n)[]'],
+  ['(a: string, b: number) => void', '(a: string, b: number) => void'],
+  ["{ overflow: 'scroll' }", "{ overflow: 'scroll' }"],
+  ['{ at: [ Color, number ]; }', '{\n  at: [\n    Color,\n    number\n  ]\n}'],
+  [
+    '{ [K in keyof StyleFields]?: Conditional<StyleFields[K]>; }',
+    '{\n  [K in keyof StyleFields]?:\n    Conditional<StyleFields[K]>\n}',
+  ],
+]) {
+  assert.equal(format(written), shown)
 }
 
 // Who gets Markdown, and who gets HTML.
@@ -145,6 +172,11 @@ for (const [page, text] of texts) {
         ? `import { Anchored, Image, linearColorStop, linearGradient, Svg, Text, TextBox, View, Window } from '@react-gpui/core'\n\nexport const sample = (\n<>\n${code}</>\n)\n`
         : `${code}\nexport {}\n`
 
+    // Other samples of the libraries guide import this one.
+    if (code.includes('export const strings')) {
+      writeFileSync(join(samples, 'strings.ts'), code)
+    }
+
     writeFileSync(
       join(
         samples,
@@ -157,7 +189,7 @@ for (const [page, text] of texts) {
 
 writeFileSync(
   join(samples, 'globals.d.ts'),
-  '/// <reference types="@react-gpui/crypto/globals" />\n/// <reference types="@react-gpui/networking/globals" />\n'
+  '/// <reference types="@react-gpui/crypto/globals" />\n/// <reference types="@react-gpui/networking/globals" />\n// The module that the guide to native modules makes.\ndeclare module \'hello\' {\n  export const greet: (name: string) => string\n}\n'
 )
 writeFileSync(
   join(samples, 'tsconfig.json'),

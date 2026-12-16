@@ -29,17 +29,28 @@ export type Easing =
  * the view is first drawn, and again when the view is made anew, as a new `key` does.
  */
 export interface Animation extends Motion {
-  /** There and back in the one run, by GPUI's `bounce`: it ends where it started. */
+  /**
+   * There and back in the one run, by GPUI's `bounce`: it ends where it started.
+   * @default false
+   */
   bounce?: boolean
   /** How long one run takes, in milliseconds. */
   duration: number
-  /** `linear` unless said. `heartbeat` and `pulsating` end where they start, for a repeat. */
+  /**
+   * How it speeds up and slows down. `heartbeat` and `pulsating` end where they start, for a
+   * repeat.
+   * @default 'linear'
+   */
   easing?: Easing
-  /** The most frames a second it is drawn at. Every frame unless said. */
+  /**
+   * The most frames a second it is drawn at.
+   * @default every frame
+   */
   maxFps?: number
   /**
-   * Whether it runs again when it ends, for as long as the view is there. `synced` keeps it
-   * in step with every other synced animation of the same duration in the app.
+   * Whether it runs again when it ends, for as long as the view is there. `synced` keeps it in
+   * step with every other synced animation of the same duration in the app.
+   * @default false
    */
   repeat?: boolean | 'synced'
   /** Goes in this many equal jumps, as CSS's `steps()` does. */
@@ -55,7 +66,10 @@ export interface Animation extends Motion {
 export interface Spring extends Motion {
   /** What slows it. Less than critical and it goes past and comes back. */
   damping: number
-  /** What it moves. 1 unless said. */
+  /**
+   * What it moves.
+   * @default 1
+   */
   mass?: number
   /**
    * Where between the two styles it is to be: 0 or `false` is `from`, 1 or `true` is `to`,
@@ -299,13 +313,16 @@ interface Interactions {
    * shows its tooltip. On a `<Text>` inside a `<Text>` it does nothing.
    */
   tooltip?: ReactNode
-  /** How long the pointer rests before the `tooltip` shows, in milliseconds. 500 unless set. */
+  /**
+   * How long the pointer rests before the `tooltip` shows, in milliseconds.
+   * @default 500
+   */
   tooltipDelay?: number
   /**
-   * An `interactive` tooltip lets the pointer go into it: it stays while the pointer is in it,
-   * and for half a second after, so what is in it can be pressed. A `default` one goes as soon
-   * as the pointer leaves what it is on. Neither follows the pointer: a tooltip stays where it
-   * came up.
+   * An `interactive` tooltip lets the pointer go into it: it stays while the pointer is in it, and
+   * for half a second after, so what is in it can be pressed. A `default` one goes as soon as the
+   * pointer leaves what it is on. Neither follows the pointer: a tooltip stays where it came up.
+   * @default 'default'
    */
   tooltipVariant?: 'default' | 'interactive'
 }
@@ -341,6 +358,7 @@ export interface AppProps {
   /**
    * When the app quits. `default` follows the platform: macOS apps stay open with no windows,
    * Windows and Linux apps quit with their last one.
+   * @default 'default'
    */
   quitMode?: 'default' | 'lastWindowClosed' | 'explicit'
 }
@@ -362,18 +380,31 @@ export function App({ quitMode = 'default', breakpoints, children }: AppProps) {
 // --- Window ---
 
 export interface WindowProps {
-  /** `mica` and `micaAlt` are Windows 11 only. */
+  /**
+   * `mica` and `micaAlt` are Windows 11 only.
+   * @default 'opaque'
+   */
   background?: 'opaque' | 'transparent' | 'blurred' | 'mica' | 'micaAlt'
   /** Painted behind the window's content. */
   backgroundColor?: Color
   children?: ReactNode
-  /** Whether the window takes focus when it opens. */
+  /**
+   * Whether the window takes focus when it opens.
+   * @default true
+   */
   focus?: boolean
+  /**
+   * Initial height, in pixels.
+   * @default 600
+   */
   height?: number
+  /** @default 'normal' */
   kind?: 'normal' | 'popUp' | 'floating' | 'dialog'
   minHeight?: number
+  /** @default true */
   minimizable?: boolean
   minWidth?: number
+  /** @default true */
   movable?: boolean
   /**
    * The window was closed: by its close button, a system shortcut or `close()`. Not called
@@ -384,15 +415,23 @@ export interface WindowProps {
   onResize?: (size: Size, app: Application) => void
   /** The window's actions, for code that is not an event handler. */
   ref?: Ref<WindowHandle>
+  /** @default true */
   resizable?: boolean
-  /** Whether the window is visible when it opens. */
+  /**
+   * Whether the window is visible when it opens.
+   * @default true
+   */
   show?: boolean
-  /** The state the window opens in. */
+  /**
+   * The state the window opens in.
+   * @default 'windowed'
+   */
   state?: 'windowed' | 'maximized' | 'fullscreen'
   /**
-   * Shows what the app is costing in the window's top right corner, twice a second: frames
-   * drawn a second, the time to build a frame, the share of the main thread JavaScript took,
-   * and where the system tells, the processor time on all threads and the memory held.
+   * Shows what the app is costing in the window's top right corner, twice a second: frames drawn a
+   * second, the time to build a frame, the share of the main thread JavaScript took, and where the
+   * system tells, the processor time on all threads and the memory held.
+   * @default false
    */
   stats?: boolean
   title?: string
@@ -401,9 +440,10 @@ export interface WindowProps {
    * content then starts at its top edge, and nothing moves the window but a view with
    * `dragWindow`. `app.window` and the window's `ref` minimize, zoom and close it.
    *
-   * On macOS the close, minimize and zoom buttons stay, over the content. `trafficLights`
-   * says where, and the room they take is `useTrafficLights()` in a component and
+   * On macOS the close, minimize and zoom buttons stay, over the content. `trafficLights` says
+   * where, and the room they take is `useTrafficLights()` in a component and
    * `runtime.window.trafficLights` in a `StyleSheet`.
+   * @default false
    */
   titlebarTransparent?: boolean
   /**
@@ -415,7 +455,10 @@ export interface WindowProps {
     x: number
     y: number
   }
-  /** Initial size, in pixels. Defaults to 800 × 600. */
+  /**
+   * Initial width, in pixels.
+   * @default 800
+   */
   width?: number
   /** Initial position. The window is centred on the main display unless both are set. */
   x?: number
@@ -581,8 +624,9 @@ export type ViewProps = Interactions &
     style?: StyleProp
     /**
      * Turns the view off: none of its events fire, it takes no keyboard focus, and of its style
-     * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are
-     * not turned off with it.
+     * conditions only `:disabled` applies, not `:hover` and the like. The views inside it are not
+     * turned off with it.
+     * @default false
      */
     disabled?: boolean
     /**
@@ -594,14 +638,11 @@ export type ViewProps = Interactions &
      */
     focusable?: boolean
     /**
-     * Makes the view a group: what is inside it can be styled by what the pointer does to all
-     * of it, with `:group-hover` and `:group-active` in its own styles. So a row can show a
-     * button of its own only while the pointer is somewhere on the row:
+     * Makes the view a group: what is inside it can be styled by what the pointer does to all of
+     * it, with `:group-hover` and `:group-active` in its own styles. So a row can show a button of
+     * its own only while the pointer is somewhere on the row:
      *
-     * ```tsx
-     * <View group>
-     *   <View style={{ opacity: { default: 0, ':group-hover': 1 } }} />
-     * </View>
+     * ```tsx <View group> <View style={{ opacity: { default: 0, ':group-hover': 1 } }} /> </View>
      * ```
      *
      * Inside a group that is inside another, they are about the inner one. To be about an outer
@@ -609,12 +650,13 @@ export type ViewProps = Interactions &
      * `:group-active(card)`. Those are about the nearest group of that name, and the plain two
      * about the nearest group without one.
      *
-     * `:group-drag-over` and `:group-drag-over(card)` are the same while something is dragged
-     * over the group, whether or not anything in it takes drops.
+     * `:group-drag-over` and `:group-drag-over(card)` are the same while something is dragged over
+     * the group, whether or not anything in it takes drops.
      *
-     * One view follows one group for its hover, one for its press and one for a drag: a style
-     * with both `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view
-     * inside it.
+     * One view follows one group for its hover, one for its press and one for a drag: a style with
+     * both `:group-hover` and `:group-hover(card)` is refused. Put one of them on a view inside
+     * it.
+     * @default false
      */
     group?: boolean | string
     /**
@@ -622,8 +664,9 @@ export type ViewProps = Interactions &
      * the system's title bar. It is for a title bar of your own, in a window with
      * `titlebarTransparent`.
      *
-     * A press on something inside it that takes presses is not one on it: a view with `onClick`
-     * or `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
+     * A press on something inside it that takes presses is not one on it: a view with `onClick` or
+     * `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
+     * @default false
      */
     dragWindow?: boolean
     /** When the view gives the keyboard up, or its window stops being the one in front. */
@@ -657,8 +700,9 @@ export type ViewProps = Interactions &
      */
     snapToOffsets?: number[]
     /**
-     * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is
-     * on it. `false` hides it.
+     * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is on
+     * it. `false` hides it.
+     * @default true
      */
     scrollbar?: boolean
     /**
@@ -696,8 +740,9 @@ export type EdgePoint =
 
 export type AnchoredProps = Interactions & {
   /**
-   * The point of this that is pinned: `top-left` unless set. With `top-left` it goes down and
-   * to the right of where it is pinned, with `bottom-right` up and to the left.
+   * The point of this that is pinned. With `top-left` it goes down and to the right of where it is
+   * pinned, with `bottom-right` up and to the left.
+   * @default 'top-left'
    */
   anchor?: EdgePoint
   /**
@@ -721,8 +766,9 @@ export type AnchoredProps = Interactions & {
     y: number
   }
   /**
-   * Slides it along the edge of the window when it does not fit, in place of turning it
-   * round. A number keeps it that many pixels from the edge.
+   * Slides it along the edge of the window when it does not fit, in place of turning it round. A
+   * number keeps it that many pixels from the edge.
+   * @default false
    */
   snap?: boolean | number
   /** What goes round the children: a box that is a column, as a `<View>` is. */
@@ -772,24 +818,30 @@ export interface TextEvent {
 }
 
 export interface TextBoxProps {
-  /** Takes the keyboard when it first appears. */
+  /**
+   * Takes the keyboard when it first appears.
+   * @default false
+   */
   autoFocus?: boolean
   /**
    * Makes a `multiline` field as tall as its text, growing and shrinking as that changes. A
    * `maxHeight` stops it growing, from where it scrolls.
+   * @default false
    */
   autoResize?: boolean
   /** The text a field starts with when it has no `value`. */
   defaultValue?: string
   /**
-   * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its
-   * style says so under the `:disabled` condition, which is then the only one that applies.
+   * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its style
+   * says so under the `:disabled` condition, which is then the only one that applies.
+   * @default false
    */
   disabled?: boolean
   /**
    * Many lines rather than one. The text wraps, Return starts a line, and text that does not fit
    * scrolls. The field is two rows tall unless its style gives it a `height`, or `autoResize`
    * sizes it to its text.
+   * @default false
    */
   multiline?: boolean
   onBlur?: (event: TextEvent, app: Application) => void
@@ -804,6 +856,7 @@ export interface TextBoxProps {
   /**
    * Shows a bullet for each character and keeps the text off the clipboard, for a password. A
    * `multiline` field is never secure.
+   * @default false
    */
   secure?: boolean
   /** The box and the text in it. The `:focus` condition applies while the field has the keyboard. */
@@ -847,11 +900,11 @@ export type ImageProps = Interactions &
     /** When the image is ready to show, once for each `src`. */
     onLoad?: (event: ImageLoadEvent, app: Application) => void
     /**
-     * How the image fills a box that is not its shape. GPUI's `object_fit`. `contain`, which is
-     * what it does unless told, shows all of it; `cover` fills the box and crops what does not
-     * fit; `fill` stretches it; `none` keeps its own size, from the top left corner, and crops
-     * the rest; and `scale-down` is `none` for an image that fits and `contain` for one that
-     * does not.
+     * How the image fills a box that is not its shape. GPUI's `object_fit`. `contain` shows all of
+     * it; `cover` fills the box and crops what does not fit; `fill` stretches it; `none` keeps its
+     * own size, from the top left corner, and crops the rest; and `scale-down` is `none` for an
+     * image that fits and `contain` for one that does not.
+     * @default 'contain'
      */
     objectFit?: ObjectFit
     /**

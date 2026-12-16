@@ -1,7 +1,14 @@
-export const description = 'The app’s menu bar.'
+export const description = 'The app’s menu bar'
+
+Only macOS shows a menu bar. On Windows and Linux nothing is drawn: a shortcut still works there, but nobody can click the item, so give anything important a button too, or a [context menu](/docs/guides/overlays#context-menus).
 
 ```tsx
-import { App, Menu, Text, Window } from '@react-gpui/core'
+import {
+  App,
+  Menu,
+  Text,
+  Window,
+} from '@react-gpui/core'
 
 export function Notes() {
   return (
@@ -11,7 +18,9 @@ export function Notes() {
           <Menu.Item
             label="New note"
             meta
-            onClick={() => console.log('new')}
+            onClick={() =>
+              console.log('new')
+            }
             shortcut="n"
           />
           <Menu.Sub label="Export">
@@ -19,7 +28,10 @@ export function Notes() {
             <Menu.Item label="As PDF" />
           </Menu.Sub>
           <Menu.Separator />
-          <Menu.Item checked label="Word wrap" />
+          <Menu.Item
+            checked
+            label="Word wrap"
+          />
         </Menu.Main>
       </Menu.Root>
       <Window title="Notes">
@@ -36,7 +48,7 @@ A shortcut works wherever the focus is. `meta` is Command on macOS and Control o
 
 ## Menu.Main
 
-A menu in the bar.
+A menu in the bar
 
 <Props of="MenuMainProps" />
 
@@ -51,3 +63,7 @@ A menu inside a menu. It takes the same props as `Menu.Main`.
 ## Menu.Separator
 
 A line between items. It takes no props.
+
+## Types
+
+<Types names="MenuEvent" />

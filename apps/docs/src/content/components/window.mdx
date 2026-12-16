@@ -25,18 +25,29 @@ A `ref` gives you the window's actions. A handler gets the same ones as `app.win
 <Props of="WindowHandle" />
 
 ```tsx
-import { Text, Window, type WindowHandle } from '@react-gpui/core'
-import { useEffect, useRef } from 'react'
+import {
+  Text,
+  Window,
+  type WindowHandle,
+} from '@react-gpui/core'
+import {
+  useEffect,
+  useRef,
+} from 'react'
 
 export function Main() {
-  const window = useRef<WindowHandle>(null)
+  const window =
+    useRef<WindowHandle>(null)
 
   useEffect(() => {
     window.current?.setTitle('Ready')
   }, [])
 
   return (
-    <Window ref={window} title="Loading">
+    <Window
+      ref={window}
+      title="Loading"
+    >
       <Text>Hello</Text>
     </Window>
   )
@@ -44,3 +55,7 @@ export function Main() {
 ```
 
 For a title bar of your own, see [Custom title bar](/docs/guides/title-bar).
+
+## Types
+
+<Types names="Size" />

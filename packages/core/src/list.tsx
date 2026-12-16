@@ -32,9 +32,15 @@ export interface ViewToken<T> {
 }
 
 export interface ScrollOptions {
-  /** Goes there over a few frames. */
+  /**
+   * Goes there over a few frames.
+   * @default false
+   */
   animated?: boolean
-  /** How far short of the place to stop, in pixels. */
+  /**
+   * How far short of the place to stop, in pixels.
+   * @default 0
+   */
   offset?: number
 }
 
@@ -113,7 +119,10 @@ type Laid =
 export type ListContentStyle = Omit<Style, Laid | keyof Spacing> & Spacing
 
 export interface ListProps<T> {
-  /** Items that do not fill the list sit at its end, as the messages of a short chat do. */
+  /**
+   * Items that do not fill the list sit at its end, as the messages of a short chat do.
+   * @default false
+   */
   alignItemsAtEnd?: boolean
   /**
    * The style of the content: the view that holds the items and moves as the list scrolls.
@@ -144,17 +153,24 @@ export interface ListProps<T> {
    * first item after it at the start of the list.
    */
   header?: ReactNode
-  /** Scrolls sideways, with the items in a row. */
+  /**
+   * Scrolls sideways, with the items in a row.
+   * @default false
+   */
   horizontal?: boolean
   /**
    * Opens at the end, and stays there until it is scrolled or its data changes. It wins over
    * `initialScrollIndex` and `initialScrollOffset`. All three wait for the first items, if the
    * list opens with none.
+   * @default false
    */
   initialScrollAtEnd?: boolean
   /** Opens with this item at the start. It wins over `initialScrollOffset`. */
   initialScrollIndex?: number
-  /** Opens this far into the content, in pixels. */
+  /**
+   * Opens this far into the content, in pixels.
+   * @default 0
+   */
   initialScrollOffset?: number
   /**
    * How long each item is along the list, in pixels: one number for all, or a function of the
@@ -168,20 +184,26 @@ export interface ListProps<T> {
   /** What tells an item apart from the others, for items with no `key` or `id` that does. */
   keyExtractor?: (item: T, index: number) => Key
   /**
-   * A list at its end stays there as its items change size, and one near its end goes to the
-   * new end when its data changes.
+   * A list at its end stays there as its items change size, and one near its end goes to the new
+   * end when its data changes.
+   * @default false
    */
   maintainScrollAtEnd?: boolean
-  /** How near its end counts as near it, as a fraction of the list's length. Defaults to 0.1. */
+  /**
+   * How near its end counts as near it, as a fraction of the list's length.
+   * @default 0.1
+   */
   maintainScrollAtEndThreshold?: number
   /**
-   * Keeps what is in view where it is when items are added before it. It is kept there when
-   * items before it change size whether this is set or not.
+   * Keeps what is in view where it is when items are added before it. It is kept there when items
+   * before it change size whether this is set or not.
+   * @default false
    */
   maintainVisibleContentPosition?: boolean
   /**
    * How many columns the items are in. Each item goes in the shortest, so items of different
    * lengths pack together. In a `horizontal` list they are rows.
+   * @default 1
    */
   masonryColumns?: number
   /**
@@ -189,12 +211,18 @@ export interface ListProps<T> {
    * has changed, or the list has left and come back.
    */
   onEndReached?: (info: { distanceFromEnd: number }) => void
-  /** As a fraction of the list's length. Defaults to 0.5. */
+  /**
+   * As a fraction of the list's length.
+   * @default 0.5
+   */
   onEndThreshold?: number
   onScroll?: (event: ScrollEvent, app: Application) => void
   /** As `onEndReached`, for the start. */
   onStartReached?: (info: { distanceFromStart: number }) => void
-  /** As a fraction of the list's length. Defaults to 0.5. */
+  /**
+   * As a fraction of the list's length.
+   * @default 0.5
+   */
   onStartThreshold?: number
   /** When items become viewable or stop being, as `viewabilityConfig` counts it. */
   onViewableItemsChanged?: (info: {
@@ -216,7 +244,10 @@ export interface ListProps<T> {
    * comes. Give them a background, since the items after them pass underneath.
    */
   stickyItemIndices?: number[]
-  /** How far from the start of the list a sticky item is held, in pixels. */
+  /**
+   * How far from the start of the list a sticky item is held, in pixels.
+   * @default 0
+   */
   stickyItemOffset?: number
   /**
    * The list's own box, around the view that scrolls. It needs a size from here or from its

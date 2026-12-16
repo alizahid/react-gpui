@@ -1,4 +1,4 @@
-export const description = 'What a value in a style can depend on.'
+export const description = 'What a value in a style can depend on'
 
 Give a value as an object, with `default` for when nothing else matches:
 
@@ -6,7 +6,10 @@ Give a value as an object, with `default` for when nothing else matches:
 <View
   style={{
     padding: { default: 8, md: 16 },
-    opacity: { default: 1, ':disabled': 0.5 },
+    opacity: {
+      default: 1,
+      ':disabled': 0.5,
+    },
   }}
 />
 ```
@@ -50,6 +53,8 @@ The widest one that matches wins. [App](/docs/components/app#custom-breakpoints)
 
 `macos`, `windows` and `linux` are the value on that system, in place of `default`.
 
+<Types names="Platform" />
+
 ## Nesting
 
 A condition can hold another set of them:
@@ -57,7 +62,10 @@ A condition can hold another set of them:
 ```tsx
 <View
   style={{
-    padding: { default: 8, md: { default: 16, macos: 12 } },
+    padding: {
+      default: 8,
+      md: { default: 16, macos: 12 },
+    },
   }}
 />
 ```

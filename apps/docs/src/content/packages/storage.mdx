@@ -9,15 +9,25 @@ bun add @react-gpui/storage
 `useStorage` is `useState` for a value that is kept. Every component that uses the key follows it:
 
 ```tsx
-import { Text, View } from '@react-gpui/core'
+import {
+  Text,
+  View,
+} from '@react-gpui/core'
 import { useStorage } from '@react-gpui/storage'
 
 export function Sidebar() {
-  const [open, setOpen] = useStorage('sidebar', true)
+  const [open, setOpen] = useStorage(
+    'sidebar',
+    true
+  )
 
   return (
-    <View onClick={() => setOpen(!open)}>
-      <Text>{open ? 'Hide' : 'Show'}</Text>
+    <View
+      onClick={() => setOpen(!open)}
+    >
+      <Text>
+        {open ? 'Hide' : 'Show'}
+      </Text>
     </View>
   )
 }
@@ -28,9 +38,13 @@ export function Sidebar() {
 ```ts
 import { storage } from '@react-gpui/storage'
 
-storage.set('recent', ['a.txt', 'b.txt'])
+storage.set('recent', [
+  'a.txt',
+  'b.txt',
+])
 
-const recent = storage.get<string[]>('recent')
+const recent =
+  storage.get<string[]>('recent')
 
 console.log(recent, storage.keys())
 storage.delete('recent')
@@ -39,11 +53,11 @@ storage.clear()
 
 | Method | What it does |
 | --- | --- |
-| `get(key)` | The value, or `undefined` when there is none. |
+| `get(key)` | The value, or `undefined` when there is none |
 | `set(key, value)` | Keeps the value. It is on disk when this returns. `undefined` deletes the key. |
-| `delete(key)` | Forgets one key. |
-| `clear()` | Forgets all of them. |
-| `keys()` | Every key that is set. |
+| `delete(key)` | Forgets one key |
+| `clear()` | Forgets all of them |
+| `keys()` | Every key that is set |
 
 Values are JSON, so a `Date` comes back as a string. `get` returns the type you name and checks nothing.
 
