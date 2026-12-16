@@ -1,6 +1,6 @@
 {
   "name": "@react-gpui/networking",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "fetch, XMLHttpRequest, WebSocket, FormData, Blob, File, URL, AbortController and streams for a react-gpui app. An app that depends on it has them, with nothing to import.",
   "homepage": "https://react-gpui.vercel.app/docs/packages/networking",
   "repository": {
@@ -43,6 +43,7 @@
   "react-gpui": {
     "crate": "native",
     "setup": "./setup",
-    "types": "./globals"
+    "types": "./globals",
+    "rust": "0.1.0"
   }
 }
