@@ -1,0 +1,15 @@
+{
+  "name": "notes-module",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*"
+  },
+  "react-gpui": {
+    "crate": "native"
+  }
+}

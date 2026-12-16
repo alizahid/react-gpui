@@ -1,0 +1,30 @@
+{
+  "name": "libraries",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "server": "bun server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.20",
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/crypto": "workspace:*",
+    "@react-gpui/networking": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
+    "date-fns": "^4.4.0",
+    "jotai": "^3.1.0",
+    "react": "^19",
+    "react-hook-form": "^7.93.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

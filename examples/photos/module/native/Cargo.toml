@@ -1,0 +1,9 @@
+[package]
+name = "photos-native"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+react-gpui = "0.1"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+libc = "0.2"

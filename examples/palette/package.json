@@ -1,0 +1,20 @@
+{
+  "name": "palette",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/storage": "workspace:*",
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}

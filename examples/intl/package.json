@@ -1,0 +1,30 @@
+{
+  "name": "intl",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@formatjs/intl-datetimeformat": "^8.2.3",
+    "@formatjs/intl-displaynames": "^8.0.6",
+    "@formatjs/intl-durationformat": "^0.13.3",
+    "@formatjs/intl-getcanonicallocales": "^4.0.1",
+    "@formatjs/intl-listformat": "^9.1.3",
+    "@formatjs/intl-locale": "^5.6.0",
+    "@formatjs/intl-numberformat": "^10.2.1",
+    "@formatjs/intl-pluralrules": "^7.2.1",
+    "@formatjs/intl-relativetimeformat": "^13.0.6",
+    "@formatjs/intl-segmenter": "^12.3.5",
+    "@react-gpui/core": "workspace:*",
+    "react": "^19",
+    "use-intl": "^4.16.2"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19",
+    "typescript": "^6"
+  }
+}
