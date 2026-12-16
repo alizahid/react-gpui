@@ -7,7 +7,7 @@ import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import { useStream } from '@convex-dev/persistent-text-streaming/react'
 import {
   App,
-  Dialog,
+  Files,
   Image,
   List,
   render,
@@ -191,7 +191,7 @@ const TYPES: Record<string, string> = {
   webp: 'image/webp',
 }
 
-function Files() {
+function Uploads() {
   const files = useQuery(api.files.list)
   const uploadUrl = useMutation(api.files.uploadUrl)
   const save = useMutation(api.files.save)
@@ -201,7 +201,7 @@ function Files() {
   const pick = async () => {
     setError('')
     try {
-      const [path] = await Dialog.open()
+      const [path] = await Files.pick()
       if (!path) {
         return
       }
@@ -341,7 +341,7 @@ const pages = {
   Checks,
   Chat,
   Stream,
-  Files,
+  Uploads,
   Jobs,
   Account,
 }

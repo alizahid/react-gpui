@@ -124,9 +124,9 @@ pub enum Effect {
     ClipboardRead(u32, String),
     /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
     Window(AnyWindowHandle, String),
-    /// `dialog.open(options)`, with the id JavaScript has for the answer among them.
+    /// `Files.pick(options)`, with the id JavaScript has for the answer among them.
     OpenDialog(Json),
-    /// `dialog.save(options)`, likewise.
+    /// `Files.getPath(options)`, likewise.
     SaveDialog(Json),
     /// `Alert.alert(options)`, likewise.
     Alert(Json),

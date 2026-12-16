@@ -1,0 +1,34 @@
+export const description = 'Pick files and directories, and ask where to save one.'
+
+```ts
+import { Files } from '@react-gpui/core'
+
+export async function choose() {
+  const paths = await Files.pick({
+    multiple: true,
+  })
+  const target = await Files.getPath({
+    name: 'notes.txt',
+  })
+
+  console.log(paths, target)
+}
+```
+
+For a question with buttons, see [Alert](/docs/apis/alert).
+
+## Files
+
+<Props of="FilesApi" />
+
+## Pick options
+
+What `Files.pick` takes
+
+<Props of="PickOptions" />
+
+## Path options
+
+What `Files.getPath` takes. It returns a path and writes nothing. Writing files needs a [native module](/docs/packages/native-modules).
+
+<Props of="GetPathOptions" />

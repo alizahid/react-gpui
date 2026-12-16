@@ -14,7 +14,7 @@ import {
   App,
   Clipboard,
   checkerboard,
-  Dialog,
+  Files,
   Image,
   List,
   linearColorStop,
@@ -1237,7 +1237,7 @@ function Actions() {
         <Button
           label="Open…"
           onPress={async () => {
-            const paths = await Dialog.open({
+            const paths = await Files.pick({
               multiple: true,
             })
 
@@ -1248,7 +1248,7 @@ function Actions() {
           label="Save…"
           onPress={async () =>
             setPasted(
-              (await Dialog.save({
+              (await Files.getPath({
                 name: 'notes.txt',
               })) ?? 'Nowhere to save'
             )

@@ -2,7 +2,7 @@ import type { Application, FocusHandle, WindowHandle } from '@react-gpui/core'
 import {
   Alert,
   App,
-  Dialog,
+  Files,
   List,
   Menu,
   render,
@@ -107,7 +107,7 @@ function Notes() {
     const path =
       !as && note.path
         ? note.path
-        : await Dialog.save({ name: `${titleOf(note.body)}.md` })
+        : await Files.getPath({ name: `${titleOf(note.body)}.md` })
 
     if (!path) {
       return false
@@ -199,7 +199,7 @@ function Notes() {
           <Menu.Item
             label="Open…"
             meta
-            onClick={async () => open(await Dialog.open({ multiple: true }))}
+            onClick={async () => open(await Files.pick({ multiple: true }))}
             shortcut="o"
           />
           <Menu.Separator />
@@ -327,9 +327,7 @@ function Notes() {
               <Button label="New" onPress={create} />
               <Button
                 label="Open…"
-                onPress={async () =>
-                  open(await Dialog.open({ multiple: true }))
-                }
+                onPress={async () => open(await Files.pick({ multiple: true }))}
               />
               <Button label="Save" onPress={() => save(selected)} />
               <Button label="Save As…" onPress={() => save(selected, true)} />

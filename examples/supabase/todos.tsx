@@ -1,7 +1,7 @@
 // The app itself, the way supabase-js's quickstart for React has it: a session from
 // onAuthStateChange, a table of todos kept live, a room to talk in, and files.
 
-import { Dialog, Text, TextBox, View } from '@react-gpui/core'
+import { Files, Text, TextBox, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
@@ -163,7 +163,7 @@ function Room({ name }: { name: string }) {
   )
 }
 
-function Files({ folder }: { folder: string }) {
+function Uploads({ folder }: { folder: string }) {
   const [names, setNames] = useState<string[]>([])
   const [message, setMessage] = useState('')
 
@@ -178,7 +178,7 @@ function Files({ folder }: { folder: string }) {
   }, [])
 
   const upload = async () => {
-    const [path] = await Dialog.open()
+    const [path] = await Files.pick()
     if (!path) {
       return
     }
@@ -226,7 +226,7 @@ export function TodoApp() {
       </View>
       <Todos />
       <Room name={email.split('@')[0] ?? email} />
-      <Files folder={session.user.id} />
+      <Uploads folder={session.user.id} />
     </View>
   )
 }

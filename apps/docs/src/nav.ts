@@ -197,8 +197,8 @@ export const nav = [
         title: 'Clipboard',
       },
       {
-        slug: 'apis/dialog',
-        title: 'Dialog',
+        slug: 'apis/files',
+        title: 'Files',
       },
       {
         slug: 'apis/notifications',

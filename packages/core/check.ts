@@ -1134,12 +1134,12 @@ assert.deepEqual(
 // a save that was cancelled, the index of an alert's button, or the reason there was none.
 {
   const { Alert } = await import('./src/alert')
-  const { Dialog } = await import('./src/dialog')
+  const { Files } = await import('./src/files')
   const from = calls.length
-  const opened = Dialog.open({
+  const opened = Files.pick({
     multiple: true,
   })
-  const saved = Dialog.save()
+  const saved = Files.getPath()
   const pressed = Alert.alert({
     message: 'Sure?',
   })

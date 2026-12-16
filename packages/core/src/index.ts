@@ -67,11 +67,7 @@ export {
   Window,
   type WindowProps,
 } from './components'
-export {
-  Dialog,
-  type OpenDialogOptions,
-  type SaveDialogOptions,
-} from './dialog'
+export { Files, type GetPathOptions, type PickOptions } from './files'
 export { native } from './host'
 export {
   List,

@@ -1,6 +1,6 @@
 import { ask } from './host'
 
-export interface OpenDialogOptions {
+export interface PickOptions {
   /**
    * Whether a directory can be chosen.
    * @default false
@@ -20,7 +20,7 @@ export interface OpenDialogOptions {
   prompt?: string
 }
 
-export interface SaveDialogOptions {
+export interface GetPathOptions {
   /** The directory it starts in, as an absolute path. Where it last was when there is none. */
   directory?: string
   /** The name it starts with. */
@@ -28,21 +28,21 @@ export interface SaveDialogOptions {
 }
 
 /** The platform's dialogs for files. Both reject when the platform cannot show one. */
-export interface DialogApi {
-  /**
-   * Asks for files or directories that are there. GPUI's `prompt_for_paths`. Resolves to their
-   * paths, or to an empty list when nothing was chosen.
-   */
-  open: (options?: OpenDialogOptions) => Promise<string[]>
+export interface FilesApi {
   /**
    * Asks where to save a file. GPUI's `prompt_for_new_path`. Resolves to the path, or to
    * `undefined` when none was chosen. It writes nothing: the path is for the app to use.
    */
-  save: (options?: SaveDialogOptions) => Promise<string | undefined>
+  getPath: (options?: GetPathOptions) => Promise<string | undefined>
+  /**
+   * Asks for files or directories that are there. GPUI's `prompt_for_paths`. Resolves to their
+   * paths, or to an empty list when nothing was chosen.
+   */
+  pick: (options?: PickOptions) => Promise<string[]>
 }
 
-export const Dialog: DialogApi = {
-  open: (options = {}) => ask('openDialog', options),
-  save: async (options = {}) =>
+export const Files: FilesApi = {
+  pick: (options = {}) => ask('openDialog', options),
+  getPath: async (options = {}) =>
     (await ask<string | null>('saveDialog', options)) ?? undefined,
 }

@@ -101,11 +101,11 @@ A `Blob` can be made from text, other blobs, an `ArrayBuffer` or a typed array. 
 The package exports a `File` that is a file on disk, by its path. The host sends it straight from the disk, so a large file never comes into JavaScript:
 
 ```tsx
-import { Dialog } from '@react-gpui/core'
+import { Files } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 
 export async function upload() {
-  const [path] = await Dialog.open()
+  const [path] = await Files.pick()
 
   if (!path) {
     return
