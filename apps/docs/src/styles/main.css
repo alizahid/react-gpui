@@ -7,6 +7,10 @@
       @apply text-sky-800 hover:text-black;
     }
 
+    & p {
+      @apply text-pretty;
+    }
+
     & h1 {
       @apply text-3xl font-bold;
     }
@@ -54,7 +58,7 @@
 
     & th,
     & td {
-      @apply border p-2 text-left border-gray-300 align-top;
+      @apply border p-2 text-left align-top;
 
       /* Code widens its column: it is laid out over lines already. */
       & code {

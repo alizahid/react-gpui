@@ -5,5 +5,5 @@ export const shiki = {
   // The languages the pages have code in. One that is not here is left plain, which
   // `check.ts` looks for.
   langs: ['bash', 'json', 'md', 'rust', 'toml', 'ts', 'tsx'],
-  theme: 'github-dark',
+  theme: 'github-dark-high-contrast',
 } satisfies RehypeShikiOptions
