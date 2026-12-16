@@ -30,7 +30,7 @@
       // Convex generates.
       "includes": [
         "packages/*/src/vendor/**",
-        "apps/convex/convex/_generated/**"
+        "examples/convex/convex/_generated/**"
       ],
       "linter": {
         "enabled": false
@@ -75,7 +75,7 @@
     {
       // The kitchen sink and the starter show handlers inline, where they are easiest to read.
       "includes": [
-        "apps/kitchen-sink/**",
+        "examples/kitchen-sink/**",
         "packages/create-react-gpui/template/**"
       ],
       "linter": {
