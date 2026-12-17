@@ -110,7 +110,8 @@ for (const [written, shown] of [
   ["(to: 'a' | 'b') => void", "(\n  to:\n    | 'a'\n    | 'b'\n) => void"],
   ['(string | number)[]', '(\n  | string\n  | number\n)[]'],
   ['(a: string, b: number) => void', '(a: string, b: number) => void'],
-  ["{ overflow: 'scroll' }", "{ overflow: 'scroll' }"],
+  ["{ type: 'click'; }", "{\n  type: 'click'\n}"],
+  ["{ line: number } | 'auto'", "| { line: number }\n| 'auto'"],
   ['{ at: [ Color, number ]; }', '{\n  at: [\n    Color,\n    number\n  ]\n}'],
   [
     '{ [K in keyof StyleFields]?: Conditional<StyleFields[K]>; }',

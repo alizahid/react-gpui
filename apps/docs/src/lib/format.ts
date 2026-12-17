@@ -1,5 +1,6 @@
 // Lays out code for a table cell, where a long line is hard to read: an object with more than
-// one member takes a line for each, and so does every union.
+// one member takes a line for each, and so does every union. A type that is an object is written
+// out over lines even with one member.
 
 const OPEN = '{([<'
 const CLOSE = '})]'
@@ -178,5 +179,11 @@ function layout(code: string, taken = 0): string {
 }
 
 export function format(code: string) {
-  return layout(code)
+  const out = layout(code)
+  const short =
+    out.startsWith('{') &&
+    !out.includes('\n') &&
+    closing(out, 0) === out.length - 1
+
+  return short ? `{\n${indent(out.slice(1, -1).trim())}\n}` : out
 }
