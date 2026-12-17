@@ -16,6 +16,7 @@ import { join, sep } from 'node:path'
 
 import { NextRequest } from 'next/server'
 
+import { changelog } from './src/lib/changelog'
 import { format } from './src/lib/format'
 import { shiki } from './src/lib/shiki'
 import { hrefOf, pages } from './src/nav'
@@ -48,6 +49,12 @@ assert.deepEqual(
   pages.map(({ slug }) => hrefOf(slug)).sort()
 )
 
+// No entry has a bare commit, and no heading says "Changes".
+assert.doesNotMatch(
+  changelog(),
+  / Changes$|^- [0-9a-f]{7}|dependencies \[[0-9a-f]|commit\/[0-9a-f]+\):/mu
+)
+
 // A sample in a doc comment opens on a line of its own: code on that line is read as the name
 // of its language, and the box it makes on the site is empty.
 const sources = join(import.meta.dirname, '../../packages/core/src')
@@ -67,7 +74,10 @@ const idOf = (heading: string) =>
   heading.toLowerCase().replace(NOT_IN_ID, '').replaceAll(' ', '-')
 
 for (const [page, text] of texts) {
-  assert.match(text, /^export const description = '.+'$/mu, page)
+  // The changelog is left without one.
+  if (page !== '/docs/changelog') {
+    assert.match(text, /^export const description = '.+'$/mu, page)
+  }
 
   for (const { groups } of text.replace(CODE, '').matchAll(LINK)) {
     const to = groups?.path ?? page
