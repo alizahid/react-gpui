@@ -738,6 +738,64 @@ assert.deepEqual(
   render(null)
 }
 
+// `<MenuBar>`'s items become the host's menus, and a chosen item calls its own `onClick`.
+{
+  const { createElement } = await import('react')
+  const { MenuBar } = await import('./src/menu-bar')
+  const { render } = await import('./src/reconciler')
+  const from = calls.length
+  const chosen: string[] = []
+
+  render(
+    createElement(MenuBar, {
+      items: [
+        {
+          label: 'File',
+          items: [
+            {
+              label: 'Export',
+              items: [
+                {
+                  label: 'PDF',
+                  meta: true,
+                  onClick: (event) => chosen.push(event.type),
+                  shift: true,
+                  shortcut: 'E',
+                },
+              ],
+            },
+            'separator',
+          ],
+        },
+      ],
+    })
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+
+  const sent = calls.slice(from).join('\n')
+
+  for (const kind of [
+    'menubar',
+    'menu',
+    'submenu',
+    'menuitem',
+    'menuseparator',
+  ]) {
+    assert.match(sent, new RegExp(`\\["create",\\d+,"${kind}"\\]`, 'u'))
+  }
+  assert.match(sent, /"shortcut":"shift-secondary-e"/u)
+
+  const item = Number(
+    /\["create",(?<id>\d+),"menuitem"\]/u.exec(sent)?.groups?.id
+  )
+
+  ;(
+    globalThis as unknown as { __dispatch: (...args: string[]) => void }
+  ).__dispatch('event', JSON.stringify({ id: item, type: 'click', window: 0 }))
+  assert.deepEqual(chosen, ['click'])
+  render(null)
+}
+
 // What a view carries when it is dragged stays in JavaScript: the host is told only that there
 // is something, and of what kind. The view it is dropped on gets the very thing.
 {

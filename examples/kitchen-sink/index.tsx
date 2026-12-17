@@ -19,7 +19,7 @@ import {
   List,
   linearColorStop,
   linearGradient,
-  Menu,
+  MenuBar,
   patternSlash,
   platform,
   render,
@@ -1983,57 +1983,63 @@ interface MenusProps {
 }
 
 // The app's own menus; the app menu (Quit, Hide) and the Window menu come with every app.
-// Menus are components like any other, so they read and change the app's state.
+// The menu bar is a component like any other, so it reads and changes the app's state.
 function Menus({ theme, onTheme, count, onCount, step, onStep }: MenusProps) {
   return (
-    <Menu.Root>
-      <Menu.Main label="Counter">
-        <Menu.Item
-          label="Increase"
-          meta
-          onClick={() => onCount(count + step)}
-          shortcut="up"
-        />
-        <Menu.Item
-          label="Decrease"
-          meta
-          onClick={() => onCount(count - step)}
-          shortcut="down"
-        />
-        <Menu.Item
-          disabled={count === 0}
-          label="Reset"
-          meta
-          onClick={() => onCount(0)}
-          shortcut="0"
-        />
-        <Menu.Separator />
-        {/* A submenu, holding a radio group: `checked` goes on whichever item matches the state. */}
-        <Menu.Sub label="Step">
-          {[1, 5, 10].map((value) => (
-            <Menu.Item
-              checked={step === value}
-              key={value}
-              label={`By ${value}`}
-              onClick={() => onStep(value)}
-            />
-          ))}
-        </Menu.Sub>
-      </Menu.Main>
-      <Menu.Main label="Theme">
-        <Menu.Item
-          checked={theme === 'light'}
-          label="Light"
-          onClick={() => onTheme('light')}
-        />
-        <Menu.Item
-          checked={theme === 'dark'}
-          label="Dark"
-          onClick={() => onTheme('dark')}
-        />
-        <Menu.Item label="Follow System" onClick={() => onTheme('system')} />
-      </Menu.Main>
-    </Menu.Root>
+    <MenuBar
+      items={[
+        {
+          label: 'Counter',
+          items: [
+            {
+              label: 'Increase',
+              meta: true,
+              onClick: () => onCount(count + step),
+              shortcut: 'up',
+            },
+            {
+              label: 'Decrease',
+              meta: true,
+              onClick: () => onCount(count - step),
+              shortcut: 'down',
+            },
+            {
+              disabled: count === 0,
+              label: 'Reset',
+              meta: true,
+              onClick: () => onCount(0),
+              shortcut: '0',
+            },
+            'separator',
+            // A submenu, holding a radio group: `checked` goes on whichever item matches the state.
+            {
+              label: 'Step',
+              items: [1, 5, 10].map((value) => ({
+                checked: step === value,
+                label: `By ${value}`,
+                onClick: () => onStep(value),
+              })),
+            },
+          ],
+        },
+        {
+          label: 'Theme',
+          items: [
+            {
+              checked: theme === 'light',
+              label: 'Light',
+              onClick: () => onTheme('light'),
+            },
+            {
+              checked: theme === 'dark',
+              label: 'Dark',
+              onClick: () => onTheme('dark'),
+            },
+            { label: 'Follow System', onClick: () => onTheme('system') },
+          ],
+        },
+      ]}
+    />
   )
 }
 

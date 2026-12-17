@@ -4,7 +4,7 @@ import {
   App,
   Files,
   List,
-  Menu,
+  MenuBar,
   render,
   Text,
   TextBox,
@@ -199,85 +199,91 @@ function Notes() {
 
   return (
     <App>
-      <Menu.Root>
-        <Menu.Main label="File">
-          <Menu.Item label="New Note" meta onClick={create} shortcut="n" />
-          <Menu.Item
-            label="Open…"
-            meta
-            onClick={async () => choose()}
-            shortcut="o"
-          />
-          <Menu.Separator />
-          <Menu.Item
-            label="Save"
-            meta
-            onClick={(_event, on) => save(noteIn(on.window))}
-            shortcut="s"
-          />
-          <Menu.Item
-            label="Save As…"
-            meta
-            onClick={(_event, on) => save(noteIn(on.window), true)}
-            shift
-            shortcut="s"
-          />
-          <Menu.Separator />
-          <Menu.Item
-            label="Open in New Window"
-            meta
-            onClick={() => selected && detach(selected.id)}
-            shift
-            shortcut="o"
-          />
-          <Menu.Item
-            label="Delete Note"
-            meta
-            onClick={(_event, on) => remove(noteIn(on.window))}
-            // With Shift: Command-Backspace is the text field's.
-            shift
-            shortcut="backspace"
-          />
-          <Menu.Separator />
-          <Menu.Item
-            label="Settings…"
-            meta
-            onClick={() => setSettings((n) => n + 1)}
-            shortcut=","
-          />
-        </Menu.Main>
-        <Menu.Main label="View">
-          <Menu.Item
-            checked={preview}
-            label="Preview"
-            meta
-            onClick={() => setPreview(!preview)}
-            shortcut="p"
-          />
-          <Menu.Item
-            label="Search Notes"
-            meta
-            onClick={() => search.current?.focus()}
-            shortcut="f"
-          />
-          <Menu.Sub label="Theme">
-            {THEMES.map((name) => (
-              <Menu.Item
-                checked={theme === name}
-                key={name}
-                label={name}
-                onClick={() => chooseTheme(name)}
-              />
-            ))}
-          </Menu.Sub>
-          <Menu.Separator />
-          <Menu.Item
-            label="Notes Window"
-            onClick={() => setMain((n) => n + 1)}
-          />
-          <Menu.Item label="Checks" onClick={() => setChecks((n) => n + 1)} />
-        </Menu.Main>
-      </Menu.Root>
+      <MenuBar
+        items={[
+          {
+            label: 'File',
+            items: [
+              { label: 'New Note', meta: true, onClick: create, shortcut: 'n' },
+              {
+                label: 'Open…',
+                meta: true,
+                onClick: async () => choose(),
+                shortcut: 'o',
+              },
+              'separator',
+              {
+                label: 'Save',
+                meta: true,
+                onClick: (_event, on) => save(noteIn(on.window)),
+                shortcut: 's',
+              },
+              {
+                label: 'Save As…',
+                meta: true,
+                onClick: (_event, on) => save(noteIn(on.window), true),
+                shift: true,
+                shortcut: 's',
+              },
+              'separator',
+              {
+                label: 'Open in New Window',
+                meta: true,
+                onClick: () => selected && detach(selected.id),
+                shift: true,
+                shortcut: 'o',
+              },
+              {
+                label: 'Delete Note',
+                meta: true,
+                onClick: (_event, on) => remove(noteIn(on.window)),
+                // With Shift: Command-Backspace is the text field's.
+                shift: true,
+                shortcut: 'backspace',
+              },
+              'separator',
+              {
+                label: 'Settings…',
+                meta: true,
+                onClick: () => setSettings((n) => n + 1),
+                shortcut: ',',
+              },
+            ],
+          },
+          {
+            label: 'View',
+            items: [
+              {
+                checked: preview,
+                label: 'Preview',
+                meta: true,
+                onClick: () => setPreview(!preview),
+                shortcut: 'p',
+              },
+              {
+                label: 'Search Notes',
+                meta: true,
+                onClick: () => search.current?.focus(),
+                shortcut: 'f',
+              },
+              {
+                label: 'Theme',
+                items: THEMES.map((name) => ({
+                  checked: theme === name,
+                  label: name,
+                  onClick: () => chooseTheme(name),
+                })),
+              },
+              'separator',
+              {
+                label: 'Notes Window',
+                onClick: () => setMain((n) => n + 1),
+              },
+              { label: 'Checks', onClick: () => setChecks((n) => n + 1) },
+            ],
+          },
+        ]}
+      />
 
       <Window
         height={680}

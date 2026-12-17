@@ -84,13 +84,11 @@ export {
 } from './list'
 export type { ViewabilityConfig } from './list-layout'
 export {
-  Menu,
+  MenuBar,
+  type MenuBarItem,
+  type MenuBarProps,
   type MenuEvent,
-  type MenuItemProps,
-  type MenuMainProps,
-  type MenuRootProps,
-  type MenuSubProps,
-} from './menu'
+} from './menu-bar'
 export {
   Notifications,
   type SystemNotification,

@@ -164,8 +164,8 @@ export const nav = [
         title: 'Anchored',
       },
       {
-        slug: 'components/menu',
-        title: 'Menu',
+        slug: 'components/menu-bar',
+        title: 'MenuBar',
       },
       {
         slug: 'components/shared-props',

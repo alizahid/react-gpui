@@ -6,7 +6,7 @@ import {
   App,
   app,
   Clipboard,
-  Menu,
+  MenuBar,
   render,
   Text,
   View,
@@ -109,44 +109,54 @@ function Launcher() {
     <App>
       {/* A `<TextBox>` keeps Up and Down for its caret, so no view around it hears them. A
           menu's shortcut is taken before the field gets the key. */}
-      <Menu.Root>
-        <Menu.Main label="Palette">
-          <Menu.Item label="Open Palette" meta onClick={open} shortcut="k" />
-          {state.open ? (
-            <>
-              <Menu.Separator />
-              <Menu.Item
-                label="Next Command"
-                onClick={() => move(1)}
-                shortcut="down"
-              />
-              <Menu.Item
-                label="Previous Command"
-                onClick={() => move(-1)}
-                shortcut="up"
-              />
-              <Menu.Item
-                label="Copy Name"
-                meta
-                onClick={() => {
-                  const title = matches[state.selected]?.command.title
-                  if (title) {
-                    Clipboard.writeText(title)
-                    patch({ open: false, hud: `Copied “${title}”` })
-                  }
-                }}
-                shortcut="enter"
-              />
-              <Menu.Item
-                label="Actions"
-                meta
-                onClick={() => patch({ actions: !state.actions })}
-                shortcut="j"
-              />
-            </>
-          ) : null}
-        </Menu.Main>
-      </Menu.Root>
+      <MenuBar
+        items={[
+          {
+            label: 'Palette',
+            items: [
+              {
+                label: 'Open Palette',
+                meta: true,
+                onClick: open,
+                shortcut: 'k',
+              },
+              ...(state.open
+                ? ([
+                    'separator',
+                    {
+                      label: 'Next Command',
+                      onClick: () => move(1),
+                      shortcut: 'down',
+                    },
+                    {
+                      label: 'Previous Command',
+                      onClick: () => move(-1),
+                      shortcut: 'up',
+                    },
+                    {
+                      label: 'Copy Name',
+                      meta: true,
+                      onClick: () => {
+                        const title = matches[state.selected]?.command.title
+                        if (title) {
+                          Clipboard.writeText(title)
+                          patch({ open: false, hud: `Copied “${title}”` })
+                        }
+                      },
+                      shortcut: 'enter',
+                    },
+                    {
+                      label: 'Actions',
+                      meta: true,
+                      onClick: () => patch({ actions: !state.actions }),
+                      shortcut: 'j',
+                    },
+                  ] as const)
+                : []),
+            ],
+          },
+        ]}
+      />
 
       <Window height={520} ref={home} title="Palette" width={720}>
         <View style={{ ...page, padding: 16, gap: 12, fontSize: 13 }}>

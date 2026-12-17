@@ -1,0 +1,68 @@
+export const description = 'The app’s menu bar'
+
+Only macOS shows a menu bar. On Windows and Linux nothing is drawn: a shortcut still works there, but nobody can click the item, so give anything important a button too, or a [context menu](/docs/guides/overlays#context-menus).
+
+```tsx
+import {
+  App,
+  MenuBar,
+  Text,
+  Window,
+} from '@react-gpui/core'
+
+export function Notes() {
+  return (
+    <App>
+      <MenuBar
+        items={[
+          {
+            label: 'File',
+            items: [
+              {
+                label: 'New note',
+                meta: true,
+                shortcut: 'n',
+                onClick: () =>
+                  console.log('new'),
+              },
+              {
+                label: 'Export',
+                items: [
+                  { label: 'As text' },
+                  { label: 'As PDF' },
+                ],
+              },
+              'separator',
+              {
+                label: 'Word wrap',
+                checked: true,
+              },
+            ],
+          },
+        ]}
+      />
+      <Window title="Notes">
+        <Text>Hello</Text>
+      </Window>
+    </App>
+  )
+}
+```
+
+`<MenuBar>` goes in `<App>`, beside the windows. Every app already has an app menu, an Edit menu and a Window menu, and yours go among them.
+
+Each of its `items` is a menu in the bar. An item with `items` of its own is a menu inside that one, and `'separator'` is a line between two items.
+
+A shortcut works wherever the focus is. `meta` is Command on macOS and Control on Windows and Linux.
+
+## Props
+
+<Props of="MenuBarProps" />
+
+## Item
+
+<Props of="MenuBarItem" />
+
+## Types
+
+<Types names="MenuEvent" />

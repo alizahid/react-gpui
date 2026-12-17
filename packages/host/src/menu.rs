@@ -1,4 +1,4 @@
-//! The menu bar: the app menu, the Edit menu, the menus of the `<Menu.Root>` in the tree, then the
+//! The menu bar: the app menu, the Edit menu, the menus of the `<MenuBar>` in the tree, then the
 //! Window menu.
 
 use gpui::{Action, AnyWindowHandle, App, KeyBinding, Menu, MenuItem, OsAction, Window, actions};
@@ -15,7 +15,7 @@ actions!(
     [Hide, HideOthers, ShowAll, Quit, Minimize, Zoom, CloseWindow]
 );
 
-/// A click on a `<Menu.Item>`, or its shortcut. `id` is the item's node.
+/// A click on a menu item, or its shortcut. `id` is the item's node.
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = react_gpui, no_json)]
 struct Click {
@@ -98,16 +98,12 @@ pub fn update(cx: &mut App) {
 
         // The app, Edit and Window menus are the host's, so an app only describes what is
         // particular to it.
-        // ponytail: they cannot be changed or left out; add a prop on <Menu.Root> when an app needs to.
+        // ponytail: they cannot be changed or left out; add a prop on <MenuBar> when an app needs to.
         let mut menus = vec![app_menu(&mut bindings)];
 
         menus.extend(
             own.iter()
                 .filter_map(|id| state.nodes.get(id))
-                .filter(|node| {
-                    node.kind == "menu"
-                        || misplaced(node, "only <Menu.Main> goes directly inside <Menu.Root>")
-                })
                 .map(|node| menu(&state, node, cx, &mut bindings)),
         );
         // Edit goes where apps have it: after File if that is the app's first menu, and
@@ -125,16 +121,7 @@ pub fn update(cx: &mut App) {
     cx.set_menus(menus);
 }
 
-/// Says why a menu component is being left out of the menu bar. Always false, so it reads as a filter.
-fn misplaced(node: &Node, rule: &str) -> bool {
-    if node.kind.contains("menu") {
-        eprintln!("[menu] {rule}");
-    }
-
-    false
-}
-
-/// A `<Menu.Main>` or `<Menu.Sub>` and what is in it.
+/// A menu in the bar or inside another, and what is in it.
 fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) -> Menu {
     let label = |node: &Node| {
         node.props
@@ -153,7 +140,8 @@ fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) ->
         items.push(match child.kind.as_str() {
             "submenu" => MenuItem::submenu(menu(state, child, cx, bindings)),
             "menuseparator" => MenuItem::separator(),
-            "menuitem" => {
+            // A menu item: `<MenuBar>` renders nothing else.
+            _ => {
                 // Bound even when disabled, so the item still shows its shortcut; the click handler checks.
                 if let Some(keys) = child.props.get("shortcut").and_then(Json::as_str) {
                     match KeyBinding::load(keys, Box::new(Click { id }), None, false, None, cx) {
@@ -165,10 +153,6 @@ fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) ->
                 MenuItem::action(label(child), Click { id })
                     .checked(child.flag("checked"))
                     .disabled(child.flag("disabled"))
-            }
-            _ => {
-                misplaced(child, "a menu inside a menu is a <Menu.Sub>");
-                continue;
             }
         });
     }
