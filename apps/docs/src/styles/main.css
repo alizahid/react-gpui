@@ -64,7 +64,7 @@ body {
     }
 
     & table {
-      @apply text-sm;
+      @apply w-full text-sm;
     }
 
     & th,
