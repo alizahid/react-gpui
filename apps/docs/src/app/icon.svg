@@ -1,0 +1,13 @@
+<svg
+  height="200"
+  viewBox="0 0 200 200"
+  width="200"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>react-gpui</title>
+  <path
+    d="m150 0-50 75h100l-150 125 50-75h-100z"
+    fill="#ffc53d"
+    fill-rule="evenodd"
+  />
+</svg>
