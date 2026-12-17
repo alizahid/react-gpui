@@ -892,6 +892,39 @@ assert.deepEqual(
   render(null)
 }
 
+// A `StyleSheet` style that takes arguments reaches the host again when they change. It is an
+// object with a symbol for its only key, which once made every two of them look the same.
+{
+  const { createElement } = await import('react')
+  const { View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const styles = StyleSheet.create({
+    item: (width: number) => ({
+      width,
+    }),
+  })
+  const shown = async (width: number) => {
+    const from = calls.length
+
+    render(
+      createElement(
+        Window,
+        null,
+        createElement(View, {
+          style: styles.item(width),
+        })
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    return calls.slice(from).join('\n')
+  }
+
+  assert.ok((await shown(1)).includes('"width":"1px"'))
+  assert.ok((await shown(2)).includes('"width":"2px"'))
+  render(null)
+}
+
 // An `animation` and a `spring` reach the host with two ends that name the same properties: the
 // view's own style is what an end leaves out, and a spring's `phase` is a number.
 {

@@ -243,7 +243,8 @@ function sameStyle(before: unknown, after: unknown) {
 
   const names = Object.keys(after)
 
-  if (names.length !== Object.keys(before).length) {
+  // A `StyleSheet` style that takes arguments has no names, only a symbol, and is read again.
+  if (names.length === 0 || names.length !== Object.keys(before).length) {
     return false
   }
 
