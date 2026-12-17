@@ -340,7 +340,7 @@
     },
     "packages/core": {
       "name": "@react-gpui/core",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "react-gpui": "./bin/react-gpui.ts",
       },
@@ -361,7 +361,7 @@
     },
     "packages/create-react-gpui": {
       "name": "create-react-gpui",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": "./index.js",
       "devDependencies": {
         "@react-gpui/core": "workspace:*",
@@ -372,7 +372,7 @@
     },
     "packages/crypto": {
       "name": "@react-gpui/crypto",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@peculiar/asn1-schema": "^3.1.0",
         "@peculiar/json-schema": "^3.0.0",
@@ -390,7 +390,7 @@
     },
     "packages/host": {
       "name": "@react-gpui/host",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@react-gpui/core": "workspace:*",
         "@react-gpui/crypto": "workspace:*",
@@ -403,11 +403,11 @@
     },
     "packages/host-darwin-arm64": {
       "name": "@react-gpui/host-darwin-arm64",
-      "version": "0.1.0",
+      "version": "0.1.1",
     },
     "packages/networking": {
       "name": "@react-gpui/networking",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "abortcontroller-polyfill": "^1.7.8",
         "eventsource": "^5.1.7",
@@ -425,7 +425,7 @@
     },
     "packages/router": {
       "name": "@react-gpui/router",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@react-gpui/networking": "workspace:~",
         "react-router": "^8.5.5",
@@ -442,7 +442,7 @@
     },
     "packages/storage": {
       "name": "@react-gpui/storage",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@react-gpui/core": "workspace:*",
         "@types/react": "^19.3.4",

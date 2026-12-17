@@ -1,6 +1,6 @@
 {
   "name": "@react-gpui/router",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A small typed router for a react-gpui app: nested layouts, links with autocomplete and typed params.",
   "homepage": "https://react-gpui.dev/docs/packages/router",
   "repository": {

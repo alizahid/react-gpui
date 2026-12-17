@@ -1,6 +1,6 @@
 {
   "name": "@react-gpui/storage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Values a react-gpui app keeps on disk, by key.",
   "homepage": "https://react-gpui.dev/docs/packages/storage",
   "repository": {

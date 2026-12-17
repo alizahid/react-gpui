@@ -1,6 +1,6 @@
 {
   "name": "@react-gpui/host-darwin-arm64",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The react-gpui host built ahead for macOS on Apple silicon. @react-gpui/host brings it in.",
   "homepage": "https://react-gpui.dev/docs/guides/platforms",
   "repository": {
@@ -19,8 +19,8 @@
     "arm64"
   ],
   "rust": {
-    "@react-gpui/crypto": "0.1.0",
-    "@react-gpui/networking": "0.1.0",
-    "@react-gpui/storage": "0.1.0"
+    "@react-gpui/crypto": "0.1.1",
+    "@react-gpui/networking": "0.1.1",
+    "@react-gpui/storage": "0.1.1"
   }
 }
