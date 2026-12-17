@@ -1,0 +1,378 @@
+export const description = 'Screens, nested layouts and links, with typed paths and params.'
+
+```bash
+bun add @react-gpui/router
+```
+
+It is a small layer over [React Router](https://reactrouter.com). An app has no address bar, so the history is in memory and a path is only how a screen is named.
+
+## Routes
+
+One table has all of an app's screens. A key is a path and its value is the screen there. `Register` types every path and param from it:
+
+```tsx
+import {
+  Text,
+  Window,
+} from '@react-gpui/core'
+import {
+  createRouter,
+  Outlet,
+} from '@react-gpui/router'
+
+function Home() {
+  return <Text>Home</Text>
+}
+
+function User() {
+  return <Text>User</Text>
+}
+
+function Settings() {
+  return <Outlet />
+}
+
+function General() {
+  return <Text>General</Text>
+}
+
+export const router =
+  createRouter({
+    '/': Home,
+    '/users/:id': {
+      params: {
+        id: Number,
+        tab: ['posts', 'likes'],
+      },
+      screen: User,
+    },
+    '/settings': {
+      layout: Settings,
+      routes: {
+        '/': General,
+      },
+    },
+  })
+
+declare module '@react-gpui/router' {
+  interface Register {
+    routes: typeof router.routes
+  }
+}
+
+export const window = (
+  <Window>
+    <router.Router />
+  </Window>
+)
+```
+
+The table needs a screen at `/`, which is where the app starts. Call `createRouter` once. The app has one history, so two windows with `<router.Router />` show the same screen.
+
+## Layouts
+
+An entry with `routes` is a layout and what is under it. The layout renders the current screen where its `<Outlet />` is. With no `layout`, the entry only puts its path before the others.
+
+## Going somewhere
+
+`Link` is a view that goes to a screen when it is clicked. It takes what a `View` does. `to` completes to the app's paths, and `params` are required where the path has them:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Link } from '@react-gpui/router'
+
+export function Friend() {
+  return (
+    <Link
+      params={{ id: 7 }}
+      to="/users/:id"
+    >
+      <Text>Open</Text>
+    </Link>
+  )
+}
+```
+
+`useRouter` goes from code, with `navigate` and `back`. Like `Link`, it works in a screen or beside `<router.Router />`:
+
+```tsx
+import { useRouter } from '@react-gpui/router'
+
+export function useActions() {
+  const router = useRouter()
+
+  return {
+    back: () => router.back(),
+    settings: () =>
+      router.navigate({
+        to: '/settings',
+      }),
+  }
+}
+```
+
+`Redirect` goes as soon as it is rendered, in place of the current screen:
+
+```tsx
+import { Redirect } from '@react-gpui/router'
+
+export function Gate({
+  signedIn,
+}: {
+  signedIn: boolean
+}) {
+  return signedIn ? null : (
+    <Redirect to="/" />
+  )
+}
+```
+
+`Link` and `router.navigate` add to the history. With `replace`, they take the place of the current screen.
+
+## Params
+
+`useRouter().setParams` changes params on the screen that is on. It keeps the others, takes away what is `undefined`, and adds nothing to the history. With a path as a type, only that screen's params are allowed:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  useLocalParams,
+  useRouter,
+} from '@react-gpui/router'
+
+export function Profile() {
+  const { id, tab } =
+    useLocalParams<'/users/:id'>()
+  const router = useRouter()
+
+  return (
+    <Text
+      onClick={() =>
+        router.setParams<'/users/:id'>(
+          {
+            tab: 'likes',
+          }
+        )
+      }
+    >
+      {id} {tab ?? 'posts'}
+    </Text>
+  )
+}
+```
+
+With no type, any param that a route of the app declares or names is allowed, with its type.
+
+A route's `params` says what each one is. One named in the path is required. Any other is optional.
+
+| Declared as | Read as |
+| --- | --- |
+| Nothing | `string` |
+| `Number` | `number` |
+| `Boolean` | `boolean` |
+| `['posts', 'likes']` | `'posts' \| 'likes'` |
+| `(value: string) => new Date(value)` | What the function returns |
+
+A value is written into the path with `String`, so a function of your own must read back what `String` wrote.
+
+## Where the app is
+
+`usePath`, `useGlobalParams` and `useLocalParams` work anywhere in the app, in a screen or beside `<router.Router />`, such as in a window's title or a menu.
+
+`usePath` is the path of the screen that is on, as the table has it:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { usePath } from '@react-gpui/router'
+
+export function Section() {
+  const path = usePath()
+
+  return (
+    <Text>
+      {path.startsWith('/settings')
+        ? 'Settings'
+        : 'Home'}
+    </Text>
+  )
+}
+```
+
+`useGlobalParams` is the params of the screen that is on. `useLocalParams` is those of the screen or layout it is used in, so a layout has its own and not those of the screen under it. Beside the router the two are the same.
+
+Give either a path as a type, and the params are typed by it:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { useGlobalParams } from '@react-gpui/router'
+
+export function Title() {
+  const { id } =
+    useGlobalParams<'/users/:id'>()
+
+  return (
+    <Text>
+      {id === undefined
+        ? 'Users'
+        : `User ${id}`}
+    </Text>
+  )
+}
+```
+
+The type is your word for where the code runs, and is not checked. On another screen the params are not there. With no type, they are `unknown`.
+
+## Leaving a screen
+
+`useBlocker` is [React Router's](https://reactrouter.com/api/hooks/useBlocker). It holds a navigation until you let it through, such as while a form has unsaved changes. It does not stop the window from closing or the app from quitting.
+
+## Reference
+
+Everything the package exports.
+
+| Name | What it is |
+| --- | --- |
+| [`Link`](#link) | A view that goes to a screen |
+| [`Redirect`](#redirect) | Goes to a screen as soon as it is rendered |
+| [`Outlet`](#outlet) | Where a layout shows its screen |
+| [`createRouter`](#createrouter) | Makes the app's router from its routes |
+| [`useRouter`](#userouter) | `navigate`, `back` and `setParams` |
+| [`usePath`](#usepath) | The path of the screen that is on |
+| [`useGlobalParams`](#useglobalparams) | The params of the screen that is on |
+| [`useLocalParams`](#uselocalparams) | The params of the screen or layout it is used in |
+| [`useBlocker`](#useblocker) | Holds a navigation |
+| [`Register`, `Path` and other types](#types) | What types the above |
+
+`useRouter`, `usePath`, the two params hooks and `Link` work anywhere in the app. `Redirect`, `Outlet` and `useBlocker` work inside the router only.
+
+### Link
+
+A view that goes to a screen when it is clicked, or by Return or Space while it has focus. It takes [every prop of a `View`](/docs/components/view#props), and these:
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `to` | `Path` | | The path of the screen, as the table has it, such as `'/users/:id'`. |
+| `params?` | `Params<to>` | | The screen's params. It is required where `to` has a `:name`, and not allowed where the screen has none. Those not in the path go in its query. |
+| `replace?` | `boolean` | `false` | Takes the place of the current screen in the history, so that back passes over it. |
+
+Its `onClick` runs first, and it goes to the screen after. Its `role` is `'Link'`.
+
+### Redirect
+
+Goes to a screen as soon as it is rendered. The screen takes the place of the current one.
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `to` | `Path` | The path of the screen. |
+| `params?` | `Params<to>` | The screen's params, as for [`Link`](#link). |
+
+### Outlet
+
+Where a layout shows the screen under it. It takes no props.
+
+### createRouter
+
+`createRouter(routes)` makes the router. Call it once.
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `routes` | `Routes` | The route table. A key is a path, and its value is a component or [a route](#a-route). There has to be a screen at `/`. |
+
+It returns:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `Router` | `ComponentType` | Shows the current screen. It takes no props, and goes in a window. |
+| `routes` | `typeof routes` | The table it was given, for `Register`. |
+
+It throws where the table is wrong: no screen at `/`, a key that a route does not have, an entry with no screen and no routes, or one with both.
+
+### A route
+
+A value of the table is a component, which is its screen, or an object:
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `screen?` | `ComponentType` | The screen. |
+| `routes?` | `Routes` | The entries under this path, in place of `screen`. |
+| `layout?` | `ComponentType` | The component around those entries, which renders `<Outlet />`. It goes with `routes`. |
+| `params?` | `Record<string, Param>` | [What each param is read as](#params). Those of an entry with `routes` are those of every screen under it too. |
+
+### useRouter
+
+`useRouter()` takes nothing. It returns these methods, in the same object at every render.
+
+| Method | Description |
+| --- | --- |
+| `navigate(target)` | Goes to a screen. |
+| `back()` | Goes back to the screen before. On the first screen it stays there. |
+| `setParams<path>(changes)` | Changes params on the screen that is on. |
+
+`target`, for `navigate`:
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `to` | `Path` | | The path of the screen. |
+| `params?` | `Params<to>` | | The screen's params, as for [`Link`](#link). |
+| `replace?` | `boolean` | `false` | Takes the place of the current screen in the history. |
+
+`changes`, for `setParams`, is any of the screen's params. Those left out are kept, and one that is `undefined` is taken away. A param that is in the path can't be taken away: that throws. It takes the place of the current screen in the history, and is a navigation, so a [blocker](#useblocker) can hold it.
+
+The type argument is a `Scope`, and says which params `changes` can have. With none, it can have any param of the app.
+
+### usePath
+
+`usePath()` takes nothing, and returns the `Path` of the screen that is on, as the table has it: `'/users/:id'`, not `'/users/7'`.
+
+### useGlobalParams
+
+`useGlobalParams<path>()` takes no arguments, and returns the params of the screen that is on.
+
+| Type argument | Returns |
+| --- | --- |
+| A `Scope` | `Params<path>` |
+| None | `Record<string, unknown>` |
+
+The type argument is not checked: on another screen the params are not there.
+
+### useLocalParams
+
+`useLocalParams<path>()` returns the params of the screen or layout it is used in, so a layout does not have those of the screen under it. Beside the router, they are those of the screen that is on. Its type argument and return type are those of [`useGlobalParams`](#useglobalparams).
+
+### useBlocker
+
+`useBlocker(when)` holds navigations, and returns a blocker.
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `when` | `boolean \| (args) => boolean` | Whether to hold a navigation. |
+
+A function is given:
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `currentLocation` | `Location` | Where the app is. `pathname` is the path, and `search` the query. |
+| `nextLocation` | `Location` | Where the navigation goes. |
+| `historyAction` | `'PUSH' \| 'REPLACE' \| 'POP'` | How it goes there: `'POP'` is back. |
+
+The blocker it returns has:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `'unblocked' \| 'blocked' \| 'proceeding'` | `'blocked'` while it holds a navigation, and `'proceeding'` once let through. |
+| `proceed` | `() => void` | Lets the navigation through. It is there while `state` is `'blocked'`. |
+| `reset` | `() => void` | Drops the navigation. It is there while `state` is `'blocked'`. |
+| `location` | `Location` | Where the held navigation goes. It is not there while `state` is `'unblocked'`. |
+
+### Types
+
+| Type | What it is |
+| --- | --- |
+| `Register` | The interface an app adds its `routes` to, which types everything else |
+| `Path` | The paths of the screens, which can be gone to |
+| `Scope` | The paths of screens and layouts, which the params hooks take |
+| `To` | A `to` and its `params`, which `to` decides |
+| `Params<path>` | The params of a `Scope`, each as its type |
+| `LinkProps` | The props of `Link` |
+| `Routes` | A route table, as `createRouter` takes it |
+| `Param` | What a param is declared as: a list of strings, or a function that reads one |

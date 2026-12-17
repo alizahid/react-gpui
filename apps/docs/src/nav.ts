@@ -86,6 +86,10 @@ export const nav = [
   {
     pages: [
       {
+        slug: 'packages/router',
+        title: 'Router',
+      },
+      {
         slug: 'packages/networking',
         title: 'Networking',
       },

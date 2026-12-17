@@ -1,0 +1,20 @@
+{
+  "name": "router-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/router": "workspace:*",
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
+  }
+}

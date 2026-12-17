@@ -27,6 +27,7 @@
     "@react-gpui/core": "workspace:*",
     "@react-gpui/crypto": "workspace:*",
     "@react-gpui/networking": "workspace:*",
+    "@react-gpui/router": "workspace:*",
     "@react-gpui/storage": "workspace:*",
     "@reduxjs/toolkit": "^2.16.0",
     "@supabase/supabase-js": "^2.120.1",
