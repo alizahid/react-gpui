@@ -1,5 +1,6 @@
 import '~/styles/main.css'
 
+import { Analytics } from '@vercel/analytics/next'
 import { cn } from 'cn'
 import type { Metadata } from 'next'
 import { mono, sans } from '~/assets/fonts'
@@ -27,7 +28,11 @@ export const metadata: Metadata = {
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html className={cn(sans.variable, mono.variable)} lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+
+        <Analytics />
+      </body>
     </html>
   )
 }
