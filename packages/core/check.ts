@@ -1722,7 +1722,16 @@ for (const folder of ['src', '.']) {
     recursive: true,
   })
   symlinkSync(import.meta.dir, join(app, 'node_modules/@react-gpui/core'))
-  writeFileSync(join(app, folder, 'index.ts'), 'globalThis.ran = true;')
+  symlinkSync(
+    join(import.meta.dir, 'node_modules/react'),
+    join(app, 'node_modules/react')
+  )
+  writeFileSync(
+    join(app, folder, 'index.tsx'),
+    `function Name({ of }) { return <b>{of.name}</b> }
+     globalThis.Name = Name
+     globalThis.ran = true`
+  )
   writeFileSync(join(app, folder, 'assets', 'logo.txt'), 'logo')
 
   const build = spawnSync([
@@ -1733,7 +1742,12 @@ for (const folder of ['src', '.']) {
   ])
 
   assert.equal(build.exitCode, 0, build.stderr.toString())
-  assert.match(readFileSync(join(app, 'dist/index.js'), 'utf8'), /ran = true/u)
+
+  const bundle = readFileSync(join(app, 'dist/index.js'), 'utf8')
+
+  assert.match(bundle, /ran = true/u)
+  // The React Compiler has been over the app's components: it gives each one parameter.
+  assert.match(bundle, /function Name\(t0\)/u)
   assert.equal(readFileSync(join(app, 'dist/assets/logo.txt'), 'utf8'), 'logo')
   // What `app.json` says goes beside the bundle, for the host: here, what an app with none has.
   assert.deepEqual(

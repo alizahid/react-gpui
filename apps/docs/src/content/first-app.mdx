@@ -169,3 +169,13 @@ export function Notes() {
 Some things cannot change in a window that is open, such as whether its title bar is transparent. Change one of those and react-gpui opens the window again.
 
 A save that does not bundle leaves the app running the code it had, with the error in the terminal. `console.log` and errors go to the terminal you ran `bun dev` in. After adding or removing a package that has Rust in it, stop `bun dev` and start it again.
+
+## The React Compiler
+
+Your components go through the [React Compiler](https://react.dev/learn/react-compiler). When something changes, only what depends on it renders again, without `memo`, `useMemo` or `useCallback`.
+
+It compiles the components and hooks in your app's `.tsx` and `.jsx` files. It leaves alone the packages you install, and code it can see breaks the [rules of React](https://react.dev/reference/rules).
+
+It cannot see all of it. An array or an object that you change in place, such as with `items.push(item)`, is still the same one, so what shows it is not drawn again. Make a new one: `setItems([...items, item])`. To keep the compiler out of a component, start that component with `'use no memo'`. At the top of a file, it is for the whole file.
+
+This needs Bun 1.4 or later. An older Bun builds the app without it.

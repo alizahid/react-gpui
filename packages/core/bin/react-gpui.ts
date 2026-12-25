@@ -157,6 +157,10 @@ async function bundle(mode: 'production' | 'development') {
     naming: 'index.js',
     format: 'iife',
     target: 'browser',
+    // A component of the app's then draws again only what has changed, with no `memo` to write.
+    // Packages in `node_modules` are left as they are, and so is what it can see breaks React's
+    // rules.
+    reactCompiler: true,
     metafile: true,
     define: {
       ...attempt(() => variables(mode)),
