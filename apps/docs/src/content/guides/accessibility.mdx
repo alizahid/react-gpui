@@ -51,6 +51,10 @@ function Backdrop({ close }: { close: () => void }) {
 
 What its style hides, with `display: 'none'` or `visibility: 'hidden'`, is left out as well, and Tab does not stop at it. A screen reader is still told of one that a state such as `:group-hover` shows.
 
+## Without a mouse
+
+What has an `onClick` and what is `focusable` is reached with [Tab](/docs/guides/events#keyboard-focus). No key scrolls a view, so one that holds only text needs [a little code](/docs/guides/scrolling#scroll-with-the-keyboard) for that.
+
 ## Roles
 
 <Types names="Role" />

@@ -90,6 +90,8 @@ export function Search() {
 }
 ```
 
+When you remove what has the keyboard, such as a row that is deleted, nothing has it, and the next Tab starts at the top of the window. Give it to what comes next, with `focus()` of the `ref` of that.
+
 ## Keys
 
 `onKeyDown` hears keys while focus is in the view or in something inside it:

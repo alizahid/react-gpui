@@ -100,6 +100,60 @@ export function glide(
 
 `from` is the `y` that `onScroll` last gave. For the end, `to` is its `maxY`.
 
+## Scroll with the keyboard
+
+No key scrolls a view by itself, not even Page Down. Tab scrolls to what it comes to, so a view with controls in it can be used without a mouse. One that holds only text cannot. Have it take the keyboard, and scroll it yourself:
+
+```tsx
+import {
+  Text,
+  View,
+  type ViewHandle,
+} from '@react-gpui/core'
+import { useRef } from 'react'
+
+const STEPS: Record<string, number> = {
+  down: 40,
+  pagedown: 260,
+  pageup: -260,
+  up: -40,
+}
+
+export function License({
+  text,
+}: {
+  text: string
+}) {
+  const view = useRef<ViewHandle>(null)
+
+  return (
+    <View
+      aria-label="License"
+      focusable
+      onKeyDown={({ key }) => {
+        if (key in STEPS) {
+          view.current?.scrollBy({
+            y: STEPS[key],
+          })
+        }
+      }}
+      ref={view}
+      style={{
+        height: 300,
+        overflowY: 'scroll',
+        borderWidth: 2,
+        borderColor: {
+          default: '#0000',
+          ':focus-visible': '#2563eb',
+        },
+      }}
+    >
+      <Text>{text}</Text>
+    </View>
+  )
+}
+```
+
 ## Follow the scrolling
 
 `onScroll` says where the view is and the furthest it can go:
