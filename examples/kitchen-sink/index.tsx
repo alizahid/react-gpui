@@ -1913,6 +1913,7 @@ function Scrolling() {
         style={{
           flexDirection: 'row',
           alignItems: 'center',
+          flexWrap: 'wrap',
           gap: 8,
         }}
       >

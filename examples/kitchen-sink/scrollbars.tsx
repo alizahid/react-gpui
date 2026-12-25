@@ -81,7 +81,8 @@ export function Scrollbars() {
             <Text>{index}</Text>
           </View>
         )}
-        style={{ height: 48 }}
+        // A wheel that turns up and down is for the page.
+        style={{ height: 48, restrictScrollToAxis: true }}
       />
       {/* Along the bottom, and only while the pointer is on it. */}
       <Bar

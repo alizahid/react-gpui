@@ -81,7 +81,7 @@ export function Trees() {
   }
 
   return (
-    <Card title="A tree of a hundred thousand files" wide>
+    <Card title="a tree of a hundred thousand files" wide>
       <View style={{ height: 260, flexDirection: 'row', gap: 4 }}>
         <Tree
           aria-label="Files"
@@ -102,7 +102,9 @@ export function Trees() {
                 styles.row,
                 {
                   paddingLeft: 6 + depth * 18,
-                  color: { default: colors.text, ':disabled': colors.muted },
+                  color: selected
+                    ? '#fff'
+                    : { default: colors.text, ':disabled': colors.muted },
                   background: selected
                     ? colors.brand
                     : { default: '#0000', ':hover': colors.border },

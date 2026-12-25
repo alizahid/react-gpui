@@ -42,7 +42,7 @@ export function Docks() {
 
   return (
     <Card
-      title="A dock: drag a tab to an edge, to another bar, or between two others"
+      title="a dock: drag a tab to an edge, to another bar, or between two others"
       wide
     >
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
