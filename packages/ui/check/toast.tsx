@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { App, Window } from '@react-gpui/core'
 import {
   find,
+  frame,
   heard,
   nodes,
   props,
@@ -66,13 +67,12 @@ const phase = (name: string) =>
 render(<Toasts />)
 await wait(10)
 
-// It is drawn where it comes from, and goes from there once it has been.
+// It is drawn once where it comes from, and goes from there.
 show(['one', 'two', 'three'])
 await wait(10)
+await frame()
 assert.deepEqual([props('two')?.entering, phase('two')], [true, 0])
-await send('two', 'layout', { height: 40, width: 100, x: 0, y: 0 })
-assert.deepEqual([props('two')?.entering, phase('two')], [true, 1])
-await wait(80)
+await frame()
 assert.deepEqual([props('two')?.entering, phase('two')], [false, 1])
 
 // One the app no longer has is where it was until its exit is over.

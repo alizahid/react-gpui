@@ -100,7 +100,7 @@ What is directly in the stack, or in a fragment there, are toasts, or components
 
 `spring` is how it moves: from the styles in `from` to its own as it comes, and back as it goes. The toast sets the `phase` of the [spring](/docs/guides/animation) itself. Its style has to have what `from` changes, `opacity: 1` too. Without a `spring`, a toast is there at once, and stays for the `duration` once it is taken out, so give the stack a `duration` of 0.
 
-`:entering` is for the `duration` after a toast has appeared, and `:exiting` for the one before it is gone. Styles under these are put on at once and do not move by themselves.
+`:entering` is for the first frame a toast is drawn in, and `:exiting` for the `duration` before it is gone. Styles under these are put on at once and do not move by themselves.
 
 A toast with no `timeout` stays until it is closed. The time stops while the pointer or the keyboard is in the stack, and while the window is not the one in use, and then goes on from where it was.
 

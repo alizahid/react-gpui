@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { elementsOf } from './children'
 import type { ControlProps, GroupProps, Handler } from './control'
+import { useEntering } from './presence'
 
 export interface ToastStackProps
   extends Omit<GroupProps, 'disabled' | 'onLayout'> {
@@ -20,8 +21,8 @@ export interface ToastStackProps
    */
   align?: 'start' | 'center' | 'end'
   /**
-   * How long a toast is `:entering`, and how long one that was taken away is `:exiting`, in
-   * milliseconds. The stack takes as long to open and to close.
+   * How long a toast that was taken away stays, `:exiting`, in milliseconds. The stack takes as
+   * long to open and to close.
    * @default 300
    */
   duration?: number
@@ -194,35 +195,25 @@ const NativeToast = requireNativeComponent<
 >('ui.toast')
 
 /**
- * Something that has happened, in a `ToastStack`. `:entering` is for the time it takes to come,
- * and `:exiting` for the time it takes to go. Tab comes to it, and a press on it leaves the
- * keyboard where it is.
+ * Something that has happened, in a `ToastStack`. `:entering` is for the frame it is first drawn
+ * in, and `:exiting` for as long as it goes. Tab comes to it, and a press on it leaves the keyboard
+ * where it is.
  */
 export function Toast({
   onClose,
-  onLayout,
   role = 'Status',
   spring,
   timeout,
   ...props
 }: ToastProps) {
-  const { duration, held } = useContext(InStack)
+  const { held } = useContext(InStack)
   const exiting = useContext(Exiting)
-  const [seen, setSeen] = useState(false)
-  const [entering, setEntering] = useState(true)
+  const entering = useEntering(true)
   const left = useRef(timeout)
   const window = useWindow()
   const close = useEffectEvent(() =>
     onClose?.({ type: 'close' }, { ...app, window })
   )
-
-  useEffect(() => {
-    if (seen) {
-      const timer = setTimeout(() => setEntering(false), duration)
-
-      return () => clearTimeout(timer)
-    }
-  }, [duration, seen])
 
   useEffect(() => {
     // One that is back before its exit was over starts over too.
@@ -264,12 +255,7 @@ export function Toast({
       entering={entering && !exiting}
       exiting={exiting}
       onClose={onClose}
-      // It is drawn where it comes from first, and goes from there.
-      onLayout={(event, from) => {
-        setSeen(true)
-        onLayout?.(event, from)
-      }}
-      spring={spring && { ...spring, phase: seen && !exiting }}
+      spring={spring && { ...spring, phase: !(entering || exiting) }}
     />
   )
 }
