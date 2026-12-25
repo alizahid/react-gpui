@@ -7,12 +7,12 @@ import {
   MenuBar,
   render,
   Text,
-  TextBox,
   useTheme,
   View,
   Window,
 } from '@react-gpui/core'
 import { useStorage } from '@react-gpui/storage'
+import { Input, Textarea } from '@react-gpui/ui'
 import { onSaved, readText, writeText } from 'notes-module'
 import { useEffect, useRef, useState } from 'react'
 import { Checks } from './checks'
@@ -40,11 +40,10 @@ function Editor({
   onRef?: (handle: FocusHandle | null) => void
 }) {
   return (
-    <TextBox
+    <Textarea
       // A field of its own for each note: one field kept across notes would undo into the
       // text of the note before.
       key={note.id}
-      multiline
       onChange={(event) => onChange(event.value)}
       placeholder="Write in markdown"
       ref={onRef}
@@ -306,7 +305,7 @@ function Notes() {
               onKeyDown={(event) => event.key === 'escape' && setQuery('')}
               style={styles.input}
             >
-              <TextBox
+              <Input
                 onChange={(event) => setQuery(event.value)}
                 onSubmit={() => shown[0] && setChosen(shown[0].id)}
                 placeholder="Search"

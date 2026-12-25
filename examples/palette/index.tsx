@@ -107,8 +107,7 @@ function Launcher() {
 
   return (
     <App>
-      {/* A `<TextBox>` keeps Up and Down for its caret, so no view around it hears them. A
-          menu's shortcut is taken before the field gets the key. */}
+      {/* A menu's shortcut is taken before the field with the keyboard gets the key. */}
       <MenuBar
         items={[
           {

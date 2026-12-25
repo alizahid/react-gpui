@@ -7,7 +7,8 @@ import {
   useQuery,
   useSubscription,
 } from '@apollo/client/react'
-import { Text, TextBox, View } from '@react-gpui/core'
+import { Text, View } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import { useState } from 'react'
 import {
   Provider,
@@ -44,7 +45,7 @@ function Column({ error, more, onAdd, onToggle, tick, title, todos }: Props) {
         >{`live tick ${tick ?? '…'}`}</Text>
       </View>
       {error ? <Text style={{ color: colors.bad }}>{error}</Text> : null}
-      <TextBox
+      <Input
         onChange={(event) => setDraft(event.value)}
         onSubmit={({ value }) => {
           if (value.trim()) {

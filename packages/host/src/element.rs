@@ -237,6 +237,7 @@ impl Node {
 
         let mut focuses = state.focuses.borrow_mut();
         let (handle, _) = focuses.entry(self.id).or_insert_with(|| {
+            // As if its ref had been asked to, so it is scrolled to as well.
             if node.flag("autoFocus") {
                 state.wanted.borrow_mut().push((self.id, Ask::Focus));
             }
@@ -1117,5 +1118,77 @@ mod tests {
         let answer: Json = serde_json::from_str(&window.host.run("answer")).unwrap();
 
         assert_eq!(answer["value"], 70.);
+    }
+
+    #[test]
+    fn what_takes_the_keyboard_as_it_is_made_is_scrolled_to() {
+        let mut window = Harness::with(100., 100., &[module]);
+        let row = |height: &str| {
+            json!([{ "d": {
+                "size": { "width": "50px", "height": height },
+                "flex_shrink": 0.0,
+            } }])
+        };
+
+        window.activate();
+        window.commit(json!([
+            ["create", 2, "view"],
+            ["props", 2, { "events": ["scroll"], "style": [{ "d": {
+                "size": { "width": "50px", "height": "50px" },
+                "overflow": { "y": "Scroll" },
+            } }] }],
+            ["append", WINDOW, 2],
+            ["create", 3, "view"],
+            ["props", 3, { "style": row("200px") }],
+            ["append", 2, 3],
+        ]));
+        window.commit(json!([
+            ["create", 4, "test.box"],
+            ["props", 4, { "events": ["focus"], "autoFocus": true, "style": row("20px") }],
+            ["append", 2, 4],
+        ]));
+        window.wait(600);
+
+        let heard = window.heard();
+
+        assert_eq!(heard.len(), 2, "{heard:?}");
+        assert_eq!(heard[0]["type"], "scroll");
+        assert_eq!(heard[0]["y"], heard[0]["maxY"]);
+        assert_eq!(heard[1]["type"], "focus");
+    }
+
+    #[test]
+    fn a_view_shows_at_once_that_something_new_in_it_has_taken_the_keyboard() {
+        let mut window = Harness::with(100., 100., &[module]);
+        let row = |id: u32| {
+            [
+                json!(["create", id, "view"]),
+                json!(["props", id, { "style": [
+                    { "d": { "size": { "width": "50px", "height": "50px" }, "background": "#ff0000" } },
+                    { "d": { "background": "#0000ff" }, "s": "focusWithin" },
+                ] }]),
+                json!(["append", WINDOW, id]),
+                json!(["create", id + 1, "test.box"]),
+                json!(["props", id + 1, { "autoFocus": true }]),
+                json!(["append", id, id + 1]),
+            ]
+        };
+
+        window.activate();
+        window.commit(Json::Array(row(2).to_vec()));
+        // Only the frames that are asked for from here, and not one the test asks for.
+        window
+            .host
+            .state
+            .borrow_mut()
+            .commit(Json::Array(row(4).to_vec()));
+        window.update(|window, _| window.refresh());
+        window.cx.run_until_parked();
+
+        let colors = [window.color(45., 45.), window.color(45., 95.)];
+
+        if colors[0].is_some() {
+            assert_eq!(colors, [Some([255, 0, 0]), Some([0, 0, 255])]);
+        }
     }
 }

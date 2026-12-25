@@ -1,6 +1,7 @@
 // A small chat on socket.io, with checks of the library that run on launch.
 // They need `bun run server` beside the app.
-import { App, render, Text, TextBox, View, Window } from '@react-gpui/core'
+import { App, render, Text, View, Window } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
 import { io } from 'socket.io-client'
@@ -86,7 +87,7 @@ function Chat() {
           <Text key={key}>{`${from.slice(0, 4)}: ${message}`}</Text>
         ))}
       </View>
-      <TextBox
+      <Input
         onChange={(event) => setDraft(event.value)}
         onSubmit={send}
         placeholder="Message"

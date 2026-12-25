@@ -12,12 +12,12 @@ import {
   List,
   render,
   Text,
-  TextBox,
   View,
   Window,
 } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import { storage, useStorage } from '@react-gpui/storage'
+import { Input } from '@react-gpui/ui'
 import {
   insertAtTop,
   useAction,
@@ -80,7 +80,7 @@ function Chat() {
 
   return (
     <View style={{ flex: 1, padding: 16, gap: 8 }}>
-      <TextBox
+      <Input
         onChange={(event) => setText(event.value)}
         placeholder="Search messages"
         style={box}
@@ -104,7 +104,7 @@ function Chat() {
         style={{ flex: 1 }}
       />
       <Row>
-        <TextBox
+        <Input
           onChange={(event) => setDraft(event.value)}
           onSubmit={() => {
             if (draft) {
@@ -304,13 +304,13 @@ function Account() {
 
   return (
     <View style={{ padding: 16, gap: 8, width: 320 }}>
-      <TextBox
+      <Input
         onChange={(e) => setUsername(e.value)}
         placeholder="Username"
         style={box}
         value={username}
       />
-      <TextBox
+      <Input
         onChange={(e) => setPassword(e.value)}
         placeholder="Password"
         secure

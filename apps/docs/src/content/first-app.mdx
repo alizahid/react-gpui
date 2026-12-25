@@ -67,14 +67,14 @@ render(
 
 ## Add some state
 
-Hooks work as they do everywhere in React:
+Hooks work as they do everywhere in React. Text fields and buttons are in [`@react-gpui/ui`](/docs/packages/ui), which a new app has already:
 
 ```tsx
 import {
   Text,
-  TextBox,
   View,
 } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function Notes() {
@@ -87,7 +87,7 @@ export function Notes() {
     <View
       style={{ padding: 24, gap: 8 }}
     >
-      <TextBox
+      <Input
         onChange={(event) =>
           setDraft(event.value)
         }

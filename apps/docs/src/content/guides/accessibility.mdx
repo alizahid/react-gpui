@@ -1,12 +1,12 @@
 export const description = 'What VoiceOver and other screen readers are told.'
 
-`<View>`, `<Text>`, `<TextBox>`, `<Image>`, `<Svg>` and `<Anchored>` take the [accessibility props](/docs/components/shared-props#accessibility). `role` takes GPUI's names, such as `RadioButton` and `SearchInput`, and each `aria-*` prop is named as GPUI's method for it is, so it is `aria-toggled` and `aria-numeric-value` where HTML has `aria-checked` and `aria-valuenow`, which TypeScript refuses.
+`<View>`, `<Text>`, `<Image>`, `<Svg>`, `<Anchored>` and what is in [`@react-gpui/ui`](/docs/packages/ui) take the [accessibility props](/docs/components/shared-props#accessibility). `role` takes GPUI's names, such as `RadioButton` and `SearchInput`, and each `aria-*` prop is named as GPUI's method for it is, so it is `aria-toggled` and `aria-numeric-value` where HTML has `aria-checked` and `aria-valuenow`, which TypeScript refuses.
 
 ## What needs no prop
 
 - Text is read.
 - What has an `onClick` is a button, named by the text in it.
-- A `<TextBox>` is a field with its text and placeholder. A `secure` one does not give its text.
+- An `<Input>` or a `<Textarea>` is a field with its text and placeholder. A `secure` one does not give its text.
 
 ## Your own controls
 

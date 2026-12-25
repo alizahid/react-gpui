@@ -17,7 +17,6 @@ mod scroll;
 mod stats;
 mod style;
 mod text;
-mod textbox;
 mod titlebar;
 mod tree;
 mod view;

@@ -25,12 +25,9 @@ pub(crate) fn role(node: &Node) -> Option<Role> {
 
     own.or_else(|| match node.kind.as_str() {
         // What a click does something to is a button unless it says it is something else.
-        kind if kind != "textbox" && node.hears("click") => Some(Role::Button),
+        _ if node.hears("click") => Some(Role::Button),
         "paragraph" => Some(Role::Label),
         "image" | "svg" if labelled => Some(Role::Image),
-        "textbox" if node.flag("multiline") => Some(Role::MultilineTextInput),
-        "textbox" if node.flag("secure") => Some(Role::PasswordInput),
-        "textbox" => Some(Role::TextInput),
         _ => None,
     })
     // One that says something of itself is kept, so that what it says is not lost.
@@ -202,10 +199,6 @@ mod tests {
         assert_eq!(of("paragraph", "{}", &[]), Some(Role::Label));
         assert_eq!(of("paragraph", "{}", &["click"]), Some(Role::Button));
         assert_eq!(of("image", "{}", &["click"]), Some(Role::Button));
-        assert_eq!(
-            of("textbox", r#"{"secure":true}"#, &[]),
-            Some(Role::PasswordInput)
-        );
     }
 
     #[test]

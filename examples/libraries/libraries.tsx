@@ -3,8 +3,9 @@
 // zustand, jotai, TanStack Query, zod and react-hook-form.
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Text, TextBox, View } from '@react-gpui/core'
+import { Text, View } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
+import { Input } from '@react-gpui/ui'
 import {
   environmentManager,
   QueryClient,
@@ -253,7 +254,7 @@ function Form({ done }: { done: Done }) {
           key={name}
           name={name}
           render={({ field: { ref, onBlur, onChange, value } }) => (
-            <TextBox
+            <Input
               onBlur={onBlur}
               onChange={(event) => onChange(event.value)}
               onFocus={() => log.push('focus')}
@@ -278,7 +279,7 @@ function Registered({ done }: { done: Done }) {
   const form = useForm({ defaultValues: { name: '' } })
   useEffect(() => {
     const { onChange } = form.register('name')
-    // What a TextBox hands `onChange` when typed in.
+    // What an Input hands `onChange` when typed in.
     onChange({ type: 'change', value: 'typed' } as never)
     const got = form.getValues('name')
     done(
@@ -363,6 +364,6 @@ export const libraryChecks: Checks = {
   },
   'react-hook-form: Controller + zodResolver': () =>
     probe((done) => <Form done={done} />),
-  'react-hook-form: register() on TextBox': () =>
+  'react-hook-form: register() on Input': () =>
     probe((done) => <Registered done={done} />),
 }

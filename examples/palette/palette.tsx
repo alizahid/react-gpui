@@ -4,11 +4,11 @@ import type { FocusHandle, ListHandle, ViewHandle } from '@react-gpui/core'
 import {
   List,
   Text,
-  TextBox,
   useTrafficLights,
   useWindowSize,
   View,
 } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import { useEffect, useRef } from 'react'
 import type { Command, Match } from './commands'
 import { note } from './probe'
@@ -98,7 +98,7 @@ export function Palette({
         from: { opacity: 0, paddingTop: 12 },
         to: { opacity: 1, paddingTop: 0 },
       }}
-      // Escape is one of the keys a `<TextBox>` leaves to the views around it.
+      // Escape is one of the keys an `<Input>` leaves to the views around it.
       onKeyDown={({ key }) => {
         note('palette.key', key)
         if (key === 'escape') {
@@ -115,7 +115,7 @@ export function Palette({
       onMouseUp={() => search.current?.focus()}
       style={{ flex: 1, color: colors.text, fontSize: 14 }}
     >
-      <TextBox
+      <Input
         autoFocus
         onBlur={() => note('palette.blurred')}
         onChange={(event) => onQuery(event.value)}

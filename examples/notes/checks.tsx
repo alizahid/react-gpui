@@ -16,13 +16,13 @@ import {
   native,
   StyleSheet,
   Text,
-  TextBox,
   useTheme,
   useWindowSize,
   View,
   Window,
 } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
+import { Input, Textarea } from '@react-gpui/ui'
 import { dataFolder, onSaved, readText, writeText } from 'notes-module'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -50,8 +50,8 @@ const probe = StyleSheet.create(({ theme }) => {
 
 /** The checks that need their window drawn, and those that need it in use as well. */
 const DRAWN =
-  /^(?:TextBox|scroll|ref\.|controlled|List|second window: remSize)/u
-const IN_USE = /^(?:ref\.|controlled)/u
+  /^(?:Textarea|scroll|ref\.|controlled|List|second window: remSize)/u
+const IN_USE = /^ref\./u
 
 /** Whether the checks window is the one in use, and whether it has been all of this check. */
 const use = { now: true, since: true }
@@ -84,7 +84,7 @@ const height = (stage: Stage, key: string, value: string) =>
         onLayout={(event) => done(event.height)}
         style={{ width: 300, flexShrink: 0 }}
       >
-        <TextBox autoResize multiline style={text} value={value} />
+        <Textarea autoResize style={text} value={value} />
       </View>
     )
   )
@@ -222,7 +222,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return Promise.resolve('ok')
   },
-  'TextBox: rows of unicode text': async (stage) => {
+  'Textarea: rows of unicode text': async (stage) => {
     const three = await height(stage, 'three', unicode)
     const wrapped = await height(stage, 'wrapped', '日本語テキスト'.repeat(20))
 
@@ -231,7 +231,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return `3 lines ${three}px, long CJK line ${wrapped / LINE} rows`
   },
-  'TextBox: 5000 lines': async (stage) => {
+  'Textarea: 5000 lines': async (stage) => {
     const body = Array.from({ length: 5000 }, (_, at) => `line ${at}`)
     const started = performance.now()
     const tall = await height(stage, 'long', body.join('\n'))
@@ -257,12 +257,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
             }
             style={{ flexShrink: 0 }}
           >
-            <TextBox
-              autoResize
-              multiline
-              style={text}
-              value={'x\n'.repeat(100)}
-            />
+            <Textarea autoResize style={text} value={'x\n'.repeat(100)} />
           </View>
         </View>
       )
@@ -272,16 +267,15 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return `at ${at.y}px`
   },
-  'ref.focus(), ref.blur(), and the text the host holds': async (stage) => {
+  'ref.focus() and ref.blur()': async (stage) => {
     const field = { current: null as FocusHandle | null }
     const events: string[] = []
 
     stage.show(
-      <TextBox
+      <Textarea
         key="focus"
-        multiline
         onBlur={() => events.push('blur')}
-        onFocus={(event) => events.push(event.value)}
+        onFocus={() => events.push('focus')}
         ref={field}
         style={text}
         value={unicode}
@@ -292,34 +286,16 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
     await sleep(200)
     field.current?.blur()
     await sleep(200)
-    expect(events[0] === unicode, `focus said ${JSON.stringify(events[0])}`)
-    expect(events[1] === 'blur', `then ${events[1]}`)
+    expect(events.join() === 'focus,blur', `heard ${events.join()}`)
 
-    return 'focused with its text whole, then blurred'
+    return 'focused, then blurred'
   },
   'controlled value changed by code': async (stage) => {
-    const field = { current: null as FocusHandle | null }
-    let held = ''
-    const render = (value: string) =>
-      stage.show(
-        <TextBox
-          key="controlled"
-          onFocus={(event) => {
-            held = event.value
-          }}
-          ref={field}
-          style={text}
-          value={value}
-        />
-      )
+    // Under one key it is one field, so how tall it is says what it holds.
+    const before = await height(stage, 'controlled', 'before')
+    const after = await height(stage, 'controlled', unicode)
 
-    render('before')
-    await sleep(100)
-    render('after ✓')
-    await sleep(100)
-    field.current?.focus()
-    await sleep(200)
-    expect(held === 'after ✓', `the field holds ${JSON.stringify(held)}`)
+    expect(before === LINE && after === 3 * LINE, `${before}px, ${after}px`)
 
     return 'the field follows'
   },
@@ -330,7 +306,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     stage.show(
       <View key="two">
-        <TextBox
+        <Input
           onFocus={() => {
             focused = true
           }}

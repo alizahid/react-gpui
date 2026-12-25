@@ -1,15 +1,8 @@
 // Redux Toolkit, react-redux, RTK Query and redux-persist: a todo list with a live feed, and
 // checks that run on launch. Needs `bun run server` beside it.
 
-import {
-  App,
-  List,
-  render,
-  Text,
-  TextBox,
-  View,
-  Window,
-} from '@react-gpui/core'
+import { App, List, render, Text, View, Window } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { Provider } from 'react-redux'
@@ -115,7 +108,7 @@ function Todos() {
           </View>
         ))
       )}
-      <TextBox
+      <Input
         onChange={(event) => setTitle(event.value)}
         onSubmit={() => {
           add(title)

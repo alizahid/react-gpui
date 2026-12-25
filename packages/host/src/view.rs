@@ -9,11 +9,11 @@ use std::{
 };
 
 use gpui::{
-    Anchor, Animation, AnimationExt, AnyView, AppContext, CursorStyle, DispatchPhase,
-    DragMoveEvent, Edges, Entity, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
-    ImageSource, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, ScrollEvent, SpringAnimation,
-    SpringAnimationElement, SpringConfig, StyledImage, WindowControlArea, anchored, bounce,
-    ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px, quadratic,
+    Anchor, Animation, AnimationExt, AnyView, AppContext, DispatchPhase, DragMoveEvent, Edges,
+    ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle, ImageSource, KeyDownEvent,
+    KeyUpEvent, Keystroke, ObjectFit, ScrollEvent, SpringAnimation, SpringAnimationElement,
+    SpringConfig, StyledImage, WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint,
+    heartbeat, linear, pulsating_between, px, quadratic,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, InteractiveElement, InteractiveText, IntoElement,
@@ -27,10 +27,9 @@ use serde_json::{Value as Json, json};
 use crate::{
     a11y,
     host::{HostHandle, emit},
-    images, menu, scroll, stats,
+    images, scroll, stats,
     style::{self, Motion},
     text::{self, Paragraph},
-    textbox::{TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
 };
 
@@ -187,7 +186,6 @@ impl Render for RootView {
             .flex_col()
             .track_focus(&self.focus)
             // Tab moves the keyboard on to the next field or focusable view, and Shift-Tab back.
-            // A text box does this itself, before the key gets here.
             .on_key_down(|event, window, cx| {
                 let Keystroke { key, modifiers, .. } = &event.keystroke;
 
@@ -686,132 +684,6 @@ pub fn build(
                 .child(drawn)
                 .into_any_element()
         }
-        // A field in a copy is its box and the text it shows. The field itself is drawn once.
-        "textbox" if copying => {
-            let text = state
-                .inputs
-                .borrow()
-                .get(&id)
-                .map(|input| input.read(cx).text());
-            let field = div()
-                .flex()
-                .flex_col()
-                .when(!node.flag("multiline"), Styled::justify_center)
-                .id(id as usize);
-
-            decorate(field, state, node, id, window)
-                .children(text)
-                .into_any_element()
-        }
-        "textbox" => {
-            let input = state
-                .inputs
-                .borrow_mut()
-                .entry(id)
-                .or_insert_with(|| cx.new(|cx| TextBox::new(id, node, window, cx)))
-                .clone();
-
-            input.update(cx, |input, _| input.sync(node));
-
-            let focus = ordered(input.read(cx).focus.clone(), node);
-
-            state
-                .focuses
-                .borrow_mut()
-                .entry(id)
-                .or_insert_with(|| (focus.clone(), false));
-
-            let multiline = node.flag("multiline");
-
-            // A disabled field is not in the window's focus order and listens to nothing but the
-            // wheel, so neither a click nor Tab reaches it. It gives the keyboard up if it had it.
-            let enabled = !node.flag("disabled");
-
-            obey(state, id, &focus, enabled, window, cx);
-
-            let reveal = revealed(state, id, Some(&focus), window);
-
-            let (keys, down, moved, up, out, wheel, edits) = (
-                input.clone(),
-                input.clone(),
-                input.clone(),
-                input.clone(),
-                input.clone(),
-                input.clone(),
-                input.clone(),
-            );
-            // One line sits in the middle of a field that is taller than it, and many start at its
-            // top, as in a browser. The I-beam goes on first, so a `cursor` in the field's own
-            // style replaces it.
-            let field = div()
-                .flex()
-                .flex_col()
-                .when(!multiline, Styled::justify_center)
-                .id(id as usize)
-                .when(enabled, |field| {
-                    field.cursor(CursorStyle::IBeam).track_focus(&focus)
-                });
-
-            // A password is not read out.
-            let value = (!node.flag("secure")).then(|| input.read(cx).text());
-            let field = field
-                .when_some(value, |field, value| field.aria_value(value))
-                .when_some(
-                    node.props.get("placeholder").and_then(Json::as_str),
-                    |field, placeholder| field.aria_placeholder(placeholder.to_owned()),
-                );
-
-            let field = decorate(field, state, node, id, window)
-                .when(enabled, move |field| {
-                    field
-                        .on_key_down(move |event, window, cx| {
-                            // A key the field does not use is left to the system, which types it.
-                            if keys.update(cx, |input, cx| input.key(event, window, cx)) {
-                                cx.stop_propagation();
-                            }
-                        })
-                        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                            down.update(cx, |input, _| input.mouse_down(event, window));
-                        })
-                        .on_mouse_move(move |event, window, cx| {
-                            moved.update(cx, |input, _| input.mouse_move(event.position, window));
-                        })
-                        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                            up.update(cx, |input, _| input.mouse_up());
-                        })
-                        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                            out.update(cx, |input, _| input.mouse_up());
-                        })
-                        // What the Edit menu and its shortcuts do, while this field has the keyboard.
-                        .on_action(edit::<menu::Undo>(&edits, TextBox::undo))
-                        .on_action(edit::<menu::Redo>(&edits, TextBox::redo))
-                        .on_action(edit::<menu::Cut>(&edits, TextBox::cut))
-                        .on_action(edit::<menu::Copy>(&edits, TextBox::copy))
-                        .on_action(edit::<menu::Paste>(&edits, TextBox::paste))
-                        .on_action(edit::<menu::SelectAll>(&edits, TextBox::select_all))
-                })
-                // A gesture belongs to the first thing it scrolls, as it does among views: the
-                // field keeps its own from the views around it, and leaves theirs alone.
-                .on_scroll(move |event, window, cx| {
-                    let holder = scroll::holder();
-
-                    if holder.is_some_and(|holder| holder != id) {
-                        return;
-                    }
-
-                    if wheel.update(cx, |input, _| input.wheel(event, window)) {
-                        scroll::hold(id);
-                    } else if holder.is_none() {
-                        return;
-                    }
-
-                    cx.stop_propagation();
-                })
-                .child(TextBoxElement(input))
-                .into_any_element();
-
-            scroll::wrap(field, id, None, reveal, None, None)
-        }
         // A package's.
         _ => {
             let draw = node.draw?;
@@ -963,16 +835,6 @@ fn keyboard(state: &State, node: &Node, id: u32, pseudo: Pseudo, window: &Window
         Pseudo::FocusVisible => has().map(|has| has && window.last_input_was_keyboard()),
         _ => None,
     }
-}
-
-/// A listener that has a text box do something when an action reaches it.
-fn edit<A>(
-    input: &Entity<TextBox>,
-    act: fn(&mut TextBox, &mut Window, &mut Context<TextBox>),
-) -> impl Fn(&A, &mut Window, &mut App) + 'static {
-    let input = input.clone();
-
-    move |_, window, cx| input.update(cx, |input, cx| act(input, window, cx))
 }
 
 /// Applies a node's styles and events to its element.
@@ -1252,7 +1114,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
 
     // A press on something that takes presses is its own. It is heard here before it is by the
     // views around it, so one of those that drags the window knows to leave it alone.
-    if has("click") || has("mouseDown") || node.kind == "textbox" {
+    if has("click") || has("mouseDown") {
         element = element.on_mouse_down(MouseButton::Left, move |_, _, _| {
             if PRESSED.get().is_none() {
                 PRESSED.set(Some(id));
@@ -1702,11 +1564,7 @@ fn tell(window_node: u32, window: &Window, cx: &mut App) {
         let kind = if has { "focus" } else { "blur" };
 
         if state.nodes.get(&id).is_some_and(|node| node.hears(kind)) {
-            let mut event = json!({ "id": id, "type": kind });
-
-            if let Some(input) = state.inputs.borrow().get(&id) {
-                event["value"] = input.read(cx).content().into();
-            }
+            let event = json!({ "id": id, "type": kind });
 
             // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
             cx.defer(move |cx| emit(cx, "event", event));

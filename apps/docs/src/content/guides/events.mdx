@@ -66,10 +66,8 @@ Show focus with `:focus-visible`, which is only for focus that came from the key
 A ref moves focus from code:
 
 ```tsx
-import {
-  type FocusHandle,
-  TextBox,
-} from '@react-gpui/core'
+import type { FocusHandle } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import {
   useEffect,
   useRef,
@@ -84,7 +82,7 @@ export function Search() {
   }, [])
 
   return (
-    <TextBox
+    <Input
       placeholder="Search"
       ref={field}
     />

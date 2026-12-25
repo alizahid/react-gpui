@@ -42,6 +42,12 @@ const config: NextConfig = {
       permanent: true,
       source: '/docs/reference/hooks',
     },
+    // A page that has moved.
+    {
+      destination: '/docs/ui/input',
+      permanent: true,
+      source: '/docs/components/text-box',
+    },
   ],
   // The reference is read from react-gpui's source with it.
   serverExternalPackages: ['typescript'],

@@ -1,15 +1,8 @@
 // A small feed on tRPC and TanStack Query, with checks of what tRPC is used for running
 // beside it. It needs `bun run server`.
 
-import {
-  App,
-  AppState,
-  render,
-  Text,
-  TextBox,
-  View,
-  Window,
-} from '@react-gpui/core'
+import { App, AppState, render, Text, View, Window } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import {
   focusManager,
   QueryClient,
@@ -79,7 +72,7 @@ function Feed() {
       <Text style={{ color: '#94a3b8' }}>
         {`Live: ${live.status} ${live.data?.data.n ?? ''}`}
       </Text>
-      <TextBox
+      <Input
         onChange={(event) => setTitle(event.value)}
         placeholder="New post"
         style={surface}

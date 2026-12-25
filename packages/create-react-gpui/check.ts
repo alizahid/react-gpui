@@ -34,6 +34,7 @@ try {
   )
   assert.equal(manifest.name, 'my-notes')
   assert.equal(manifest.dependencies['@react-gpui/core'], `~${line}`)
+  assert.equal(manifest.dependencies['@react-gpui/ui'], `~${line}`)
   assert.equal(manifest.devDependencies['@react-gpui/host'], `~${line}`)
   assert.equal(JSON.parse(read('app.json')).name, 'My Notes')
   assert.equal(JSON.parse(read('app.json')).identifier, 'com.example.my-notes')

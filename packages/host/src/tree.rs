@@ -13,7 +13,7 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource, StyleRefinement};
+use gpui::{AnyWindowHandle, FocusHandle, Image, ImageFormat, Resource, StyleRefinement};
 use serde_json::{Map, Value as Json};
 
 use crate::{
@@ -21,7 +21,6 @@ use crate::{
     images::{Drawing, Key},
     scroll::{Laid, Scroll},
     style::Motion,
-    textbox::TextBox,
 };
 
 pub const ROOT: u32 = 0;
@@ -202,8 +201,8 @@ pub struct State {
     pub load: u32,
     /// What packages draw, by the kinds of node they draw it for: `ui.button`.
     pub draws: HashMap<String, Draw>,
-    /// What packages keep for their nodes from frame to frame. Made, like the inputs, while the
-    /// tree is borrowed.
+    /// What packages keep for their nodes from frame to frame. It is behind a `RefCell` because
+    /// that is made while the tree is borrowed for a frame.
     pub kept: RefCell<HashMap<u32, Kept>>,
     pub nodes: HashMap<u32, Node>,
     pub windows: HashMap<u32, AnyWindowHandle>,
@@ -221,12 +220,9 @@ pub struct State {
     pub dirty: HashSet<u32>,
     /// The folder the bundle is in. Relative paths, such as an image's, start here.
     pub root: PathBuf,
-    /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
-    /// `RefCell` because that happens while the tree is borrowed for a frame.
-    pub inputs: RefCell<HashMap<u32, Entity<TextBox>>>,
     /// The focus handle of each node that can take the keyboard, and whether it had it at the
-    /// last frame, which is how JavaScript is told when that changes. Made, like the inputs,
-    /// while the tree is borrowed.
+    /// last frame, which is how JavaScript is told when that changes. Made while the tree is
+    /// borrowed too.
     pub focuses: RefCell<HashMap<u32, (FocusHandle, bool)>>,
     /// What JavaScript has asked of a node with `ref.focus()`, `ref.blur()` or
     /// `ref.scrollIntoView()`. It is done when the node is next painted.
@@ -285,7 +281,6 @@ impl Default for State {
             effects: Vec::new(),
             dirty: HashSet::new(),
             root: PathBuf::new(),
-            inputs: RefCell::default(),
             focuses: RefCell::default(),
             wanted: RefCell::default(),
             menu: Cell::new(None),
@@ -669,7 +664,6 @@ impl State {
         let mut pending = vec![id];
 
         while let Some(id) = pending.pop() {
-            self.inputs.get_mut().remove(&id);
             self.kept.get_mut().remove(&id);
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);

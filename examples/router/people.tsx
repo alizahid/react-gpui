@@ -1,6 +1,6 @@
 // A list beside the person chosen from it, who has a profile and a form to edit them.
 
-import { Alert, Text, TextBox, View } from '@react-gpui/core'
+import { Alert, Text, View } from '@react-gpui/core'
 import {
   Link,
   Outlet,
@@ -11,6 +11,7 @@ import {
   usePath,
   useRouter,
 } from '@react-gpui/router'
+import { Input } from '@react-gpui/ui'
 import { useEffect, useState } from 'react'
 import type { Person as Someone } from './data'
 import { usePeople } from './data'
@@ -156,7 +157,7 @@ function Form({ person }: { person: Someone }) {
 
   return (
     <View style={styles.form}>
-      <TextBox
+      <Input
         onChange={(event) => setName(event.value)}
         style={styles.input}
         value={name}

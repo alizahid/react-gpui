@@ -1,4 +1,5 @@
 import { App, render, StyleSheet, Text, View, Window } from '@react-gpui/core'
+import { Button } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create(({ theme }) => ({
@@ -35,9 +36,9 @@ function Counter() {
   return (
     <View style={styles.main}>
       <Text>Edit src/index.tsx and save to reload.</Text>
-      <View onClick={() => setCount(count + 1)} style={styles.button}>
+      <Button onClick={() => setCount(count + 1)} style={styles.button}>
         <Text>Pressed {count} times</Text>
-      </View>
+      </Button>
     </View>
   )
 }

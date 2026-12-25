@@ -26,7 +26,6 @@ import {
   StyleSheet,
   Svg,
   Text,
-  TextBox,
   useTheme,
   useTrafficLights,
   useWindowSize,
@@ -34,6 +33,7 @@ import {
   Window,
 } from '@react-gpui/core'
 import { storage, useStorage } from '@react-gpui/storage'
+import { Input, Button as Pressable, Textarea } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import logo from '~/assets/logo.svg'
@@ -137,11 +137,9 @@ function Button({
   const colors = useContext(Colors)
 
   return (
-    <View
-      // A disabled view fires no events, and of its style conditions only `:disabled` applies.
+    <Pressable
+      // A disabled one fires no events, and of its style conditions only `:disabled` applies.
       disabled={disabled}
-      // A view with an `onClick` takes keyboard focus unless it has `focusable={false}`: Tab
-      // reaches it, and Return or Space then clicks it.
       // Every handler gets the app as its second argument, with the window the event came from.
       onClick={(_event, app) => onPress(app)}
       style={{
@@ -177,7 +175,7 @@ function Button({
       >
         {label}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 
@@ -1373,7 +1371,7 @@ function Fields() {
   }
 
   return (
-    <Card title="text box" wide>
+    <Card title="text fields" wide>
       <View
         style={{
           flexDirection: 'row',
@@ -1381,7 +1379,7 @@ function Fields() {
           gap: 12,
         }}
       >
-        <TextBox
+        <Input
           onChange={(event) => setName(event.value.slice(0, 12))}
           // A ref on a field or a view can move the keyboard: Return here sends it on.
           onSubmit={(event) => {
@@ -1393,7 +1391,7 @@ function Fields() {
           value={name}
         />
         {/* Without a `value` a field keeps its own text. */}
-        <TextBox
+        <Input
           onSubmit={(event) =>
             setSent(`Sent a password of ${event.value.length} characters`)
           }
@@ -1403,15 +1401,12 @@ function Fields() {
           style={style}
         />
         {/* A disabled field takes no typing or clicks, and Tab passes over it. */}
-        <TextBox
+        <Input
           defaultValue="Disabled"
           disabled
           style={{
             ...style,
             width: 120,
-            opacity: {
-              ':disabled': 0.5,
-            },
           }}
         />
         <Text>Hello, {name || 'stranger'}</Text>
@@ -1423,13 +1418,13 @@ function Fields() {
           {sent}
         </Text>
       </View>
-      {/* With `autoResize` a multi-line field grows with its text, here up to a height. */}
-      <TextBox
+      {/* With `autoResize` it grows with its text, here up to five rows. */}
+      <Textarea
         autoResize
         defaultValue={
           'Return starts a new line here.\nCommand and Return sends it.'
         }
-        multiline
+        maxRows={5}
         onSubmit={(event) =>
           setSent(`Sent ${event.value.split('\n').length} lines`)
         }
@@ -1438,7 +1433,6 @@ function Fields() {
           ...style,
           fontSize: 14,
           width: 460,
-          maxHeight: 120,
           lineHeight: 20,
         }}
       />

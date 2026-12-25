@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@react-gpui/core": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "@types/react": "^19.3.4",
     "react": "^19.3.0",
     "typescript": "^6.0.3"

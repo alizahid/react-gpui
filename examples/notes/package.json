@@ -10,6 +10,7 @@
   "dependencies": {
     "@react-gpui/core": "workspace:*",
     "@react-gpui/storage": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "notes-module": "workspace:*",
     "react": "^19.3.0"
   },

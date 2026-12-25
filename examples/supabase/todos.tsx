@@ -1,8 +1,9 @@
 // The app itself, the way supabase-js's quickstart for React has it: a session from
 // onAuthStateChange, a table of todos kept live, a room to talk in, and files.
 
-import { Files, Text, TextBox, View } from '@react-gpui/core'
+import { Files, Text, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
+import { Input } from '@react-gpui/ui'
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import type { Todo } from './client'
@@ -24,13 +25,13 @@ function SignIn() {
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontWeight: 700 }}>Sign in</Text>
-      <TextBox
+      <Input
         onChange={(event) => setEmail(event.value)}
         placeholder="Email"
         style={field}
         value={email}
       />
-      <TextBox
+      <Input
         onChange={(event) => setPassword(event.value)}
         onSubmit={() => go('signInWithPassword')}
         placeholder="Password"
@@ -92,7 +93,7 @@ function Todos() {
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontWeight: 700 }}>Todos</Text>
-      <TextBox
+      <Input
         onChange={(event) => setTitle(event.value)}
         onSubmit={add}
         placeholder="What needs doing?"
@@ -145,7 +146,7 @@ function Room({ name }: { name: string }) {
         // biome-ignore lint/suspicious/noArrayIndexKey: lines are only appended
         <Text key={i}>{line}</Text>
       ))}
-      <TextBox
+      <Input
         onChange={(event) => setDraft(event.value)}
         onSubmit={() => {
           channel?.send({

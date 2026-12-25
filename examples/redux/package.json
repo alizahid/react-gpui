@@ -12,6 +12,7 @@
     "@react-gpui/core": "workspace:*",
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "@reduxjs/toolkit": "^2.16.0",
     "react": "^19.3.0",
     "react-redux": "^9.3.1",

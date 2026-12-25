@@ -152,10 +152,6 @@ export const nav = [
         title: 'Text',
       },
       {
-        slug: 'components/text-box',
-        title: 'TextBox',
-      },
-      {
         slug: 'components/image',
         title: 'Image',
       },

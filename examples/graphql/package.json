@@ -13,6 +13,7 @@
     "@react-gpui/core": "workspace:*",
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "@urql/exchange-graphcache": "^9.0.3",
     "graphql": "^17.1.0",
     "graphql-sse": "^2.6.4",

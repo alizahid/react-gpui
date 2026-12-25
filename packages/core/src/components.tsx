@@ -255,7 +255,7 @@ export interface NodeHandle {
   readonly id: number
 }
 
-/** What a `ref` on a `<View>` or a `<TextBox>` gives you. */
+/** What a `ref` gives you on what can have the keyboard: a `<View>`, or a component of a package's. */
 export interface FocusHandle extends NodeHandle {
   /** Gives the keyboard up, if it has it. */
   blur: () => void
@@ -335,8 +335,8 @@ export interface AccessibilityProps {
   'aria-valuetext'?: never
   /**
    * What it is. Without one, what has an `onClick` is a `Button`, a `<Text>` is a `Label`, and a
-   * `<TextBox>` is a `TextInput`, `MultilineTextInput` or `PasswordInput`. `GenericContainer`,
-   * which GPUI never reports, leaves it out.
+   * component of a package's is what the package says. `GenericContainer`, which GPUI never
+   * reports, leaves it out.
    */
   role?: Role
 }
@@ -813,7 +813,7 @@ export type ViewProps = Interactions &
      * `titlebarTransparent`.
      *
      * A press on something inside it that takes presses is not one on it: a view with `onClick` or
-     * `onMouseDown`, or a `<TextBox>`. So buttons in a title bar work as they do anywhere.
+     * `onMouseDown`, or a text field. So buttons in a title bar work as they do anywhere.
      * @default false
      */
     dragWindow?: boolean
@@ -822,8 +822,8 @@ export type ViewProps = Interactions &
     /** When the view takes the keyboard, or its window comes to the front while it has it. */
     onFocus?: (event: FocusEvent, app: Application) => void
     /**
-     * A key pressed while the keyboard is in this view or in something inside it, a `<TextBox>`
-     * included, unless that used the key itself. Nothing hears a key while nothing has focus, and
+     * A key pressed while the keyboard is in this view or in something inside it, a text
+     * field included, unless that used the key itself. Nothing hears a key while nothing has focus, and
      * what a key does besides, such as Tab moving on, cannot be stopped from here.
      */
     onKeyDown?: (event: KeyEvent, app: Application) => void
@@ -959,75 +959,6 @@ export type TextProps = Interactions &
  */
 export function Text(props: TextProps) {
   return element('paragraph', props)
-}
-
-// --- TextBox ---
-
-export interface TextEvent {
-  type: 'change' | 'submit' | 'focus' | 'blur'
-  /** The field's text, after the change. */
-  value: string
-}
-
-export interface TextBoxProps extends AccessibilityProps {
-  /**
-   * Takes the keyboard when it first appears.
-   * @default false
-   */
-  autoFocus?: boolean
-  /**
-   * Makes a `multiline` field as tall as its text, growing and shrinking as that changes. A
-   * `maxHeight` stops it growing, from where it scrolls.
-   * @default false
-   */
-  autoResize?: boolean
-  /** The text a field starts with when it has no `value`. */
-  defaultValue?: string
-  /**
-   * Takes no typing and no clicks, and Tab passes over it. It looks no different unless its style
-   * says so under the `:disabled` condition, which is then the only one that applies.
-   * @default false
-   */
-  disabled?: boolean
-  /**
-   * Many lines rather than one. The text wraps, Return starts a line, and text that does not fit
-   * scrolls. The field is two rows tall unless its style gives it a `height`, or `autoResize`
-   * sizes it to its text.
-   * @default false
-   */
-  multiline?: boolean
-  onBlur?: (event: TextEvent, app: Application) => void
-  /** After every edit, with the new text as `event.value`. */
-  onChange?: (event: TextEvent, app: Application) => void
-  onFocus?: (event: TextEvent, app: Application) => void
-  /** When Return is pressed; in a `multiline` field, Return with Command or Control. */
-  onSubmit?: (event: TextEvent, app: Application) => void
-  /** Shown, dimmed, while the field is empty. */
-  placeholder?: string
-  ref?: Ref<FocusHandle>
-  /**
-   * Shows a bullet for each character and keeps the text off the clipboard, for a password. A
-   * `multiline` field is never secure.
-   * @default false
-   */
-  secure?: boolean
-  /** The box and the text in it. The `:focus` condition applies while the field has the keyboard. */
-  style?: StyleProp
-  /** Where the field comes as Tab moves through the window. See `tabIndex` on `<View>`. */
-  tabIndex?: number
-  /**
-   * The field's text. With it the field is controlled, as in React DOM: it shows `value`, so an
-   * edit stays only if `onChange` stores it. Leave it out and the field keeps its own text.
-   */
-  value?: string
-}
-
-/**
- * A single-line text field. It is unstyled, like a `<View>`: give it a border and padding.
- * Tab and Shift-Tab move between fields.
- */
-export function TextBox(props: TextBoxProps) {
-  return createElement('textbox', props)
 }
 
 // --- Image ---
