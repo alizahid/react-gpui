@@ -1,4 +1,6 @@
 import { Text, View } from '@react-gpui/core'
+import type { ScrollbarProps } from '@react-gpui/ui'
+import { Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 
 export const colors = {
   background: '#1c1c22',
@@ -15,6 +17,8 @@ export const colors = {
 // A window is black until something paints it, and so is text with no colour.
 export const page = {
   flex: 1,
+  // Or it is as high as what scrolls in it.
+  minHeight: 0,
   background: colors.background,
   color: colors.text,
 } as const
@@ -40,5 +44,17 @@ export function Button({
     >
       <Text>{label}</Text>
     </View>
+  )
+}
+
+/** A scrollbar over the right edge of the box that it and its `target` are in. */
+export function Bar({ target }: Pick<ScrollbarProps, 'target'>) {
+  return (
+    <Scrollbar
+      style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+      target={target}
+    >
+      <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+    </Scrollbar>
   )
 }

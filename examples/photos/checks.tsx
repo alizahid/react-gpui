@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { PicturesHandle } from './gallery'
 import {
+  Bar,
   Button,
   colors,
   Grid,
@@ -345,6 +346,7 @@ export function Checks({
 }) {
   const [results, setResults] = useState<[string, boolean, string][]>([])
   const [shown, setShown] = useState<ReactNode>(null)
+  const view = useRef<ViewHandle>(null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, on opening
   useEffect(() => {
@@ -388,30 +390,34 @@ export function Checks({
   }, [])
 
   return (
-    <View
-      style={{
-        flex: 1,
-        padding: 12,
-        gap: 4,
-        overflow: 'scroll',
-        background: colors.background,
-        color: colors.text,
-      }}
-    >
-      <View style={{ flexDirection: 'row' }}>
-        <Button label="Open the gallery" onPress={done} />
-      </View>
-      {results.map(([check, ok, detail]) => (
-        <View key={check} style={{ flexDirection: 'row', gap: 8 }}>
-          <Text style={{ color: ok ? '#4ade80' : colors.bad }}>
-            {ok ? 'PASS' : 'FAIL'}
-          </Text>
-          <Text style={{ flex: 1, minWidth: 0, fontSize: 12 }}>
-            {check}: {detail}
-          </Text>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View
+        ref={view}
+        style={{
+          flex: 1,
+          padding: 12,
+          gap: 4,
+          overflow: 'scroll',
+          background: colors.background,
+          color: colors.text,
+        }}
+      >
+        <View style={{ flexDirection: 'row' }}>
+          <Button label="Open the gallery" onPress={done} />
         </View>
-      ))}
-      {shown}
+        {results.map(([check, ok, detail]) => (
+          <View key={check} style={{ flexDirection: 'row', gap: 8 }}>
+            <Text style={{ color: ok ? '#4ade80' : colors.bad }}>
+              {ok ? 'PASS' : 'FAIL'}
+            </Text>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 12 }}>
+              {check}: {detail}
+            </Text>
+          </View>
+        ))}
+        {shown}
+      </View>
+      <Bar target={view} />
     </View>
   )
 }

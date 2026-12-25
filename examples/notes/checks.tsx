@@ -28,7 +28,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { parse } from './markdown'
 import { blank, find, titleOf } from './notes'
-import { Button, styles } from './ui'
+import { Bar, Button, styles } from './ui'
 
 function expect(ok: unknown, message: string): asserts ok {
   if (!ok) {
@@ -487,6 +487,7 @@ export function Checks({ onClose }: { onClose: () => void }) {
   const [results, setResults] = useState<Record<string, Result>>({})
   const [fixture, show] = useState<ReactNode>(null)
   const [extra, open] = useState<ReactNode>(null)
+  const list = useRef<ViewHandle>(null)
   const { theme, setTheme } = useTheme()
   const now = useRef(theme)
 
@@ -539,20 +540,26 @@ export function Checks({ onClose }: { onClose: () => void }) {
   return (
     <>
       <Window height={560} title="Notes checks" width={640}>
-        <View style={[styles.app, styles.editor, { gap: 6 }]}>
+        <View style={[styles.app, styles.editor, { minHeight: 0, gap: 6 }]}>
           <View style={styles.row}>
             <Button label="Run again" onPress={run} />
             <Button label="Close" onPress={onClose} />
           </View>
-          <View style={[styles.pane, { overflow: 'scroll', gap: 4 }]}>
-            {Object.entries(results).map(([name, { state, detail }]) => (
-              <View key={name}>
-                <Text style={{ color: COLORS[state] }}>
-                  {state} {name}
-                </Text>
-                <Text style={[styles.line, styles.muted]}>{detail}</Text>
-              </View>
-            ))}
+          <View style={{ flex: 1, minHeight: 0 }}>
+            <View
+              ref={list}
+              style={[styles.pane, { overflow: 'scroll', gap: 4 }]}
+            >
+              {Object.entries(results).map(([name, { state, detail }]) => (
+                <View key={name}>
+                  <Text style={{ color: COLORS[state] }}>
+                    {state} {name}
+                  </Text>
+                  <Text style={[styles.line, styles.muted]}>{detail}</Text>
+                </View>
+              ))}
+            </View>
+            <Bar target={list} />
           </View>
           <View style={{ height: 120, overflow: 'hidden' }}>{fixture}</View>
           <View style={watch.box} />

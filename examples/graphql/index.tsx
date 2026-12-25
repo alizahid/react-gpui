@@ -74,6 +74,7 @@ function Home() {
     <View
       style={{
         flex: 1,
+        minHeight: 0,
         padding: 12,
         gap: 8,
         background: colors.background,

@@ -185,6 +185,7 @@ function Home() {
     <View
       style={{
         flex: 1,
+        minHeight: 0,
         flexDirection: 'row',
         gap: 12,
         padding: 12,

@@ -185,6 +185,7 @@ render(
       <View
         style={{
           flex: 1,
+          minHeight: 0,
           flexDirection: 'row',
           background: colors.background,
           color: colors.text,

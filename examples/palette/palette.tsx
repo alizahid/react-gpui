@@ -12,11 +12,11 @@ import {
   useWindowSize,
   View,
 } from '@react-gpui/core'
-import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import { Input } from '@react-gpui/ui'
 import { useEffect, useRef } from 'react'
 import type { Command, Match } from './commands'
 import { note } from './probe'
-import { colors } from './ui'
+import { Bar, colors } from './ui'
 
 export const ROW = 40
 export const PANEL = 96
@@ -167,20 +167,7 @@ export function Palette({
             }}
             style={{ flex: 1 }}
           />
-          <Scrollbar
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: 6,
-            }}
-            target={list}
-          >
-            <ScrollbarThumb
-              style={{ borderRadius: 3, background: colors.muted }}
-            />
-          </Scrollbar>
+          <Bar target={list} />
         </View>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', paddingY: 32 }}>

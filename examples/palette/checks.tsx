@@ -3,6 +3,7 @@
 
 import type {
   FocusHandle,
+  ViewHandle,
   VisibleRangeEvent,
   WindowHandle,
 } from '@react-gpui/core'
@@ -14,7 +15,7 @@ import { actions, commands, fuzzy, search } from './commands'
 import type { State } from './index'
 import { PANEL, ROW } from './palette'
 import { seen, until } from './probe'
-import { Button, colors } from './ui'
+import { Bar, Button, colors } from './ui'
 
 function expect(ok: unknown, message: string): asserts ok {
   if (!ok) {
@@ -208,6 +209,7 @@ interface Result {
 
 export function Checks(props: Props) {
   const [results, setResults] = useState<Record<string, Result>>({})
+  const list = useRef<ViewHandle>(null)
   const running = useRef(false)
 
   const run = async () => {
@@ -250,21 +252,27 @@ export function Checks(props: Props) {
   }, [])
 
   return (
-    <View style={{ flex: 1, gap: 6, overflow: 'scroll', fontSize: 12 }}>
-      <View style={{ alignItems: 'start' }}>
-        <Button label="Run checks again" onPress={run} />
-      </View>
-      {Object.entries(results).map(([name, { ok, detail }]) => (
-        <View key={name} style={{ flexDirection: 'row', gap: 8 }}>
-          <Text style={{ color: ok ? colors.good : colors.bad, width: 36 }}>
-            {ok ? 'PASS' : 'FAIL'}
-          </Text>
-          <Text style={{ width: 240 }}>{name}</Text>
-          <Text style={{ color: colors.muted, flex: 1, minWidth: 0 }}>
-            {detail}
-          </Text>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View
+        ref={list}
+        style={{ flex: 1, gap: 6, overflow: 'scroll', fontSize: 12 }}
+      >
+        <View style={{ alignItems: 'start' }}>
+          <Button label="Run checks again" onPress={run} />
         </View>
-      ))}
+        {Object.entries(results).map(([name, { ok, detail }]) => (
+          <View key={name} style={{ flexDirection: 'row', gap: 8 }}>
+            <Text style={{ color: ok ? colors.good : colors.bad, width: 36 }}>
+              {ok ? 'PASS' : 'FAIL'}
+            </Text>
+            <Text style={{ width: 240 }}>{name}</Text>
+            <Text style={{ color: colors.muted, flex: 1, minWidth: 0 }}>
+              {detail}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <Bar target={list} />
     </View>
   )
 }

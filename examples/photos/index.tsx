@@ -168,6 +168,7 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
       onDropFiles={({ paths }) => add(paths)}
       style={{
         flex: 1,
+        minHeight: 0,
         flexDirection: 'row',
         color: colors.text,
         background: {

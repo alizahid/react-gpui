@@ -2,7 +2,7 @@
 
 import type { KeyEvent, MouseEvent, ViewHandle } from '@react-gpui/core'
 import { Anchored, Image, Text, useWindowSize, View } from '@react-gpui/core'
-import type { VirtualListHandle } from '@react-gpui/ui'
+import type { ScrollbarProps, VirtualListHandle } from '@react-gpui/ui'
 import { Scrollbar, ScrollbarThumb, VirtualList } from '@react-gpui/ui'
 import type { Photo } from 'photos-module'
 import type { Ref } from 'react'
@@ -282,12 +282,7 @@ export function Grid({
           )}
         </View>
       </View>
-      <Scrollbar
-        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
-        target={view}
-      >
-        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
-      </Scrollbar>
+      <Bar target={view} />
     </View>
   )
 }
@@ -317,6 +312,18 @@ export function Strip({ photos, ref, onSeen, ...cell }: PicturesProps) {
       )}
       style={{ height: STRIP - GAP, background: colors.surface }}
     />
+  )
+}
+
+/** A scrollbar over the right edge of the box that it and its `target` are in. */
+export function Bar({ target }: Pick<ScrollbarProps, 'target'>) {
+  return (
+    <Scrollbar
+      style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+      target={target}
+    >
+      <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+    </Scrollbar>
   )
 }
 
