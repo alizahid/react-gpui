@@ -1,0 +1,272 @@
+export const description = 'A text field for code'
+
+```tsx
+import { Editor } from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Script() {
+  const [code, setCode] = useState(
+    'const a = 1\n'
+  )
+
+  return (
+    <Editor
+      activeLineColor="#e2e8f080"
+      folding
+      lineNumbers
+      onChange={(event) =>
+        setCode(event.value)
+      }
+      style={{
+        padding: 8,
+        borderWidth: 1,
+        fontFamily: 'Menlo',
+        fontSize: 13,
+        lineHeight: 20,
+      }}
+      value={code}
+    />
+  )
+}
+```
+
+It has no look of its own, as an [`Input`](/docs/ui/input) has none, and `value` and `defaultValue` work as they do there. Give it a `fontFamily` whose letters are all as wide: Menlo comes with macOS and Consolas with Windows, and an app can bring [one of its own](/docs/guides/assets#fonts).
+
+The numbers of the lines, the marks that fold and the current line are there only when you ask for them. The marks have the colour of the numbers, the caret that of the text, and `selectionColor` is what is behind what is selected.
+
+It is ten rows tall. `rows` changes that, and so does a `height` or a `flex` in its style. Text that does not fit scrolls, sideways too unless it has `softWrap`.
+
+A bracket or a quote that is typed closes itself, and Return starts a line as far in as the code around it. Neither can be turned off. The line breaks that are in the text stay as they are, and new ones are `\n`.
+
+## Keys
+
+Tab writes a tab, as `tabSize` and `hardTabs` have it, or moves the lines that are selected further in. Shift with Tab moves them back.
+
+To leave with the keyboard, press Escape and then Tab, or Shift with Tab. Move the caret or type in between, and Tab indents again. An editor that is `readOnly` has no use for Tab, so there it goes to the next field at once. Say so near an editor, as people who use the keyboard alone have to know.
+
+Escape goes on to the `onKeyDown` of the editor and of the views it is in, and so does each key it has no use for. Command with F is one, or Control with F on Windows and Linux.
+
+## Highlighting
+
+An editor knows no language. It takes the colours as places in the text, so any highlighter that runs in JavaScript will do. This is a tiny one:
+
+```tsx
+import {
+  Editor,
+  type EditorHighlight,
+} from '@react-gpui/ui'
+import { useMemo, useState } from 'react'
+
+const PARTS =
+  /(\/\/.*)|('[^'\n]*')|\b(const|return)\b/g
+
+const COLORS = [
+  '#64748b',
+  '#15803d',
+  '#7c3aed',
+] as const
+
+function highlight(
+  code: string
+): EditorHighlight[] {
+  return [...code.matchAll(PARTS)].map(
+    (match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      color:
+        COLORS[
+          match.slice(1).findIndex(Boolean)
+        ],
+    })
+  )
+}
+
+export function Script() {
+  const [code, setCode] = useState('')
+  const highlights = useMemo(
+    () => highlight(code),
+    [code]
+  )
+
+  return (
+    <Editor
+      highlights={highlights}
+      onChange={(event) =>
+        setCode(event.value)
+      }
+      value={code}
+    />
+  )
+}
+```
+
+`start` and `end` are what `code.slice(start, end)` takes, and they are places in the `value` that is given with them. Keep the array while nothing in it has changed, as `useMemo` does: another array is another set of colours, and is sent again.
+
+Until there is another array, the colours move along with what is typed. A `value` that is another text altogether has none until then, and so has the text after `replaceAll`.
+
+An edit that the app does not store leaves the colours as they were, if the array was made of the text that is back. If it is older than that, there are none until there is another.
+
+### A long text
+
+A text of 10,000 lines stays quick to type in, though `onChange` gets all of it each time. To find the colours of all of it again takes longer than that. Do it after what was typed is drawn, with `useDeferredValue`:
+
+```tsx
+import type {
+  EditorHighlight,
+} from '@react-gpui/ui'
+import {
+  useDeferredValue,
+  useMemo,
+} from 'react'
+
+export function useHighlights(
+  code: string,
+  highlight: (
+    code: string
+  ) => EditorHighlight[]
+) {
+  const later = useDeferredValue(code)
+
+  return useMemo(
+    () => highlight(later),
+    [highlight, later]
+  )
+}
+```
+
+With a highlighter that answers later, by a promise, store its answer only if the text is still the one it was asked about.
+
+## Diagnostics
+
+`diagnostics` draws a wavy line under parts of the text. They are places in it too, and move along in the same way. The editor does not show their messages: `onDiagnosticHover` says which one the mouse is on, and a [`tooltip`](/docs/components/shared-props#events-and-tooltips) can show it.
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Editor,
+  type EditorDiagnostic,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const found: EditorDiagnostic[] = [
+  {
+    start: 0,
+    end: 3,
+    color: '#d97706',
+    message: 'Use let or const',
+  },
+]
+
+export function Checked() {
+  const [under, setUnder] =
+    useState<EditorDiagnostic | null>(null)
+
+  return (
+    <Editor
+      defaultValue="var a = 1"
+      diagnostics={found}
+      onDiagnosticHover={(event) =>
+        setUnder(event.value)
+      }
+      tooltip={
+        under && <Text>{under.message}</Text>
+      }
+    />
+  )
+}
+```
+
+A screen reader is not told of them, and they cannot be reached with the keyboard. List them somewhere else as well.
+
+## Search
+
+An editor has no search box, but its `ref` has what one needs. Matches are marked in the `selectionColor`, the current one in full and the others in grey.
+
+```tsx
+import { View } from '@react-gpui/core'
+import {
+  Editor,
+  type EditorHandle,
+  Input,
+} from '@react-gpui/ui'
+import { useRef } from 'react'
+
+export function Searched() {
+  const editor = useRef<EditorHandle>(null)
+
+  return (
+    <View>
+      <Input
+        onChange={(event) =>
+          editor.current?.search(event.value)
+        }
+        onSubmit={() =>
+          editor.current?.searchNext()
+        }
+        placeholder="Find"
+      />
+      <Editor ref={editor} />
+    </View>
+  )
+}
+```
+
+`search`, `searchNext`, `searchPrevious` and `replace` resolve to how many matches there are and which is the current one. A search goes on as the text changes, until one for an empty text. It takes the words as they are: there are no patterns.
+
+## Folding
+
+With `folding`, a press beside a line folds the lines after it that are further in than it, up to the next one that is not. That goes by the spaces and tabs at the start of each line, and not by the language. The marks show while the mouse is beside the text, on the line the caret is in, and where something is folded. There is no key for it.
+
+An edit that reaches into a folded block opens it, and so does going to a place in it.
+
+## What it does not do
+
+There are no completions, no popups for what the mouse is on, no going to a definition and no map of the text beside it. `lineNumbers` count from 1.
+
+Where the colour changes within words that read from right to left, as at the end of a string in Hebrew, some letters get the colour of the ones beside them. GPUI draws any text that way.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="EditorProps" without="Interactions AccessibilityProps Moves" />
+
+### EditorHighlight
+
+<Props of="EditorHighlight" />
+
+### EditorDiagnostic
+
+<Props of="EditorDiagnostic" />
+
+## Handle
+
+What a `ref` gives. A promise fails when the editor is not there any more.
+
+<Props of="EditorHandle" />
+
+### EditorSelection
+
+<Props of="EditorSelection" />
+
+### EditorMatches
+
+<Props of="EditorMatches" />
+
+### EditorSearchOptions
+
+<Props of="EditorSearchOptions" />
+
+## Events
+
+What `onChange` gets
+
+<Props of="EditorChangeEvent" />
+
+What `onSelectionChange` gets
+
+<Props of="EditorSelectionEvent" />
+
+What `onDiagnosticHover` gets
+
+<Props of="EditorDiagnosticEvent" />

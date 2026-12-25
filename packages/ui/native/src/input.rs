@@ -16,11 +16,11 @@ use gpui_base::{
 use react_gpui::{
     Node, edit,
     gpui::{
-        AnyElement, App, AppContext, Context, CursorStyle, Div, Entity, EntityInputHandler,
-        Focusable, Hsla, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
-        ParentElement, Pixels, RenderOnce, Role, SharedString, Stateful,
-        StatefulInteractiveElement, Styled, Subscription, ViewElement, Window, canvas, div,
-        prelude::FluentBuilder, px,
+        AnyElement, App, AppContext, Bounds, ContentMask, Context, CursorStyle, Div, Entity,
+        EntityInputHandler, Focusable, Hsla, InteractiveElement, IntoElement, MouseButton,
+        MouseMoveEvent, ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString,
+        Stateful, StatefulInteractiveElement, Styled, Subscription, ViewElement, Window, canvas,
+        div, fill, point, prelude::FluentBuilder, px, size,
     },
     json,
 };
@@ -33,7 +33,13 @@ type Selections = Vec<(Range<usize>, bool)>;
 
 /// What a field keeps from frame to frame.
 pub struct Field<M: InputModeKind> {
-    state: Entity<InputBaseState<M>>,
+    pub state: Entity<InputBaseState<M>>,
+    /// How many times `value` was put in the place of a text that was not it.
+    pub given: Cell<usize>,
+    /// How far in its text starts, after the numbers of the lines of an editor.
+    pub inset: Cell<Pixels>,
+    /// How far out it goes, over a space gpui-base leaves beside numbers that are not there.
+    pub out: Cell<Pixels>,
     /// The `value` it was last given, and what it made of that.
     tried: RefCell<(String, SharedString)>,
     /// The text as the app knows it: what it was last told, or gave.
@@ -50,7 +56,7 @@ pub struct Field<M: InputModeKind> {
     _heard: [Subscription; 2],
 }
 
-type Made<M> = fn(&mut Window, &mut Context<InputBaseState<M>>) -> InputBaseState<M>;
+pub type Made<M> = fn(&mut Window, &mut Context<InputBaseState<M>>) -> InputBaseState<M>;
 
 /// The node's field, with what its props say.
 pub fn field<M: InputModeKind>(
@@ -101,6 +107,9 @@ pub fn field<M: InputModeKind>(
 
         Rc::new(Field {
             state,
+            given: Cell::default(),
+            inset: Cell::default(),
+            out: Cell::default(),
             tried: RefCell::default(),
             known,
             drawn: RefCell::default(),
@@ -165,6 +174,7 @@ pub fn field<M: InputModeKind>(
             state.set_scroll_offset(scroll, cx);
         }
 
+        field.given.set(field.given.get() + 1);
         field.known.replace(state.value());
         *field.tried.borrow_mut() = (value.to_owned(), state.value());
     });
@@ -222,6 +232,18 @@ fn revise<M: InputModeKind>(
     state.set_readonly(readonly, cx);
 }
 
+/// The colours an editor has beside those of its text.
+#[derive(Clone, Copy)]
+struct Lines {
+    /// Behind the line the caret is in.
+    active: Option<Hsla>,
+    /// Behind the numbers.
+    gutter: Option<Hsla>,
+    number: Option<Hsla>,
+    /// The number of the line the caret is in.
+    active_number: Option<Hsla>,
+}
+
 /// The text of a field, which takes its colours and the height of its rows from the text style
 /// around it. That is known only as it is laid out, which is when this is rendered.
 struct Written<M: InputModeKind> {
@@ -229,6 +251,7 @@ struct Written<M: InputModeKind> {
     caret: Option<Hsla>,
     placeholder: Option<Hsla>,
     selection: Option<Hsla>,
+    lines: Lines,
     /// What a field of many lines shows while it is empty.
     hint: Option<SharedString>,
     /// How many rows tall it is, unless it grows with its text or is of one line.
@@ -251,6 +274,14 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
         let text = window.text_style();
         let state = self.field.state.clone();
         let hint = self.placeholder.unwrap_or(text.color.opacity(0.5));
+        // gpui-base draws the text of a field that is disabled at half its strength, and no more.
+        let faded = if state.read(cx).presentation().is_disabled() {
+            0.5
+        } else {
+            1.
+        };
+        let number = self.lines.number.unwrap_or(text.color.opacity(0.5));
+        let number = number.opacity(faded);
         // gpui-base takes one that cannot be seen at all for one it was not given.
         let given = |color: Hsla| color.alpha(color.a.max(0.001));
 
@@ -264,6 +295,8 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
             };
             let (fewest, most, _) = self.field.told.get();
             let (fewest, most) = self.rows.map_or((fewest, most), |rows| (rows, rows));
+            // All of a long text would be laid out in each frame of the drag.
+            let words: String = words.split_inclusive('\n').take(most).collect();
 
             return div()
                 .w_full()
@@ -272,14 +305,24 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
                 .overflow_hidden()
                 .when(!M::MULTI_LINE, |text| text.whitespace_nowrap())
                 .text_color(color)
-                .child(self.hint.unwrap_or(words))
+                .child(self.hint.unwrap_or(words.into()))
                 .into_any_element();
         }
 
         state.update(cx, |state, cx| {
             state.set_editor_style(InputEditorStyle {
                 caret: given(self.caret.unwrap_or(text.color)),
-                muted_foreground: given(hint),
+                // An editor's placeholder is drawn here, and these are its lines' numbers.
+                muted_foreground: given(if M::CODE_EDITOR { number } else { hint }),
+                foreground: given(
+                    self.lines
+                        .active_number
+                        .unwrap_or(text.color)
+                        .opacity(faded),
+                ),
+                // Drawn here too.
+                editor_gutter_background: Some(Hsla::transparent_black()),
+                fold_icon_renderer: Some(Rc::new(move |_, folded| chevron(folded, number))),
                 // None is gpui-base's own.
                 selection: self.selection.map(given).unwrap_or_default(),
                 ..InputEditorStyle::default()
@@ -295,7 +338,13 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
             let thumb = text.color.opacity(0.4);
 
             state.set_scrollbar_renderer(Some(Rc::new(move |bar, _, _| {
-                Scrollbar::vertical(&bar)
+                let scrollbar = if bar.axis().is_vertical() {
+                    Scrollbar::vertical(&bar)
+                } else {
+                    Scrollbar::new(&bar)
+                };
+
+                scrollbar
                     .placement(bar.placement())
                     .styles(|styles| {
                         styles
@@ -314,11 +363,49 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
         let (wide, grows) = (self.field.wide.clone(), self.rows.is_none());
         let (fewest, most, _) = self.field.told.get();
         let rows = |count: usize| window.line_height() * count as f32;
-        // gpui-base draws a field that is disabled at half its strength.
-        let hint = if state.read(cx).presentation().is_disabled() {
-            hint.opacity(0.5)
+        let hint = hint.opacity(faded);
+
+        // Under the text. Of gpui-base's own the one is twice as strong over the other, and there
+        // is neither without numbers.
+        let (active, gutter) = (self.lines.active, self.lines.gutter);
+        let out = self.field.out.get();
+        let behind = (active.is_some() || gutter.is_some()).then(|| {
+            let state = state.clone();
+
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, cx| {
+                    let state = state.read(cx);
+                    let line = state.row_bounds(state.cursor_position().line as usize);
+                    let numbers = Bounds {
+                        size: size(state.line_number_width() - out, bounds.size.height),
+                        ..bounds
+                    };
+
+                    window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                        for (place, color) in [(Some(numbers), gutter), (line, active)] {
+                            if let (Some(place), Some(color)) = (place, color) {
+                                window.paint_quad(fill(place, color.opacity(faded)));
+                            }
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .inset_0()
+        });
+
+        let state = if out == px(0.) {
+            state.into_any_element()
         } else {
-            hint
+            div()
+                .flex()
+                .flex_col()
+                .flex_grow_1()
+                .min_h_0()
+                .ml(-out)
+                .child(state)
+                .into_any_element()
         };
 
         // Its height is a wish: it gives way to that of the frame around it, and the text scrolls.
@@ -338,6 +425,7 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
                     window.request_animation_frame();
                 }
             })
+            .children(behind)
             .map(|text| match self.hint {
                 // Behind the field, which is then as tall as this.
                 Some(words) => text
@@ -348,6 +436,7 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
                             .flex_none()
                             .w_0()
                             .min_w_full()
+                            .pl(self.field.inset.get())
                             .text_left()
                             .text_color(hint)
                             .child(words),
@@ -357,6 +446,32 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
             })
             .into_any_element()
     }
+}
+
+/// What folds the lines after it, and points at them, or where they were.
+fn chevron(folded: bool, color: Hsla) -> AnyElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            // Within a square, from its top left corner.
+            let at = |x: f32, y: f32| {
+                let (x, y) = if folded { (y, x) } else { (x, y) };
+
+                bounds.origin + point(bounds.size.width * x, bounds.size.height * y)
+            };
+            let mut path = PathBuilder::stroke(px(1.25));
+
+            path.move_to(at(0.25, 0.375));
+            path.line_to(at(0.5, 0.625));
+            path.line_to(at(0.75, 0.375));
+
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size_full()
+    .into_any_element()
 }
 
 /// The box a field is in, which is what the app styles.
@@ -380,6 +495,12 @@ pub fn frame<M: InputModeKind>(
         caret: node.color("caretColor", cx),
         placeholder: node.color("placeholderColor", cx),
         selection: node.color("selectionColor", cx),
+        lines: Lines {
+            active: node.color("activeLineColor", cx),
+            gutter: node.color("gutterColor", cx),
+            number: node.color("lineNumberColor", cx),
+            active_number: node.color("activeLineNumberColor", cx),
+        },
         hint: placeholder
             .clone()
             .filter(|_| M::MULTI_LINE && state.read(cx).value().is_empty()),
@@ -520,7 +641,16 @@ pub fn frame<M: InputModeKind>(
             cx.stop_propagation();
             state.update(cx, |state, cx| {
                 if state.is_editable() {
+                    state.begin_undo_group();
+
+                    // Or the colours of what it is put over, in an editor, would reach over all
+                    // of it.
+                    if M::CODE_EDITOR {
+                        state.replace("", window, cx);
+                    }
+
                     state.replace(text, window, cx);
+                    state.end_undo_group();
                 }
             });
         }
@@ -626,7 +756,7 @@ pub fn textarea(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use react_gpui::{
         Json,
         gpui::{
@@ -643,7 +773,7 @@ mod tests {
 
     /// A window in front with a field of this kind in it, node 2, whose app does what is in
     /// `with` with the value of each change: `value` is what it stores and gives back.
-    fn window(kind: &str, props: &Json, with: &str) -> Harness {
+    pub fn window(kind: &str, props: &Json, with: &str) -> Harness {
         let mut window = Harness::with(300., 200., &[crate::module]);
 
         window.activate();
@@ -664,7 +794,7 @@ mod tests {
         window
     }
 
-    fn node(id: u32, kind: &str, props: &Json) -> Vec<Json> {
+    pub fn node(id: u32, kind: &str, props: &Json) -> Vec<Json> {
         vec![
             json!(["create", id, kind]),
             json!(["props", id, props]),
@@ -711,13 +841,14 @@ mod tests {
     }
 
     /// Presses these keys, one after another. `cmd` is Control where that is what there is.
-    fn keys(window: &mut Harness, keys: &[&'static str]) {
+    pub fn keys(window: &mut Harness, keys: &[&'static str]) {
         for key in keys {
             window.key(match *key {
                 _ if cfg!(target_os = "macos") => key,
                 "cmd-z" => "ctrl-z",
                 "cmd-a" => "ctrl-a",
                 "cmd-c" => "ctrl-c",
+                "cmd-v" => "ctrl-v",
                 "cmd-x" => "ctrl-x",
                 "cmd-enter" => "ctrl-enter",
                 key => key,
@@ -1361,6 +1492,11 @@ mod tests {
             ("ui.input", json!({ "value": "WWWWWWWW" }), 30.),
             ("ui.input", json!({ "placeholder": "WWWWWWWW" }), 30.),
             ("ui.textarea", json!({ "value": "WWWWWWWW" }), 50.),
+            (
+                "ui.editor",
+                json!({ "value": "WWWWWWWW\nWW\nWW", "rows": 2 }),
+                50.,
+            ),
         ] {
             let mut window = Harness::with(300., 200., &[crate::module]);
 

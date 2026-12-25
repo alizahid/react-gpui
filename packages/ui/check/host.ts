@@ -78,12 +78,17 @@ const change = ([command, id, given, before]: [
   if (op === 'openUrl') {
     opened.push(data)
   }
+  if (op === 'native') {
+    asked.push(data)
+  }
   if (op === 'commit') {
     data.forEach(change)
   }
 }
 
 export const opened: unknown[] = []
+/** What Rust was asked with `callAsync`. It is answered by `dispatch('native', { id, value })`. */
+export const asked: { id: number; method: string; payload: object }[] = []
 
 export const dispatch = (kind: string, payload: unknown) =>
   (

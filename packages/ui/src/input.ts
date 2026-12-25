@@ -13,7 +13,7 @@ export interface InputEvent {
   value: string
 }
 
-/** What `Input` and `Textarea` both take. */
+/** What `Input`, `Textarea` and `Editor` all take. */
 export interface FieldProps
   extends Omit<
     ViewProps,

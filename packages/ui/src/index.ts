@@ -146,6 +146,20 @@ export {
   selectDockPanel,
 } from './dock-layout'
 export {
+  Editor,
+  type EditorChangeEvent,
+  type EditorDiagnostic,
+  type EditorDiagnosticEvent,
+  type EditorHandle,
+  type EditorHighlight,
+  type EditorMatches,
+  type EditorProps,
+  type EditorRange,
+  type EditorSearchOptions,
+  type EditorSelection,
+  type EditorSelectionEvent,
+} from './editor'
+export {
   type ChartHover,
   type ChartHoverEvent,
   ChartTooltip,

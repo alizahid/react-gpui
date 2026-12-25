@@ -229,6 +229,10 @@ export const nav = [
         title: 'Dock',
       },
       {
+        slug: 'ui/editor',
+        title: 'Editor',
+      },
+      {
         slug: 'ui/grid-layout',
         title: 'GridLayout',
       },

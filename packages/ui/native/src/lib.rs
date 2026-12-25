@@ -7,6 +7,7 @@ mod chart;
 mod checkbox;
 mod common;
 mod dock;
+mod editor;
 mod figure;
 mod grid_layout;
 mod hover;
@@ -34,7 +35,7 @@ mod trigger;
 
 use gpui_base::LayoutDirection;
 use react_gpui::{
-    Context, Draw, Module,
+    Context, Draw, Json, Module, Reply,
     gpui::{App, KeyBinding, NoAction},
 };
 
@@ -62,6 +63,8 @@ impl Module for Ui {
             ("dock-split", dock::split),
             ("dock-tab", dock::tab),
             ("dock-tab-list", dock::list),
+            ("editor", editor::editor),
+            ("editor-ranges", editor::ranges),
             ("grid-drag-handle", grid_layout::drag_handle),
             ("grid-item", grid_layout::item),
             ("grid-layout", grid_layout::grid),
@@ -103,6 +106,13 @@ impl Module for Ui {
         ]
     }
 
+    fn call_async(&mut self, method: &str, payload: Json, reply: Reply, cx: &mut App) {
+        match method.strip_prefix("editor.") {
+            Some(method) => editor::call(method, payload, reply, cx),
+            None => reply.send(cx, self.call(method, payload)),
+        }
+    }
+
     fn start(&mut self, cx: &mut App) {
         gpui_base::init(cx);
         // It goes by the system's language, and turns arrow keys and sliders round for one that
@@ -112,16 +122,23 @@ impl Module for Ui {
 
         // gpui-base indents with these in a text of many lines. Tab is to go to the next field, as
         // in a browser, and the others are the app's.
-        let [less, more] = if cfg!(target_os = "macos") {
-            ["cmd-[", "cmd-]"]
+        let [less, more, fixes] = if cfg!(target_os = "macos") {
+            ["cmd-[", "cmd-]", "cmd-."]
         } else {
-            ["ctrl-[", "ctrl-]"]
+            ["ctrl-[", "ctrl-]", "ctrl-."]
         };
 
         cx.bind_keys(
             ["tab", "shift-tab", less, more]
                 .map(|key| KeyBinding::new(key, NoAction, Some(input::MANY))),
         );
+        // One of code keeps them, until Escape lets Tab go. It would take the last one too, for a
+        // list of fixes that there is none of.
+        cx.bind_keys([
+            KeyBinding::new("tab", NoAction, Some(editor::LEAVES)),
+            KeyBinding::new("shift-tab", NoAction, Some(editor::LEAVES)),
+            KeyBinding::new(fixes, NoAction, Some(editor::CODE)),
+        ]);
     }
 }
 
