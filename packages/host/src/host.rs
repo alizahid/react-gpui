@@ -489,6 +489,31 @@ impl Host {
                 })
                 .detach();
             }
+            // As often as the screen draws, whichever window is first. A window that is not seen
+            // draws nothing, and one that closes never will: it is once a second without one.
+            Effect::Frame => {
+                let told = Rc::new(Cell::new(false));
+                let tell = move |cx: &mut App| {
+                    if !told.replace(true) {
+                        answer(cx, &host, "frame", Json::Null);
+                    }
+                };
+                let timer = cx.background_executor().timer(Duration::from_secs(1));
+
+                for &window in self.state.borrow().windows.values() {
+                    let tell = tell.clone();
+
+                    with_window(cx, window, |window| {
+                        window.on_next_frame(move |_, cx| tell(cx));
+                    });
+                }
+
+                cx.spawn(async move |cx| {
+                    timer.await;
+                    cx.update(|cx| tell(cx));
+                })
+                .detach();
+            }
             Effect::OpenWindow(id) => self.open_window(cx, id),
             Effect::CloseWindow(window) => {
                 let mut state = self.state.borrow_mut();
@@ -975,6 +1000,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             id: payload["id"].as_u64().unwrap_or(0) as u32,
             ms: payload["ms"].as_f64().unwrap_or(0.),
         }),
+        "frame" => state.effects.push(Effect::Frame),
         "app" => state.effects.push(Effect::QuitMode(
             payload["quitMode"].as_str().unwrap_or_default().to_owned(),
         )),

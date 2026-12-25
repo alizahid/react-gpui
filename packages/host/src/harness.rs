@@ -196,6 +196,34 @@ fn a_view_is_drawn_and_hears_a_click() {
 }
 
 #[test]
+fn a_frame_is_told_of_once_as_it_begins_or_after_a_while_without_one() {
+    let mut window = Harness::new(100., 100.);
+    let ask = |window: &mut Harness| {
+        window.host.run("__host('frame', 'null'); ''");
+        // What JavaScript asks for is done once it returns.
+        window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+        window.cx.run_until_parked();
+    };
+    let told = |window: &Harness| window.host.run("String(frames)");
+
+    window.host.run(
+        "globalThis.frames = 0;
+         globalThis.__dispatch = (kind) => { frames += kind === 'frame' }; ''",
+    );
+
+    ask(&mut window);
+    assert_eq!(told(&window), "0");
+    window.update(|window, cx| window.simulate_next_frame(cx));
+    assert_eq!(told(&window), "1");
+    window.wait(1000);
+    assert_eq!(told(&window), "1");
+
+    ask(&mut window);
+    window.wait(1000);
+    assert_eq!(told(&window), "2");
+}
+
+#[test]
 fn an_animation_goes_from_one_style_to_the_next() {
     let mut window = Harness::new(100., 100.);
     let run = |from: &str, to: &str| {

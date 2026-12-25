@@ -139,6 +139,8 @@ pub enum Effect {
         id: u32,
         ms: f64,
     },
+    /// To tell JavaScript when the next frame is about to be drawn.
+    Frame,
     QuitMode(String),
     /// `dark` or `light` to force the app's appearance, anything else to follow the system.
     Theme(String),

@@ -2237,4 +2237,45 @@ Terminal=false
   assert.equal(sent.filter(([op]) => op === 'props').length, 2)
 }
 
+// All that is asked for before a frame is called in it, once the host is told, and what those
+// ask for is for the next. This is last: it puts the app's own globals in place of Bun's.
+{
+  const { console: bun } = globalThis
+  const asked: string[] = []
+  const ran: string[] = []
+
+  Object.assign(globalThis, {
+    __host: (op: string) => {
+      asked.push(op)
+
+      return op === 'now' ? '0' : undefined
+    },
+  })
+  await import('./src/runtime')
+
+  const { __dispatch: dispatch, requestAnimationFrame: frame } =
+    globalThis as unknown as {
+      __dispatch: (kind: string, payload: string) => void
+      requestAnimationFrame: (fn: () => void) => number
+    }
+
+  frame(() => {
+    ran.push('first')
+    cancelAnimationFrame(third)
+    frame(() => ran.push('next'))
+  })
+  frame(() => {
+    throw new Error('one of them fails')
+  })
+  const third = frame(() => ran.push('cancelled'))
+  frame(() => ran.push('last'))
+  dispatch('frame', 'null')
+  assert.deepEqual(ran, ['first', 'last'])
+  dispatch('frame', 'null')
+  dispatch('frame', 'null')
+  assert.deepEqual(ran, ['first', 'last', 'next'])
+  assert.equal(asked.filter((op) => op === 'frame').length, 2)
+  globalThis.console = bun
+}
+
 console.log('react-gpui: all checks passed')

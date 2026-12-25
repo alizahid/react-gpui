@@ -120,18 +120,49 @@ globals.setImmediate = (fn: Timer['fn'], ...args: unknown[]) =>
     },
     0
   )
-globals.requestAnimationFrame = (fn: (time: number) => void) =>
-  schedule(
-    {
-      fn: () => fn(globals.performance.now()),
-      args: [],
-    },
-    16
-  )
+/** What is to be called for the next frame. All of it is called at once, and so drawn at once. */
+const frames = new Map<number, (time: number) => void>()
+let framed = false
+
+on('frame', () => {
+  const now = globals.performance.now()
+
+  // From here on, what is asked for is for the frame after this one.
+  framed = false
+
+  for (const id of [...frames.keys()]) {
+    const fn = frames.get(id)
+
+    // One before it may have cancelled it.
+    frames.delete(id)
+
+    try {
+      fn?.(now)
+    } catch (error) {
+      globals.console.error(error)
+    }
+  }
+})
+
+globals.requestAnimationFrame = (fn: (time: number) => void) => {
+  const id = nextTimer
+
+  nextTimer += 1
+  frames.set(id, fn)
+
+  if (!framed) {
+    framed = true
+    call('frame')
+  }
+
+  return id
+}
+globals.cancelAnimationFrame = (id: number) => {
+  frames.delete(id)
+}
 globals.clearTimeout = clear
 globals.clearInterval = clear
 globals.clearImmediate = clear
-globals.cancelAnimationFrame = clear
 
 globals.performance ??= {
   now: () => call<number>('now'),
