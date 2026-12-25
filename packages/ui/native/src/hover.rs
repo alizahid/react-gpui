@@ -179,7 +179,7 @@ mod tests {
     use std::slice::from_ref;
 
     use react_gpui::{
-        gpui::{MouseButton, MouseDownEvent, MouseMoveEvent},
+        gpui::{MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent},
         harness::{Harness, WINDOW, at},
         json,
     };
@@ -284,6 +284,24 @@ mod tests {
         }
         window.wait(1000);
         assert_eq!(changes(&mut window), ["dragStart 8"]);
+    }
+
+    #[test]
+    fn it_closes_as_the_pointer_leaves_the_window() {
+        for opens in [tooltip(3, WINDOW, [0., 20.]), card(3, [0., 20.])] {
+            let opens = [opens];
+            let mut window = answers(triggers(&opens), &opens);
+
+            window.hover(10., 30.);
+            window.wait(500);
+            assert_eq!(changes(&mut window), opened(3, true));
+            window.input(MouseExitEvent {
+                position: at(-5., 30.),
+                ..Default::default()
+            });
+            window.wait(1000);
+            assert_eq!(changes(&mut window), opened(3, false));
+        }
     }
 
     #[test]

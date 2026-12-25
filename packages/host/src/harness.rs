@@ -318,6 +318,35 @@ fn a_view_is_drawn_and_hears_a_click() {
 }
 
 #[test]
+fn the_pointer_is_over_nothing_once_it_has_left_the_window() {
+    let mut window = Harness::new(100., 100.);
+
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, {
+            "events": ["mouseLeave"],
+            "style": [
+                { "d": { "size": { "width": "50px", "height": "50px" }, "background": "#ff0000" } },
+                { "s": "hover", "d": { "background": "#0000ff" } },
+            ],
+        }],
+        ["append", WINDOW, 2],
+    ]));
+    window.hover(5., 25.);
+    // The system says so with no last move.
+    window.input(gpui::MouseExitEvent {
+        position: at(-5., 25.),
+        ..Default::default()
+    });
+
+    if let Some(color) = window.color(25., 25.) {
+        assert_eq!(color, [255, 0, 0]);
+    }
+
+    assert_eq!(window.heard().last().unwrap()["type"], "mouseLeave");
+}
+
+#[test]
 fn a_frame_is_told_of_once_as_it_begins_or_after_a_while_without_one() {
     let mut window = Harness::new(100., 100.);
     let ask = |window: &mut Harness| {

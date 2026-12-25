@@ -14,8 +14,7 @@ use react_gpui::{
         AnyElement, AnyWindowHandle, App, AsyncApp, Bounds, DispatchPhase, Element, ElementId,
         FocusHandle, Global, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
         IntoElement, KeyBinding, KeyDownEvent, Keystroke, LayoutId, MouseButton, MouseDownEvent,
-        MouseExitEvent, MouseMoveEvent, NoAction, Pixels, Point, Styled, Subscription, Window,
-        canvas,
+        MouseMoveEvent, NoAction, Pixels, Point, Styled, Subscription, Window, canvas,
     },
     json,
 };
@@ -745,18 +744,9 @@ impl Element for Placed {
             window.defer(cx, move |window, cx| tell(now, window, cx));
         }
 
-        window.on_mouse_event({
-            let tell = tell.clone();
-
-            move |_: &MouseMoveEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble {
-                    tell(on(window, cx), window, cx);
-                }
-            }
-        });
-        window.on_mouse_event(move |_: &MouseExitEvent, phase, window, cx| {
+        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {
-                tell(false, window, cx);
+                tell(on(window, cx), window, cx);
             }
         });
     }

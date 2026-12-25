@@ -11,10 +11,10 @@ use std::{
 use gpui::{
     A11ySubtreeBuilder, AnyElement, App, Bounds, ClickEvent, Context, Div, Element, ElementId,
     GlobalElementId, Hitbox, InspectorElementId, InteractiveElement, InteractiveText, IntoElement,
-    LayoutId, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow,
-    ParentElement, Pixels, Point, Refineable, Render, Role, SharedString, Size, Stateful,
-    StatefulInteractiveElement, StyleRefinement, Styled, StyledText, WeakFocusHandle, Window,
-    WindowAppearance, accesskit, canvas, deferred, div, img, point,
+    LayoutId, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent,
+    Overflow, ParentElement, Pixels, PlatformInput, Point, Refineable, Render, Role, SharedString,
+    Size, Stateful, StatefulInteractiveElement, StyleRefinement, Styled, StyledText,
+    WeakFocusHandle, Window, WindowAppearance, accesskit, canvas, deferred, div, img, point,
 };
 use gpui::{
     Anchor, Animation, AnimationExt, AnyView, AppContext, DevicePixels, DispatchPhase,
@@ -243,6 +243,19 @@ impl Render for RootView {
                         scroll::gesture(event);
                     } else {
                         scroll::passed();
+                    }
+                });
+                // The pointer goes out of the window with no last move, and GPUI has it where it was.
+                window.on_mouse_event(|event: &MouseExitEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble && event.pressed_button.is_none() {
+                        window.defer(cx, |window, cx| {
+                            let gone = MouseMoveEvent {
+                                position: point(px(-1.), px(-1.)),
+                                ..MouseMoveEvent::default()
+                            };
+
+                            window.dispatch_event(PlatformInput::MouseMove(gone), cx);
+                        });
                     }
                 });
                 // A new press is nobody's yet.

@@ -12,9 +12,8 @@ use react_gpui::{
     Node,
     gpui::{
         Anchor, AnyElement, App, Empty, FocusHandle, InteractiveElement, IntoElement, MouseButton,
-        MouseExitEvent, MouseMoveEvent, ParentElement, PlatformInput, Role,
-        StatefulInteractiveElement, Styled, WeakFocusHandle, Window, accesskit::Live, canvas, div,
-        point, prelude::FluentBuilder, px,
+        ParentElement, Role, StatefulInteractiveElement, Styled, WeakFocusHandle, Window,
+        accesskit::Live, canvas, div, point, prelude::FluentBuilder, px,
     },
     json,
 };
@@ -126,19 +125,6 @@ pub fn stack(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             placed
         },
         |_, mut placed, window, cx| {
-            // gpui-base goes by the last move of the pointer, and there is none out of the window.
-            window.on_mouse_event(|event: &MouseExitEvent, phase, window, cx| {
-                if phase.bubble() && event.pressed_button.is_none() {
-                    window.defer(cx, |window, cx| {
-                        let gone = MouseMoveEvent {
-                            position: point(px(-1.), px(-1.)),
-                            ..MouseMoveEvent::default()
-                        };
-
-                        window.dispatch_event(PlatformInput::MouseMove(gone), cx);
-                    });
-                }
-            });
             placed.paint(window, cx);
         },
     )

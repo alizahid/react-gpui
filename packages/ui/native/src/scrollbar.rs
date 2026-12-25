@@ -13,8 +13,8 @@ use react_gpui::{
     Node, Scrolled,
     gpui::{
         Along, AnyElement, App, Axis, Bounds, HitboxBehavior, InteractiveElement, IntoElement,
-        MouseButton, MouseExitEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point,
-        Styled, Task, Window, canvas, div, prelude::FluentBuilder, px, relative,
+        MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Styled, Task,
+        Window, canvas, div, prelude::FluentBuilder, px, relative,
     },
     json,
 };
@@ -201,12 +201,6 @@ fn follow(bar: Bar, target: Node, was: Option<Scrolled>, axis: Axis) -> impl Int
                     }
                 }
             });
-            window.on_mouse_event({
-                let bar = bar.clone();
-
-                // It is often at the edge of the window, which the pointer leaves with no move.
-                move |_: &MouseExitEvent, _, window, cx| bar.over(false, window, cx)
-            });
             window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                 if phase.capture() && event.button == MouseButton::Left {
                     bar.let_go(target, window, cx);
@@ -273,7 +267,7 @@ pub fn thumb(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 mod tests {
     use react_gpui::{
         Json,
-        gpui::{Modifiers, MouseDownEvent, ScrollDelta, ScrollEvent},
+        gpui::{Modifiers, MouseDownEvent, MouseExitEvent, ScrollDelta, ScrollEvent},
         harness::{Harness, WINDOW, at},
     };
 
