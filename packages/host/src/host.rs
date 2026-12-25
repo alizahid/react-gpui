@@ -4,7 +4,7 @@
 use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashSet},
     fmt::Display,
     path::Path,
     rc::{Rc, Weak},
@@ -31,7 +31,8 @@ pub struct Host {
     pub state: Rc<RefCell<State>>,
     /// The Rust half of each package built into this host, by name. JavaScript calls them from
     /// inside `__host`, and the host does once JavaScript has returned.
-    modules: Rc<RefCell<HashMap<&'static str, Box<dyn Module>>>>,
+    /// They start in that order, so of two that bind the same key it is always the same one's.
+    modules: Rc<RefCell<BTreeMap<&'static str, Box<dyn Module>>>>,
     /// Where `REACT_GPUI_PROFILE` says to write what JavaScript spent its first ten seconds on,
     /// as a profile Chrome's DevTools opens, until it is written.
     profile: Cell<Option<(String, Instant)>>,
@@ -293,7 +294,7 @@ impl Host {
         }
 
         let started = Instant::now();
-        let modules: HashMap<_, _> = modules
+        let modules: BTreeMap<_, _> = modules
             .iter()
             .map(|make| make(context))
             .map(|module| (module.name(), module))

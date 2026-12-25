@@ -1,7 +1,10 @@
 //! The menu bar: the app menu, the Edit menu, the menus of the `<MenuBar>` in the tree, then the
 //! Window menu.
 
-use gpui::{Action, AnyWindowHandle, App, KeyBinding, Menu, MenuItem, OsAction, Window, actions};
+use gpui::{
+    Action, AnyWindowHandle, App, KeyBinding, KeyBindingMetaIndex, Menu, MenuItem, OsAction,
+    Window, actions,
+};
 use serde_json::{Value as Json, json};
 
 use crate::{
@@ -17,10 +20,21 @@ actions!(
 // What the Edit menu and its shortcuts ask of the field that has the keyboard.
 actions!(react_gpui, [Undo, Redo, Cut, Copy, Paste, SelectAll]);
 
+/// Marks a key the menus have bound, which they bind again each time.
+const OURS: KeyBindingMetaIndex = KeyBindingMetaIndex(u32::MAX);
+
 /// A click on a menu item, or its shortcut. `id` is the item's node.
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = react_gpui, no_json)]
 struct Click {
+    id: u32,
+}
+
+/// What a disabled item has in its place. Nothing listens for it, so macOS greys the item out and
+/// its key goes on to what has the keyboard, as Backspace is to while Delete is disabled.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = react_gpui, no_json)]
+struct Disabled {
     id: u32,
 }
 
@@ -51,17 +65,6 @@ pub fn init(cx: &mut App) {
             .iter()
             .find(|(_, handle)| Some(**handle) == active)
             .map_or(0, |(&id, _)| id);
-
-        // macOS will not send a disabled item's shortcut, but the key can still arrive through a window.
-        if host
-            .state
-            .borrow()
-            .nodes
-            .get(&click.id)
-            .is_some_and(|node| node.flag("disabled"))
-        {
-            return;
-        }
 
         emit(
             cx,
@@ -101,40 +104,60 @@ pub fn update(cx: &mut App) {
         // The app, Edit and Window menus are the host's, so an app only describes what is
         // particular to it.
         // ponytail: they cannot be changed or left out; add a prop on <MenuBar> when an app needs to.
-        let mut menus = vec![app_menu(&mut bindings)];
+        let mut keys = Vec::new();
+        let mut menus = vec![app_menu(&mut keys)];
+        let window = window_menu(&mut keys);
 
         menus.extend(
             own.iter()
                 .filter_map(|id| state.nodes.get(id))
-                .map(|node| menu(&state, node, cx, &mut bindings)),
+                .map(|node| menu(&state, node, false, cx, &mut bindings)),
         );
+        // A key the app has an item for is that item's alone: ⌘W is Close Tab in an app with tabs,
+        // and is not to close the window while that is disabled.
+        keys.retain(|key| {
+            !bindings
+                .iter()
+                .any(|own| own.keystrokes() == key.keystrokes())
+        });
+        bindings.extend(keys);
+
         // Edit goes where apps have it: after File if that is the app's first menu, and
         // otherwise first.
         let file = menus.get(1).is_some_and(|menu| menu.name == "File");
 
         menus.insert(1 + usize::from(file), edit_menu(&mut bindings));
-        menus.push(window_menu(&mut bindings));
+        menus.push(window);
         menus
     };
 
-    // The menus own every binding of an action of ours. Any other is a package's, which bound it
-    // as it started. The menus are set after them all so the items show their shortcuts.
-    let theirs: Vec<_> = cx
+    // Any other is a package's, which bound it as it started. The menus are set after them all so
+    // the items show their shortcuts. macOS shows the first of an action's, so what a package has
+    // bound to one in the Edit menu goes after the menu's own.
+    let (edits, theirs): (Vec<_>, Vec<_>) = cx
         .key_bindings()
         .borrow()
         .bindings()
-        .filter(|binding| !binding.action().name().starts_with("react_gpui::"))
+        .filter(|binding| binding.meta() != Some(OURS))
         .cloned()
-        .collect();
+        .partition(|binding| binding.action().name().starts_with("react_gpui::"));
 
     cx.clear_key_bindings();
     cx.bind_keys(theirs);
-    cx.bind_keys(bindings);
+    cx.bind_keys(bindings.into_iter().map(|binding| binding.with_meta(OURS)));
+    cx.bind_keys(edits);
     cx.set_menus(menus);
 }
 
-/// A menu in the bar or inside another, and what is in it.
-fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) -> Menu {
+/// A menu in the bar or inside another, and what is in it. All of that is disabled with it.
+fn menu(
+    state: &State,
+    node: &Node,
+    disabled: bool,
+    cx: &App,
+    bindings: &mut Vec<KeyBinding>,
+) -> Menu {
+    let disabled = disabled || node.flag("disabled");
     let label = |node: &Node| {
         node.props
             .get("label")
@@ -150,28 +173,37 @@ fn menu(state: &State, node: &Node, cx: &App, bindings: &mut Vec<KeyBinding>) ->
         .filter_map(|id| Some((id, state.nodes.get(id)?)))
     {
         items.push(match child.kind.as_str() {
-            "submenu" => MenuItem::submenu(menu(state, child, cx, bindings)),
+            "submenu" => MenuItem::submenu(menu(state, child, disabled, cx, bindings)),
             "menuseparator" => MenuItem::separator(),
             // A menu item: `<MenuBar>` renders nothing else.
             _ => {
-                // Bound even when disabled, so the item still shows its shortcut; the click handler checks.
+                let disabled = disabled || child.flag("disabled");
+                let action: Box<dyn Action> = if disabled {
+                    Box::new(Disabled { id })
+                } else {
+                    Box::new(Click { id })
+                };
+
+                // Bound even when disabled, so the item still shows its shortcut.
                 if let Some(keys) = child.props.get("shortcut").and_then(Json::as_str) {
-                    match KeyBinding::load(keys, Box::new(Click { id }), None, false, None, cx) {
+                    match KeyBinding::load(keys, action.boxed_clone(), None, false, None, cx) {
                         Ok(binding) => bindings.push(binding),
                         Err(error) => eprintln!("[menu] {error}"),
                     }
                 }
 
-                MenuItem::action(label(child), Click { id })
-                    .checked(child.flag("checked"))
-                    .disabled(child.flag("disabled"))
+                MenuItem::Action {
+                    name: label(child).into(),
+                    action,
+                    os_action: None,
+                    checked: child.flag("checked"),
+                    disabled,
+                }
             }
         });
     }
 
-    Menu::new(label(node))
-        .items(items)
-        .disabled(node.flag("disabled"))
+    Menu::new(label(node)).items(items).disabled(disabled)
 }
 
 /// The first menu, which macOS titles with the app's name whatever it is called here. Without a

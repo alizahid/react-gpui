@@ -486,7 +486,10 @@ fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
         }
 
         fn start(&mut self, cx: &mut gpui::App) {
-            cx.bind_keys([KeyBinding::new("cmd-j", Ping, None)]);
+            cx.bind_keys([
+                KeyBinding::new("ctrl-insert", crate::edit::Copy, None),
+                KeyBinding::new("cmd-j", Ping, None),
+            ]);
         }
     }
 
@@ -503,8 +506,21 @@ fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
         })
     }
 
+    // The menu shows the first, which is the one it bound.
+    let copies = |window: &mut Harness| -> Vec<String> {
+        window.update(|_, cx| {
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_action(&crate::edit::Copy)
+                .map(|binding| binding.keystrokes()[0].inner().key.clone())
+                .collect()
+        })
+    };
+
     let mut window = Harness::with(100., 100., &[|_| Box::new(Keys)]);
     let (theirs, ours) = bound(&mut window);
+
+    assert_eq!(copies(&mut window), ["c", "insert"]);
 
     assert_eq!(theirs, 1);
     window.commit(json!([
@@ -519,6 +535,7 @@ fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
     ]));
     window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
     assert_eq!(bound(&mut window), (1, ours + 1));
+    assert_eq!(copies(&mut window), ["c", "insert"]);
 
     // The app that is loaded has no menu.
     window.reload(json!([
@@ -527,6 +544,91 @@ fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
         ["append", ROOT, 7]
     ]));
     assert_eq!(bound(&mut window), (1, ours));
+}
+
+#[test]
+fn a_disabled_menu_item_leaves_its_key_to_the_field_with_the_keyboard() {
+    let mut window = Harness::new(100., 100.);
+
+    window.activate();
+    window.commit(json!([
+        ["create", 2, "textbox"],
+        ["props", 2, { "events": ["change"], "value": "ab" }],
+        ["append", WINDOW, 2],
+        ["create", 3, "menubar"],
+        ["create", 4, "menu"],
+        ["props", 4, { "label": "Row" }],
+        ["create", 5, "menuitem"],
+        ["props", 5, { "label": "Delete", "shortcut": "backspace", "disabled": true }],
+        ["append", 4, 5],
+        ["append", 3, 4],
+        ["append", ROOT, 3],
+    ]));
+    window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+    window.key("tab");
+    window.key("backspace");
+
+    let heard = window.heard();
+
+    assert_eq!(heard.last().unwrap()["type"], "change", "{heard:?}");
+
+    // The same for an item in a menu that is disabled.
+    window.commit(json!([
+        ["props", 2, { "events": ["change"], "value": "ab" }],
+        ["props", 4, { "label": "Row", "disabled": true }],
+        ["props", 5, { "label": "Delete", "shortcut": "backspace", "events": ["click"] }],
+    ]));
+    window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+    window.key("backspace");
+
+    let heard = window.heard();
+
+    assert_eq!(heard.last().unwrap()["type"], "change", "{heard:?}");
+}
+
+#[test]
+fn a_key_the_app_has_an_item_for_is_not_the_hosts_own_menus() {
+    let mut window = Harness::new(100., 100.);
+    let bound = |window: &mut Harness, key: &'static str| {
+        let key = gpui::Keystroke::parse(key).unwrap();
+
+        window.update(|_, cx| {
+            cx.key_bindings()
+                .borrow()
+                .bindings()
+                .filter(|binding| *binding.keystrokes()[0].inner() == key)
+                .map(|binding| binding.action().boxed_clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    let names = |actions: &[Box<dyn gpui::Action>]| -> Vec<_> {
+        actions.iter().map(|action| action.name()).collect()
+    };
+
+    window.commit(json!([
+        ["create", 3, "menubar"],
+        ["create", 4, "menu"],
+        ["props", 4, { "label": "File" }],
+        ["create", 5, "menuitem"],
+        ["props", 5, { "label": "Quit", "shortcut": "cmd-q", "disabled": true }],
+        ["create", 6, "menuitem"],
+        ["props", 6, { "label": "Close Tab", "shortcut": "cmd-w", "events": ["click"] }],
+        ["append", 4, 5],
+        ["append", 4, 6],
+        ["append", 3, 4],
+        ["append", ROOT, 3],
+    ]));
+    window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+
+    let quit = bound(&mut window, "cmd-q");
+
+    assert_eq!(names(&quit), ["react_gpui::Disabled"]);
+    // What macOS asks to know whether to grey it out.
+    assert!(!window.update(|_, cx| cx.is_action_available(&*quit[0])));
+    assert_eq!(names(&bound(&mut window, "cmd-w")), ["react_gpui::Click"]);
+    // The window is still there, and the item is what heard it.
+    window.key("cmd-w");
+    assert_eq!(window.heard().last().unwrap()["type"], "click");
 }
 
 /// What a frame and a commit cost, for a window with a lot in it. It checks nothing:
