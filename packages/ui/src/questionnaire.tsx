@@ -18,7 +18,7 @@ import {
 import { Button } from './button'
 import { Checkbox, CheckboxIndicator } from './checkbox'
 import type { ControlProps, GroupProps, Handler } from './control'
-import { each, Part, useControlled } from './control'
+import { each, Part, useControlled, useFrom } from './control'
 import type { InputProps } from './input'
 import { Input } from './input'
 import type { ProgressProps } from './progress'
@@ -821,13 +821,9 @@ export function QuestionnaireChoice({
   children,
   ...props
 }: QuestionnaireChoiceProps) {
-  const state = useContext(InQuestionnaire)
-  const choice = useContext(Choice)
-
-  if (!(state && choice)) {
-    throw new Error('a QuestionnaireChoice is to be in a QuestionnaireChoices')
-  }
-
+  const where = ['QuestionnaireChoice', 'a QuestionnaireChoices'] as const
+  const state = useFrom(InQuestionnaire, ...where)
+  const choice = useFrom(Choice, ...where)
   const { answer, choose, disabled, handles, item } = state
   const { value } = choice
   const keyboard = useWithin<FocusHandle>(value, state, props, (handle) => {
@@ -881,7 +877,7 @@ export function QuestionnaireChoiceIndicator(props: ViewProps) {
 export interface QuestionnaireInputProps
   extends Omit<
     InputProps,
-    'defaultValue' | 'disabled' | 'onSubmit' | 'value'
+    'defaultValue' | 'disabled' | 'invalid' | 'onSubmit' | 'value'
   > {}
 
 /**
@@ -904,15 +900,14 @@ function Field({
   const keyboard = useWithin(null, state, props, (handle) => {
     handles.input = handle
   })
-  const invalid = { invalid: error !== undefined }
 
   return (
     <Input
       aria-label={item.input}
       {...props}
       {...keyboard}
-      {...invalid}
       disabled={disabled}
+      invalid={error !== undefined}
       onChange={(event, app) => {
         write(event.value, app)
         props.onChange?.(event, app)

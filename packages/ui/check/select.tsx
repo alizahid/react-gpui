@@ -140,7 +140,7 @@ function Off() {
         <ui.SelectTrigger aria-label="turned" />
         <ui.SelectPopup aria-label="turned list" />
       </ui.Select>
-      <ui.Combobox aria-label="turned box" disabled={off}>
+      <ui.Combobox aria-label="turned box" disabled={off} invalid>
         <ui.ComboboxInput aria-label="turned field" />
         <ui.ComboboxPopup aria-label="turned box list">
           <ui.ComboboxItem value="osl">
@@ -183,7 +183,7 @@ const app = (
         {Cities({ mark: 'several' })}
       </ui.SelectPopup>
     </ui.Select>
-    <ui.Select defaultOpen disabled>
+    <ui.Select defaultOpen disabled invalid>
       <ui.SelectTrigger aria-label="off" />
       <ui.SelectPopup aria-label="off list" />
     </ui.Select>
@@ -267,6 +267,8 @@ assert.deepEqual(heard(), [change(['ams', 'brn']), change(['brn'])])
 assert.equal(find('several list') !== undefined, true)
 assert.equal(find('off list'), undefined)
 assert.equal(props('off')?.disabled, true)
+assert.equal(props('off')?.invalid, true)
+assert.equal(props('turned box')?.invalid, true)
 
 // A field shows what is chosen until something is typed, which is not chosen.
 const field = () => props('town field')?.value

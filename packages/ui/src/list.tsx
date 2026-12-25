@@ -15,9 +15,9 @@ import {
 import { partsOf } from './children'
 import type { OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 import type { Overlay, PlacementProps, PopupProps } from './overlay'
-import { closed, textOf, useOverlay } from './overlay'
+import { textOf, useOverlay } from './overlay'
 
 /** The `value` of what is chosen, or that of each where there can be more than one. */
 export type Choice<Multiple extends boolean> = Multiple extends true
@@ -41,6 +41,11 @@ export interface ChoiceProps<Multiple extends boolean = false> {
   defaultValue?: Choice<Multiple>
   /** Takes no press and no key, and is closed. `onOpenChange` is not told of that. */
   disabled?: boolean
+  /**
+   * Whether what is chosen is wrong, which `:invalid` in the style of what opens it is for.
+   * @default false
+   */
+  invalid?: boolean
   /**
    * Whether more than one item can be chosen. It stays open as one is, and choosing that again
    * takes it off.
@@ -79,6 +84,7 @@ export interface Choices extends Omit<Overlay, 'tell'> {
   choose: (value: string, text: string, app: Application) => void
   chosen: string[]
   disabled?: boolean
+  invalid?: boolean
   /** The items by their `value`, whether they are there now or not. */
   items: () => Map<string, ItemProps>
   /** What the list is told besides, by a combobox. */
@@ -88,14 +94,7 @@ export interface Choices extends Omit<Overlay, 'tell'> {
   textFor: (value: string) => string
 }
 
-export const InChoices = createContext<Choices>({
-  ...closed,
-  choose: () => undefined,
-  chosen: [],
-  items: () => new Map(),
-  multiple: false,
-  textFor: (value) => value,
-})
+export const InChoices = createContext<Choices | null>(null)
 
 /** What an item is called. The mark in it is no part of that. */
 export const calledOf = ({ children, text }: ItemProps) =>
@@ -130,6 +129,7 @@ export function useChoices<Multiple extends boolean>(
     defaultOpen,
     defaultValue,
     disabled,
+    invalid,
     multiple,
     onChange,
     onOpenChange,
@@ -188,6 +188,7 @@ export function useChoices<Multiple extends boolean>(
     },
     chosen,
     disabled,
+    invalid,
     items,
     multiple: multiple ?? false,
     open,
@@ -202,7 +203,7 @@ export function useChoices<Multiple extends boolean>(
 
 const NativeItem = requireNativeComponent<ItemProps & States>('ui.list-option')
 /** What is chosen, for the items. A thousand of them would render for each letter by the rest. */
-const Chosen = createContext<string[]>([])
+const Chosen = createContext<string[] | null>(null)
 const State = createContext<States>({})
 
 /**
@@ -213,7 +214,11 @@ export function Item({ children, ...props }: ItemProps) {
   const text = calledOf({ children, ...props })
   const state = {
     disabled: props.disabled,
-    selected: useContext(Chosen).includes(props.value),
+    selected: useFrom(
+      Chosen,
+      'An item',
+      'the popup of a Select or a Combobox'
+    ).includes(props.value),
   }
 
   return (
@@ -248,7 +253,11 @@ const NativeList = requireNativeComponent<
 >('ui.list')
 
 export function ListPopup({ align = 'start', ...props }: ListPopupProps) {
-  const { anchor, change, choose, chosen, looks, open } = useContext(InChoices)
+  const { anchor, change, choose, chosen, looks, open } = useFrom(
+    InChoices,
+    'A popup of items',
+    'a Select or a Combobox'
+  )
 
   return open ? (
     <Chosen value={chosen}>

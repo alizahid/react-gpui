@@ -1,8 +1,8 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
 import type { ControlProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 
 export interface OpenEvent {
   /** Whether it is open now. */
@@ -44,10 +44,10 @@ export interface CollapsibleProps extends ViewProps {
 }
 
 interface State extends States {
-  onChange?: (event: OpenEvent, app: Application) => void
+  onChange: (event: OpenEvent, app: Application) => void
 }
 
-const Collapse = createContext<State>({})
+const Collapse = createContext<State | null>(null)
 
 /** Something that can be put away: a `CollapsibleTrigger` and the `CollapsiblePanel` it shows. */
 export function Collapsible({
@@ -82,13 +82,17 @@ export interface CollapsibleTriggerProps extends ControlProps {}
  * is open.
  */
 export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
-  const { disabled, onChange, open } = useContext(Collapse)
+  const { disabled, onChange, open } = useFrom(
+    Collapse,
+    'CollapsibleTrigger',
+    'a Collapsible'
+  )
 
   return (
     <Trigger
       {...props}
       disabled={props.disabled || disabled}
-      onChange={(event, app) => onChange?.(event, app)}
+      onChange={onChange}
       open={open}
     />
   )
@@ -96,5 +100,7 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
 
 /** What it shows. It is there only while it is open. */
 export function CollapsiblePanel(props: ViewProps) {
-  return useContext(Collapse).open ? <Part open {...props} /> : null
+  return useFrom(Collapse, 'CollapsiblePanel', 'a Collapsible').open ? (
+    <Part open {...props} />
+  ) : null
 }

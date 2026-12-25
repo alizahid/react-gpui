@@ -1,11 +1,11 @@
 import type { FocusHandle, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { Ref } from 'react'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useState } from 'react'
 import type { ButtonProps } from './button'
 import type { OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
-import { useControlled } from './control'
+import { useControlled, useFrom } from './control'
 import type { InputEvent, InputProps } from './input'
 import type { ChoiceEvent, ChoiceProps, ListPopupProps } from './list'
 import { InChoices, ListPopup, useChoices } from './list'
@@ -61,11 +61,7 @@ interface Typing {
   type: Handler<InputEvent>
 }
 
-const InCombobox = createContext<Typing>({
-  back: () => undefined,
-  text: '',
-  type: () => undefined,
-})
+const InCombobox = createContext<Typing | null>(null)
 const Native = requireNativeComponent<
   GroupProps & States & { anchor: string; onChange: Handler<OpenEvent> }
 >('ui.combobox')
@@ -82,6 +78,7 @@ export function Combobox<Multiple extends boolean = false>({
   disabled,
   filter = true,
   freeText = false,
+  invalid,
   multiple,
   onChange,
   onOpenChange,
@@ -96,6 +93,7 @@ export function Combobox<Multiple extends boolean = false>({
       defaultOpen,
       defaultValue,
       disabled,
+      invalid,
       multiple,
       onChange,
       onOpenChange,
@@ -178,6 +176,7 @@ export function Combobox<Multiple extends boolean = false>({
           {...props}
           anchor={choices.anchor}
           disabled={disabled}
+          invalid={invalid}
           onChange={turn}
           open={choices.open}
         >
@@ -193,6 +192,7 @@ export interface ComboboxInputProps
     InputProps,
     | 'defaultValue'
     | 'disabled'
+    | 'invalid'
     | 'onChange'
     | 'readOnly'
     | 'ref'
@@ -217,14 +217,16 @@ const NativeInput = requireNativeComponent<
 
 /** Where the text is typed. It has the keyboard while the list is open too. */
 export function ComboboxInput(props: ComboboxInputProps) {
-  const { anchor, disabled, open } = useContext(InChoices)
-  const { back, text, type } = useContext(InCombobox)
+  const where = ['ComboboxInput', 'a Combobox'] as const
+  const { anchor, disabled, invalid, open } = useFrom(InChoices, ...where)
+  const { back, text, type } = useFrom(InCombobox, ...where)
 
   return (
     <NativeInput
       {...props}
       anchor={anchor}
       disabled={disabled}
+      invalid={invalid}
       onBackspace={back}
       onChange={type}
       open={open}
@@ -245,7 +247,11 @@ const NativeTrigger = requireNativeComponent<
 
 /** A button that opens and closes the list, for the pointer. The keyboard stays in the field. */
 export function ComboboxTrigger(props: ComboboxTriggerProps) {
-  const { anchor, disabled, open } = useContext(InChoices)
+  const { anchor, disabled, open } = useFrom(
+    InChoices,
+    'ComboboxTrigger',
+    'a Combobox'
+  )
 
   return (
     <NativeTrigger

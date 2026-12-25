@@ -1,13 +1,13 @@
 import type { Application, TextProps } from '@react-gpui/core'
 import { Text } from '@react-gpui/core'
 import type { ReactNode } from 'react'
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
 import type { CalendarProps, CalendarValue } from './calendar'
 import { CalendarIn } from './calendar'
 import type { OpenEvent } from './collapsible'
 import { Trigger } from './collapsible'
 import type { ControlProps, Handler } from './control'
-import { useControlled } from './control'
+import { useControlled, useFrom } from './control'
 import { read, words } from './dates'
 import type {
   Overlay,
@@ -15,7 +15,7 @@ import type {
   PlacementProps,
   PopupProps,
 } from './overlay'
-import { closed, Popup, useOverlay } from './overlay'
+import { Popup, useOverlay } from './overlay'
 
 export interface DatePickerEvent<Range extends boolean = false> {
   type: 'change'
@@ -42,6 +42,11 @@ export interface DatePickerProps<Range extends boolean = false>
    * @default false
    */
   disabled?: boolean
+  /**
+   * Whether what is chosen is wrong, which `:invalid` in the style of its trigger is for.
+   * @default false
+   */
+  invalid?: boolean
   /** When a date is chosen, or both ends of a range are, or what was chosen is cleared. */
   onChange?: (event: DatePickerEvent<Range>, app: Application) => void
   /** When the calendar is to open or close. */
@@ -58,17 +63,12 @@ interface Picker {
   calendar: Omit<CalendarProps<boolean>, 'onChange' | 'value'>
   choose: (value: CalendarValue | null, app: Application) => void
   disabled: boolean
+  invalid?: boolean
   overlay: Overlay
   value: CalendarValue | null
 }
 
-const Around = createContext<Picker>({
-  calendar: {},
-  choose: () => undefined,
-  disabled: false,
-  overlay: closed,
-  value: null,
-})
+const Around = createContext<Picker | null>(null)
 
 /**
  * A date, or a `range` of them, that is chosen from a calendar: a `DatePickerTrigger` with a
@@ -81,6 +81,7 @@ export function DatePicker<Range extends boolean = false>({
   defaultOpen,
   defaultValue = null,
   disabled = false,
+  invalid,
   onChange,
   onOpenChange,
   open,
@@ -108,7 +109,7 @@ export function DatePicker<Range extends boolean = false>({
   }
 
   return (
-    <Around value={{ calendar, choose, disabled, overlay, value }}>
+    <Around value={{ calendar, choose, disabled, invalid, overlay, value }}>
       {children}
     </Around>
   )
@@ -133,7 +134,11 @@ export interface DatePickerTriggerProps extends ControlProps {}
  * while it is open. Give it an `aria-label`: the date in it is its value and not its name.
  */
 export function DatePickerTrigger(props: DatePickerTriggerProps) {
-  const { choose, disabled, overlay, value } = useContext(Around)
+  const { choose, disabled, invalid, overlay, value } = useFrom(
+    Around,
+    'DatePickerTrigger',
+    'a DatePicker'
+  )
   const { anchor, change, open } = overlay
 
   return (
@@ -144,6 +149,7 @@ export function DatePickerTrigger(props: DatePickerTriggerProps) {
       anchor={anchor}
       clears={value !== null}
       disabled={props.disabled || disabled}
+      invalid={invalid}
       onChange={change}
       onClear={(_, app) => choose(null, app)}
       open={open}
@@ -167,7 +173,7 @@ export function DatePickerValue({
   placeholder,
   ...props
 }: DatePickerValueProps) {
-  const { value } = useContext(Around)
+  const { value } = useFrom(Around, 'DatePickerValue', 'a DatePicker')
   const days = daysOf(value)
   const [start, end = start] = [value ?? []].flat()
   const text = children
@@ -184,7 +190,11 @@ export interface DatePickerPopupProps extends PopupProps, PlacementProps {}
  * is open. It closes once a date is chosen, or both ends of a range.
  */
 export function DatePickerPopup({ children, ...props }: DatePickerPopupProps) {
-  const { calendar, choose, overlay, value } = useContext(Around)
+  const { calendar, choose, overlay, value } = useFrom(
+    Around,
+    'DatePickerPopup',
+    'a DatePicker'
+  )
   const { anchor, change, closeOnEscape, closeOnPressOutside, open } = overlay
 
   return open ? (

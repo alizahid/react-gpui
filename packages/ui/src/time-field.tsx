@@ -1,9 +1,9 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent, Text } from '@react-gpui/core'
 import type { ReactNode } from 'react'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useState } from 'react'
 import type { ControlProps, Handler, States } from './control'
-import { useControlled } from './control'
+import { useControlled, useFrom } from './control'
 
 export type TimePart = 'hour' | 'minute' | 'second' | 'period'
 
@@ -336,10 +336,9 @@ export function TimeFieldSegment({
   part,
   ...props
 }: TimeFieldSegmentProps) {
-  const time = useContext(InTime)
+  const time = useFrom(InTime, 'TimeFieldSegment', 'a TimeField')
 
   if (
-    !time ||
     (part === 'period' && time.cycle === 'h23') ||
     (part === 'second' && time.precision === 'minute')
   ) {

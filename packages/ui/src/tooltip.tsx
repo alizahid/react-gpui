@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
-import { cloneElement, createContext, useContext } from 'react'
-import type { OpenProps, PlacementProps, PopupProps } from './overlay'
-import { closed, HoverTrigger, Popup, useOverlay, useTold } from './overlay'
+import { cloneElement, createContext } from 'react'
+import { useFrom } from './control'
+import type { OpenProps, Overlay, PlacementProps, PopupProps } from './overlay'
+import { HoverTrigger, Popup, useOverlay, useTold } from './overlay'
 
 export interface TooltipProps extends OpenProps {
   /**
@@ -17,7 +18,9 @@ export interface TooltipProps extends OpenProps {
   openDelay?: number
 }
 
-const Around = createContext({ ...closed, closeDelay: 0, openDelay: 0 })
+const Around = createContext<
+  (Overlay & { closeDelay: number; openDelay: number }) | null
+>(null)
 
 /** What something is for, in a few words: a `TooltipTrigger` and a `TooltipPopup`. */
 export function Tooltip({
@@ -40,8 +43,11 @@ export interface TooltipTriggerProps extends PopupProps {
 
 /** Goes around a control, and opens while the pointer or the keyboard is on that. */
 export function TooltipTrigger({ children, ...props }: TooltipTriggerProps) {
-  const { anchor, change, closeDelay, description, open, openDelay } =
-    useContext(Around)
+  const { anchor, change, closeDelay, description, open, openDelay } = useFrom(
+    Around,
+    'TooltipTrigger',
+    'a Tooltip'
+  )
 
   return (
     <HoverTrigger
@@ -71,7 +77,7 @@ export interface TooltipPopupProps extends PopupProps, PlacementProps {
 
 /** What floats beside the trigger. The pointer goes through it, to what is behind it. */
 export function TooltipPopup({ side = 'top', ...props }: TooltipPopupProps) {
-  const tooltip = useContext(Around)
+  const tooltip = useFrom(Around, 'TooltipPopup', 'a Tooltip')
 
   useTold(tooltip, 'description', props.children, ' ')
 

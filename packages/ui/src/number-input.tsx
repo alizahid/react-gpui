@@ -1,15 +1,9 @@
 import type { Application, FocusHandle } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { RefObject } from 'react'
-import {
-  createContext,
-  useContext,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react'
+import { createContext, useImperativeHandle, useRef, useState } from 'react'
 import type { ControlProps, GroupProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 import type { InputEvent, InputProps } from './input'
 
 export interface NumberInputEvent {
@@ -212,31 +206,31 @@ export function NumberInputField({
   ref,
   ...props
 }: NumberInputFieldProps) {
-  const number = useContext(InNumber)
+  const number = useFrom(InNumber, 'NumberInputField', 'a NumberInput')
 
-  useImperativeHandle(ref, () => number?.field.current as FocusHandle, [
-    number?.field,
+  useImperativeHandle(ref, () => number.field.current as FocusHandle, [
+    number.field,
   ])
 
   return (
     <NativeField
       {...props}
-      aria-max-numeric-value={number?.max}
-      aria-min-numeric-value={number?.min}
-      aria-numeric-value={number?.value ?? undefined}
-      disabled={number?.disabled}
-      invalid={number?.invalid}
+      aria-max-numeric-value={number.max}
+      aria-min-numeric-value={number.min}
+      aria-numeric-value={number.value ?? undefined}
+      disabled={number.disabled}
+      invalid={number.invalid}
       onBlur={(event, app) => {
-        number?.settle(app)
+        number.settle(app)
         onBlur?.(event, app)
       }}
-      onChange={(event, app) => number?.edit(event.value, app)}
-      onStep={(event, app) => number?.move(event.by, app)}
-      onSubmit={(_event, app) => number?.submit(app)}
-      readOnly={number?.readOnly}
-      ref={number?.field}
-      step={number?.step}
-      value={number?.text}
+      onChange={(event, app) => number.edit(event.value, app)}
+      onStep={(event, app) => number.move(event.by, app)}
+      onSubmit={(_event, app) => number.submit(app)}
+      readOnly={number.readOnly}
+      ref={number.field}
+      step={number.step}
+      value={number.text}
     />
   )
 }
@@ -250,18 +244,17 @@ const NativeButton = requireNativeComponent<
   NumberInputButtonProps & States & { onStep: Handler<object> }
 >('ui.number-input-button')
 
-function useStep(by: 1 | -1) {
-  const number = useContext(InNumber)
-  const { max, min, value } = number ?? {}
+function useStep(by: 1 | -1, part: string) {
+  const number = useFrom(InNumber, part, 'a NumberInput')
+  const { max, min, value } = number
   const end = by > 0 ? max : min
-  const there =
-    typeof value === 'number' && end !== undefined && (end - value) * by <= 0
+  const there = value !== null && end !== undefined && (end - value) * by <= 0
 
   return {
-    disabled: !number || number.disabled || number.readOnly || there,
+    disabled: number.disabled || number.readOnly || there,
     onStep: (_event: object, app: Application) => {
-      number?.move(by, app)
-      number?.field.current?.focus()
+      number.move(by, app)
+      number.field.current?.focus()
     },
   }
 }
@@ -271,7 +264,7 @@ function useStep(by: 1 | -1) {
  * the field.
  */
 export function NumberInputIncrement(props: NumberInputButtonProps) {
-  return <NativeButton {...props} {...useStep(1)} />
+  return <NativeButton {...props} {...useStep(1, 'NumberInputIncrement')} />
 }
 
 /**
@@ -279,5 +272,5 @@ export function NumberInputIncrement(props: NumberInputButtonProps) {
  * the field.
  */
 export function NumberInputDecrement(props: NumberInputButtonProps) {
-  return <NativeButton {...props} {...useStep(-1)} />
+  return <NativeButton {...props} {...useStep(-1, 'NumberInputDecrement')} />
 }

@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import {
   createContext,
   Fragment,
-  useContext,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -21,7 +20,7 @@ import type {
   Handler,
   States,
 } from './control'
-import { Part, useControlled, useDragging } from './control'
+import { Part, useControlled, useDragging, useFrom } from './control'
 import type {
   DockLayout,
   DockNode,
@@ -150,20 +149,6 @@ const TabOf = createContext<
     })
   | null
 >(null)
-
-function useFrom<Value>(
-  context: React.Context<Value | null>,
-  part: string,
-  whole: string
-) {
-  const value = useContext(context)
-
-  if (!value) {
-    throw new Error(`a ${part} goes in ${whole}`)
-  }
-
-  return value
-}
 
 const Native = requireNativeComponent<
   ViewProps & {

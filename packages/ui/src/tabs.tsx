@@ -1,8 +1,8 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent, View } from '@react-gpui/core'
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
 import type { ControlProps, GroupProps, Handler, States } from './control'
-import { useControlled } from './control'
+import { useControlled, useFrom } from './control'
 
 export interface TabsEvent {
   type: 'change'
@@ -91,14 +91,14 @@ const Native = requireNativeComponent<
  * is for the one that is.
  */
 export function Tab({ value, ...props }: TabProps) {
-  const tabs = useContext(Selected)
+  const tabs = useFrom(Selected, 'Tab', 'a Tabs')
 
   return (
     <Native
       role="Tab"
       {...props}
-      onChange={(_event, app) => tabs?.select(value, app)}
-      selected={tabs?.value === value}
+      onChange={(_event, app) => tabs.select(value, app)}
+      selected={tabs.value === value}
     />
   )
 }
@@ -110,7 +110,7 @@ export interface TabPanelProps extends ViewProps {
 
 /** What a tab shows. It is there only while the tab is selected. */
 export function TabPanel({ value, ...props }: TabPanelProps) {
-  return useContext(Selected)?.value === value ? (
+  return useFrom(Selected, 'TabPanel', 'a Tabs').value === value ? (
     <View role="TabPanel" {...props} />
   ) : null
 }

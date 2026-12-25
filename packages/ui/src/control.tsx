@@ -1,7 +1,7 @@
 import type { Application, FocusHandle, ViewProps } from '@react-gpui/core'
 import { View } from '@react-gpui/core'
-import type { ReactNode, Ref } from 'react'
-import { useState } from 'react'
+import type { Context, ReactNode, Ref } from 'react'
+import { useContext, useState } from 'react'
 
 /** What makes a view something to drag, for what the pointer has another use for. */
 export type DragProps =
@@ -55,6 +55,21 @@ export function useControlled<Value>(value: Value | undefined, initial: Value) {
   const [own, setOwn] = useState(initial)
 
   return [value === undefined ? own : value, setOwn] as const
+}
+
+/** What a part is told by what it is in, and an error that says so where it is in none. */
+export function useFrom<Value>(
+  context: Context<Value | null>,
+  part: string,
+  whole: string
+) {
+  const value = useContext(context)
+
+  if (!value) {
+    throw new Error(`${part} goes in ${whole}`)
+  }
+
+  return value
 }
 
 /** What the Rust half says of whether the pointer has hold of it, and `:dragging` by that. */

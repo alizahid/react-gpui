@@ -267,6 +267,7 @@ export {
 } from './pie-chart'
 export {
   Popover,
+  PopoverClose,
   PopoverPopup,
   type PopoverPopupProps,
   type PopoverProps,

@@ -1,9 +1,9 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent, Text } from '@react-gpui/core'
 import type { ReactNode } from 'react'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useState } from 'react'
 import type { ControlProps, Handler } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 
 export interface OtpInputEvent {
   type: 'change' | 'complete'
@@ -180,20 +180,20 @@ export function OtpCell({
   onMouseDown,
   ...props
 }: OtpCellProps) {
-  const code = useContext(InCode)
-  const typed = code?.characters[index] ?? ''
-  const character = code?.secure && typed ? '•' : typed
-  const selected = code?.next === index
+  const code = useFrom(InCode, 'OtpCell', 'an OtpInput')
+  const typed = code.characters[index] ?? ''
+  const character = code.secure && typed ? '•' : typed
+  const selected = code.next === index
 
   return (
     // The input says the whole code to a screen reader.
     <Part
       aria-hidden
       {...props}
-      disabled={code?.disabled}
-      invalid={code?.invalid}
+      disabled={code.disabled}
+      invalid={code.invalid}
       onMouseDown={(event, app) => {
-        code?.select(index)
+        code.select(index)
         onMouseDown?.(event, app)
       }}
       selected={selected}

@@ -48,7 +48,9 @@ const app = (
   <>
     <ui.Popover onChange={tell}>
       <ui.PopoverTrigger aria-label="popover trigger" />
-      <ui.PopoverPopup aria-label="popover" side="right" />
+      <ui.PopoverPopup aria-label="popover" side="right">
+        <ui.PopoverClose aria-label="done" />
+      </ui.PopoverPopup>
     </ui.Popover>
     <ui.Popover closeOnEscape={false} closeOnPressOutside={false} open>
       <ui.PopoverPopup aria-label="stays" />
@@ -100,6 +102,10 @@ assert.equal(props('popover')?.closeOnPressOutside, true)
 await send('popover', 'change', { open: false })
 assert.deepEqual(heard(), [change(false)])
 assert.equal(find('popover'), undefined)
+await send('popover trigger', 'change', { open: true })
+await send('done', 'click')
+assert.deepEqual(heard(), [change(true), change(false)])
+assert.equal(find('popover'), undefined)
 
 // One that the app keeps open stays so.
 assert.equal(props('stays')?.closeOnEscape, false)
@@ -148,3 +154,45 @@ assert.deepEqual(heard(), [{ type: 'click' }])
 assert.ok(find('cancel'))
 await send('delete', 'click')
 assert.equal(find('delete'), undefined)
+
+/** What React says of what it could not render. */
+let wrong = ''
+const global = globalThis as unknown as {
+  __host: (op: string, payload?: string) => unknown
+}
+const host = global.__host
+
+global.__host = (op, payload) => {
+  if (op !== 'log') {
+    return host(op, payload)
+  }
+
+  wrong = JSON.parse(payload ?? '').message
+}
+
+const dialog = 'a Dialog, an AlertDialog or a Sheet'
+
+// A part that is in nothing it could be a part of, as one of another component's is, says so.
+for (const [Stray, said] of [
+  [ui.DialogClose, `DialogClose goes in ${dialog}`],
+  [ui.SheetPopup, `DialogPopup goes in ${dialog}`],
+  [ui.PopoverClose, 'PopoverClose goes in a Popover'],
+  [ui.HoverCardPopup, 'HoverCardPopup goes in a HoverCard'],
+  [ui.TooltipPopup, 'TooltipPopup goes in a Tooltip'],
+  [ui.TabPanel, 'TabPanel goes in a Tabs'],
+  [ui.CollapsiblePanel, 'CollapsiblePanel goes in a Collapsible'],
+  [ui.AccordionPanel, 'AccordionPanel goes in an AccordionItem'],
+  [ui.SelectTrigger, 'SelectTrigger goes in a Select'],
+  [ui.ComboboxInput, 'ComboboxInput goes in a Combobox'],
+  [ui.DatePickerPopup, 'DatePickerPopup goes in a DatePicker'],
+  [ui.TreeItem, 'TreeItem goes in what renderItem draws'],
+  [ui.NumberInputField, 'NumberInputField goes in a NumberInput'],
+  [ui.Radio, 'Radio goes in a RadioGroup'],
+] as const) {
+  render(<Stray value="a" />)
+  // biome-ignore lint/performance/noAwaitInLoops: one is done before the next
+  await settle()
+  assert.ok(wrong.startsWith(`Uncaught error: Error: ${said}`), wrong)
+}
+
+global.__host = host

@@ -9,6 +9,8 @@ import {
   useLayoutEffect,
   useState,
 } from 'react'
+import type { ButtonProps } from './button'
+import { Button } from './button'
 import type { OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
 import { useControlled } from './control'
@@ -110,16 +112,6 @@ export interface Overlay {
   title?: string
 }
 
-/** What parts that are in nothing go by. */
-export const closed: Overlay = {
-  anchor: '',
-  change: () => undefined,
-  closeOnEscape: true,
-  closeOnPressOutside: true,
-  open: false,
-  tell: () => undefined,
-}
-
 export function useOverlay({
   closeOnEscape = true,
   closeOnPressOutside = true,
@@ -149,6 +141,23 @@ export function useOverlay({
     open: open && !disabled,
     tell: (part, text) => setTold((all) => ({ ...all, [part]: text })),
   }
+}
+
+/** A `Button` that closes what it is in, after its `onClick`. */
+export function Close({
+  change,
+  onClick,
+  ...props
+}: ButtonProps & Pick<Overlay, 'change'>) {
+  return (
+    <Button
+      {...props}
+      onClick={(event, app) => {
+        onClick?.(event, app)
+        change({ open: false, type: 'change' }, app)
+      }}
+    />
+  )
 }
 
 /**

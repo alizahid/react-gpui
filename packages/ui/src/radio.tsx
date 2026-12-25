@@ -2,7 +2,7 @@ import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import { createContext, useContext } from 'react'
 import type { ControlProps, GroupProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 
 export interface RadioGroupEvent {
   type: 'change'
@@ -89,17 +89,17 @@ const State = createContext<States>({})
  * label in it. `:checked` is for the one chosen.
  */
 export function Radio({ children, disabled, value, ...props }: RadioProps) {
-  const group = useContext(InGroup)
+  const group = useFrom(InGroup, 'Radio', 'a RadioGroup')
   const state = {
-    checked: group?.value === value,
-    disabled: disabled || group?.disabled,
+    checked: group.value === value,
+    disabled: disabled || group.disabled,
   }
 
   return (
     <Native
       {...props}
       {...state}
-      onChange={(_event, app) => group?.choose(value, app)}
+      onChange={(_event, app) => group.choose(value, app)}
     >
       <State value={state}>{children}</State>
     </Native>

@@ -1,9 +1,9 @@
 import type { Color, TextProps, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent, Text, View } from '@react-gpui/core'
 import type { ReactNode } from 'react'
-import { useContext } from 'react'
 import type { OpenEvent } from './collapsible'
 import type { ControlProps, Handler, States } from './control'
+import { useFrom } from './control'
 import type { ChoiceEvent, ChoiceProps, ListPopupProps } from './list'
 import { calledOf, InChoices, ListPopup, useChoices } from './list'
 
@@ -69,7 +69,7 @@ const NativeTrigger = requireNativeComponent<
  * and its style can have `:open`.
  */
 export function SelectTrigger(props: SelectTriggerProps) {
-  const select = useContext(InChoices)
+  const select = useFrom(InChoices, 'SelectTrigger', 'a Select')
 
   return (
     <NativeTrigger
@@ -77,6 +77,7 @@ export function SelectTrigger(props: SelectTriggerProps) {
       {...props}
       anchor={select.anchor}
       disabled={props.disabled || select.disabled}
+      invalid={select.invalid}
       multiple={select.multiple}
       onChange={select.change}
       onType={({ next, text }, app) => {
@@ -114,7 +115,7 @@ export function SelectValue({
   style,
   ...props
 }: SelectValueProps) {
-  const { chosen, textFor } = useContext(InChoices)
+  const { chosen, textFor } = useFrom(InChoices, 'SelectValue', 'a Select')
 
   if (chosen.length === 0) {
     return (

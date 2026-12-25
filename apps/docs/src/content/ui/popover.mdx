@@ -84,11 +84,12 @@ Without a `PopoverTrigger` it is beside the view the `Popover` is in.
 ## What closes it
 
 - Its trigger, by a press.
+- A `PopoverClose`, which is a [`Button`](/docs/ui/button), after its own `onClick`.
 - Escape. Only what was opened last closes, and what is around it does not hear the key.
 - A press anywhere else, which is heard by what it is on too. A press in another popover, dialog or [`<Anchored>`](/docs/components/anchored) inside this one is not outside it.
 - Tab, past the last thing in it or back past the first.
 
-`closeOnEscape={false}` and `closeOnPressOutside={false}` turn two of them off. To close it from inside, control it with `open`.
+`closeOnEscape={false}` and `closeOnPressOutside={false}` turn two of them off.
 
 ## The keyboard
 
@@ -120,9 +121,13 @@ As well as the [events and tooltip](/docs/components/shared-props#events-and-too
 
 <Props of="PopoverPopupProps" without="Interactions AccessibilityProps Moves" />
 
+### PopoverClose
+
+It takes what a [`Button`](/docs/ui/button) does.
+
 ## Handle
 
-What a `ref` on a `PopoverTrigger` gives
+What a `ref` on a `PopoverTrigger` or a `PopoverClose` gives
 
 <Props of="FocusHandle" />
 

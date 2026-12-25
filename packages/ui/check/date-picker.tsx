@@ -59,6 +59,7 @@ function Held() {
     <Days
       defaultMonth="2026-01"
       disabled={off}
+      invalid
       name="held"
       value="2026-12-24"
     />
@@ -162,6 +163,7 @@ turnOff(true)
 await settle()
 assert.equal(find('held popup'), undefined)
 assert.equal(props('held')?.disabled, true)
+assert.equal(props('held')?.invalid, true)
 assert.equal(props('held')?.open, false)
 turnOff(false)
 await settle()

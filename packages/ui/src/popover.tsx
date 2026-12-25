@@ -1,12 +1,19 @@
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
+import type { ButtonProps } from './button'
 import { Trigger } from './collapsible'
 import type { ControlProps } from './control'
-import type { OverlayProps, PlacementProps, PopupProps } from './overlay'
-import { closed, Popup, useOverlay } from './overlay'
+import { useFrom } from './control'
+import type {
+  Overlay,
+  OverlayProps,
+  PlacementProps,
+  PopupProps,
+} from './overlay'
+import { Close, Popup, useOverlay } from './overlay'
 
 export interface PopoverProps extends OverlayProps {}
 
-const Around = createContext(closed)
+const Around = createContext<Overlay | null>(null)
 
 /** Something that opens beside what is pressed: a `PopoverTrigger` and a `PopoverPopup`. */
 export function Popover({ children, ...props }: PopoverProps) {
@@ -20,7 +27,11 @@ export interface PopoverTriggerProps extends ControlProps {}
  * is open.
  */
 export function PopoverTrigger(props: PopoverTriggerProps) {
-  const { anchor, change, open } = useContext(Around)
+  const { anchor, change, open } = useFrom(
+    Around,
+    'PopoverTrigger',
+    'a Popover'
+  )
 
   return <Trigger {...props} anchor={anchor} onChange={change} open={open} />
 }
@@ -32,8 +43,11 @@ export interface PopoverPopupProps extends PopupProps, PlacementProps {}
  * and has the keyboard as it opens.
  */
 export function PopoverPopup(props: PopoverPopupProps) {
-  const { anchor, change, closeOnEscape, closeOnPressOutside, open } =
-    useContext(Around)
+  const { anchor, change, closeOnEscape, closeOnPressOutside, open } = useFrom(
+    Around,
+    'PopoverPopup',
+    'a Popover'
+  )
 
   return open ? (
     <Popup
@@ -47,4 +61,11 @@ export function PopoverPopup(props: PopoverPopupProps) {
       takesKeyboard
     />
   ) : null
+}
+
+/** A `Button` that closes it, after its `onClick`. */
+export function PopoverClose(props: ButtonProps) {
+  const { change } = useFrom(Around, 'PopoverClose', 'a Popover')
+
+  return <Close {...props} change={change} />
 }

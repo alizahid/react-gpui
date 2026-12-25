@@ -22,6 +22,7 @@ import {
   HoverCardTrigger,
   Input,
   Popover,
+  PopoverClose,
   PopoverPopup,
   PopoverTrigger,
   Sheet,
@@ -168,6 +169,9 @@ function Rename({ children }: { children?: ReactNode }) {
         {/* The keyboard goes to the first thing in it, and back to the trigger as it closes. */}
         <Field label="A new name" />
         {children}
+        <PopoverClose style={pressed}>
+          <Text>Done</Text>
+        </PopoverClose>
       </PopoverPopup>
     </Popover>
   )

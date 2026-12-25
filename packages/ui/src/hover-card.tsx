@@ -1,6 +1,7 @@
-import { createContext, useContext } from 'react'
-import type { OpenProps, PlacementProps, PopupProps } from './overlay'
-import { closed, HoverTrigger, Popup, useOverlay } from './overlay'
+import { createContext } from 'react'
+import { useFrom } from './control'
+import type { OpenProps, Overlay, PlacementProps, PopupProps } from './overlay'
+import { HoverTrigger, Popup, useOverlay } from './overlay'
 
 export interface HoverCardProps extends OpenProps {
   /**
@@ -15,7 +16,9 @@ export interface HoverCardProps extends OpenProps {
   openDelay?: number
 }
 
-const Around = createContext({ ...closed, closeDelay: 0, openDelay: 0 })
+const Around = createContext<
+  (Overlay & { closeDelay: number; openDelay: number }) | null
+>(null)
 
 /**
  * More about something, while the pointer is on it: a `HoverCardTrigger` and a `HoverCardPopup`.
@@ -35,7 +38,11 @@ export interface HoverCardTriggerProps extends PopupProps {}
 
 /** Goes around what it is about, and opens while the pointer is on that. */
 export function HoverCardTrigger(props: HoverCardTriggerProps) {
-  const { anchor, change, closeDelay, open, openDelay } = useContext(Around)
+  const { anchor, change, closeDelay, open, openDelay } = useFrom(
+    Around,
+    'HoverCardTrigger',
+    'a HoverCard'
+  )
 
   return (
     <HoverTrigger
@@ -53,7 +60,11 @@ export interface HoverCardPopupProps extends PopupProps, PlacementProps {}
 
 /** What floats beside the trigger. It stays open while the pointer is on it. */
 export function HoverCardPopup(props: HoverCardPopupProps) {
-  const { anchor, change, closeOnEscape, open } = useContext(Around)
+  const { anchor, change, closeOnEscape, open } = useFrom(
+    Around,
+    'HoverCardPopup',
+    'a HoverCard'
+  )
 
   return open ? (
     <Popup

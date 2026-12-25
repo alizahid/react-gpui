@@ -138,10 +138,6 @@ const all = (
         ))}
       </ui.Accordion>
     ))}
-    <ui.Accordion defaultValue={['x']} onChange={tell}>
-      <ui.AccordionItem aria-label="kept" value="x" />
-      <ui.AccordionTrigger aria-label="stray" />
-    </ui.Accordion>
     <ui.Link
       aria-label="broken"
       href="https://example.com"
@@ -275,11 +271,6 @@ async function opens(multiple: boolean) {
 
 await opens(false)
 await opens(true)
-
-// One that is in no item opens and closes none.
-await send('stray', 'change', { open: true })
-assert.deepEqual(heard(), [])
-assert.equal(props('kept')?.open, true)
 
 await send('link', 'click')
 assert.deepEqual(heard(), ['click'])

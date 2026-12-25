@@ -1,9 +1,9 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { View } from '@react-gpui/core'
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
 import { Trigger } from './collapsible'
 import type { ControlProps, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 
 export interface AccordionEvent {
   type: 'change'
@@ -75,7 +75,9 @@ export interface AccordionItemProps extends ViewProps {
   value: string
 }
 
-const Item = createContext<States & { value?: string }>({})
+const Item = createContext<
+  (States & { turn: (open: boolean, app: Application) => void }) | null
+>(null)
 
 /**
  * One item: an `AccordionHeader` with an `AccordionTrigger` in it, and an `AccordionPanel`. `:open`
@@ -87,15 +89,22 @@ export function AccordionItem({
   value,
   ...props
 }: AccordionItemProps) {
-  const items = useContext(Open)
+  const items = useFrom(Open, 'AccordionItem', 'an Accordion')
   const state = {
-    disabled: disabled || items?.disabled,
-    open: items?.value.includes(value),
+    disabled: disabled || items.disabled,
+    open: items.value.includes(value),
   }
 
   return (
     <Part {...props} {...state}>
-      <Item value={{ ...state, value }}>{children}</Item>
+      <Item
+        value={{
+          ...state,
+          turn: (open, app) => items.turn(value, open, app),
+        }}
+      >
+        {children}
+      </Item>
     </Part>
   )
 }
@@ -110,7 +119,11 @@ export interface AccordionHeaderProps extends ViewProps {
 
 /** What is around an item's trigger, and a heading to a screen reader. */
 export function AccordionHeader({ level = 3, ...props }: AccordionHeaderProps) {
-  const { value: _, ...state } = useContext(Item)
+  const { turn: _, ...state } = useFrom(
+    Item,
+    'AccordionHeader',
+    'an AccordionItem'
+  )
 
   return <Part aria-level={level} role="Heading" {...state} {...props} />
 }
@@ -119,24 +132,25 @@ export interface AccordionTriggerProps extends ControlProps {}
 
 /** What is pressed to open and close the item. What is inside it is in a row. */
 export function AccordionTrigger(props: AccordionTriggerProps) {
-  const items = useContext(Open)
-  const { value, ...state } = useContext(Item)
+  const { turn, ...state } = useFrom(
+    Item,
+    'AccordionTrigger',
+    'an AccordionItem'
+  )
 
   return (
     <Trigger
       {...props}
       {...state}
       disabled={props.disabled || state.disabled}
-      onChange={(event, app) => {
-        if (value !== undefined) {
-          items?.turn(value, event.open, app)
-        }
-      }}
+      onChange={(event, app) => turn(event.open, app)}
     />
   )
 }
 
 /** What the item shows. It is there only while the item is open. */
 export function AccordionPanel(props: ViewProps) {
-  return useContext(Item).open ? <Part open role="Region" {...props} /> : null
+  return useFrom(Item, 'AccordionPanel', 'an AccordionItem').open ? (
+    <Part open role="Region" {...props} />
+  ) : null
 }

@@ -16,7 +16,6 @@ import {
   createContext,
   memo,
   useCallback,
-  useContext,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -24,7 +23,7 @@ import {
   useState,
 } from 'react'
 import type { ControlProps, GroupProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import { Part, useControlled, useFrom } from './control'
 import type { Row, TreeNode } from './tree-rows'
 import {
   beside,
@@ -631,13 +630,11 @@ const NativeItem = requireNativeComponent<
  * for while it is selected, and `:highlighted` for the one the keys are at, while they are used.
  */
 export function TreeItem(props: TreeItemProps) {
-  const shown = useContext(InRow)
-
-  if (!shown) {
-    return null
-  }
-
-  const { active, acts, highlighted, info, row } = shown
+  const { active, acts, highlighted, info, row } = useFrom(
+    InRow,
+    'TreeItem',
+    'what renderItem draws'
+  )
   const { branch, depth, disabled, item, open, selected } = info
 
   return (
@@ -663,13 +660,7 @@ export function TreeItem(props: TreeItemProps) {
  * `:open` is for while it is open, and `:disabled` for in an item that cannot be opened.
  */
 export function TreeItemTrigger({ onClick, ...props }: ViewProps) {
-  const shown = useContext(InRow)
-
-  if (!shown) {
-    return null
-  }
-
-  const { acts, info } = shown
+  const { acts, info } = useFrom(InRow, 'TreeItemTrigger', 'a TreeItem')
 
   return (
     <Part
