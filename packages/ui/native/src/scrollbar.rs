@@ -139,8 +139,7 @@ pub fn scrollbar(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let element = along(div(), axis)
         .id(node.id())
         .children(node.contents(window, cx));
-    // The copy that follows a drag is not where the scrollbar is.
-    let element = match target(node, cx).filter(|_| !node.copied(cx)) {
+    let element = match target(node, cx) {
         Some(target) => {
             let scrolled = target.scrolled(cx);
             let shows = bar.shows(node, scrolled.unwrap_or_default(), axis, window, cx);

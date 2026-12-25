@@ -276,8 +276,6 @@ pub fn slider(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 
     let axis = axis(node, Axis::Horizontal, cx);
     let disabled = node.flag("disabled", cx);
-    // The copy that follows a drag is not where the slider is.
-    let copied = node.copied(cx);
     let state = slide.state.clone();
 
     if disabled {
@@ -289,7 +287,7 @@ pub fn slider(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .id(node.id())
         .flex()
         .when(axis == Axis::Horizontal, Styled::flex_col)
-        .when(!copied && !disabled, |slider| {
+        .when(!disabled, |slider| {
             let pressed = slide.clone();
 
             slider
@@ -331,12 +329,10 @@ pub fn slider(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .when(axis == Axis::Horizontal, Styled::flex_col)
                 .justify_center()
                 .children(node.contents(window, cx))
-                .when(!copied, |inside| {
-                    inside.on_prepaint(move |bounds, _, cx| {
-                        if state.read(cx).bounds() != bounds {
-                            state.update(cx, |state, _| state.set_bounds(bounds));
-                        }
-                    })
+                .on_prepaint(move |bounds, _, cx| {
+                    if state.read(cx).bounds() != bounds {
+                        state.update(cx, |state, _| state.set_bounds(bounds));
+                    }
                 }),
         );
 
@@ -417,11 +413,9 @@ pub fn thumb(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let state = slide.state.clone();
     let start =
         state.read(cx).value().is_range() && place(node, "ui.slider-thumb", "ui.slider", cx).0 == 1;
-    let disabled = around.flag("disabled", cx) || node.copied(cx);
+    let disabled = around.flag("disabled", cx);
 
-    if !node.copied(cx) {
-        slide.thumbs.borrow_mut()[usize::from(!start)] = Some(focus.clone());
-    }
+    slide.thumbs.borrow_mut()[usize::from(!start)] = Some(focus.clone());
 
     let own = move |state: &SliderState| {
         if start {

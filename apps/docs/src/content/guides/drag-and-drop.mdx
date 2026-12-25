@@ -23,6 +23,9 @@ export function Board() {
     >
       <View
         drag="Write the report"
+        dragPreview={
+          <Text>Write the report</Text>
+        }
         dragType="task"
       >
         <Text>Write the report</Text>
@@ -70,7 +73,7 @@ These change boxes and not text. A background, a border or an opacity works, and
 
 ## What follows the pointer
 
-A copy of the view follows the pointer. `dragPreview` shows something else:
+`dragPreview` is what follows the pointer, and without one nothing does. The view itself stays where it is:
 
 ```tsx
 <View
@@ -80,6 +83,8 @@ A copy of the view follows the pointer. `dragPreview` shows something else:
   <Text>A long note</Text>
 </View>
 ```
+
+It inherits no colour or font from the view. To drag what looks like the view, make a component of what is in it, and give it to both.
 
 `onDragStart` is called when a drag starts. `onDragMove` is called on a view that takes the drag for every move, wherever in the window the pointer is. Its `bounds` say where the view is, so a list can show where a drop would go.
 
@@ -104,6 +109,9 @@ Files dragged in from outside the app go to `onDropFiles`, as absolute paths:
   dragFiles={[
     '/Users/someone/report.pdf',
   ]}
+  dragPreview={
+    <Text>report.pdf</Text>
+  }
 >
   <Text>report.pdf</Text>
 </View>

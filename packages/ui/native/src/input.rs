@@ -267,8 +267,6 @@ struct Written<M: InputModeKind> {
     hint: Option<SharedString>,
     /// How many rows tall it is, unless it grows with its text or is of one line.
     rows: Option<usize>,
-    /// Whether it is in a copy that is dragged, where the field itself cannot be.
-    copied: bool,
 }
 
 // `#[derive(IntoElement)]` needs a dependency on GPUI.
@@ -295,30 +293,6 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
         let number = number.opacity(faded);
         // gpui-base takes one that cannot be seen at all for one it was not given.
         let given = |color: Hsla| color.alpha(color.a.max(0.001));
-
-        if self.copied {
-            let state = state.read(cx);
-            let shown = state.presentation();
-            let (words, color) = match (state.value(), shown.is_masked()) {
-                (value, _) if value.is_empty() => (shown.placeholder().clone(), hint),
-                (value, true) => ("•".repeat(value.chars().count()).into(), text.color),
-                (value, false) => (value, text.color),
-            };
-            let (fewest, most, _) = self.field.told.get();
-            let (fewest, most) = self.rows.map_or((fewest, most), |rows| (rows, rows));
-            // All of a long text would be laid out in each frame of the drag.
-            let words: String = words.split_inclusive('\n').take(most).collect();
-
-            return div()
-                .w_full()
-                .min_h(window.line_height() * fewest as f32)
-                .max_h(window.line_height() * most as f32)
-                .overflow_hidden()
-                .when(!M::MULTI_LINE, |text| text.whitespace_nowrap())
-                .text_color(color)
-                .child(self.hint.unwrap_or(words.into()))
-                .into_any_element();
-        }
 
         state.update(cx, |state, cx| {
             state.set_editor_style(InputEditorStyle {
@@ -516,7 +490,6 @@ pub fn frame<M: InputModeKind>(
             .clone()
             .filter(|_| M::MULTI_LINE && state.read(cx).value().is_empty()),
         rows,
-        copied: node.copied(cx),
     };
     let frame = div()
         .id(node.id())
@@ -534,10 +507,6 @@ pub fn frame<M: InputModeKind>(
         })
         .when_some(placeholder, |frame, words| frame.aria_placeholder(words))
         .child(text);
-
-    if node.copied(cx) {
-        return frame;
-    }
 
     if node.flag("disabled", cx) {
         // gpui-base's gives itself the keyboard at a press, disabled or not.
@@ -1498,56 +1467,6 @@ pub mod tests {
             }
 
             assert_eq!(window.heard().len(), moved);
-        }
-    }
-
-    #[test]
-    fn a_copy_that_is_dragged_shows_the_text_and_is_as_tall() {
-        for (kind, more, tall) in [
-            ("ui.input", json!({ "value": "WWWWWWWW" }), 30.),
-            ("ui.input", json!({ "placeholder": "WWWWWWWW" }), 30.),
-            ("ui.textarea", json!({ "value": "WWWWWWWW" }), 50.),
-            (
-                "ui.editor",
-                json!({ "value": "WWWWWWWW\nWW\nWW", "rows": 2 }),
-                50.,
-            ),
-        ] {
-            let mut window = Harness::with(300., 200., &[crate::module]);
-
-            window.commit(json!([
-                ["create", 3, "view"],
-                ["props", 3, { "drag": true, "style": [{ "d": { "size": { "width": "120px" } } }] }],
-                ["append", WINDOW, 3],
-                ["create", 2, kind],
-                ["props", 2, props(more)],
-                ["append", 3, 2],
-            ]));
-            window.input(MouseDownEvent {
-                position: at(110., 3.),
-                click_count: 1,
-                ..MouseDownEvent::default()
-            });
-
-            for y in [10., 110.] {
-                window.input(MouseMoveEvent {
-                    position: at(110., y),
-                    pressed_button: Some(MouseButton::Left),
-                    ..MouseMoveEvent::default()
-                });
-            }
-
-            // It is where the pointer has it, 7 above that.
-            let top = 100.;
-
-            if window.color(3., 3.).is_some() {
-                assert_eq!(window.color(3., top + tall - 1.), RED, "{kind}");
-                assert_eq!(window.color(3., top + tall + 1.), Some([255; 3]), "{kind}");
-                assert!(
-                    (10..60).any(|x| window.color(x as f32, top + 15.) != RED),
-                    "{kind}"
-                );
-            }
         }
     }
 

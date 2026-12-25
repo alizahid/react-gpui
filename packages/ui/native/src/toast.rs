@@ -13,8 +13,8 @@ use react_gpui::{
     gpui::{
         Anchor, AnyElement, App, Empty, FocusHandle, InteractiveElement, IntoElement, MouseButton,
         MouseExitEvent, MouseMoveEvent, ParentElement, PlatformInput, Role,
-        StatefulInteractiveElement, Styled, WeakFocusHandle, Window, accesskit::Live, canvas,
-        deferred, div, point, prelude::FluentBuilder, px,
+        StatefulInteractiveElement, Styled, WeakFocusHandle, Window, accesskit::Live, canvas, div,
+        point, prelude::FluentBuilder, px,
     },
     json,
 };
@@ -50,11 +50,6 @@ impl Stack {
 }
 
 pub fn stack(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-    // What floats over a view that is dragged is not that view.
-    if node.copied(cx) {
-        return Empty.into_any_element();
-    }
-
     let stack = Stack::of(node, cx);
     let toasts: Vec<_> = (node.children(cx).into_iter())
         .filter_map(|toast| Some((toast.id(), toast.draw(window, cx)?)))
@@ -118,9 +113,7 @@ pub fn stack(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     // The window's, wherever in it the stack is written, and over all else in it.
     canvas(
         move |_, window, cx| {
-            let mut placed = deferred(placed)
-                .with_priority(TOP_PRIORITY)
-                .into_any_element();
+            let mut placed = node.defer(placed, TOP_PRIORITY, cx);
 
             placed.prepaint_as_root(
                 point(px(0.), px(0.)),

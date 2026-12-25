@@ -438,7 +438,6 @@ pub fn grid(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let children: Vec<_> = (children.into_iter())
         .filter_map(|child| child.draw(window, cx))
         .collect();
-    let copied = node.copied(cx);
     let inside = div()
         .relative()
         .flex_none()
@@ -454,7 +453,7 @@ pub fn grid(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .right(-gap)
                 .children(children),
         )
-        .when(!copied, |inside| inside.child(follow(node, grid)));
+        .child(follow(node, grid));
     let layout = div()
         .id(node.id())
         .flex()
@@ -525,7 +524,6 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     };
     let grid = kept(layout, cx);
     let moving = grid.moving() == Some(node);
-    let copied = node.copied(cx);
     let Some((area, mut frame, gap)) = ({
         let now = grid.now.borrow();
         let area = now.area(node, cx).cloned();
@@ -541,20 +539,18 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         return div().into_any_element();
     };
 
-    if !copied {
-        // It is where the pointer is, and goes from there to its place once it is let go.
-        let long = layout.prop("transition", cx).as_u64().filter(|_| !moving);
-        let policy = Transition::new(Duration::from_millis(long.unwrap_or(0)));
-        let mut go = |name, to| transition((node.id(), name), to, policy.clone(), window, cx);
+    // It is where the pointer is, and goes from there to its place once it is let go.
+    let long = layout.prop("transition", cx).as_u64().filter(|_| !moving);
+    let policy = Transition::new(Duration::from_millis(long.unwrap_or(0)));
+    let mut go = |name, to| transition((node.id(), name), to, policy.clone(), window, cx);
 
-        frame.left = go("left", frame.left);
-        frame.width = go("width", frame.width);
+    frame.left = go("left", frame.left);
+    frame.width = go("width", frame.width);
 
-        let mut go = |name, to| transition((node.id(), name), to, policy.clone(), window, cx);
+    let mut go = |name, to| transition((node.id(), name), to, policy.clone(), window, cx);
 
-        frame.top = go("top", frame.top);
-        frame.height = go("height", frame.height);
-    }
+    frame.top = go("top", frame.top);
+    frame.height = go("height", frame.height);
 
     let focus = node.focus(None, window, cx);
     let free = free(layout, node, &area, cx);
@@ -568,7 +564,7 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .when(free || focus.is_focused(window), |item| {
             item.track_focus(&focus)
         })
-        .when(free && !copied, |item| {
+        .when(free, |item| {
             let (grid, focus) = (grid.clone(), focus.clone());
 
             item.on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -597,7 +593,7 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     at(frame, gap)
         // What it goes over is not under the pointer.
         .when(moving, InteractiveElement::block_mouse_except_scroll)
-        .when(free && !copied, |around| {
+        .when(free, |around| {
             // Not on the box, whose `onKeyDown` would not hear of a key that is taken here.
             around.on_key_down(move |event, window, cx| {
                 let key = &event.keystroke;
@@ -671,7 +667,7 @@ fn handle(node: Node, resizes: bool, handle: Stateful<Div>, cx: &mut App) -> Sta
     let grid = kept(layout, cx);
     let area = grid.now.borrow().area(item, cx).cloned();
 
-    if node.copied(cx) || !area.is_some_and(|area| free(layout, item, &area, cx)) {
+    if !area.is_some_and(|area| free(layout, item, &area, cx)) {
         return handle;
     }
 

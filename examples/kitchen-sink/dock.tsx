@@ -84,6 +84,18 @@ export function Docks() {
             >
               {group.panels.map((panel) => (
                 <DockTab
+                  dragPreview={
+                    <Text
+                      style={{
+                        background: colors.border,
+                        color: colors.text,
+                        paddingX: 12,
+                        paddingY: 6,
+                      }}
+                    >
+                      {panel.title}
+                    </Text>
+                  }
                   key={panel.id}
                   panel={panel.id}
                   style={{

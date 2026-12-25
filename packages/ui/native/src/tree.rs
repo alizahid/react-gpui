@@ -29,10 +29,7 @@ pub fn tree(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let has = focus.is_focused(window);
     let now = (has, has && window.last_input_was_keyboard());
 
-    if !node.copied(cx)
-        && !node.flag("disabled", cx)
-        && node.keep(cx, |_| Told::default()).replace(now) != now
-    {
+    if !node.flag("disabled", cx) && node.keep(cx, |_| Told::default()).replace(now) != now {
         node.send("keyboard", json!({ "has": now.0, "shown": now.1 }), cx);
     }
 
@@ -107,7 +104,6 @@ fn wanted<'a>(
 }
 
 pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-    let copied = node.copied(cx);
     let number = |name: &str| node.prop(name, cx).as_u64().unwrap_or(1) as usize;
     let (position, count) = (number("position"), number("count"));
     let element = div()
@@ -116,7 +112,7 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .items_center()
         .aria_position_in_set(position)
         .aria_size_of_set(count)
-        .when(node.flag("active", cx) && !copied, |item| {
+        .when(node.flag("active", cx), |item| {
             item.aria_active_descendant()
         })
         .on_click(move |event, window, cx| {

@@ -882,3 +882,117 @@ fn an_image_in_its_src_is_told_of_once_it_is_loaded() {
     window.draw();
     assert_eq!(window.heard()[0]["width"], 4);
 }
+
+/// Props with a style of this size and colour.
+#[cfg(test)]
+fn square(side: f32, color: &str) -> Json {
+    let side = format!("{side}px");
+
+    json!({ "style": [{ "d": {
+        "size": { "width": side, "height": side },
+        "flex_shrink": 0.0,
+        "background": color,
+    } }] })
+}
+
+/// Presses on a view at the top left and pulls it to 60, 60.
+#[cfg(test)]
+fn pull(window: &mut Harness) {
+    window.input(MouseDownEvent {
+        position: at(5., 5.),
+        click_count: 1,
+        ..MouseDownEvent::default()
+    });
+
+    for to in [20., 60.] {
+        window.input(MouseMoveEvent {
+            position: at(to, to),
+            pressed_button: Some(MouseButton::Left),
+            ..MouseMoveEvent::default()
+        });
+    }
+}
+
+#[test]
+fn what_is_dragged_shows_its_preview_at_the_pointer_or_nothing() {
+    for preview in [true, false] {
+        let mut window = Harness::new(100., 100.);
+        let mut props = square(30., "#ff0000");
+
+        props["drag"] = json!(true);
+        window.commit(json!([
+            ["create", 2, "view"],
+            ["props", 2, props],
+            ["append", WINDOW, 2],
+        ]));
+
+        if preview {
+            window.commit(json!([
+                ["create", 3, "preview"],
+                ["create", 4, "view"],
+                ["props", 4, square(20., "#0000ff")],
+                ["append", 3, 4],
+                ["append", 2, 3],
+            ]));
+        }
+
+        if window.color(5., 5.).is_none() {
+            return;
+        }
+
+        assert_eq!(window.color(50., 50.), Some([255; 3]));
+        pull(&mut window);
+        // It is where it was, and what is dragged is where the pointer has it.
+        assert_eq!(window.color(5., 5.), Some([255, 0, 0]));
+        assert_eq!(
+            window.color(50., 50.),
+            Some(if preview { [0, 0, 255] } else { [255; 3] })
+        );
+    }
+}
+
+#[test]
+fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview() {
+    for shown in ["tooltip", "preview"] {
+        for (kind, more) in [("view", json!({ "deferred": 1 })), ("anchored", json!({}))] {
+            let mut window = Harness::new(100., 100.);
+            let mut props = square(30., "#ff0000");
+            let mut over = square(20., "#00ff00");
+
+            props["drag"] = json!(true);
+            over.as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+            window.commit(json!([
+                ["create", 2, "view"],
+                ["props", 2, props],
+                ["create", 3, shown],
+                ["create", 4, "view"],
+                ["props", 4, square(20., "#0000ff")],
+                ["create", 5, kind],
+                ["props", 5, over],
+                ["append", 4, 5],
+                ["append", 3, 4],
+                ["append", 2, 3],
+                ["append", WINDOW, 2],
+            ]));
+
+            if shown == "preview" {
+                pull(&mut window);
+            } else {
+                window.hover(5., 5.);
+                window.wait(1000);
+            }
+
+            if window.color(5., 5.).is_some() {
+                let drawn = (0..100).any(|at| {
+                    let at = at as f32;
+
+                    window.color(at, at) == Some([0, 255, 0])
+                });
+
+                assert!(drawn, "{kind} in a {shown}");
+            }
+        }
+    }
+}

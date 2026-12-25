@@ -265,68 +265,25 @@ impl Render for RootView {
 
 use gpui::prelude::FluentBuilder;
 
-/// What a tooltip shows: the views under a node's `tooltip` child, which `build` leaves out of
-/// the window's own tree. GPUI makes one of these when the pointer has rested on the node, and
-/// draws it by the pointer.
-struct Tip(u32);
+/// What a `tooltip` or a `dragPreview` shows: the views under a node's child of that kind, which
+/// `build` leaves out of the window's own tree. GPUI makes one of these when the pointer has
+/// rested on the node or drags it, and draws it by the pointer.
+struct Tip(Option<u32>);
 
 impl Render for Tip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let host = cx.global::<HostHandle>().0.clone();
         let state = host.state.borrow();
         let width = f32::from(window.viewport_size().width);
-        let children: Vec<_> = state
-            .nodes
-            .get(&self.0)
+        let children: Vec<_> = self
+            .0
+            .and_then(|id| state.nodes.get(&id))
             .into_iter()
             .flat_map(|node| &node.children)
             .filter_map(|&child| build(&state, child, width, window, cx))
             .collect();
 
         rooted().children(children)
-    }
-}
-
-/// What a `<View drag>` without a `dragPreview` shows by the pointer: the view drawn again, as
-/// big as it was and as it looks at rest. GPUI draws it apart from the window's tree, so it is
-/// given the text styles the view has from the views around it.
-struct Ghost(u32, Option<Size<Pixels>>);
-
-impl Render for Ghost {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let host = cx.global::<HostHandle>().0.clone();
-        let state = host.state.borrow();
-        let width = f32::from(window.viewport_size().width);
-        let mut around = Vec::new();
-        let mut next = state.nodes.get(&self.0).and_then(|node| node.parent);
-
-        while let Some(node) = next.and_then(|id| state.nodes.get(&id)) {
-            around.push(node);
-            next = node.parent;
-        }
-
-        // Outermost first, so that a nearer view's overrides a farther one's.
-        let mut inherited = StyleRefinement::default();
-
-        for rule in around
-            .iter()
-            .rev()
-            .flat_map(|node| node.rules(width))
-            .filter(|rule| rule.pseudo.is_none())
-        {
-            inherited.refine(&rule.style);
-        }
-
-        state.copying.set(Some((self.0, self.1)));
-
-        let copy = build(&state, self.0, width, window, cx);
-
-        state.copying.set(None);
-
-        let mut ghost = rooted();
-
-        ghost.style().text.refine(&inherited.text);
-        ghost.children(copy)
     }
 }
 
@@ -420,6 +377,23 @@ fn raised(state: &State, node: &Node) -> usize {
     0
 }
 
+/// Paints an element after the rest of the window, and over what has a lower `priority`. In what
+/// is by the pointer it is painted where it is: GPUI draws a tooltip and what is dragged after all
+/// that is over the window, and panics at something put off in one.
+pub fn defer(state: &State, id: u32, element: impl IntoElement, priority: usize) -> AnyElement {
+    let mut around = state.nodes.get(&id);
+
+    while let Some(node) = around {
+        if matches!(node.kind.as_str(), "tooltip" | "preview") {
+            return element.into_any_element();
+        }
+
+        around = node.parent.and_then(|id| state.nodes.get(&id));
+    }
+
+    deferred(element).with_priority(priority).into_any_element()
+}
+
 /// The element of a node, or nothing for one that does not show.
 pub fn build(
     state: &State,
@@ -434,9 +408,6 @@ pub fn build(
         return None;
     }
 
-    // What is built as a copy keeps nothing and tells nobody: see `Ghost`.
-    let copying = state.copying.get().is_some();
-
     let element = match node.kind.as_str() {
         // With an id it is text a screen reader reads, and that a button takes its name from.
         "raw" => gpui::Text::new((id as usize).into(), SharedString::from(node.text.clone()))
@@ -448,13 +419,13 @@ pub fn build(
                     .filter_map(|&child| build(state, child, width, window, cx))
                     .collect()
             } else {
-                rows::draw(state, id, node, width, window, cx)
+                rows::draw(state, id, node, width, window)
                     .into_iter()
                     .collect()
             };
             let enabled = node.flag("focusable") && !node.flag("disabled");
             let (focus, reveal) = focus(state, node, id, enabled, window, cx);
-            let grips: &[Grip] = if node.flag("dragWindow") && !copying {
+            let grips: &[Grip] = if node.flag("dragWindow") {
                 &state.grips
             } else {
                 &[]
@@ -478,8 +449,6 @@ pub fn build(
                 listened(state, node, id),
             )
         }
-        // What floats over a view is not the view.
-        "anchored" if copying => return None,
         "anchored" => {
             let children: Vec<_> = node
                 .children
@@ -534,8 +503,8 @@ pub fn build(
                             (None, None) => placed,
                         };
                         // Painted after the rest of the window, so nothing clips or covers it.
-                        let mut element =
-                            deferred(placed).with_priority(priority).into_any_element();
+                        let state = cx.global::<HostHandle>().0.state.clone();
+                        let mut element = defer(&state.borrow(), id, placed, priority);
 
                         // As wide as its content, which wraps at the window's width and not at
                         // the width of the view it is in.
@@ -570,8 +539,8 @@ pub fn build(
             let styled = StyledText::new(text).with_highlights(said.highlights);
 
             // Something to click in it makes it GPUI's `InteractiveText`, for the hand over what
-            // can be clicked. A copy hears nothing.
-            let drawn = if said.links.is_empty() || copying {
+            // can be clicked.
+            let drawn = if said.links.is_empty() {
                 styled.into_any_element()
             } else {
                 let layout = styled.layout().clone();
@@ -622,7 +591,7 @@ pub fn build(
                     .into_any_element()
             };
 
-            animated(paragraph.child(drawn), state, node, id)
+            animated(paragraph.child(drawn), node, id)
         }
         "image" => {
             let fit = match node.props.get("objectFit").and_then(Json::as_str) {
@@ -668,7 +637,7 @@ pub fn build(
                     .map(|_| decorate(div().id(id as usize), state, node, id, window)),
             };
 
-            animated(image, state, node, id)
+            animated(image, node, id)
         }
         // As GPUI's `svg`, a drawing in one colour: the text colour where it is. That is
         // the node's own or, as for text, that of what it is inside, a button's `:hover` too.
@@ -724,11 +693,6 @@ pub fn build(
                 draw(crate::Node::new(state, id), window, cx)
             });
 
-            // The package has seen to that: see `Node::copied`.
-            if copying {
-                return Some(element);
-            }
-
             let focus = state.focuses.borrow().get(&id).map(|(it, _)| it.clone());
             let reveal = revealed(state, id, focus.as_ref(), window);
 
@@ -738,14 +702,14 @@ pub fn build(
             // `Node::view` sees to one that is painted over the window. This is not that.
             let laid = listened(state, node, id).filter(|_| !lifted(state, id));
 
-            scroll::wrap(element, id, None, reveal, laid, None)
+            scroll::wrap(element, id, None, reveal, laid)
         }
     };
 
     // GPUI paints in tree order. What it also has is a way to paint an element after the rest
     // of the window, in order of a priority, which is what `deferred` sets.
-    Some(match deferred_priority(state, node).filter(|_| !copying) {
-        Some(index) => deferred(element).with_priority(index).into_any_element(),
+    Some(match deferred_priority(state, node) {
+        Some(priority) => defer(state, id, element, priority),
         None => element,
     })
 }
@@ -840,7 +804,7 @@ pub fn lifted(state: &State, id: u32) -> bool {
 
 /// The size JavaScript was last told a node has, if it listens for that.
 pub fn listened(state: &State, node: &Node, id: u32) -> Option<scroll::Laid> {
-    (state.copying.get().is_none() && node.hears("layout"))
+    node.hears("layout")
         .then(|| state.laid.borrow_mut().entry(id).or_default().clone())
 }
 
@@ -855,13 +819,10 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
     reveal: bool,
     laid: Option<scroll::Laid>,
 ) -> AnyElement {
-    let copying = state.copying.get().is_some();
     let mut view = decorate(element, state, node, id, window);
-    let drags = node.flag("drag") || node.props.contains_key("dragFiles");
-    let sized = (drags && !copying).then(scroll::Laid::default);
 
-    if let Some(sized) = &sized {
-        view = draggable(view, state, node, id, sized.clone());
+    if node.flag("drag") || node.props.contains_key("dragFiles") {
+        view = draggable(view, state, node, id);
     }
 
     // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
@@ -871,11 +832,9 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         overflow.x == Some(Overflow::Scroll),
         overflow.y == Some(Overflow::Scroll),
     );
-    // ponytail: a copy of a view that scrolls shows it from its start. Give the copy
-    // the view's offset if that is ever dragged.
     // Of a list it is the rows that scroll: see `rows.rs`.
     let list = matches!(node.kind.as_str(), "list" | "uniform-list");
-    let scroll = (!copying && !list && (axes.x || axes.y)).then(|| {
+    let scroll = (!list && (axes.x || axes.y)).then(|| {
         let scroll = state.scroll(id);
 
         scroll.axes.set(axes);
@@ -901,14 +860,7 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         view = view.track_scroll(&scroller.scroll.handle);
     }
 
-    scroll::wrap(
-        animated(view, state, node, id),
-        id,
-        scroll,
-        reveal,
-        laid,
-        sized,
-    )
+    scroll::wrap(animated(view, node, id), id, scroll, reveal, laid)
 }
 
 /// Gives an element that hears nothing a node's styles, with those for the states that are
@@ -978,9 +930,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     // GPUI gives a press, and the pointer being there, to everything under the pointer. What
     // is painted over the rest of the window is in front of it, as it is in a browser, so it
     // takes those. The wheel still goes through, to the list under a row that sticks.
-    let copying = state.copying.get();
-
-    if deferred_priority(state, node).is_some() && copying.is_none() {
+    if deferred_priority(state, node).is_some() {
         element = element.block_mouse_except_scroll();
     }
 
@@ -1001,7 +951,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         }
     }
 
-    // A disabled element is still one a screen reader finds, and a copy of one is not.
+    // A disabled element is still one a screen reader finds.
     // Where a paragraph is drawn by `InteractiveText`, that says the text itself, and the
     // paragraph is in the tree only if it has more to say.
     let said_within = node.kind == "paragraph"
@@ -1009,7 +959,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         && !node.props.keys().any(|name| name.starts_with("aria-"))
         && text::linked(state, node);
 
-    if copying.is_none() && !said_within {
+    if !said_within {
         element = a11y::describe(element, node);
     }
 
@@ -1021,8 +971,8 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
             .is_some_and(|child| child.kind == "tooltip")
     });
 
-    if let Some(tip) = tip.filter(|_| copying.is_none()) {
-        let build = move |_: &mut Window, cx: &mut App| AnyView::from(cx.new(|_| Tip(tip)));
+    if let Some(tip) = tip {
+        let build = move |_: &mut Window, cx: &mut App| AnyView::from(cx.new(|_| Tip(Some(tip))));
         let variant = node.props.get("tooltipVariant").and_then(Json::as_str);
 
         // One the pointer can go into stays while the pointer is in it.
@@ -1044,24 +994,6 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     if node.flag("disabled") {
         if let Some(disabled) = disabled {
             element.style().refine(&disabled);
-        }
-
-        return element;
-    }
-
-    // A copy is the view at rest: its own styles and none of a state, and it hears nothing.
-    // The one dragged is as big as it was and sits where the pointer has it, wherever its
-    // margin or its `position` put the view.
-    if let Some((root, size)) = copying {
-        if let Some(size) = size.filter(|_| root == id) {
-            element = element
-                .w(size.width)
-                .h(size.height)
-                .m_0()
-                .flex_none()
-                .relative()
-                .top_0()
-                .left_0();
         }
 
         return element;
@@ -1449,17 +1381,8 @@ fn sprung<E: Styled + IntoElement + 'static>(
 /// The element with its `animation` and its `spring`, if it has them: GPUI's `with_animations`
 /// and `with_spring`, which restyle it for each frame until they are done. An `animation` is
 /// one or a list, each run when the one before is done. Where an `animation` and a `spring`
-/// set the same property the spring has it. A copy is the view at rest and has neither.
-fn animated<E: Styled + IntoElement + 'static>(
-    element: E,
-    state: &State,
-    node: &Node,
-    id: u32,
-) -> AnyElement {
-    if state.copying.get().is_some() {
-        return element.into_any_element();
-    }
-
+/// set the same property the spring has it.
+fn animated<E: Styled + IntoElement + 'static>(element: E, node: &Node, id: u32) -> AnyElement {
     let steps = node.animation.clone();
     let chain: Vec<_> = steps.iter().map(|step| timed(&step.how)).collect();
 
@@ -1479,15 +1402,8 @@ fn animated<E: Styled + IntoElement + 'static>(
     }
 }
 
-/// Makes a `<View drag>` something to drag. `sized` is told how big the view is each time it is
-/// laid out, for the copy of it that is dragged when it has no `dragPreview`.
-fn draggable<E: StatefulInteractiveElement>(
-    element: E,
-    state: &State,
-    node: &Node,
-    id: u32,
-    sized: scroll::Laid,
-) -> E {
+/// Makes a `<View drag>` something to drag, which shows its `dragPreview` by the pointer.
+fn draggable<E: StatefulInteractiveElement>(element: E, state: &State, node: &Node, id: u32) -> E {
     let dragged = Dragged(
         node.props
             .get("dragType")
@@ -1509,16 +1425,10 @@ fn draggable<E: StatefulInteractiveElement>(
     };
 
     // GPUI draws what this gives by the pointer, and has nothing of its own to draw.
-    let element = match preview {
-        Some(preview) => element.on_drag(dragged, move |dragged, _, _, cx| {
-            start(dragged, cx);
-            cx.new(|_| Tip(preview))
-        }),
-        None => element.on_drag(dragged, move |dragged, _, _, cx| {
-            start(dragged, cx);
-            cx.new(|_| Ghost(id, sized.get()))
-        }),
-    };
+    let element = element.on_drag(dragged, move |dragged, _, _, cx| {
+        start(dragged, cx);
+        cx.new(|_| Tip(preview))
+    });
     // Found as an `<Image>`'s file is: beside the bundle, unless the path is whole.
     let files: Vec<_> = node
         .props
@@ -1595,10 +1505,6 @@ fn focus(
     window: &mut Window,
     cx: &mut App,
 ) -> (Option<FocusHandle>, bool) {
-    if state.copying.get().is_some() {
-        return (None, false);
-    }
-
     let mut focuses = state.focuses.borrow_mut();
 
     // Asking it for the keyboard changes nothing. One that has it no longer tracks it, by which

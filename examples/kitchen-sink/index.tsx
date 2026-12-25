@@ -550,6 +550,17 @@ function DragAndDrop() {
         <View
           // Out of the window it is a file, to drop on the desktop or into another app.
           dragFiles={[logo]}
+          dragPreview={
+            <View style={chip}>
+              <Text
+                style={{
+                  color: colors.text,
+                }}
+              >
+                logo.svg
+              </Text>
+            </View>
+          }
           style={chip}
         >
           <Text>Drag the logo out</Text>

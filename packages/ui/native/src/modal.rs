@@ -10,10 +10,6 @@ use crate::layer::{CONTEXT, Layer, Place, Placed, close, key};
 
 /// A dialog: in the middle of the window, or at a `side` of it, and in front of all of it.
 pub fn modal(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-    if node.copied(cx) {
-        return Empty.into_any_element();
-    }
-
     let layer = Layer::of(node, true, true, window, cx);
     let popup = div()
         .id(node.id())

@@ -15,7 +15,7 @@ use react_gpui::{
         FocusHandle, Global, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
         IntoElement, KeyBinding, KeyDownEvent, Keystroke, LayoutId, MouseButton, MouseDownEvent,
         MouseExitEvent, MouseMoveEvent, NoAction, Pixels, Point, Styled, Subscription, Window,
-        canvas, deferred,
+        canvas,
     },
     json,
 };
@@ -239,7 +239,7 @@ impl Layer {
                 .into_any_element();
 
                 for _ in 0..turns {
-                    element = deferred(element).with_priority(priority).into_any_element();
+                    element = node.defer(element, priority, cx);
                 }
 
                 let room = window.viewport_size().into();
@@ -768,8 +768,8 @@ pub mod tests {
 
     use react_gpui::{
         Json,
-        gpui::MouseButton,
-        harness::{Harness, WINDOW},
+        gpui::{MouseButton, MouseDownEvent, MouseMoveEvent},
+        harness::{Harness, WINDOW, at},
         json,
     };
 
@@ -985,6 +985,69 @@ pub mod tests {
             ]
             .map(f32::from)
         })
+    }
+
+    /// GPUI draws what is by the pointer after all that is over the window, and panics at what puts
+    /// itself off in there.
+    #[test]
+    fn what_floats_can_be_in_a_tooltip_and_a_drag_preview() {
+        let wide = json!({ "style": [{ "d": { "size": { "width": "60px" } } }] });
+        let toast = [
+            node(5, "ui.toast-stack", 4, &wide),
+            node(6, "ui.toast", 5, &sized([60., 40.], GREEN, &[])),
+        ];
+        let green = |kind| node(5, kind, 4, &sized([60., 40.], GREEN, &[]));
+        let floats = [
+            green("ui.popup"),
+            green("ui.modal"),
+            toast.concat(),
+            green("ui.input"),
+        ];
+
+        for (floats, by) in floats
+            .iter()
+            .flat_map(|floats| [(floats, "tooltip"), (floats, "preview")])
+        {
+            let dragged = with(sized([50., 20.], RED, &[]), json!({ "drag": true }));
+            let mut window = window(vec![
+                node(2, "view", WINDOW, &dragged),
+                node(3, by, 2, &json!({})),
+                node(4, "view", 3, &sized([100., 100.], BLUE, &[])),
+                floats.clone(),
+            ]);
+
+            if by == "tooltip" {
+                window.hover(5., 5.);
+                window.wait(1000);
+            } else {
+                window.input(MouseDownEvent {
+                    position: at(5., 5.),
+                    ..MouseDownEvent::default()
+                });
+
+                for to in [10., 60.] {
+                    window.input(MouseMoveEvent {
+                        position: at(to, to),
+                        pressed_button: Some(MouseButton::Left),
+                        ..MouseMoveEvent::default()
+                    });
+                }
+            }
+
+            // A toast fades in.
+            for _ in 0..20 {
+                window.wait(50);
+            }
+
+            if window.color(5., 5.).is_some() {
+                let mut places = (0..70).map(|at| (at % 10 * 30 + 15, at / 10 * 30 + 15));
+
+                assert!(
+                    places.any(|(x, y)| window.color(x as f32, y as f32) == Some([0, 255, 0])),
+                    "{floats:?} in a {by}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -154,7 +154,6 @@ struct Document {
     /// The space between blocks.
     gap: Option<DefiniteLength>,
     selection: Option<Hsla>,
-    copied: bool,
     /// Too deep for gpui-base, so it is shown as it is written.
     deep: bool,
 }
@@ -261,7 +260,7 @@ impl RenderOnce for Document {
             .style(style)
             .w_full()
             .cursor(CursorStyle::IBeam)
-            .selectable(!self.copied)
+            .selectable(true)
             .image_source(move |src| source(node, src.to_string().into()))
             // In place of the name of the language, which it writes over the code.
             .code_block_actions(|_, _, _| div())
@@ -299,7 +298,6 @@ fn toggled(text: &str, event: &TaskToggleEvent) -> Option<String> {
 
 fn document(node: Node, html: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let (text, _) = node.text(window, cx);
-    let copied = node.copied(cx);
     // It takes a while to find out, so only when the text is another.
     let read = node.keep(cx, |_| Rc::new(RefCell::new((String::new(), false))));
     let mut read = read.borrow_mut();
@@ -324,7 +322,6 @@ fn document(node: Node, html: bool, window: &mut Window, cx: &mut App) -> AnyEle
             .gap
             .height,
         selection: node.color("selectionColor", cx),
-        copied,
         deep: read.1,
     };
     let element = div()
@@ -336,11 +333,7 @@ fn document(node: Node, html: bool, window: &mut Window, cx: &mut App) -> AnyEle
         })
         .child(document);
 
-    if copied {
-        node.view(element, window, cx)
-    } else {
-        alone(node, element, window, cx)
-    }
+    alone(node, element, window, cx)
 }
 
 pub fn markdown(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {

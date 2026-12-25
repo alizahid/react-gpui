@@ -271,13 +271,6 @@ impl Node {
         }
     }
 
-    /// Whether what is drawn now is the copy that follows the pointer while the node, or a view it
-    /// is in, is dragged. The node is still drawn in its place, so what can be in one place only,
-    /// an `Entity` or a focus handle of the package's own, is to be left out of the copy.
-    pub fn copied(self, cx: &App) -> bool {
-        tree(cx).borrow().copying.get().is_some()
-    }
-
     /// What the node has the keyboard by, for the element to `track_focus`. It makes
     /// `ref.focus()`, `autoFocus`, `tabIndex`, `onFocus` and `onBlur` work, and the styles for the
     /// keyboard. `own` is for a component that makes its own, as an input does.
@@ -290,11 +283,6 @@ impl Node {
         let Some(node) = self.of(&state) else {
             return own.unwrap_or_else(|| cx.focus_handle());
         };
-
-        // A copy never has the keyboard.
-        if state.copying.get().is_some() {
-            return cx.focus_handle();
-        }
 
         let mut focuses = state.focuses.borrow_mut();
         let (handle, _) = focuses.entry(self.id).or_insert_with(|| {
@@ -316,8 +304,16 @@ impl Node {
         handle
     }
 
-    /// Says that the package paints what is inside the node over the window, in a GPUI `deferred`
-    /// of this priority. An `<Anchored>` and what has a `deferred` of its own in there are then
+    /// Paints an element of the node's over the window: GPUI's `deferred`, and of two the one with
+    /// the higher `priority` is painted later. In a `tooltip` or a `dragPreview`, which GPUI draws
+    /// after all of those, it is painted where it is. A `deferred` of the package's own would panic
+    /// there.
+    pub fn defer(self, element: impl IntoElement, priority: usize, cx: &App) -> AnyElement {
+        view::defer(&tree(cx).borrow(), self.id, element, priority)
+    }
+
+    /// Says that the package paints what is inside the node over the window, by [`Node::defer`]
+    /// with this priority. An `<Anchored>` and what has a `deferred` of its own in there are then
     /// painted over it, and not under it. It holds until it is said again or the node is gone.
     pub fn raise(self, priority: usize, cx: &App) {
         self.read(cx, |state, _| {
@@ -472,7 +468,7 @@ mod tests {
     use std::{cell::Cell, rc::Weak};
 
     use gpui::{
-        Div, InteractiveElement, MouseButton, ParentElement, Stateful, canvas, deferred, div,
+        Div, InteractiveElement, MouseButton, ParentElement, Stateful, canvas, div,
         prelude::FluentBuilder,
     };
 
@@ -583,26 +579,18 @@ mod tests {
 
     /// Draws what is inside it as it is laid out, over the rest of the window, as a popover does.
     fn late(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-        // What floats over it is not it, and GPUI draws no `deferred` in a copy.
-        if node.copied(cx) {
-            return node.view(column(node), window, cx);
-        }
-
         let priority = node.prop("over", cx).as_u64().unwrap_or(0) as usize;
 
         node.raise(priority, cx);
 
         let content = canvas(
             move |bounds, window, cx| {
-                let mut content = deferred(
-                    div()
-                        .absolute()
-                        .left(bounds.left())
-                        .top(bounds.top())
-                        .children(node.contents(window, cx)),
-                )
-                .with_priority(priority)
-                .into_any_element();
+                let content = div()
+                    .absolute()
+                    .left(bounds.left())
+                    .top(bounds.top())
+                    .children(node.contents(window, cx));
+                let mut content = node.defer(content, priority, cx);
 
                 content.prepaint_as_root(bounds.origin, window.viewport_size().into(), window, cx);
                 content
@@ -621,10 +609,9 @@ mod tests {
 
         let element = column(node).children(node.contents(window, cx));
 
-        div()
-            .size(px(50.))
-            .child(deferred(node.view(element, window, cx)))
-            .into_any_element()
+        let element = node.defer(node.view(element, window, cx), 0, cx);
+
+        div().size(px(50.)).child(element).into_any_element()
     }
 
     impl Module for Test {

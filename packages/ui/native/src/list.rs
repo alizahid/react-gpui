@@ -521,11 +521,6 @@ pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     };
     let list = List::of(place.node, cx);
 
-    // The copy is of something the list is in, and what floats is no part of that.
-    if node.copied(cx) {
-        return Empty.into_any_element();
-    }
-
     // It scrolls to what is highlighted in the frame after, and is not to be seen before.
     let early = list.settle(node, window, cx) && list.on.get().is_some();
 

@@ -382,17 +382,16 @@ pub fn followed(window: &Window) {
 }
 
 /// An element with what scrolling asks of it, or the element as it was if that is nothing.
-/// `scroll` is for a view that scrolls, `reveal` brings the element into view, `laid` is for
-/// a view whose size JavaScript listens to, and `sized` for one whose size only the host wants.
+/// `scroll` is for a view that scrolls, `reveal` brings the element into view, and `laid` is for
+/// a view whose size JavaScript listens to.
 pub fn wrap(
     inner: AnyElement,
     id: u32,
     scroll: Option<Scroller>,
     reveal: bool,
     laid: Option<Laid>,
-    sized: Option<Laid>,
 ) -> AnyElement {
-    if scroll.is_none() && !reveal && laid.is_none() && sized.is_none() {
+    if scroll.is_none() && !reveal && laid.is_none() {
         return inner;
     }
 
@@ -402,7 +401,6 @@ pub fn wrap(
         scroll,
         reveal,
         laid,
-        sized,
     }
     .into_any_element()
 }
@@ -414,7 +412,6 @@ struct Scrolled {
     scroll: Option<Scroller>,
     reveal: bool,
     laid: Option<Laid>,
-    sized: Option<Laid>,
 }
 
 /// What laying out a [`Scrolled`] leaves for painting it.
@@ -480,10 +477,6 @@ impl Element for Scrolled {
                 self.id,
                 Ask::Show,
             );
-        }
-
-        if let Some(sized) = &self.sized {
-            sized.set(Some(bounds.size));
         }
 
         // Its size is known a frame after whatever changed it, as it is in a browser.

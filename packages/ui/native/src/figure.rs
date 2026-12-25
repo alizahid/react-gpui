@@ -12,7 +12,7 @@ use react_gpui::{
     gpui::{
         Anchor, AnyElement, App, Axis, Background, Bounds, ElementId, InteractiveElement,
         IntoElement, ParentElement, Pixels, Point, Role, SharedString, Size,
-        StatefulInteractiveElement, Styled, Window, accesskit, anchored, deferred, div, point,
+        StatefulInteractiveElement, Styled, Window, accesskit, anchored, div, point,
         prelude::FluentBuilder, px, size,
     },
     json,
@@ -165,7 +165,7 @@ fn floating(
         .offset(offset)
         .child(node.draw(window, cx)?);
 
-    Some(deferred(placed).into_any_element())
+    Some(node.defer(placed, 0, cx))
 }
 
 /// What a `ChartTooltip` is: a view, which the chart it is in puts in its place.
@@ -194,8 +194,7 @@ pub fn figure(node: Node, drawing: impl Drawing, window: &mut Window, cx: &mut A
     let plot = Figure {
         node,
         drawing,
-        // Two in one place would both say what is under the pointer.
-        live: node.flag("live", cx) && !node.copied(cx),
+        live: node.flag("live", cx),
         pointer,
     };
     let mut over = node.children(cx);

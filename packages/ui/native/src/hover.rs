@@ -73,14 +73,9 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 })
         })
         .children(node.contents(window, cx));
-    let element = node.view(trigger, window, cx);
-
-    if node.copied(cx) {
-        return element;
-    }
 
     Placed {
-        element,
+        element: node.view(trigger, window, cx),
         place: Place::of(node, cx),
         focus: hint.then(|| keyboard(node, window, cx).focus.clone()),
         hovered: Some(Rc::new(move |on, window, cx| {

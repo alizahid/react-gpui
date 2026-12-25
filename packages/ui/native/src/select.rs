@@ -29,10 +29,6 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .track_focus(&focus)
         .children(node.contents(window, cx));
 
-    if node.copied(cx) {
-        return node.view(trigger, window, cx);
-    }
-
     list.watch(node, &focus, window, cx);
 
     let trigger = list

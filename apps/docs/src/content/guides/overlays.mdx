@@ -235,4 +235,4 @@ For a dialog that is a window, and blocks the one it opens over, render a [`<Win
 
 ## Order
 
-What is drawn later is on top, and there is no `zIndex`. `deferred={1}` on a component draws it after the rest of the window, and a higher number is drawn later. What is over the window, a popover or a dialog, is over all of that, and a `deferred` inside one is over what is in the same one.
+What is drawn later is on top, and there is no `zIndex`. `deferred={1}` on a component draws it after the rest of the window, and a higher number is drawn later. What is over the window, a popover or a dialog, is over all of that, and a `deferred` inside one is over what is in the same one. In a `tooltip` or a `dragPreview` it does nothing, and an `<Anchored>` there is over only what comes before it.

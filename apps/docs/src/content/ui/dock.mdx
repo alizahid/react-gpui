@@ -92,6 +92,9 @@ export function Editor() {
           <DockTabList style={styles.list}>
             {panels.map(({ id, title }) => (
               <DockTab
+                dragPreview={
+                  <Text>{title}</Text>
+                }
                 key={id}
                 panel={id}
                 style={styles.tab}
@@ -151,7 +154,7 @@ The `DockPanel`s are what there is to show, and go directly in the `Dock`, or in
 
 Give the dock a height, or a `flex` in something that has one.
 
-A tab is dragged to another place among the tabs, to those of another group, or onto a `DockContent`. Near an edge of that it splits the group, and in the middle it joins it. A `DockDropIndicator` shows which. It is there only while a tab is over the `DockTabList` or `DockContent` it is in and would go somewhere from there. Escape calls the drag off.
+A tab is dragged to another place among the tabs, to those of another group, or onto a `DockContent`. Near an edge of that it splits the group, and in the middle it joins it. A `DockDropIndicator` shows which. It is there only while a tab is over the `DockTabList` or `DockContent` it is in and would go somewhere from there. Escape calls the drag off. What follows the pointer is the `dragPreview` of the tab, and without one nothing does.
 
 A view in a panel that has an `onDrop` hears of a tab too, as of anything that is dragged. An `accept` without `dock-panel` in it keeps tabs out.
 

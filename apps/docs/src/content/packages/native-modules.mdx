@@ -543,8 +543,8 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |
 | `styled(element, window, cx)` | the styles alone, for an element that takes no events |
 | `focus(None, window, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
-| `copied(cx)` | whether this is the copy that follows the pointer in a drag. Leave out of it an `Entity`, a focus handle of your own and what floats over the element: each can be in one place only. |
-| `raise(priority, cx)` | says that what is inside it is painted over the window, by a `deferred` of this priority. An [Anchored](/docs/components/anchored) in there, or what has a `deferred` of its own, is then painted over it and not under it. |
+| `defer(element, priority, cx)` | paints an element of yours over the window. It is GPUI's `deferred` with this priority, which would panic in a `tooltip` or a `dragPreview`: there this paints the element where it is. |
+| `raise(priority, cx)` | says that what is inside it is painted over the window, by a `defer` with this priority. An [Anchored](/docs/components/anchored) in there, or what has a `deferred` of its own, is then painted over it and not under it. |
 | `scrolled(cx)` | of a view or a list that scrolls, how far it is, how far it can be and the size of what shows of it. `None` for the rest. |
 | `scroll(to, window, cx)` | scrolls one to a place, and calls its `onScroll`. It is for an event, not for while a frame is made. |
 | `hold(held, window, cx)` | says that a scrollbar of yours for it is being dragged, or has been let go |

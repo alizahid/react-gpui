@@ -283,7 +283,6 @@ pub fn resizable(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let axis = axis(node, Axis::Horizontal, cx);
     let split = split(node, cx);
     let shown = shown(node, cx);
-    let copied = node.copied(cx);
     let held = split.0.borrow().held.clone();
 
     // It is no longer the handle it was: a panel came or went, or it is off, or gone.
@@ -306,7 +305,7 @@ pub fn resizable(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .min_h_0()
         .children(node.contents(window, cx))
         // After the panels, which have been measured by then.
-        .when(!copied, |inside| inside.child(follow(split, shown, axis)));
+        .child(follow(split, shown, axis));
     let resizable = div()
         .id(node.id())
         .size_full()
@@ -433,12 +432,10 @@ pub fn panel(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 
     around
         .child(node.view(panel, window, cx))
-        .when(!node.copied(cx), |around| {
-            around.on_prepaint(move |bounds, _, _| {
-                let size = bounds.size.along(axis).into();
+        .on_prepaint(move |bounds, _, _| {
+            let size = bounds.size.along(axis).into();
 
-                split.0.borrow_mut().measured.insert(node, size);
-            })
+            split.0.borrow_mut().measured.insert(node, size);
         })
         .into_any_element()
 }
@@ -452,7 +449,6 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let split = split(group, cx);
     let axis = axis(group, Axis::Horizontal, cx);
     let focus = node.focus(None, window, cx);
-    let copied = node.copied(cx);
     let disabled = node.flag("disabled", cx);
     let whole = split.0.borrow().whole;
     let panels = split.panels(window, cx);
@@ -485,7 +481,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .aria_min_numeric_value(share(f32::NEG_INFINITY))
                 .aria_max_numeric_value(share(f32::INFINITY))
         })
-        .when(!disabled && !copied, |handle| {
+        .when(!disabled, |handle| {
             let (pressed, set) = (split.clone(), split.clone());
 
             handle
@@ -530,7 +526,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex()
         .flex_col()
         .flex_none()
-        .when(!disabled && !copied, |around| {
+        .when(!disabled, |around| {
             around.on_key_down(move |event, window, cx| {
                 let key = &event.keystroke;
                 let by = match (axis, key.key.as_str()) {

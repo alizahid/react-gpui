@@ -54,7 +54,7 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let element = node.view(kept(inert(trigger, disabled)), window, cx);
 
     // Only what floats is placed at it.
-    if node.copied(cx) || node.prop("anchor", cx).is_null() {
+    if node.prop("anchor", cx).is_null() {
         return element;
     }
 

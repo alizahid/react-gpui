@@ -150,12 +150,10 @@ fn edge(bounds: Bounds<Pixels>, at: Point<Pixels>) -> Option<Placement> {
 /// The panels in it are drawn by the contents that show them.
 pub fn dock(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let dragged = node.prop("dragging", cx);
-    let drags = !dragged.is_null() && !node.copied(cx);
+    let drags = !dragged.is_null();
     let kept = node.keep(cx, |_| Rc::<Dock>::default());
 
-    if !node.copied(cx) {
-        kept.places.borrow_mut().clear();
-    }
+    kept.places.borrow_mut().clear();
 
     // It was let go where nobody heard of it, or called off.
     if drags && !cx.has_active_drag() {
@@ -221,7 +219,7 @@ fn follow(node: Node, dragged: Json, kept: Rc<Dock>) -> impl IntoElement {
 
 /// Moves the keyboard between the tabs in it.
 pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-    let kept = kept(node, cx).filter(|_| !node.copied(cx));
+    let kept = kept(node, cx);
     let list = Tabs::new(node.id())
         .children(node.contents(window, cx))
         .when_some(kept, |list, kept| {
@@ -242,7 +240,7 @@ pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 pub fn tab(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
-    let kept = kept(node, cx).filter(|_| !node.copied(cx));
+    let kept = kept(node, cx);
     let focus = node.focus(None, window, cx);
     let pressed = focus.clone();
     let closing = focus.clone();
@@ -296,7 +294,7 @@ pub fn content(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .into_iter()
                 .find(|child| child.prop("panel", cx) == shown)
         });
-    let kept = kept(node, cx).filter(|_| !node.copied(cx));
+    let kept = kept(node, cx);
     let content = div()
         .id(node.id())
         .flex()
@@ -323,7 +321,7 @@ pub fn indicator(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             around = around.and_then(|around| around.parent(cx));
         }
 
-        around.is_some() && !node.copied(cx)
+        around.is_some()
     });
     let Some(Target { part, .. }) = on else {
         return div().absolute().into_any_element();
@@ -450,9 +448,7 @@ pub fn split(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .map(|&pane| size_of(pane, cx))
         .sum();
 
-    if !node.copied(cx) {
-        kept.long.borrow_mut().resize(panes.len(), px(0.));
-    }
+    kept.long.borrow_mut().resize(panes.len(), px(0.));
 
     let children: Vec<_> = node
         .children(cx)
@@ -482,18 +478,16 @@ pub fn split(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                     }
                 })
                 .children(child.contents(window, cx))
-                .when(!node.copied(cx), |pane| {
-                    pane.on_prepaint(move |bounds, window, _| {
-                        let now = bounds.size.along(axis);
+                .on_prepaint(move |bounds, window, _| {
+                    let now = bounds.size.along(axis);
 
-                        if let Some(long) = kept.long.borrow_mut().get_mut(at)
-                            && mem::replace(long, now) != now
-                            && window.is_a11y_active()
-                        {
-                            // The handles have said how long the panes were before.
-                            window.on_next_frame(|window, _| window.refresh());
-                        }
-                    })
+                    if let Some(long) = kept.long.borrow_mut().get_mut(at)
+                        && mem::replace(long, now) != now
+                        && window.is_a11y_active()
+                    {
+                        // The handles have said how long the panes were before.
+                        window.on_next_frame(|window, _| window.refresh());
+                    }
                 });
 
             Some(pane.into_any_element())
@@ -531,7 +525,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let axis = axis(split, Axis::Horizontal, cx);
     let at = place_of(node, cx).unwrap_or_default();
     let kept = split.keep(cx, |_| Rc::<Split>::default());
-    let disabled = node.flag("disabled", cx) || node.copied(cx);
+    let disabled = node.flag("disabled", cx);
     let (cursor, line) = match axis {
         Axis::Horizontal => (CursorStyle::ResizeLeftRight, Orientation::Vertical),
         Axis::Vertical => (CursorStyle::ResizeUpDown, Orientation::Horizontal),
@@ -926,7 +920,6 @@ mod tests {
         let below =
             |window: &mut Harness| [(304., 90.), (304., 130.)].map(|(x, y)| window.color(x, y));
 
-        // The ghost is under the pointer, so none of these are.
         pull(&mut window, A, (304., 190.));
         assert_eq!(below(&mut window), [BLUE, YELLOW]);
         drag(&mut window, 304., 30.);

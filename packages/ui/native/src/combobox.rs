@@ -25,7 +25,7 @@ use crate::{
 /// What the list is placed at, and is as wide as.
 pub fn combobox(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     // Before what is in it, which looks for it.
-    let place = (!node.copied(cx)).then(|| Place::of(node, cx));
+    let place = Place::of(node, cx);
     let list = List::of(node, cx);
     let element = div()
         .id(node.id())
@@ -46,16 +46,13 @@ pub fn combobox(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .children(node.contents(window, cx));
     let element = node.view(element, window, cx);
 
-    match place {
-        Some(place) => Placed {
-            element,
-            place,
-            focus: None,
-            hovered: None,
-        }
-        .into_any_element(),
-        None => element,
+    Placed {
+        element,
+        place,
+        focus: None,
+        hovered: None,
     }
+    .into_any_element()
 }
 
 /// Where the text is typed.
@@ -68,10 +65,6 @@ pub fn text(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let frame = frame(node, &written, None, window, cx)
         .items_center()
         .role(Role::EditableComboBox);
-
-    if node.copied(cx) {
-        return node.view(frame, window, cx);
-    }
 
     let focus = written.focus(cx);
     let open = around.flag("open", cx);

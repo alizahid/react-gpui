@@ -523,8 +523,7 @@ pub fn draw(
     id: u32,
     node: &Node,
     width: f32,
-    window: &mut Window,
-    cx: &mut App,
+    window: &Window,
 ) -> Option<AnyElement> {
     let scroll = state.scroll(id);
     let rows = scroll.rows.clone()?;
@@ -536,16 +535,6 @@ pub fn draw(
         count: (a11y::role(node) == Some(Role::List)).then(|| number(node, "count") as usize),
         width,
     };
-
-    // What is dragged with a copy of the list is the rows that show.
-    if state.copying.get().is_some() {
-        let copies: Vec<_> = rows
-            .shown()
-            .map(|index| drawn.row(index, true, window, cx))
-            .collect();
-
-        return Some(div().flex().flex_col().children(copies).into_any_element());
-    }
 
     rows.count(node);
     rows.focused.set(focused(state, id, window));
@@ -593,7 +582,7 @@ pub fn draw(
         rows: Some(beyond),
     };
 
-    Some(scroll::wrap(element, id, Some(scroller), false, None, None))
+    Some(scroll::wrap(element, id, Some(scroller), false, None))
 }
 
 #[cfg(test)]

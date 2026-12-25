@@ -246,9 +246,6 @@ pub struct State {
     /// The `dragType` of the `<View drag>` last dragged, which while a drag is on is what is in
     /// the air.
     pub dragged: RefCell<Option<String>>,
-    /// Set while a view is built again as what is dragged: the view, and how big it was when
-    /// last laid out. What is built then looks as it does at rest and does nothing.
-    pub copying: Cell<Option<(u32, Option<gpui::Size<gpui::Pixels>>)>>,
     /// The scroll state of each view and list that scrolls, or that JavaScript has scrolled: see
     /// [`State::scroll`].
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
@@ -295,7 +292,6 @@ impl Default for State {
             focuses: RefCell::default(),
             wanted: RefCell::default(),
             dragged: RefCell::new(None),
-            copying: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
             raised: RefCell::default(),

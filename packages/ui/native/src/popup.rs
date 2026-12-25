@@ -2,8 +2,8 @@ use gpui_base::{Align, Placement, Positioner};
 use react_gpui::{
     Node,
     gpui::{
-        AnyElement, App, Bounds, Div, Empty, InteractiveElement, IntoElement, ParentElement,
-        Pixels, Stateful, Styled, Window, div, prelude::FluentBuilder, px,
+        AnyElement, App, Bounds, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
+        Stateful, Styled, Window, div, prelude::FluentBuilder, px,
     },
 };
 
@@ -31,11 +31,6 @@ pub fn float(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    // What floats over a view is not the view.
-    if node.copied(cx) {
-        return Empty.into_any_element();
-    }
-
     let takes = node.flag("takesKeyboard", cx);
     let layer = Layer::of(node, false, takes, window, cx);
     let room = window.viewport_size().map(|size| size - px(MARGIN * 2.));

@@ -19,7 +19,7 @@ use crate::{
 pub fn number(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let written = field(node, InputState::new, window, cx);
     let step = move |by: i32, cx: &mut App| node.send("step", json!({ "by": by }), cx);
-    let steps = !node.copied(cx) && !node.flag("disabled", cx) && !node.flag("readOnly", cx);
+    let steps = !node.flag("disabled", cx) && !node.flag("readOnly", cx);
     let frame = frame(node, &written, None, window, cx)
         .items_center()
         .role(Role::SpinButton)

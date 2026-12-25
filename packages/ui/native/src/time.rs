@@ -24,7 +24,7 @@ pub fn time(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .collect();
     let at = parts.iter().position(|part| *part == selected);
     // What is in a window behind another is to have the keyboard again where it was.
-    let left = window.is_window_active() && !focus.is_focused(window) && !node.copied(cx);
+    let left = window.is_window_active() && !focus.is_focused(window);
 
     // The keyboard comes to the first of them, and goes there from one that is taken away.
     if (left || at.is_none())

@@ -351,7 +351,8 @@ interface Interactions extends AccessibilityProps {
    * Being in front, it takes the pointer from what is under it: those views are not hovered
    * and hear no press, click or move while the pointer is on it, the views it is inside
    * included. The wheel still scrolls a view under it. An ancestor's `overflow` no longer
-   * clips it.
+   * clips it. In a `tooltip` or a `dragPreview`, which are over the window themselves, it is
+   * painted where it is.
    */
   deferred?: number
   onClick?: (event: MouseEvent, app: Application) => void
@@ -707,18 +708,15 @@ export type ViewProps = Interactions &
     dragFiles?: string[]
     /**
      * A drag of this view started: the pointer has moved a little with the button held on it.
-     * What follows the pointer without a `dragPreview` is this view as it is drawn, so a style
-     * that changes for the drag changes that too. GPUI does not say when a drag is over: a drop
-     * on a view is its `onDrop`, and one let go over nothing is told to no one.
+     * GPUI does not say when a drag is over: a drop on a view is its `onDrop`, and one let go
+     * over nothing is told to no one.
      */
     onDragStart?: (event: DragEvent, app: Application) => void
     /**
-     * What follows the pointer while this is dragged, in place of a copy of the view. It is
-     * placed as if the view had been picked up where it was pressed, so one that looks like the
-     * view sits where the view was. Like a tooltip, it takes no colour or font from the view.
-     *
-     * Without one, what follows the pointer is the view drawn again: as big as it is and as it
-     * looks at rest, without its `:hover` or other states. The view itself stays where it is.
+     * What follows the pointer while this is dragged. Without one nothing does, and the view
+     * itself stays where it is. It is placed as if the view had been picked up where it was
+     * pressed, so one that looks like the view sits where the view was. Like a tooltip, it takes
+     * no colour or font from the view.
      */
     dragPreview?: ReactNode
     /** What kind of thing `drag` is, for the views that `accept` only some. */

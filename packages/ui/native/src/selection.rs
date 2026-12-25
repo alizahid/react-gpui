@@ -13,8 +13,8 @@ use react_gpui::{
     Json, Node, Reply, edit,
     gpui::{
         AnyElement, App, ClipboardItem, CursorStyle, Div, InteractiveElement, IntoElement,
-        MouseButton, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled,
-        StyledText, Window, WindowId, div, prelude::FluentBuilder,
+        MouseButton, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window,
+        WindowId, div, prelude::FluentBuilder,
     },
     json,
 };
@@ -158,12 +158,6 @@ pub fn text(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .role(Role::Label)
         .aria_value(text.clone())
         .cursor(CursorStyle::IBeam);
-
-    if node.copied(cx) {
-        let shown = shown.child(StyledText::new(text).with_highlights(highlights));
-
-        return node.view(shown, window, cx);
-    }
 
     let mut said = SelectableText::new("text", text)
         .in_paint_order()

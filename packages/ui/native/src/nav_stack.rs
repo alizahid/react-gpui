@@ -42,7 +42,7 @@ pub fn stack(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .id(node.id())
         .relative()
         .size_full()
-        .when(!node.copied(cx), |stack| stack.track_focus(&focus))
+        .track_focus(&focus)
         .children(node.contents(window, cx))
         // The one is on its way out, and the other not yet where it will be.
         .when(node.flag("changing", cx), |stack| {
@@ -57,9 +57,7 @@ pub fn page(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     // Tab goes on to what is in it.
     let focus = node.focus(None, window, cx).tab_stop(false);
 
-    if let Some(stack) = around(node, "ui.nav-stack", cx)
-        && !node.copied(cx)
-    {
+    if let Some(stack) = around(node, "ui.nav-stack", cx) {
         let top = !covered && !node.flag("exiting", cx);
 
         // Before what is in it is made, for a field there with `autoFocus` to have the last word.

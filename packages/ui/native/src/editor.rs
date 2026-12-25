@@ -224,7 +224,7 @@ pub fn editor(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let rows = node.prop("rows", cx).as_u64().unwrap_or(10).max(1) as usize;
     let frame = frame(node, &field, Some(rows), window, cx).flex_col();
 
-    if node.copied(cx) || node.flag("disabled", cx) {
+    if node.flag("disabled", cx) {
         return node.view(frame, window, cx);
     }
 
