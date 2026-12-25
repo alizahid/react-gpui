@@ -21,7 +21,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{around, axis, inert, place};
+use crate::common::{around, axis, inert, kept, place};
 
 /// What a slider keeps from frame to frame.
 #[derive(Clone)]
@@ -340,7 +340,7 @@ pub fn slider(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 }),
         );
 
-    node.view(inert(slider, disabled), window, cx)
+    node.view(kept(inert(slider, disabled)), window, cx)
 }
 
 /// Hears the pointer wherever it is in the window, or out of it, while it has hold of a thumb.
@@ -504,7 +504,7 @@ pub fn thumb(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             }
         })
     })
-    .child(node.view(thumb, window, cx))
+    .child(node.view(kept(thumb), window, cx))
     .into_any_element()
 }
 

@@ -249,6 +249,10 @@ export const nav = [
         title: 'Link',
       },
       {
+        slug: 'ui/markdown',
+        title: 'Markdown',
+      },
+      {
         slug: 'ui/nav-stack',
         title: 'NavStack',
       },
@@ -299,6 +303,14 @@ export const nav = [
       {
         slug: 'ui/scrollbar',
         title: 'Scrollbar',
+      },
+      {
+        slug: 'ui/selectable-text',
+        title: 'SelectableText',
+      },
+      {
+        slug: 'ui/selection-area',
+        title: 'SelectionArea',
       },
       {
         slug: 'ui/sheet',

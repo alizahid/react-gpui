@@ -1,0 +1,201 @@
+export const description = 'Text with headings, lists, tables and links in it'
+
+```tsx
+import { StyleSheet } from '@react-gpui/core'
+import { Markdown } from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  answer: {
+    color: '#0f172a',
+    fontSize: 14,
+    gap: 12,
+  },
+  heading: {
+    fontSize: 18,
+    fontWeight: 600,
+  },
+  link: {
+    color: '#2563eb',
+  },
+  code: {
+    background: '#f1f5f9',
+    borderRadius: 4,
+    paddingX: 4,
+  },
+  codeBlock: {
+    background: '#f1f5f9',
+    borderRadius: 8,
+    fontSize: 13,
+    padding: 12,
+  },
+  table: {
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  cell: {
+    borderColor: '#cbd5e1',
+    padding: 8,
+  },
+})
+
+export function Answer({
+  text,
+}: {
+  text: string
+}) {
+  return (
+    <Markdown
+      codeBlockStyle={styles.codeBlock}
+      codeStyle={styles.code}
+      heading2Style={styles.heading}
+      linkStyle={styles.link}
+      style={styles.answer}
+      tableCellStyle={styles.cell}
+      tableStyle={styles.table}
+      value={text}
+    />
+  )
+}
+```
+
+It reads what GitHub does: tables, tasks, footnotes and HTML too. `Html` is the same for a text that is HTML, and takes the same props but for `imageStyle`, `ruleStyle` and `onTaskToggle`.
+
+The text is the `value` and not a child, as JSX joins the lines of what is written between two tags, and Markdown needs them.
+
+## Styles
+
+It has no look of its own. A heading is as large as the text around it, a quote is where any other text is, and a table has no lines, until they have a style. What is there without one is what says something: bold, italic, the underline of a link, the dot or number of an item, the box of a task, and the letters of code, which are all as wide as each other.
+
+`style` is for the box and for the text in it. A paragraph has no style of its own, so it looks as that says, and `gap` is the room between one block and the next. The colour, the font and the size come from the views around it when `style` has none, as for a [`<Text>`](/docs/components/text).
+
+Some styles can do less than others:
+
+- `linkStyle` takes a `color` and nothing else.
+- `codeStyle` takes colours, a border, `padding`, a font and its weight. Its letters are always 0.875 of the size around them.
+- `listMarkerStyle` is for the dot or number, and its `color` for the box of a task that is open. One that is done is filled with the colour of links. The room before an item cannot be changed.
+- `tableCellStyle` has the colour of the lines between the cells, its `borderColor`. They are 1 pixel wide.
+- `imageStyle` is for the images of Markdown. One in HTML, or one with its address elsewhere in the text, as `![a][b]`, has the size it comes in.
+
+[Breakpoints and platforms](/docs/guides/styling#conditions) work in all of them. States do not: a link cannot have a `:hover` colour. They do in `style`, which is an element's as any other.
+
+A table or code that is too wide scrolls sideways. A long word breaks.
+
+## Links and tasks
+
+A link opens in the browser, or in the mail app if it is an address. With `onLinkClick` nothing opens unless you open it:
+
+```tsx
+import { Markdown } from '@react-gpui/ui'
+
+export function Page({
+  text,
+  onGo,
+}: {
+  text: string
+  onGo: (page: string) => void
+}) {
+  return (
+    <Markdown
+      onLinkClick={({ href }, app) => {
+        if (href.startsWith('https:')) {
+          app.openUrl(href)
+        } else {
+          onGo(href)
+        }
+      }}
+      value={text}
+    />
+  )
+}
+```
+
+Look at `href` before you open it, if the text is not your own: a `file:` can be a program. Without `onLinkClick` only `http:`, `https:` and `mailto:` open.
+
+A footnote is for the document itself: a press on its number scrolls to the note, the arrow after the note scrolls back, and `onLinkClick` is not called.
+
+A press on the box of a task calls `onTaskToggle` with the text as it would be with that box ticked, or not. The box changes once you store it:
+
+```tsx
+import { Markdown } from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function List() {
+  const [text, setText] = useState(
+    '- [x] Bread\n- [ ] Milk'
+  )
+
+  return (
+    <Markdown
+      onTaskToggle={(event) =>
+        setText(event.value)
+      }
+      value={text}
+    />
+  )
+}
+```
+
+## Text that comes a bit at a time
+
+Give it the whole text so far, each time more has come. What was read before is kept, so nothing jumps and what is selected stays so. `Html` reads all of it again, so prefer Markdown for a text that grows.
+
+A text of more than 4 KB is read in the background. When all of it is new, it is not there in the first frame.
+
+All of a document is laid out whenever something in the window changes, also what is out of view. Draw one of thousands of lines as several, in a [`<List>`](/docs/components/list).
+
+## Selecting
+
+The text is selected with the mouse, and copied by Command+C or the Edit menu, as in a [`SelectableText`](/docs/ui/selectable-text). Command+A selects all of the document that was pressed last. What is copied is the text without its Markdown. Put several in a [`SelectionArea`](/docs/ui/selection-area) to select across them.
+
+## Text you did not write
+
+Nothing in a text runs. The scripts and the CSS in HTML are left out, but one that is in a sentence of Markdown, or in a tag such as `<b>`, is shown as text.
+
+An image is loaded as [an `<Image>`](/docs/components/image) is, from a file or from the web. So a text from someone else can have your app ask a server of theirs for an image, which tells them that it was read.
+
+What nests more than 32 deep, as a quote in a quote does, is shown as it is written, as it could end the app. In Markdown that is the one block, and in HTML, or hundreds deep, it is the whole text.
+
+## What it does not do
+
+- Code has no colours for its syntax.
+- Math between `$` signs is shown as it is written.
+- A drag that starts in a cell of a table selects in that cell alone, and nothing more of the document. One that starts outside goes through the table.
+- In HTML, a table or a list in a tag such as `<b>`, or after one that was not closed, is drawn as one line of text.
+- An `<ol>` in HTML counts from 1, whatever its `start` is, and an image that cannot be loaded has an icon before its `alt`.
+- `<hr>` in HTML draws nothing. In Markdown, `---` is the line that `ruleStyle` is for, and is not there without a `background` in it.
+- Hebrew and Arabic are drawn as they should be, but a line of them starts on the left, and which letters show as selected can be off where they are mixed with others.
+
+## Keys
+
+Tab goes to each link, which then has a ring that is always grey, and Return opens it. A view that scrolls does not follow to a link that is out of view. The box of a task is only for the mouse, so give the tasks somewhere else too if they matter: a [`Checkbox`](/docs/ui/checkbox) has the keyboard.
+
+## Screen readers
+
+It is a document, and its text is read a line or a paragraph at a time. A link is read as one and can be pressed, and an image is read as its `alt`. What is a heading, a list or a table is not said, nor whether a task is done.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Markdown
+
+<Props of="MarkdownProps" without="Interactions AccessibilityProps Moves" />
+
+### Html
+
+<Props of="HtmlProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="ViewHandle" />
+
+## Event
+
+What `onLinkClick` gets
+
+<Props of="LinkClickEvent" />
+
+What `onTaskToggle` gets
+
+<Props of="TaskToggleEvent" />

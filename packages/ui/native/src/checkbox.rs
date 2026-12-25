@@ -5,7 +5,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{inert, taken};
+use crate::common::{inert, kept, taken};
 
 pub fn checkbox(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = node.focus(None, window, cx);
@@ -34,7 +34,7 @@ pub fn checkbox(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         })
         .children(node.contents(window, cx));
 
-    node.view(inert(checkbox, disabled), window, cx)
+    node.view(kept(inert(checkbox, disabled)), window, cx)
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{axis, inert};
+use crate::common::{axis, inert, kept};
 
 /// How far an arrow key moves a handle.
 const STEP: f32 = 10.;
@@ -548,7 +548,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 }
             })
         })
-        .child(node.view(handle, window, cx))
+        .child(node.view(kept(handle), window, cx))
         .into_any_element()
 }
 

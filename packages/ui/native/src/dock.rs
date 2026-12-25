@@ -24,7 +24,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{Focused, along, around, axis, place, taken};
+use crate::common::{self, Focused, along, around, axis, place, taken};
 
 const DOCK: &str = "ui.dock";
 const LIST: &str = "ui.dock-tab-list";
@@ -280,6 +280,7 @@ pub fn tab(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 }
             })
         });
+    let element = common::kept(element);
     let id = node.id();
 
     node.view(Focused { element, id, focus }, window, cx)
@@ -598,7 +599,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(drag(node, split, at, axis, cursor, kept))
         });
 
-    node.view(element, window, cx)
+    node.view(common::kept(element), window, cx)
 }
 
 /// Hears the pointer wherever it is in the window, or out of it, while it has hold of a handle.

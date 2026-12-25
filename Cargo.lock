@@ -5262,6 +5262,8 @@ name = "react-gpui-ui"
 version = "0.1.0"
 dependencies = [
  "gpui-base",
+ "html5ever",
+ "markup5ever_rcdom",
  "react-gpui",
 ]
 

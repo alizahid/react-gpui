@@ -78,8 +78,10 @@ const change = ([command, id, given, before]: [
   if (op === 'openUrl') {
     opened.push(data)
   }
+  // Every call to the Rust half is noted, and answered with its own name.
   if (op === 'native') {
     asked.push(data)
+    later(() => dispatch('native', { id: data.id, value: data.method }))
   }
   if (op === 'commit') {
     data.forEach(change)

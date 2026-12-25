@@ -16,7 +16,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::around;
+use crate::common::{self, around};
 
 /// What a grid keeps from frame to frame.
 #[derive(Clone)]
@@ -694,7 +694,7 @@ pub fn drag_handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement 
         .flex_col()
         .children(node.contents(window, cx));
 
-    node.view(handle(node, false, view, cx), window, cx)
+    node.view(handle(node, false, common::kept(view), cx), window, cx)
 }
 
 /// In the corner it moves, unless its style puts it somewhere else.
@@ -708,7 +708,7 @@ pub fn resize_handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElemen
         .bottom_0()
         .children(node.contents(window, cx));
 
-    node.view(handle(node, true, view, cx), window, cx)
+    node.view(handle(node, true, common::kept(view), cx), window, cx)
 }
 
 #[cfg(test)]

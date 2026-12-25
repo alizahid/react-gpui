@@ -11,7 +11,10 @@ use react_gpui::{
     json,
 };
 
-use crate::input::{field, frame};
+use crate::{
+    common::kept,
+    input::{field, frame},
+};
 
 pub fn number(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let written = field(node, InputState::new, window, cx);
@@ -61,7 +64,7 @@ pub fn button(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .on_click(move |_, _, cx| node.send("step", json!({}), cx))
         .children(node.contents(window, cx));
 
-    node.view(button, window, cx)
+    node.view(kept(button), window, cx)
 }
 
 #[cfg(test)]

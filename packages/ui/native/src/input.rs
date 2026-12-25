@@ -9,7 +9,7 @@ use std::{
 };
 
 use gpui_base::{
-    LayoutDirection, Scrollbar,
+    GlobalState, LayoutDirection, Scrollbar,
     actions::{SelectLeft, SelectRight},
     input::{self, InputBaseState, InputEditorStyle, InputEvent, InputModeKind},
 };
@@ -560,6 +560,10 @@ pub fn frame<M: InputModeKind>(
         let (state, from) = (state.clone(), field.from.clone());
 
         move |event, window, cx| {
+            // The text around the field is not selected by it, as gpui-base sees to where the
+            // field's own text is.
+            GlobalState::suppress_text_selection(cx);
+
             // The text has had it.
             if window.default_prevented() {
                 return;

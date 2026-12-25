@@ -5,6 +5,8 @@ use react_gpui::{
     json,
 };
 
+use crate::common::kept;
+
 pub fn toggle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = node.focus(None, window, cx);
     let toggle = Toggle::new(node.id())
@@ -18,5 +20,5 @@ pub fn toggle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         })
         .children(node.contents(window, cx));
 
-    node.view(toggle, window, cx)
+    node.view(kept(toggle), window, cx)
 }

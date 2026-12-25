@@ -1,0 +1,53 @@
+export const description = 'Text that can be selected and copied'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { SelectableText } from '@react-gpui/ui'
+
+export function Order() {
+  return (
+    <SelectableText
+      style={{ color: '#64748b' }}
+    >
+      Your order is{' '}
+      <Text
+        style={{
+          color: '#0f172a',
+          fontWeight: 600,
+        }}
+      >
+        A-1042
+      </Text>
+    </SelectableText>
+  )
+}
+```
+
+It is a [`<Text>`](/docs/components/text) that a drag of the mouse selects. A press twice on a word selects the word, and three times the paragraph. Shift and a press select up to there. A `<Text>` inside keeps its style.
+
+Command+C copies what is selected, or Control+C on Windows and Linux, and so does Copy in the Edit menu, which is grey while nothing is. What a text field has selected comes first while the field has the keyboard.
+
+There is one selection in a window. A press elsewhere clears it, but not one on a control of this package, such as a [`Button`](/docs/ui/button), nor on a view with `dragWindow`. So a button can do something with what is selected. A `<View>` with an `onClick` does clear it.
+
+A drag selects in the one text it started in. To go on to the next, put them in a [`SelectionArea`](/docs/ui/selection-area).
+
+## What it does not do
+
+- A `<Text>` inside it that has an `onClick` does not hear it. For links in a text to select, use [`Markdown`](/docs/ui/markdown).
+- The keyboard cannot select, and Command+A does nothing.
+- In Hebrew and Arabic mixed with other letters, which of them show as selected can be off. What is copied is right.
+- Dragging a scroll bar clears what is selected.
+
+## Screen readers
+
+It is read as a `<Text>` is.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="SelectableTextProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="ViewHandle" />

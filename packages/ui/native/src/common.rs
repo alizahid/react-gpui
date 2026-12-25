@@ -2,14 +2,17 @@
 
 use std::any::type_name;
 
+use gpui_base::{ElementExt, GlobalState};
 use react_gpui::{
     Node,
     gpui::{
         App, Axis, ClickEvent, ElementId, FocusHandle, InteractiveElement, Interactivity,
-        IntoElement, MouseButton, RenderOnce, StatefulInteractiveElement, StyleRefinement, Styled,
-        ViewElement, Window, prelude::FluentBuilder,
+        IntoElement, MouseButton, ParentElement, RenderOnce, StatefulInteractiveElement,
+        StyleRefinement, Styled, ViewElement, Window, prelude::FluentBuilder,
     },
 };
+
+use crate::selection;
 
 /// A control that is off takes a press on it, as gpui-base has a button do, so that what the
 /// control is in does not hear one.
@@ -19,15 +22,38 @@ pub fn inert<E: InteractiveElement + FluentBuilder>(element: E, disabled: bool) 
     })
 }
 
+/// A press on a control is its own. It begins no selection in the text around it, and leaves what
+/// is selected as it is, for a button that does something with that.
+pub fn kept<E>(control: E) -> E
+where
+    E: InteractiveElement + ParentElement + FluentBuilder,
+{
+    control
+        // Before a text in its label hears of the press.
+        .capture_any_mouse_down(|_, _, cx| GlobalState::suppress_text_selection(cx))
+        // The window remembers each of these for as long as it is open, so there is one only while
+        // there is something to keep.
+        .when(selection::any(), |control| {
+            control.keep_text_selection("kept")
+        })
+}
+
 /// Whether a press was on something in a control that takes presses itself, such as a link in its
 /// label. As in HTML it is not on the control then.
 pub fn taken(
     node: Node,
     event: &ClickEvent,
     focus: &FocusHandle,
-    window: &Window,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> bool {
+    let focused = window.context_stack().pop();
+
+    // A document in the label takes the keyboard by the press too, and has no use for it there.
+    if focus.contains_focused(window, cx) && focused.is_some_and(|it| it.contains("TextView")) {
+        focus.focus(window, cx);
+    }
+
     // A field, or another control, took the keyboard by the press.
     let within = !focus.is_focused(window) && focus.contains_focused(window, cx);
 
@@ -171,6 +197,35 @@ pub mod tests {
         window.activate();
         window.commit(Json::Array(nodes.concat()));
         window
+    }
+
+    #[test]
+    fn a_press_on_a_document_in_a_label_is_on_the_control_but_for_its_links() {
+        for (control, sent) in [
+            ("ui.checkbox", r#"change 2 {"checked":true}"#),
+            ("ui.switch", r#"change 2 {"checked":true}"#),
+            ("ui.radio", r#"change 2 {"checked":true}"#),
+            ("ui.toggle", r#"change 2 {"pressed":true}"#),
+        ] {
+            let mut window = window(vec![
+                node(2, control, WINDOW, &json!({ "events": ["change"] })),
+                node(3, "ui.markdown", 2, &json!({ "events": ["linkClick"] })),
+                vec![
+                    json!(["create", 300, "raw"]),
+                    json!(["text", 300, "███ [████████████](a)"]),
+                    json!(["append", 3, 300]),
+                ],
+            ]);
+
+            window.press(5., 10., MouseButton::Left);
+            assert_eq!(told(&mut window), [sent], "{control}");
+            window.press(90., 10., MouseButton::Left);
+            assert_eq!(
+                told(&mut window),
+                [r#"linkClick 3 {"href":"a"}"#],
+                "{control}"
+            );
+        }
     }
 
     /// What was heard, in short: `change 2 {"checked":true}`.

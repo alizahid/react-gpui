@@ -1,0 +1,73 @@
+export const description = 'Several texts that are selected as one'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Button,
+  Markdown,
+  SelectableText,
+  SelectionArea,
+  type SelectionHandle,
+} from '@react-gpui/ui'
+import { useRef } from 'react'
+
+export function Chat({
+  question,
+  answer,
+  onQuote,
+}: {
+  question: string
+  answer: string
+  onQuote: (text: string) => void
+}) {
+  const area = useRef<SelectionHandle>(null)
+
+  return (
+    <>
+      <SelectionArea
+        ref={area}
+        style={{ gap: 12 }}
+      >
+        <SelectableText>
+          {question}
+        </SelectableText>
+        <Markdown value={answer} />
+      </SelectionArea>
+      <Button
+        onClick={async () => {
+          const text =
+            await area.current?.read()
+
+          if (text) {
+            onQuote(text)
+          }
+        }}
+      >
+        <Text>Quote</Text>
+      </Button>
+    </>
+  )
+}
+```
+
+A drag that starts in the area goes from one text in it on to the next, in the order they are drawn, and stays in the area. Past the edge of a view that scrolls, it scrolls that view. The texts are each [`SelectableText`](/docs/ui/selectable-text), [`Markdown`](/docs/ui/markdown) and `Html` in it, however deep. A plain `<Text>` is not one of them, and is left out of what is copied. Each text is on a line of its own there.
+
+It is a `<View>` with its children in a column, and other things can be in it. A press on a control or on a view with an `onClick` does not start a selection, and a drag of a [`Slider`](/docs/ui/slider) selects nothing. Texts outside any area are selected one at a time.
+
+Command+C and the Edit menu copy what is selected. Its `ref` is for doing that from a button of your own. `read` and `copy` are for this area alone: they resolve to `''` when what is selected is somewhere else, and `clear` leaves that as it is.
+
+## What it does not do
+
+- One area inside another is a part of it for `read`, `copy` and `clear` of the outer one, and those of the inner one find nothing.
+- Nothing is called when the selection changes. Ask for it when you need it.
+- A [`<List>`](/docs/components/list) draws only the items in and around the view. When the one that a selection starts or ends in is gone from there, nothing is selected any more.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="SelectionAreaProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="SelectionHandle" />

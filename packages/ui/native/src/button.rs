@@ -4,6 +4,8 @@ use react_gpui::{
     gpui::{AnyElement, App, ParentElement, Window},
 };
 
+use crate::common::kept;
+
 pub fn button(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = node.focus(None, window, cx);
     let button = Button::new(node.id())
@@ -16,7 +18,7 @@ pub fn button(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .on_click(|_, _, _| {})
         .children(node.contents(window, cx));
 
-    node.view(button, window, cx)
+    node.view(kept(button), window, cx)
 }
 
 #[cfg(test)]

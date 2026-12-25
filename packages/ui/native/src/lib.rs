@@ -14,8 +14,10 @@ mod hover;
 mod input;
 mod layer;
 mod link;
+mod markdown;
 mod modal;
 mod nav_stack;
+mod nesting;
 mod number;
 mod otp;
 mod pie_chart;
@@ -24,6 +26,7 @@ mod radio;
 mod resizable;
 mod sankey_chart;
 mod scrollbar;
+mod selection;
 mod slider;
 mod switch;
 mod tabs;
@@ -33,10 +36,10 @@ mod toggle;
 mod toolbar;
 mod trigger;
 
-use gpui_base::LayoutDirection;
+use gpui_base::{LayoutDirection, Theme};
 use react_gpui::{
-    Context, Draw, Json, Module, Reply,
-    gpui::{App, KeyBinding, NoAction},
+    Context, Draw, Grip, Json, Module, Reply, Root,
+    gpui::{App, KeyBinding, NoAction, transparent_black},
 };
 
 struct Ui;
@@ -71,8 +74,10 @@ impl Module for Ui {
             ("grid-placeholder", grid_layout::placeholder),
             ("grid-resize-handle", grid_layout::resize_handle),
             ("hover-trigger", hover::trigger),
+            ("html", markdown::html),
             ("input", input::input),
             ("link", link::link),
+            ("markdown", markdown::markdown),
             ("modal", modal::modal),
             ("nav-page", nav_stack::page),
             ("nav-stack", nav_stack::stack),
@@ -89,6 +94,8 @@ impl Module for Ui {
             ("sankey-chart", sankey_chart::sankey_chart),
             ("scrollbar", scrollbar::scrollbar),
             ("scrollbar-thumb", scrollbar::thumb),
+            ("selectable-text", selection::text),
+            ("selection-area", selection::area),
             ("slider", slider::slider),
             ("slider-indicator", slider::indicator),
             ("slider-thumb", slider::thumb),
@@ -109,8 +116,16 @@ impl Module for Ui {
     fn call_async(&mut self, method: &str, payload: Json, reply: Reply, cx: &mut App) {
         match method.strip_prefix("editor.") {
             Some(method) => editor::call(method, payload, reply, cx),
-            None => reply.send(cx, self.call(method, payload)),
+            None => selection::call(method, &payload, reply, cx),
         }
+    }
+
+    fn root(&self) -> Option<Root> {
+        Some(selection::root)
+    }
+
+    fn grip(&self) -> Option<Grip> {
+        Some(selection::grip)
     }
 
     fn start(&mut self, cx: &mut App) {
@@ -119,6 +134,9 @@ impl Module for Ui {
         // reads from right to left. What an app draws is not turned round.
         LayoutDirection::Ltr.set_global(cx);
         layer::start(cx);
+        // It paints this over the corners of a table or of code that are round, as if it were what
+        // is behind them.
+        Theme::global_mut(cx).tokens.colors.background = transparent_black();
 
         // gpui-base indents with these in a text of many lines. Tab is to go to the next field, as
         // in a browser, and the others are the app's.

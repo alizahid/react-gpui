@@ -85,6 +85,7 @@ import { LayoutCards } from './layout'
 import { Overlays } from './overlays'
 import { Pickers } from './pickers'
 import { Scrollbars } from './scrollbars'
+import { Answers } from './text'
 import { Toasts } from './toasts'
 import { Typed } from './typed'
 
@@ -2447,6 +2448,7 @@ function KitchenSink() {
             <LayoutCards />
             <Toasts />
             <Typed />
+            <Answers />
             <Fonts />
             <Charts />
           </Home>

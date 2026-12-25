@@ -193,6 +193,14 @@ export {
 } from './input'
 export { Link, type LinkProps } from './link'
 export {
+  Html,
+  type HtmlProps,
+  type LinkClickEvent,
+  Markdown,
+  type MarkdownProps,
+  type TaskToggleEvent,
+} from './markdown'
+export {
   NavPage,
   type NavPageProps,
   NavStack,
@@ -270,6 +278,12 @@ export {
   type SankeyNodeProps,
 } from './sankey-chart'
 export { Scrollbar, type ScrollbarProps, ScrollbarThumb } from './scrollbar'
+export { SelectableText, type SelectableTextProps } from './selectable-text'
+export {
+  SelectionArea,
+  type SelectionAreaProps,
+  type SelectionHandle,
+} from './selection-area'
 export {
   Sheet,
   SheetBackdrop,

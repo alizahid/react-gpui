@@ -19,7 +19,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{along, around, axis};
+use crate::common::{along, around, axis, kept};
 
 /// How long it shows after the last that was done with it, and the least a thumb is long.
 const IDLE: Duration = Duration::from_secs(2);
@@ -170,7 +170,7 @@ pub fn scrollbar(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         None => element,
     };
 
-    node.view(element, window, cx)
+    node.view(kept(element), window, cx)
 }
 
 /// Hears the pointer wherever it is while it has hold of the thumb, and when it comes over the

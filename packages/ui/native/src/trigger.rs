@@ -6,7 +6,7 @@ use react_gpui::{
 };
 
 use crate::{
-    common::inert,
+    common::{inert, kept},
     layer::{Place, Placed},
 };
 
@@ -24,7 +24,7 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .children(node.contents(window, cx))
         .track_focus(&focus);
 
-    let element = node.view(inert(trigger, disabled), window, cx);
+    let element = node.view(kept(inert(trigger, disabled)), window, cx);
 
     // Only what floats is placed at it.
     if node.copied(cx) || node.prop("anchor", cx).is_null() {

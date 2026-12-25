@@ -8,6 +8,9 @@ edition = "2024"
 react-gpui = "0.1"
 # It is for one version of GPUI, and changes what it has between its own versions.
 gpui-base = "=1.1.0"
+# What gpui-base reads HTML with, in the versions it has.
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
 
 [dev-dependencies]
 react-gpui = { version = "0.1", features = ["harness"] }
