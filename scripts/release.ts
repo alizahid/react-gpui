@@ -49,7 +49,6 @@ interface Plan {
   }[][]
 }
 
-const NEW = '0.0.0'
 const PATCH = /\.\d+$/u
 
 /** Runs a command and gives what it printed. One that fails stops everything. */
@@ -109,7 +108,8 @@ const changed = (
   last: { name: string; version: string },
   paths: string[]
 ) =>
-  last.version === NEW ||
+  // One that was never released has no tag, whatever version its first one goes up from.
+  !run(root, 'git', 'tag', '--list', tagOf(last)) ||
   run(
     root,
     'git',

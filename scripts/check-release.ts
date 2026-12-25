@@ -159,7 +159,16 @@ try {
 
   // A line has every package in it.
   assert.throws(() => release('0.2.0', 'core'), /every package/u)
-  release('0.2.0', ...all)
+
+  // One that is new as a line starts goes up from the line before it, as the others do.
+  put(
+    'packages/ui/package.json',
+    JSON.stringify({ files: ['src'], name: '@react-gpui/ui', version: '0.1.0' })
+  )
+  change('packages/ui/src/index.ts')
+  assert.throws(() => release('0.2.0', ...all), /every package/u)
+  release('0.2.0', ...all, 'ui')
+  assert.deepEqual(changes(root), [])
 } finally {
   rmSync(root, {
     recursive: true,

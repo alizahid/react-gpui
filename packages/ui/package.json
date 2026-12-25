@@ -1,6 +1,6 @@
 {
   "name": "@react-gpui/ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Components for react-gpui with behaviour and no look of their own, from gpui-base.",
   "homepage": "https://react-gpui.dev/docs/packages/ui",
   "repository": {
