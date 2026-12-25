@@ -409,6 +409,15 @@ function Off() {
 
 await show(<Off />)
 assert.equal(refs, 3)
+
+// A tab is called what its panel is, and not that and the name of what closes it.
+assert.deepEqual(
+  [...nodes.values()]
+    .filter(({ kind }) => kind === 'ui.dock-tab')
+    .slice(-3)
+    .map((tab) => tab.props['aria-label']),
+  ['e', 'b', 'd']
+)
 await send('horizontal', 'hold', { held: true })
 assert.equal(props('horizontal')?.dragging, true)
 

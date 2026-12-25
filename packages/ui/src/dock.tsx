@@ -511,6 +511,8 @@ export function DockTab({
   return (
     <TabOf value={info ? { ...info, focused } : null}>
       <NativeTab
+        // What is in it says more than that, as what closes it does.
+        aria-label={info?.title}
         role="Tab"
         {...props}
         closable={info?.closable}
