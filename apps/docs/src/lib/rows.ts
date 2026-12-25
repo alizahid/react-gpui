@@ -30,14 +30,21 @@ export const typesOf = (names: string[]): Row[] =>
  * What is in one of react-gpui's types, what is required first. `without` are types it is made
  * from to leave out.
  */
-export const propsOf = (type: string, without?: string): Row[] =>
-  members(type, without?.split(' '))
+export function propsOf(type: string, without?: string): Row[] {
+  const found = members(type, without?.split(' '))
+
+  if (!found[0]) {
+    throw new Error(`docs: there is nothing in ${type} for a table`)
+  }
+
+  return found
     .toSorted((a, b) => Number(a.optional) - Number(b.optional))
     .map(({ description, optional, ...member }) => ({
       ...member,
       description,
       name: optional ? `${member.name}?` : member.name,
     }))
+}
 
 export type System = 'linux' | 'macos' | 'windows'
 

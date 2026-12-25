@@ -18,6 +18,7 @@ import { NextRequest } from 'next/server'
 
 import { changelog } from './src/lib/changelog'
 import { format } from './src/lib/format'
+import { everything } from './src/lib/markdown'
 import { shiki } from './src/lib/shiki'
 import { hrefOf, pages } from './src/nav'
 import { proxy } from './src/proxy'
@@ -103,6 +104,9 @@ for (const [page, text] of texts) {
     }
   }
 }
+
+// Each table finds the type it is of.
+assert.ok(everything())
 
 // How a type is laid out in a table.
 for (const [written, shown] of [
