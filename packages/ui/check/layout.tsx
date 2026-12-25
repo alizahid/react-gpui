@@ -14,6 +14,7 @@ import {
   tell,
   ui,
   useState,
+  wait,
 } from './host'
 
 const {
@@ -26,11 +27,6 @@ const {
   ResizableHandle,
   ResizablePanel,
 } = ui
-
-const later = (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 
 {
   let rendered = 0
@@ -159,7 +155,7 @@ for (const controlled of [false, true]) {
   await settle()
   assert.deepEqual(state('Item'), still)
   show()
-  await later(60)
+  await wait(60)
   assert.equal(props('Item'), undefined)
 }
 
@@ -219,7 +215,7 @@ for (const controlled of [false, true]) {
   await frame()
   await frame()
   assert.deepEqual(pages(), ['a', 'B at -30%', 'C'])
-  await later(40)
+  await wait(40)
   assert.deepEqual(pages(), ['a', 'b', 'C'])
   assert.equal(props('Pages')?.changing, false)
 
@@ -229,7 +225,7 @@ for (const controlled of [false, true]) {
   await frame()
   await frame()
   assert.deepEqual(pages(), ['A', 'C at 100%'])
-  await later(40)
+  await wait(40)
   assert.deepEqual(pages(), ['A'])
 
   // Replaced: over the other, as when it is pushed.
@@ -237,7 +233,7 @@ for (const controlled of [false, true]) {
   await frame()
   await frame()
   assert.deepEqual(pages(), ['A at -30%', 'D'])
-  await later(40)
+  await wait(40)
   assert.deepEqual(pages(), ['D'])
 
   // With no time to do it in, it is done.

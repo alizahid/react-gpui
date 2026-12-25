@@ -12,9 +12,8 @@ import {
   tell,
   ui,
   useState,
+  wait,
 } from './host'
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let show: (toasts: string[]) => void = () => undefined
 

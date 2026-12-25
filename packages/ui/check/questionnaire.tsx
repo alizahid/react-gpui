@@ -19,6 +19,7 @@ import {
   text,
   ui,
   useState,
+  wait,
 } from './host'
 
 // What the keyboard was sent to, by its name.
@@ -39,7 +40,7 @@ const host = (globalThis as Record<string, unknown>).__host as (
   return host(op, payload)
 }
 
-const seen = () => new Promise((resolve) => setTimeout(resolve, 190))
+const seen = () => wait(190)
 
 const none = { choices: [], skipped: false, text: '' }
 const change = (name: string, value: object) => ({

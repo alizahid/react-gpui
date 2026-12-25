@@ -11,7 +11,14 @@ interface Node {
 }
 
 export const nodes = new Map<number, Node>()
-const later = globalThis.setTimeout
+const soon = globalThis.setImmediate
+let commits = 0
+
+/** The time here goes on only as a check says so, by `wait`, and not by how fast a machine is. */
+let now = 0
+const timers: { at: number; id: number }[] = []
+
+performance.now = () => now
 
 const take = (id: number) => {
   const { parent } = nodes.get(id) ?? {}
@@ -76,7 +83,7 @@ const change = ([command, id, given, before]: [
     throw new Error(data.message)
   }
   if (op === 'timer') {
-    later(() => dispatch('timer', data.id), data.ms)
+    timers.push({ at: now + (data.ms ?? 0), id: data.id })
   }
   if (op === 'openUrl') {
     opened.push(data)
@@ -84,9 +91,10 @@ const change = ([command, id, given, before]: [
   // Every call to the Rust half is noted, and answered with its own name.
   if (op === 'native') {
     asked.push(data)
-    later(() => dispatch('native', { id: data.id, value: data.method }))
+    soon(() => dispatch('native', { id: data.id, value: data.method }))
   }
   if (op === 'commit') {
+    commits += 1
     data.forEach(change)
   }
 }
@@ -106,7 +114,44 @@ export const { render, Text } = await import('@react-gpui/core')
 export const { useState } = await import('react')
 export const ui = await import('../src/index')
 
-export const settle = () => new Promise((resolve) => later(resolve, 10))
+/** Lets React finish, which takes a few turns after each thing that it is told. */
+const quiet = async () => {
+  for (let before = commits, turns = 0; turns < 10; turns += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: one turn after the other is the point
+    await new Promise((resolve) => soon(resolve))
+
+    if (before !== commits) {
+      before = commits
+      turns = 0
+    }
+  }
+}
+
+/** Lets time go by, with each timer that comes to its end on the way. */
+export const wait = async (ms: number) => {
+  const end = now + ms
+
+  await quiet()
+
+  while (true) {
+    timers.sort((one, other) => one.at - other.at)
+
+    if (!(timers[0] && timers[0].at <= end)) {
+      break
+    }
+
+    const { at, id } = timers.shift() as { at: number; id: number }
+
+    now = Math.max(now, at)
+    dispatch('timer', id)
+    // biome-ignore lint/performance/noAwaitInLoops: the next may be asked for by this one
+    await quiet()
+  }
+
+  now = end
+}
+
+export const settle = () => wait(0)
 
 /** The one node with this `aria-label` that is there now. */
 export const find = (label: string) => {
