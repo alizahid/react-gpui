@@ -525,13 +525,6 @@ export interface WindowProps {
    * @default 'windowed'
    */
   state?: 'windowed' | 'maximized' | 'fullscreen'
-  /**
-   * Shows what the app is costing in the window's top right corner, twice a second: frames drawn a
-   * second, the time to build a frame, the share of the main thread JavaScript took, and where the
-   * system tells, the processor time on all threads and the memory held.
-   * @default false
-   */
-  stats?: boolean
   title?: string
   /**
    * Hides the system titlebar so the app can draw its own (macOS and Windows). The window's

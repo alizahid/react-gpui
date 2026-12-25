@@ -5,7 +5,7 @@ use std::{
     cell::Cell,
     collections::{BTreeMap, HashMap, btree_map::Entry},
     rc::Rc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use gpui::{
@@ -29,7 +29,7 @@ use serde_json::{Value as Json, json};
 use crate::{
     Grip, a11y,
     host::{HostHandle, emit},
-    images, rows, scroll, stats,
+    images, rows, scroll,
     style::{self, Motion},
     text::{self, Paragraph},
     tree::{Ask, Node, Pseudo, State},
@@ -217,30 +217,11 @@ impl Render for RootView {
             .roots
             .iter()
             .fold(root, |root, add| add(root, window, cx));
-        let started = Instant::now();
         let children: Vec<_> = node
             .children
             .iter()
             .filter_map(|&child| build(&state, child, width, window, cx))
             .collect();
-        // What the main thread has been doing, in the corner of a `<Window stats>`.
-        let stats = node.flag("stats").then(|| {
-            div()
-                .absolute()
-                .top_2()
-                .right_2()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .bg(gpui::black().opacity(0.8))
-                .text_color(gpui::white())
-                .text_xs()
-                .children(
-                    stats::frame(started.elapsed())
-                        .lines()
-                        .map(|line| div().child(line.to_owned())),
-                )
-        });
 
         let node = self.node;
         let view = cx.weak_entity();
@@ -288,7 +269,6 @@ impl Render for RootView {
         root.when_some(background, |root, color| root.bg(color))
             .child(wheel)
             .children(children)
-            .children(stats)
     }
 }
 

@@ -15,7 +15,6 @@ mod locale;
 mod menu;
 mod rows;
 mod scroll;
-mod stats;
 mod style;
 mod text;
 mod titlebar;

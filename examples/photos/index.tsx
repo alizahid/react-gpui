@@ -279,7 +279,7 @@ function Root() {
   // "Window" again for the same photo does nothing until another photo is popped out.
   const popOut = (photo: Photo) =>
     setExtra(
-      <Window key={photo.path} stats title={name(photo.path)}>
+      <Window key={photo.path} title={name(photo.path)}>
         <View style={{ flex: 1, background: '#000000' }}>
           <Thumb fit="contain" photo={photo} />
         </View>
@@ -298,7 +298,6 @@ function Root() {
       {/* PUBLIC_X and PUBLIC_Y place the window, to measure it out of the way. */}
       <Window
         height={700}
-        stats
         title="Photos"
         width={1000}
         x={Number(process.env.PUBLIC_X) || undefined}

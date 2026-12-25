@@ -20,8 +20,6 @@ const ROW_HEIGHT = 22
 const HEADER_HEIGHT = 280
 const TAPE_HEIGHT = 24
 const TAPE_ITEM = 136
-// Room for the window's own `stats` meter, in its top right corner.
-const METER = 120
 const PAD = 8
 const SPARK = 16
 const INDEX_BARS = 80
@@ -384,17 +382,27 @@ function Tape() {
 // --- Header ---
 
 function Stats({ rows }: { rows: number }) {
-  const [rate, setRate] = useState(0)
+  const [rate, setRate] = useState({ frames: 0, updates: 0 })
 
   useEffect(() => {
     let last = updates
+    let frames = 0
+    // Something moves all the time here. In another app this would draw frames for nothing.
+    let next = requestAnimationFrame(function count() {
+      frames += 1
+      next = requestAnimationFrame(count)
+    })
 
     const id = setInterval(() => {
-      setRate(updates - last)
+      setRate({ frames, updates: updates - last })
       last = updates
+      frames = 0
     }, 1000)
 
-    return () => clearInterval(id)
+    return () => {
+      cancelAnimationFrame(next)
+      clearInterval(id)
+    }
   }, [])
 
   return (
@@ -419,7 +427,7 @@ function Stats({ rows }: { rows: number }) {
           fontSize: 13,
         }}
       >
-        {`${rate} row updates/s`}
+        {`${rate.updates} row updates/s, ${rate.frames} fps`}
       </Text>
       <Text
         style={{
@@ -750,7 +758,6 @@ function Header({ rows }: { rows: number }) {
         gap: 16,
         height: HEADER_HEIGHT,
         padding: PAD * 2,
-        paddingRight: METER + PAD * 2,
       }}
     >
       <View
@@ -852,13 +859,7 @@ function Screen() {
 function Stocks() {
   return (
     <App quitMode="lastWindowClosed">
-      <Window
-        minHeight={560}
-        minWidth={900}
-        state="maximized"
-        stats
-        title="Stocks"
-      >
+      <Window minHeight={560} minWidth={900} state="maximized" title="Stocks">
         <Screen />
       </Window>
     </App>
