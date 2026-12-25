@@ -2,6 +2,7 @@
 //! app the look. Those with no behaviour are `<View>`s, on the JavaScript side.
 
 mod button;
+mod calendar;
 mod checkbox;
 mod common;
 mod hover;
@@ -35,6 +36,7 @@ impl Module for Ui {
         &[
             ("backdrop", modal::backdrop),
             ("button", button::button),
+            ("calendar", calendar::calendar),
             ("checkbox", checkbox::checkbox),
             ("hover-trigger", hover::trigger),
             ("input", input::input),

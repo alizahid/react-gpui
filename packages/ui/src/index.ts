@@ -24,6 +24,40 @@ export {
 export { Avatar, AvatarFallback, AvatarImage } from './avatar'
 export { Button, type ButtonProps } from './button'
 export {
+  Calendar,
+  CalendarDay,
+  type CalendarDayInfo,
+  type CalendarDayProps,
+  CalendarDays,
+  type CalendarDaysProps,
+  type CalendarEvent,
+  CalendarHeading,
+  type CalendarHeadingProps,
+  CalendarMonth,
+  type CalendarMonthEvent,
+  type CalendarMonthInfo,
+  type CalendarMonthProps,
+  CalendarMonths,
+  type CalendarMonthsProps,
+  CalendarNext,
+  CalendarPrevious,
+  type CalendarProps,
+  type CalendarValue,
+  CalendarViewTrigger,
+  type CalendarViewTriggerProps,
+  CalendarWeek,
+  CalendarWeekday,
+  type CalendarWeekdayInfo,
+  CalendarWeekdays,
+  type CalendarWeekdaysProps,
+  type CalendarWeekProps,
+  CalendarYear,
+  type CalendarYearInfo,
+  type CalendarYearProps,
+  CalendarYears,
+  type CalendarYearsProps,
+} from './calendar'
+export {
   Checkbox,
   type CheckboxEvent,
   CheckboxIndicator,
@@ -37,6 +71,19 @@ export {
   type CollapsibleTriggerProps,
   type OpenEvent,
 } from './collapsible'
+export {
+  type ColorChannel,
+  ColorInput,
+  type ColorInputProps,
+  ColorPicker,
+  type ColorPickerEvent,
+  type ColorPickerProps,
+  ColorSlider,
+  type ColorSliderInfo,
+  type ColorSliderProps,
+  ColorSwatch,
+  type ColorSwatchProps,
+} from './color-picker'
 export type { ControlProps } from './control'
 export {
   Dialog,

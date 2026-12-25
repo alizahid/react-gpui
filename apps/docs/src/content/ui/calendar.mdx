@@ -1,0 +1,419 @@
+export const description = 'A month of days, to choose one of or a range'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+  View,
+} from '@react-gpui/core'
+import {
+  Calendar,
+  CalendarDay,
+  CalendarDays,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarWeek,
+  CalendarWeekday,
+  CalendarWeekdays,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  calendar: {
+    width: 252,
+    gap: 8,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  arrow: {
+    width: 36,
+    height: 36,
+    opacity: {
+      ':disabled': 0.4,
+    },
+  },
+  weekday: {
+    flex: 1,
+    alignItems: 'center',
+    color: '#64748b',
+    fontSize: 12,
+  },
+  day: {
+    flex: 1,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: {
+      default: '#0000',
+      ':focus-visible': '#0f172a',
+    },
+    background: {
+      default: '#0000',
+      ':selected': '#2563eb',
+    },
+    color: {
+      default: '#0f172a',
+      ':outside': '#94a3b8',
+      ':today': '#2563eb',
+      ':selected': '#ffffff',
+    },
+    opacity: {
+      ':disabled': 0.4,
+    },
+  },
+})
+
+export function Birthday() {
+  const [date, setDate] = useState('2026-12-26')
+
+  return (
+    <Calendar
+      max="2026-12-31"
+      onChange={(event) =>
+        setDate(event.value)
+      }
+      style={styles.calendar}
+      value={date}
+    >
+      <View style={styles.top}>
+        <CalendarPrevious
+          aria-label="The month before"
+          style={styles.arrow}
+        >
+          <Text>‹</Text>
+        </CalendarPrevious>
+        <CalendarHeading />
+        <CalendarNext
+          aria-label="The month after"
+          style={styles.arrow}
+        >
+          <Text>›</Text>
+        </CalendarNext>
+      </View>
+      <CalendarDays>
+        <CalendarWeekdays>
+          <CalendarWeekday
+            style={styles.weekday}
+          />
+        </CalendarWeekdays>
+        <CalendarWeek>
+          <CalendarDay style={styles.day} />
+        </CalendarWeek>
+      </CalendarDays>
+    </Calendar>
+  )
+}
+```
+
+A date is written as `'2026-12-26'`, and a month as `'2026-12'`. Neither has a time, so no time zone and no summer time moves one. They go from the year 1 to the year 9999.
+
+The `CalendarWeekday`, the `CalendarWeek` and the `CalendarDay` are each written once and drawn as often as there are any, so a style on one is for them all. In the style of a day, `:selected` is for the one that is chosen, `:today` for today, and `:outside` for a day of the month before or after, which is there to fill the week. A press on one of those shows its month.
+
+Put a function in the `CalendarWeek` to draw one day unlike another. It gets what there is to know of the day:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import {
+  CalendarDay,
+  CalendarWeek,
+} from '@react-gpui/ui'
+
+export function Week({
+  busy,
+}: {
+  busy: string[]
+}) {
+  return (
+    <CalendarWeek>
+      {({ date, outside, text }) =>
+        outside ? (
+          <View style={{ flex: 1 }} />
+        ) : (
+          <CalendarDay style={{ flex: 1 }}>
+            <Text>
+              {busy.includes(date)
+                ? `${text}*`
+                : text}
+            </Text>
+          </CalendarDay>
+        )
+      }
+    </CalendarWeek>
+  )
+}
+```
+
+Leave `value` out and the calendar keeps the date that is chosen. With `value`, a press chooses nothing unless `onChange` stores what it gets.
+
+It keeps the month that is shown too, and shows that of the date it starts with, or else this month. A new `value` whose month is not in sight brings that one. With `month`, another one is shown only if `onMonthChange` stores it, whether it is a press or a key that asks for it.
+
+A date before `min` or after `max` cannot be chosen, and neither can one that `isDisabled` returns true for. `CalendarPrevious` and `CalendarNext` are `disabled` where there is no month to go to.
+
+## A range
+
+With `range`, the first press chooses the start and the second the end. `onChange` is called once there are both, with the two in an array. A press on a day before the start makes that the start, and one after both are chosen starts again. The end can be the day of the start.
+
+`:selected` is for both ends, and `:in-range` for every day from one to the other, the ends too. A function in the `CalendarWeek` is told which is which by `start` and `end`:
+
+```tsx
+import { StyleSheet } from '@react-gpui/core'
+import {
+  Calendar,
+  CalendarDay,
+  CalendarDays,
+  CalendarWeek,
+  CalendarWeekday,
+  CalendarWeekdays,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  weekday: {
+    width: 36,
+    alignItems: 'center',
+    fontSize: 12,
+  },
+  day: {
+    width: 36,
+    height: 36,
+    background: {
+      ':in-range': '#bfdbfe',
+      ':selected': '#60a5fa',
+    },
+  },
+  start: {
+    borderTopLeftRadius: 18,
+    borderBottomLeftRadius: 18,
+  },
+  end: {
+    borderTopRightRadius: 18,
+    borderBottomRightRadius: 18,
+  },
+})
+
+export function Trip() {
+  return (
+    <Calendar
+      months={2}
+      onChange={({ value: [from, to] }) =>
+        console.log(from, to)
+      }
+      range
+      style={{ flexDirection: 'row', gap: 24 }}
+    >
+      {[0, 1].map((offset) => (
+        <CalendarDays
+          key={offset}
+          offset={offset}
+        >
+          <CalendarWeekdays>
+            <CalendarWeekday
+              style={styles.weekday}
+            />
+          </CalendarWeekdays>
+          <CalendarWeek>
+            {({ end, start }) => (
+              <CalendarDay
+                style={[
+                  styles.day,
+                  start && styles.start,
+                  end && styles.end,
+                ]}
+              />
+            )}
+          </CalendarWeek>
+        </CalendarDays>
+      ))}
+    </Calendar>
+  )
+}
+```
+
+`isDisabled` is asked only about the ends, so a range can go over a day that cannot be chosen. To keep the value yourself, say that it is a range: `useState<CalendarValue<true>>(['2026-12-01', '2026-12-26'])`.
+
+## More than one month
+
+`months` is how many are shown. Give each a `CalendarDays`, and a `CalendarHeading` if you like, with an `offset` that counts from 0. `CalendarPrevious` and `CalendarNext` go by one month, however many there are.
+
+## Months and years
+
+A `CalendarViewTrigger` shows the months of the year in place of the days, or twenty years, and a press on one of those shows its days. Put `CalendarMonths` and `CalendarYears` beside the `CalendarDays`: only one of the three is there at a time.
+
+```tsx
+import { StyleSheet } from '@react-gpui/core'
+import {
+  Calendar,
+  CalendarDay,
+  CalendarDays,
+  CalendarMonth,
+  CalendarMonths,
+  CalendarViewTrigger,
+  CalendarWeek,
+  CalendarYear,
+  CalendarYears,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  calendar: {
+    width: 280,
+  },
+  cell: {
+    flex: 1,
+    height: 36,
+    background: {
+      ':selected': '#bfdbfe',
+    },
+  },
+})
+
+export function Dates() {
+  return (
+    <Calendar style={styles.calendar}>
+      <CalendarViewTrigger view="months" />
+      <CalendarViewTrigger view="years" />
+      <CalendarDays>
+        <CalendarWeek>
+          <CalendarDay style={styles.cell} />
+        </CalendarWeek>
+      </CalendarDays>
+      <CalendarMonths>
+        <CalendarMonth style={styles.cell} />
+      </CalendarMonths>
+      <CalendarYears>
+        <CalendarYear style={styles.cell} />
+      </CalendarYears>
+    </Calendar>
+  )
+}
+```
+
+The trigger has the month in it, or the year, and `:open` is for while it shows them. `CalendarPrevious` and `CalendarNext` then go by a year, or by twenty. The month that is shown stays as it is until one is chosen.
+
+The months are in a grid of three columns and the years in one of five. A `gridColumns` in the style changes how that looks, but not where Up and Down go.
+
+## Languages
+
+The names of the months and the days, and which day a week starts on, are those of the device's locale. The names come from `Intl`, which formats nothing until the app has [a polyfill](/docs/reference/globals), and are English without one. The day comes from the region, as in most calendars there, whichever languages the polyfill has: what somebody has set in the system in its place is not heard. `firstDayOfWeek` sets it.
+
+For an app with a language of its own, put your own text in each part: a function in the `CalendarWeekdays` and in the `CalendarMonths` is told which it is for, and a `CalendarDay` and a `CalendarHeading` take an `aria-label`.
+
+The dates are of the Gregorian calendar, whichever one the device is set to. A week goes from left to right in every language.
+
+## Keys
+
+Tab comes to one day: the one that the keyboard was on last, or the one that is chosen, or today, or the first that can be chosen. From there:
+
+| Key | Goes to |
+| --- | --- |
+| Left, Right | the day before, the day after |
+| Up, Down | the same day of the week before, of the week after |
+| Home, End | the first day of the week, the last |
+| Page Up, Page Down | the same day of the month before, of the month after |
+| Shift with Page Up or Page Down | the same day of the year before, of the year after |
+
+Going to a day does not choose it. Return and Space do. A day in a month that is not shown brings that month, and the 31st goes to the last day of a shorter one.
+
+A day that cannot be chosen is passed over, as in the other components here, so nothing can be read of it by the keyboard. Page Up and Page Down then go to the nearest day in the same month, and past that month only if none of it can be chosen.
+
+The same keys go through the months and the years, where Page Up and Page Down go by as many as are shown. Once one is chosen the keyboard is on a day of it.
+
+With `autoFocus` the keyboard starts on that day, as for a calendar that is opened by a button.
+
+## Screen readers
+
+The `CalendarDays` are a grid with the month for a name, in rows. Each day in them is a button that is named by its whole date, such as `Saturday, December 26, 2026`, and read as on while it is chosen or in the range. The names of the weekdays are read in full. That a day is today is not said, so say so in its `aria-label` if it matters.
+
+The `CalendarMonths` are a list with the year for a name, and the `CalendarYears` one that is named by the first and the last of them. The month that is shown is read as selected, and so is its year.
+
+Give `CalendarPrevious` and `CalendarNext` an `aria-label` when there is only an arrow in them.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Calendar
+
+<Props of="CalendarProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarHeading
+
+It has the month and the year in it, unless you put something else there.
+
+<Props of="CalendarHeadingProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarPrevious and CalendarNext
+
+Each takes what a [`Button`](/docs/ui/button) does.
+
+### CalendarViewTrigger
+
+<Props of="CalendarViewTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarDays
+
+It takes no `onKeyDown`: that is for the days.
+
+<Props of="CalendarDaysProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarWeekdays
+
+<Props of="CalendarWeekdaysProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarWeekday
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+### CalendarWeek
+
+<Props of="CalendarWeekProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarDay, CalendarMonth and CalendarYear
+
+Each takes no `disabled` and no `tabIndex`: the calendar says which can be chosen, and where Tab stops.
+
+<Props of="CalendarDayProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarMonths
+
+<Props of="CalendarMonthsProps" without="Interactions AccessibilityProps Moves" />
+
+### CalendarYears
+
+<Props of="CalendarYearsProps" without="Interactions AccessibilityProps Moves" />
+
+## What a function is told
+
+In a `CalendarWeek`
+
+<Props of="CalendarDayInfo" />
+
+In a `CalendarWeekdays`
+
+<Props of="CalendarWeekdayInfo" />
+
+In a `CalendarMonths`
+
+<Props of="CalendarMonthInfo" />
+
+In a `CalendarYears`
+
+<Props of="CalendarYearInfo" />
+
+## Handle
+
+What a `ref` on a `CalendarDay` gives
+
+<Props of="FocusHandle" />
+
+## Events
+
+What `onChange` gets
+
+<Props of="CalendarEvent" />
+
+What `onMonthChange` gets
+
+<Props of="CalendarMonthEvent" />

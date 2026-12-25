@@ -1,0 +1,212 @@
+export const description = 'A colour, chosen by sliders, from a few or by typing it'
+
+```tsx
+import type { Color } from '@react-gpui/core'
+import {
+  linearGradient,
+  StyleSheet,
+  View,
+} from '@react-gpui/core'
+import {
+  ColorInput,
+  ColorPicker,
+  ColorSlider,
+  ColorSwatch,
+  SliderThumb,
+  SliderTrack,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  picker: {
+    gap: 8,
+    padding: 12,
+  },
+  slider: {
+    height: 24,
+  },
+  track: {
+    height: 12,
+    flexDirection: 'row',
+  },
+  thumb: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 3,
+    borderColor: {
+      default: '#ffffff',
+      ':focus-visible': '#0f172a',
+    },
+  },
+  input: {
+    padding: 8,
+    borderWidth: 1,
+    borderColor: {
+      default: '#cbd5e1',
+      ':invalid': '#dc2626',
+    },
+  },
+  swatches: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  swatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: {
+      default: '#0000',
+      ':selected': '#0f172a',
+      ':focus-visible': '#2563eb',
+    },
+  },
+})
+
+const channels = [
+  'hue',
+  'saturation',
+  'lightness',
+] as const
+
+const swatches: Color[] = [
+  '#dc2626',
+  '#16a34a',
+  '#2563eb',
+]
+
+export function Accent() {
+  const [color, setColor] =
+    useState<Color>('#2563eb')
+
+  return (
+    <ColorPicker
+      onChange={(event) =>
+        setColor(event.value)
+      }
+      style={styles.picker}
+      value={color}
+    >
+      {channels.map((channel) => (
+        <ColorSlider
+          channel={channel}
+          key={channel}
+          style={styles.slider}
+        >
+          {({ color: here, colors }) => (
+            <>
+              <SliderTrack
+                style={styles.track}
+              >
+                {colors
+                  .slice(1)
+                  .map((to, nth) => (
+                    <View
+                      key={to}
+                      style={{
+                        flex: 1,
+                        background:
+                          linearGradient(
+                            90,
+                            [colors[nth], 0],
+                            [to, 1]
+                          ),
+                      }}
+                    />
+                  ))}
+              </SliderTrack>
+              <SliderThumb
+                style={[
+                  styles.thumb,
+                  { background: here },
+                ]}
+              />
+            </>
+          )}
+        </ColorSlider>
+      ))}
+      <ColorInput style={styles.input} />
+      <View style={styles.swatches}>
+        {swatches.map((swatch) => (
+          <ColorSwatch
+            key={swatch}
+            style={styles.swatch}
+            value={swatch}
+          />
+        ))}
+      </View>
+    </ColorPicker>
+  )
+}
+```
+
+Use any of the parts, and as many of each as you like. They all show the one colour of the `ColorPicker` around them, and change it.
+
+A colour comes out as `'#rrggbb'`, or as `'#rrggbbaa'` when it can be seen through. The `value` can be any that a style takes. Leave it out and the picker keeps its own. With it, nothing changes unless `onChange` stores what it gets.
+
+`onChange` is called for each colour a slider comes to while it is dragged. What is slow, such as saving, is for the `onRelease` of the `ColorSlider`.
+
+The picker has no popup of its own. To have it come out of a button, put it in a `Popover`.
+
+## ColorSlider
+
+It is a [`Slider`](/docs/ui/slider) for one `channel`: the `hue` from 0 to 360, or the `saturation`, the `lightness` or the `alpha` from 0 to 100. Put a `SliderTrack` and a `SliderThumb` in it.
+
+A function in it is told what to paint those with. `color` is the colour where the thumb is. `colors` are those along the track, as far from one another, from the `min` of the slider to its `max`. GPUI's gradients go from one colour to one other, so there is a view for each step, as above. The hue has six of them, the lightness two, and the others one. They are right in `srgb`, which is what `linearGradient` mixes in unless it is told otherwise.
+
+Round corners on the track do not cut off what is in it, so round the first and the last of those views too. For the `alpha`, a `checkerboard` behind them shows how much can be seen through. In a `vertical` slider the first colour is at the bottom.
+
+Grey has no hue, and black and white have no saturation either. The sliders stay where they were left all the same, so that a colour taken to grey and back is the colour it was. Moving the hue of a grey calls no `onChange`, as the colour is the same one.
+
+## ColorInput
+
+It is an [`Input`](/docs/ui/input) with the colour as it is written. Six or eight digits are taken as they are typed. Three or four, which could be the start of more, are taken when Return is pressed or the field loses the keyboard. The `#` can be left out.
+
+What is typed stays as it is while it is no colour, and `:invalid` is in effect. The colour does not change until it is one, and the field goes back to it on Return or when it loses the keyboard.
+
+## ColorSwatch
+
+It is a [`Button`](/docs/ui/button) for one colour, painted in it unless its `style` has a `background`. `:selected` is for while the picker has that colour, however either is written. It sets the alpha as well.
+
+## Keys
+
+Tab goes to the thumb of each slider, to the field and to each swatch. A slider goes by its arrow keys, Page Up, Page Down, Home and End, by a degree of the hue or a hundredth of the others. Return and Space press a swatch. With many swatches, put them in a [`Toolbar`](/docs/ui/toolbar), and Tab stops once in them.
+
+## Screen readers
+
+The sliders are called `Hue`, `Saturation`, `Lightness` and `Alpha`, and the field `Hex`. A swatch is called by its `value`, and is read as on while it is selected. Give each an `aria-label` for a better name, such as `Red`, or for another language.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### ColorPicker
+
+<Props of="ColorPickerProps" without="Interactions AccessibilityProps Moves" />
+
+### ColorSlider
+
+Its `onChange` gets the number, as that of a `Slider` does, after that of the picker.
+
+<Props of="ColorSliderProps" without="Interactions AccessibilityProps Moves" />
+
+### ColorInput
+
+It takes what an [`Input`](/docs/ui/input) does, but for `value`, `defaultValue` and `secure`.
+
+### ColorSwatch
+
+<Props of="ColorSwatchProps" without="Interactions AccessibilityProps Moves" />
+
+## What a function is told
+
+In a `ColorSlider`
+
+<Props of="ColorSliderInfo" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="ColorPickerEvent" />

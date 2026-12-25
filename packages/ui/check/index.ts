@@ -1,6 +1,8 @@
 // `bun check/index.ts` runs the components in the real reconciler. Each of these is a check of its
 // own, and they share one app, so one is done before the next renders.
 
+await import('./calendar')
+await import('./color-picker')
 await import('./controls')
 await import('./overlays')
 

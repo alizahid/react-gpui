@@ -197,12 +197,20 @@ export const nav = [
         title: 'Button',
       },
       {
+        slug: 'ui/calendar',
+        title: 'Calendar',
+      },
+      {
         slug: 'ui/checkbox',
         title: 'Checkbox',
       },
       {
         slug: 'ui/collapsible',
         title: 'Collapsible',
+      },
+      {
+        slug: 'ui/color-picker',
+        title: 'ColorPicker',
       },
       {
         slug: 'ui/dialog',
