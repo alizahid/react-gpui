@@ -13,6 +13,13 @@ import {
 import { useRef, useState } from 'react'
 
 const styles = StyleSheet.create({
+  button: {
+    borderWidth: 1,
+    borderColor: {
+      default: '#cbd5e1',
+      ':focus-visible': '#2563eb',
+    },
+  },
   stack: {
     width: 320,
     gap: 8,
@@ -58,7 +65,10 @@ export function Save() {
 
   return (
     <>
-      <Button onClick={() => show('Saved')}>
+      <Button
+        onClick={() => show('Saved')}
+        style={styles.button}
+      >
         <Text>Save</Text>
       </Button>
       <ToastStack

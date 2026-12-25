@@ -1,13 +1,29 @@
 export const description = 'Buttons to go from page to page'
 
 ```tsx
-import { Text } from '@react-gpui/core'
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
 import {
   Button,
   paginate,
   Pagination,
 } from '@react-gpui/ui'
 import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  button: {
+    borderWidth: 1,
+    borderColor: {
+      default: '#0000',
+      ':focus-visible': '#2563eb',
+    },
+  },
+  other: {
+    opacity: 0.5,
+  },
+})
 
 export function Results() {
   const [at, goTo] = useState(1)
@@ -25,6 +41,7 @@ export function Results() {
         aria-label="Previous page"
         disabled={!previous}
         onClick={() => goTo(page - 1)}
+        style={styles.button}
       >
         <Text>‹</Text>
       </Button>
@@ -42,12 +59,11 @@ export function Results() {
             onClick={() =>
               goTo(item.page)
             }
-            style={{
-              opacity:
-                item.page === page
-                  ? 1
-                  : 0.5,
-            }}
+            style={[
+              styles.button,
+              item.page !== page &&
+                styles.other,
+            ]}
           >
             <Text>{item.page}</Text>
           </Button>
@@ -57,6 +73,7 @@ export function Results() {
         aria-label="Next page"
         disabled={!next}
         onClick={() => goTo(page + 1)}
+        style={styles.button}
       >
         <Text>›</Text>
       </Button>

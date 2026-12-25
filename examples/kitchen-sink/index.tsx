@@ -302,6 +302,7 @@ function Groups() {
       <View group="tasks">
         {['Write the report', 'Send it', 'Rest'].map((task) => (
           <View
+            aria-toggled={done.includes(task)}
             group
             key={task}
             onClick={() =>
@@ -320,6 +321,7 @@ function Groups() {
               borderRadius: 6,
               cursor: 'pointing-hand',
               background: {
+                ':focus-visible': colors.border,
                 ':hover': colors.border,
               },
             }}
