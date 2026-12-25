@@ -10,6 +10,17 @@ export {
   AccordionTrigger,
   type AccordionTriggerProps,
 } from './accordion'
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogBackdrop,
+  AlertDialogCancel,
+  AlertDialogDescription,
+  AlertDialogPopup,
+  type AlertDialogProps,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from './alert-dialog'
 export { Avatar, AvatarFallback, AvatarImage } from './avatar'
 export { Button, type ButtonProps } from './button'
 export {
@@ -28,6 +39,27 @@ export {
 } from './collapsible'
 export type { ControlProps } from './control'
 export {
+  Dialog,
+  DialogBackdrop,
+  type DialogBackdropProps,
+  DialogClose,
+  DialogDescription,
+  DialogPopup,
+  type DialogPopupProps,
+  type DialogProps,
+  DialogTitle,
+  DialogTrigger,
+  type DialogTriggerProps,
+} from './dialog'
+export {
+  HoverCard,
+  HoverCardPopup,
+  type HoverCardPopupProps,
+  type HoverCardProps,
+  HoverCardTrigger,
+  type HoverCardTriggerProps,
+} from './hover-card'
+export {
   Input,
   type InputEvent,
   type InputProps,
@@ -43,6 +75,14 @@ export {
   paginate,
 } from './pagination'
 export {
+  Popover,
+  PopoverPopup,
+  type PopoverPopupProps,
+  type PopoverProps,
+  PopoverTrigger,
+  type PopoverTriggerProps,
+} from './popover'
+export {
   Progress,
   ProgressIndicator,
   type ProgressProps,
@@ -56,6 +96,16 @@ export {
   RadioIndicator,
   type RadioProps,
 } from './radio'
+export {
+  Sheet,
+  SheetBackdrop,
+  SheetClose,
+  SheetDescription,
+  SheetPopup,
+  type SheetPopupProps,
+  SheetTitle,
+  SheetTrigger,
+} from './sheet'
 export {
   Slider,
   type SliderEvent,
@@ -102,3 +152,11 @@ export {
   type ToggleProps,
 } from './toggle'
 export { Toolbar, ToolbarGroup, type ToolbarProps } from './toolbar'
+export {
+  Tooltip,
+  TooltipPopup,
+  type TooltipPopupProps,
+  type TooltipProps,
+  TooltipTrigger,
+  type TooltipTriggerProps,
+} from './tooltip'

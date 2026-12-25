@@ -77,6 +77,7 @@ import type { ReactNode } from 'react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import logo from '~/assets/logo.svg'
 import { Button, Card, Colors, spacing, themes } from './kit'
+import { Overlays } from './overlays'
 
 // What a tooltip shows is any node. GPUI waits, puts it by the pointer and takes it away again;
 // how it looks is the app's, so an app has one of these.
@@ -2468,6 +2469,7 @@ function KitchenSink() {
             <Actions />
             <Tooltips />
             <Popovers />
+            <Overlays />
             <ContextMenus />
             <Icons />
             <Groups />

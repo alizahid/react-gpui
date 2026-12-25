@@ -4,8 +4,12 @@
 mod button;
 mod checkbox;
 mod common;
+mod hover;
 mod input;
+mod layer;
 mod link;
+mod modal;
+mod popup;
 mod radio;
 mod slider;
 mod switch;
@@ -29,10 +33,14 @@ impl Module for Ui {
 
     fn elements(&self) -> &'static [(&'static str, Draw)] {
         &[
+            ("backdrop", modal::backdrop),
             ("button", button::button),
             ("checkbox", checkbox::checkbox),
+            ("hover-trigger", hover::trigger),
             ("input", input::input),
             ("link", link::link),
+            ("modal", modal::modal),
+            ("popup", popup::popup),
             ("radio", radio::radio),
             ("radio-group", radio::group),
             ("slider", slider::slider),
@@ -53,6 +61,7 @@ impl Module for Ui {
         // It goes by the system's language, and turns arrow keys and sliders round for one that
         // reads from right to left. What an app draws is not turned round.
         LayoutDirection::Ltr.set_global(cx);
+        layer::start(cx);
 
         // gpui-base indents with these in a text of many lines. Tab is to go to the next field, as
         // in a browser, and the others are the app's.

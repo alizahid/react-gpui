@@ -1,0 +1,208 @@
+export const description = 'Something in front of the window that has to be done or closed first'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogDescription,
+  DialogPopup,
+  DialogTitle,
+  DialogTrigger,
+  Input,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  button: {
+    padding: 8,
+    borderRadius: 6,
+    background: {
+      default: '#f1f5f9',
+      ':focus-visible': '#cbd5e1',
+    },
+  },
+  backdrop: {
+    background: '#00000066',
+    opacity: 1,
+  },
+  popup: {
+    width: 320,
+    gap: 12,
+    padding: 16,
+    borderRadius: 12,
+    background: '#ffffff',
+    opacity: 1,
+  },
+  title: {
+    fontWeight: 600,
+  },
+  input: {
+    padding: 6,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 6,
+  },
+})
+
+const appear = {
+  duration: 150,
+  from: { opacity: 0 },
+}
+
+export function Profile() {
+  return (
+    <Dialog>
+      <DialogTrigger
+        style={styles.button}
+      >
+        <Text>Edit profile</Text>
+      </DialogTrigger>
+      <DialogBackdrop
+        animation={appear}
+        style={styles.backdrop}
+      />
+      <DialogPopup
+        animation={appear}
+        style={styles.popup}
+      >
+        <DialogTitle
+          style={styles.title}
+        >
+          Profile
+        </DialogTitle>
+        <DialogDescription>
+          Everyone can see this.
+        </DialogDescription>
+        <Input
+          aria-label="Name"
+          style={styles.input}
+        />
+        <DialogClose
+          style={styles.button}
+        >
+          <Text>Done</Text>
+        </DialogClose>
+      </DialogPopup>
+    </Dialog>
+  )
+}
+```
+
+`Dialog` draws nothing itself. A `DialogPopup` is in the middle of the window, over everything else in it, and is never bigger than the window: give it an `overflow` to have it scroll. The `DialogBackdrop` fills the window behind it. Without one the window looks as it did, and still cannot be used.
+
+Both are there only while the dialog is open. What is inside starts again each time, so keep what is typed there in the state of something around the `Dialog`. They have the colour and the font of what they are in, as anything else there does.
+
+Leave `open` out and the dialog keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, it opens and closes only if `onChange` stores what it gets.
+
+## Without a trigger
+
+A dialog that something else opens has no `DialogTrigger`, and is open while `open` says so:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Dialog,
+  DialogPopup,
+  DialogTitle,
+} from '@react-gpui/ui'
+
+export function Failed({
+  message,
+  onClose,
+}: {
+  message?: string
+  onClose: () => void
+}) {
+  return (
+    <Dialog
+      onChange={onClose}
+      open={message !== undefined}
+    >
+      <DialogPopup>
+        <DialogTitle>
+          It did not work
+        </DialogTitle>
+        <Text>{message}</Text>
+      </DialogPopup>
+    </Dialog>
+  )
+}
+```
+
+## What closes it
+
+- A `DialogClose`, which is a [`Button`](/docs/ui/button), after its own `onClick`.
+- Escape. Only what was opened last closes.
+- A press beside it.
+
+`closeOnEscape={false}` and `closeOnPressOutside={false}` turn two of them off.
+
+## What is behind it
+
+While it is open nothing behind it in the window is pressed, hovered, scrolled or gets a key. What is in the menu bar still works, with its shortcuts, and so do your app's other windows.
+
+There is one exception. As anywhere in React, a dialog is inside the component that renders it, and a letter typed in a field of the dialog is heard by an `onKeyDown` around that.
+
+The keyboard goes to what has `autoFocus` in the dialog as it opens, or else to the first thing that takes it, or else to the dialog. Tab and Shift-Tab go round what is in it. When it closes the keyboard goes back to what had it.
+
+Return presses the button that has the keyboard, and does nothing else. For a field that Return sends, use the `onSubmit` of the [`Input`](/docs/ui/input).
+
+A dialog can open another, and a [`Popover`](/docs/ui/popover) can be in a dialog and open one.
+
+## Animation
+
+The `animation` of the popup and of the backdrop runs as they appear, as the sample does. There is none as the dialog closes: it is gone at once.
+
+## Screen readers
+
+The dialog is named by the text in its `DialogTitle` and described by the text in its `DialogDescription`. The text a component in there makes is not found, so give the `DialogPopup` an `aria-label` and an `aria-description` then, or when it has no title.
+
+The trigger is a button, named by the text in it, that says whether the dialog is open.
+
+## Others
+
+An [`AlertDialog`](/docs/ui/alert-dialog) wants an answer, and a [`Sheet`](/docs/ui/sheet) is at a side of the window. For the system's own, use [`Alert`](/docs/apis/alert), and for one in a window of its own a [`<Window kind="dialog">`](/docs/components/window).
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Dialog
+
+<Props of="DialogProps" />
+
+### DialogTrigger
+
+<Props of="DialogTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### DialogBackdrop
+
+<Props of="DialogBackdropProps" without="Interactions AccessibilityProps Moves" />
+
+### DialogPopup
+
+<Props of="DialogPopupProps" without="Interactions AccessibilityProps Moves" />
+
+### DialogTitle and DialogDescription
+
+They take what a [`<Text>`](/docs/components/text) does. A title has the role `Heading` and an `aria-level` of 2.
+
+### DialogClose
+
+It takes what a [`Button`](/docs/ui/button) does.
+
+## Handle
+
+What a `ref` on a `DialogTrigger` or a `DialogClose` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="OpenEvent" />

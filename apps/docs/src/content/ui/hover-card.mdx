@@ -1,0 +1,86 @@
+export const description = 'More about something, while the pointer is on it'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  HoverCard,
+  HoverCardPopup,
+  HoverCardTrigger,
+  Link,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  trigger: {
+    alignSelf: 'flex-start',
+  },
+  link: {
+    color: '#2563eb',
+  },
+  popup: {
+    width: 240,
+    gap: 4,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    background: '#ffffff',
+  },
+})
+
+export function Author() {
+  return (
+    <HoverCard>
+      <HoverCardTrigger
+        style={styles.trigger}
+      >
+        <Link
+          href="https://example.com/ada"
+          style={styles.link}
+        >
+          <Text>Ada</Text>
+        </Link>
+      </HoverCardTrigger>
+      <HoverCardPopup
+        offset={4}
+        style={styles.popup}
+      >
+        <Text>Ada Lovelace</Text>
+        <Text>12 projects</Text>
+      </HoverCardPopup>
+    </HoverCard>
+  )
+}
+```
+
+A `HoverCardTrigger` goes around what the card is about. It is a view of its own, in a column, and takes a `style`.
+
+The card opens once the pointer has been on the trigger for `openDelay`, and closes once the pointer has left for `closeDelay`. It stays while the pointer is on the card, so what is in it can be pressed, and while something opened from inside the card is open. Escape closes it too.
+
+The keyboard does not open it and does not move into it as it opens, and a screen reader is not told that it has. So put nothing there that is not also somewhere else, such as on the page the link goes to. For what the keyboard has to reach, use a [`Popover`](/docs/ui/popover).
+
+`side`, `align` and `offset` say where it is, as they do for a [popover](/docs/ui/popover#where-it-is). Leave `open` out and it keeps whether it is open. With `open`, it opens and closes only if `onChange` stores what it gets.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### HoverCard
+
+<Props of="HoverCardProps" />
+
+### HoverCardTrigger
+
+<Props of="HoverCardTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### HoverCardPopup
+
+<Props of="HoverCardPopupProps" without="Interactions AccessibilityProps Moves" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="OpenEvent" />

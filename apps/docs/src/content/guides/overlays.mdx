@@ -1,6 +1,60 @@
 export const description = 'Show something over the rest of the window.'
 
-## Tooltips
+[`@react-gpui/ui`](/docs/packages/ui) has what most apps want, with the keyboard and the screen reader taken care of. None of them has a look of its own:
+
+- [`Popover`](/docs/ui/popover) opens beside what is pressed.
+- [`HoverCard`](/docs/ui/hover-card) says more about something while the pointer is on it.
+- [`Tooltip`](/docs/ui/tooltip) says what a control is for, in a few words.
+- [`Dialog`](/docs/ui/dialog) has to be done or closed before the window is used again.
+- [`AlertDialog`](/docs/ui/alert-dialog) is a dialog that wants an answer.
+- [`Sheet`](/docs/ui/sheet) is a dialog at a side of the window.
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Popover,
+  PopoverPopup,
+  PopoverTrigger,
+} from '@react-gpui/ui'
+
+export function Help() {
+  return (
+    <Popover>
+      <PopoverTrigger>
+        <Text>Help</Text>
+      </PopoverTrigger>
+      <PopoverPopup
+        animation={{
+          duration: 150,
+          from: { opacity: 0 },
+        }}
+        aria-label="Help"
+        offset={4}
+        style={{
+          padding: 12,
+          borderWidth: 1,
+          background: '#ffffff',
+          opacity: 1,
+        }}
+      >
+        <Text>Press Escape to close</Text>
+      </PopoverPopup>
+    </Popover>
+  )
+}
+```
+
+They work in the same way:
+
+- Each keeps whether it is open, or has `open` and `onChange` for your app to.
+- What is open is what is rendered. The `animation` of a popup runs as it opens, and it is gone at once as it closes.
+- Escape closes what was opened last, and nothing else.
+- A popover and a dialog take the keyboard as they open and give it back as they close.
+- One can be opened from inside another.
+
+The rest of this page is what `@react-gpui/core` has by itself.
+
+## A tooltip of any view
 
 Give `tooltip` any node. The host waits for the pointer to rest, puts the tooltip beside it, keeps it inside the window and takes it away again:
 
@@ -27,11 +81,11 @@ Give `tooltip` any node. The host waits for the pointer to rest, puts the toolti
 </View>
 ```
 
-It draws nothing of its own, so style it yourself. It inherits no colour or font from what it is on. `tooltipDelay` changes the wait, which is half a second. `tooltipVariant="interactive"` lets the pointer go into the tooltip to press something in it.
+It draws nothing of its own, so style it yourself. It inherits no colour or font from what it is on. `tooltipDelay` changes the wait, which is half a second. `tooltipVariant="interactive"` lets the pointer go into the tooltip to press something in it. The keyboard does not show it, and a screen reader is not told of it: a [`Tooltip`](/docs/ui/tooltip) does both.
 
-## Popovers
+## Anchored
 
-An `<Anchored>` is drawn over the window and pinned to the view it is in. It is open for as long as it is rendered:
+An `<Anchored>` is drawn over the window and pinned to the view it is in. It is open for as long as it is rendered. It leaves the keyboard where it is, and Escape does not close it:
 
 ```tsx
 import {
@@ -154,9 +208,9 @@ export function File({
 
 The view that was pressed has its `:context-menu` styles while the menu is open.
 
-## Dialogs
+## The system's own
 
-For a question with buttons, use the system's own, with [`Alert`](/docs/apis/alert):
+For a question with buttons, [`Alert`](/docs/apis/alert) shows the system's:
 
 ```tsx
 <View
@@ -177,8 +231,8 @@ For a question with buttons, use the system's own, with [`Alert`](/docs/apis/ale
 </View>
 ```
 
-For a dialog of your own, render a `<Window kind="dialog">`.
+For a dialog that is a window, and blocks the one it opens over, render a [`<Window kind="dialog">`](/docs/components/window).
 
 ## Order
 
-What is drawn later is on top, and there is no `zIndex`. `deferred={1}` on a component draws it after the rest of the window, and a higher number is drawn later.
+What is drawn later is on top, and there is no `zIndex`. `deferred={1}` on a component draws it after the rest of the window, and a higher number is drawn later. What is over the window, a popover or a dialog, is over all of that, and a `deferred` inside one is over what is in the same one.

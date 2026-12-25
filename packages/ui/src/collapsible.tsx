@@ -10,9 +10,12 @@ export interface OpenEvent {
   type: 'change'
 }
 
-/** What opens and closes a `Collapsible`, and an item of an `Accordion`. */
+/**
+ * What opens and closes a `Collapsible`, an item of an `Accordion`, and what floats over the
+ * window, which has the same `anchor` to be placed at it.
+ */
 export const Trigger = requireNativeComponent<
-  ControlProps & States & { onChange: Handler<OpenEvent> }
+  ControlProps & States & { anchor?: string; onChange: Handler<OpenEvent> }
 >('ui.trigger')
 
 export interface CollapsibleProps extends ViewProps {

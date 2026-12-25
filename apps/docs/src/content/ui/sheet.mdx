@@ -1,0 +1,97 @@
+export const description = 'A dialog at a side of the window'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Sheet,
+  SheetBackdrop,
+  SheetClose,
+  SheetPopup,
+  SheetTitle,
+  SheetTrigger,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  button: {
+    padding: 8,
+    borderRadius: 6,
+    background: {
+      default: '#f1f5f9',
+      ':focus-visible': '#cbd5e1',
+    },
+  },
+  backdrop: {
+    background: '#00000066',
+  },
+  popup: {
+    width: 280,
+    gap: 12,
+    padding: 16,
+    marginRight: 0,
+    background: '#ffffff',
+  },
+})
+
+export function Filters() {
+  return (
+    <Sheet>
+      <SheetTrigger
+        style={styles.button}
+      >
+        <Text>Filters</Text>
+      </SheetTrigger>
+      <SheetBackdrop
+        style={styles.backdrop}
+      />
+      <SheetPopup
+        animation={{
+          duration: 200,
+          easing: 'ease-out-quint',
+          from: { marginRight: -280 },
+        }}
+        style={styles.popup}
+      >
+        <SheetTitle>Filters</SheetTitle>
+        <SheetClose
+          style={styles.button}
+        >
+          <Text>Done</Text>
+        </SheetClose>
+      </SheetPopup>
+    </Sheet>
+  )
+}
+```
+
+It is a [`Dialog`](/docs/ui/dialog) and does all that one does. `side` says which side of the window its popup is at: `right` unless it says otherwise.
+
+At the `left` and the `right` it is as tall as the window, and as wide as its style says or as what is in it. At the `top` and the `bottom` it is as wide as the window. It is never bigger than the window, so give it an `overflow` to have it scroll.
+
+To have it slide in, start its `animation` from a margin at that side of minus its own size, as the sample does. It is gone at once when it closes.
+
+It is over the whole window, the title bar too. With a [`titlebarTransparent`](/docs/components/window) window, leave room for the buttons there in a `left` or a `top` one.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Sheet
+
+<Props of="DialogProps" />
+
+### SheetPopup
+
+<Props of="SheetPopupProps" without="Interactions AccessibilityProps Moves" />
+
+### The rest
+
+`SheetTrigger`, `SheetBackdrop`, `SheetTitle`, `SheetDescription` and `SheetClose` take what the [parts of a `Dialog`](/docs/ui/dialog#props) do.
+
+## Event
+
+What `onChange` gets
+
+<Props of="OpenEvent" />

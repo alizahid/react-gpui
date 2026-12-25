@@ -62,6 +62,11 @@ pub fn around(node: Node, kind: &str, cx: &App) -> Option<Node> {
     Some(around)
 }
 
+/// Whether a node is another, or in it.
+pub fn inside(node: Node, other: Node, cx: &App) -> bool {
+    node == other || node.parent(cx).is_some_and(|node| inside(node, other, cx))
+}
+
 /// Where a node comes among those of its kind in the group it is in, from one, and how many of
 /// them there are.
 /// ponytail: it looks through all that is in the group for each, and a hundred of them in rows take

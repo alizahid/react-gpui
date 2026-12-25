@@ -1,0 +1,133 @@
+export const description = 'Something that opens beside what is pressed'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Input,
+  Popover,
+  PopoverPopup,
+  PopoverTrigger,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  trigger: {
+    padding: 8,
+    borderRadius: 6,
+    background: {
+      default: '#f1f5f9',
+      ':open': '#e2e8f0',
+      ':focus-visible': '#cbd5e1',
+    },
+  },
+  popup: {
+    width: 240,
+    gap: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    background: '#ffffff',
+    opacity: 1,
+  },
+  input: {
+    padding: 6,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 6,
+  },
+})
+
+export function Rename() {
+  return (
+    <Popover>
+      <PopoverTrigger
+        style={styles.trigger}
+      >
+        <Text>Rename</Text>
+      </PopoverTrigger>
+      <PopoverPopup
+        align="start"
+        animation={{
+          duration: 150,
+          from: { opacity: 0 },
+        }}
+        aria-label="Rename"
+        offset={4}
+        style={styles.popup}
+      >
+        <Text>A new name</Text>
+        <Input
+          aria-label="A new name"
+          style={styles.input}
+        />
+      </PopoverPopup>
+    </Popover>
+  )
+}
+```
+
+`Popover` draws nothing itself, so its trigger is where it would be without one. A `Popover` has one trigger.
+
+Leave `open` out and it keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, it opens and closes only if `onChange` stores what it gets.
+
+`PopoverPopup` is there only while it is open, and is drawn over the rest of the window. What is inside it starts again each time, so keep what is typed there in the state of something around the `Popover`. It has the colour and the font of what it is in, as anything else there does.
+
+## Where it is
+
+It is at one `side` of its trigger, `offset` pixels from it, and `align` says which of its edges is in line with the trigger's. When there is no room for it at that side and more at the other, it is at the other. It stays inside the window, and is never bigger than that: give it an `overflow` to have it scroll. It follows the trigger as that moves.
+
+Without a `PopoverTrigger` it is beside the view the `Popover` is in.
+
+## What closes it
+
+- Its trigger, by a press.
+- Escape. Only what was opened last closes, and what is around it does not hear the key.
+- A press anywhere else, which is heard by what it is on too. A press in another popover, dialog or [`<Anchored>`](/docs/components/anchored) inside this one is not outside it.
+- Tab, past the last thing in it or back past the first.
+
+`closeOnEscape={false}` and `closeOnPressOutside={false}` turn two of them off. To close it from inside, control it with `open`.
+
+## The keyboard
+
+The keyboard goes to what has `autoFocus` in it as it opens, or else to the first thing that takes it, or else to the popover. When it closes the keyboard goes back to what had it, unless the press that closed it was on something that takes it.
+
+Tab goes from the end of it to what comes after its trigger. The window behind it works as before. For something that has to be answered first, use a [`Dialog`](/docs/ui/dialog).
+
+## Animation
+
+The `animation` of a `PopoverPopup` runs as it opens, as the sample does. There is none as it closes: it is gone at once.
+
+## Screen readers
+
+The trigger is a button, named by the text in it, that says whether it is open. The popover has the role `Dialog`, which a `role` of your own takes the place of. Give it an `aria-label`: it does not take one from what is in it.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Popover
+
+<Props of="PopoverProps" />
+
+### PopoverTrigger
+
+<Props of="PopoverTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### PopoverPopup
+
+<Props of="PopoverPopupProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on a `PopoverTrigger` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="OpenEvent" />

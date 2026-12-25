@@ -185,6 +185,10 @@ export const nav = [
         title: 'Accordion',
       },
       {
+        slug: 'ui/alert-dialog',
+        title: 'AlertDialog',
+      },
+      {
         slug: 'ui/avatar',
         title: 'Avatar',
       },
@@ -201,6 +205,14 @@ export const nav = [
         title: 'Collapsible',
       },
       {
+        slug: 'ui/dialog',
+        title: 'Dialog',
+      },
+      {
+        slug: 'ui/hover-card',
+        title: 'HoverCard',
+      },
+      {
         slug: 'ui/input',
         title: 'Input',
       },
@@ -213,12 +225,20 @@ export const nav = [
         title: 'Pagination',
       },
       {
+        slug: 'ui/popover',
+        title: 'Popover',
+      },
+      {
         slug: 'ui/progress',
         title: 'Progress',
       },
       {
         slug: 'ui/radio-group',
         title: 'RadioGroup',
+      },
+      {
+        slug: 'ui/sheet',
+        title: 'Sheet',
       },
       {
         slug: 'ui/slider',
@@ -247,6 +267,10 @@ export const nav = [
       {
         slug: 'ui/toolbar',
         title: 'Toolbar',
+      },
+      {
+        slug: 'ui/tooltip',
+        title: 'Tooltip',
       },
     ],
     title: 'UI components',

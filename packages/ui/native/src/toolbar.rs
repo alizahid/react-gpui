@@ -4,7 +4,10 @@ use react_gpui::{
     gpui::{AnyElement, App, Axis, InteractiveElement, ParentElement, Window},
 };
 
-use crate::common::{along, around, axis};
+use crate::{
+    common::{along, around, axis},
+    layer::focused_in,
+};
 
 /// Moves the keyboard between the controls in it.
 pub fn toolbar(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -17,7 +20,8 @@ pub fn toolbar(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let held = window.modifiers().modified();
     let toolbar = Toolbar::new(node.id())
         .axis(axis)
-        .disabled(within || held)
+        // Nor are they its keys in a popover of one of its buttons.
+        .disabled(within || held || focused_in(node, window, cx))
         .on_modifiers_changed(|_, window, _| window.refresh())
         .children(node.contents(window, cx));
 

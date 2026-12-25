@@ -2,6 +2,7 @@
 // own, and they share one app, so one is done before the next renders.
 
 await import('./controls')
+await import('./overlays')
 
 process.stdout.write('ui is right\n')
 process.exit(0)
