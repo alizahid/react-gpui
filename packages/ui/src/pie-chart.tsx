@@ -1,8 +1,9 @@
 import type { Background } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { ReactNode } from 'react'
+import { flat, isPart, partsOf } from './children'
 import type { FigureProps, NativeFigureProps } from './figure'
-import { ChartTooltip, Figure, flat, isPart, lost, partsOf } from './figure'
+import { ChartTooltip, Figure, lost } from './figure'
 
 export interface PieChartProps extends FigureProps {
   /**

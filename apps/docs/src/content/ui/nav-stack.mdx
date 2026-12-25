@@ -77,7 +77,7 @@ export function Folders() {
 
 The children of the `NavStack` are the pages, from the first to the one on top. Which there are is the app's state, and there is nothing to call. Render one more and it is pushed. Stop rendering the last and it is popped. Render another in its place and it is replaced.
 
-Each child needs a `key`, which is what tells one page from another. It is a `NavPage`, or a component that renders one. They go right in the `NavStack`, and not in a fragment or a `<View>`.
+Each child needs a `key`, which is what tells one page from another. It is a `NavPage`, or a component that renders one. They go right in the `NavStack`, or in a fragment there, and not in a `<View>`.
 
 The stack fills what it is in, and a page fills the stack. Nothing has a background of its own, so give the pages one if they are to move over each other, and the stack `overflow: 'hidden'`.
 

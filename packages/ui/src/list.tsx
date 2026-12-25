@@ -12,10 +12,10 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { partsOf } from './children'
 import type { OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
 import { Part, useControlled } from './control'
-import { partsOf } from './figure'
 import type { Overlay, PlacementProps, PopupProps } from './overlay'
 import { closed, textOf, useOverlay } from './overlay'
 

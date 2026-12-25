@@ -1,13 +1,7 @@
 import type { Application, Color, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
-import type { ReactElement, ReactNode } from 'react'
-import {
-  Children,
-  cloneElement,
-  Fragment,
-  isValidElement,
-  useState,
-} from 'react'
+import type { ReactNode } from 'react'
+import { useState } from 'react'
 import type { GroupProps, Handler } from './control'
 
 /** What is under the pointer. */
@@ -73,34 +67,6 @@ export const lost = (part: string, chart = 'Chart') =>
 export function ChartTooltip(_: ChartTooltipProps): ReactNode {
   throw lost('ChartTooltip')
 }
-
-/** A child that is one of these parts. */
-export const isPart = <Props,>(
-  child: ReactNode,
-  part: (props: Props) => ReactNode
-): child is ReactElement<Props> => isValidElement(child) && child.type === part
-
-/**
- * The children, with those of a fragment in its place. Each has the key of the fragment too, so
- * that it is still itself when something before that comes or goes.
- */
-export const flat = (children: ReactNode): ReactNode[] =>
-  Children.toArray(children).flatMap((child) =>
-    isPart<{ children?: ReactNode }>(child, Fragment as never)
-      ? flat(child.props.children).map((inner) =>
-          isValidElement(inner)
-            ? cloneElement(inner, { key: `${child.key}${inner.key}` })
-            : inner
-        )
-      : child
-  )
-
-/** Those of the children that are this part. */
-export const partsOf = <Props,>(
-  children: readonly ReactNode[],
-  part: (props: Props) => ReactNode
-): ReactElement<Props>[] =>
-  children.filter((child): child is ReactElement<Props> => isPart(child, part))
 
 /** What Rust is given of every chart, besides what it draws. */
 export interface NativeFigureProps extends Omit<GroupProps, 'children'> {

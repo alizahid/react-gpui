@@ -16,6 +16,7 @@ import {
 } from './host'
 
 let show: (toasts: string[]) => void = () => undefined
+let showMore: (more: boolean) => void = () => undefined
 
 /** A component of the app's own that is a toast. */
 function Message({ name }: { name: string }) {
@@ -32,7 +33,16 @@ function Message({ name }: { name: string }) {
 
 function Toasts() {
   const [toasts, setToasts] = useState<string[]>([])
+  const [more, setMore] = useState(false)
   show = setToasts
+  showMore = setMore
+
+  const pair = (
+    <>
+      {more ? <Message key="more" name="more" /> : null}
+      {more ? <Message key="last" name="last" /> : null}
+    </>
+  )
 
   return (
     <App>
@@ -41,6 +51,7 @@ function Toasts() {
           {toasts.map((name) => (
             <Message key={name} name={name} />
           ))}
+          {pair}
         </ui.ToastStack>
       </Window>
     </App>
@@ -118,3 +129,14 @@ assert.deepEqual([there(), heard()], [[], []])
 show(['endless'])
 await wait(50)
 assert.deepEqual(heard(), [])
+
+// Those in a fragment are toasts of their own, and have their exit too.
+showMore(true)
+await wait(80)
+assert.deepEqual(there(), ['endless', 'more', 'last'])
+showMore(false)
+await wait(10)
+assert.deepEqual(there(), ['endless', 'more', 'last'])
+assert.equal(props('more')?.exiting, true)
+await wait(80)
+assert.deepEqual(there(), ['endless'])

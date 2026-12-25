@@ -1,14 +1,8 @@
 import type { Spring, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { ReactElement, ReactNode } from 'react'
-import {
-  Children,
-  createContext,
-  isValidElement,
-  useContext,
-  useEffect,
-  useState,
-} from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { elementsOf } from './children'
 import type { ControlProps, GroupProps, States } from './control'
 import { useEntering } from './presence'
 
@@ -50,14 +44,11 @@ interface Now {
   popped: boolean
 }
 
-const pagesOf = (children: ReactNode) =>
-  Children.toArray(children).filter((page) => isValidElement(page))
-
 const has = (pages: ReactElement[], page: ReactElement) =>
   pages.some(({ key }) => key === page.key)
 
 function changed(now: Now, given: ReactNode, moves: boolean): Now {
-  const pages = pagesOf(given)
+  const pages = elementsOf(given)
   const before = now.pages.at(-1)
   const top = pages.at(-1)
 
@@ -90,7 +81,7 @@ const Stack = requireNativeComponent<NavStackProps & { changing: boolean }>(
 export function NavStack({ children, duration = 0, ...props }: NavStackProps) {
   const [now, setNow] = useState<Now>(() => ({
     given: children,
-    pages: pagesOf(children),
+    pages: elementsOf(children),
     popped: false,
   }))
   const { leaving, pages, popped } = now

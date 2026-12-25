@@ -1,16 +1,15 @@
 import type { Spring } from '@react-gpui/core'
 import { app, requireNativeComponent, useWindow } from '@react-gpui/core'
-import type { Dispatch, ReactElement, ReactNode, SetStateAction } from 'react'
+import type { Dispatch, ReactElement, SetStateAction } from 'react'
 import {
-  Children,
   createContext,
-  isValidElement,
   useContext,
   useEffect,
   useEffectEvent,
   useRef,
   useState,
 } from 'react'
+import { elementsOf } from './children'
 import type { ControlProps, GroupProps, Handler } from './control'
 
 export interface ToastStackProps
@@ -69,9 +68,6 @@ function merge(drawn: ReactElement[], now: ReactElement[]) {
   return all
 }
 
-const list = (children: ReactNode) =>
-  Children.toArray(children).filter((child) => isValidElement(child))
-
 /** Keeps a toast that was taken away for as long as its exit has. */
 function Place({
   children,
@@ -105,8 +101,9 @@ function Place({
  * behind each other, the last in front, and apart by the `gap` of its style while the pointer or
  * the keyboard is in them. Give it a `width`.
  *
- * What is directly in it are `Toast`s, or components of the app's that are one, each with a
- * `key`. One the app no longer has there stays until its exit is over, as it was last.
+ * What is directly in it, or in a fragment there, are `Toast`s, or components of the app's that
+ * are one, each with a `key`. One the app no longer has there stays until its exit is over, as it
+ * was last.
  */
 export function ToastStack({
   align = 'end',
@@ -120,12 +117,12 @@ export function ToastStack({
 }: ToastStackProps) {
   const [held, setHeld] = useState(false)
   const [given, setGiven] = useState(children)
-  const [drawn, setDrawn] = useState(() => list(children))
-  const here = new Set(list(children).map(({ key }) => key))
+  const [drawn, setDrawn] = useState(() => elementsOf(children))
+  const here = new Set(elementsOf(children).map(({ key }) => key))
 
   if (given !== children) {
     setGiven(children)
-    setDrawn(merge(drawn, list(children)))
+    setDrawn(merge(drawn, elementsOf(children)))
   }
 
   return (

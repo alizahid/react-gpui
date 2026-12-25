@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 import { isValidElement } from 'react'
 import type { ChartValue, Scale } from './axis'
 import { inUtc, rangeOf, scaleOf, textsOf } from './axis'
+import { flat, partsOf } from './children'
 import type { FigureProps, NativeFigureProps } from './figure'
-import { ChartTooltip, Figure, flat, lost, partsOf } from './figure'
+import { ChartTooltip, Figure, lost } from './figure'
 
 export interface RadarChartProps<Row extends object = object>
   extends FigureProps {

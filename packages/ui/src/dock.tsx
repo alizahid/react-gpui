@@ -1,11 +1,9 @@
 import type { Application, FocusHandle, ViewProps } from '@react-gpui/core'
 import { app, requireNativeComponent, useWindow } from '@react-gpui/core'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
-  Children,
   createContext,
   Fragment,
-  isValidElement,
   useContext,
   useEffect,
   useEffectEvent,
@@ -15,6 +13,7 @@ import {
 } from 'react'
 import type { ButtonProps } from './button'
 import { Button } from './button'
+import { flat, isPart } from './children'
 import type { ControlProps, GroupProps, Handler, States } from './control'
 import { Part, useControlled } from './control'
 import type {
@@ -168,15 +167,10 @@ const Native = requireNativeComponent<
 >('ui.dock')
 
 /** The panels among what is in a dock, in arrays and fragments too. */
-const panelsIn = (children: ReactNode): ReactElement<DockPanelProps>[] =>
-  Children.toArray(children).flatMap((child) => {
-    if (isValidElement<{ children?: ReactNode }>(child)) {
-      if (child.type === Fragment) {
-        return panelsIn(child.props.children)
-      }
-      if (child.type === DockPanel) {
-        return child as ReactElement<DockPanelProps>
-      }
+const panelsIn = (children: ReactNode) =>
+  flat(children).map((child) => {
+    if (isPart(child, DockPanel)) {
+      return child
     }
 
     throw new Error(
