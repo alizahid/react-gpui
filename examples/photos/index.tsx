@@ -1,9 +1,4 @@
-import type {
-  KeyEvent,
-  ListHandle,
-  MouseEvent,
-  ViewHandle,
-} from '@react-gpui/core'
+import type { KeyEvent, MouseEvent, ViewHandle } from '@react-gpui/core'
 import {
   App,
   Files,
@@ -18,6 +13,7 @@ import { generate, list } from 'photos-module'
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bench, Checks, COUNT } from './checks'
+import type { PicturesHandle } from './gallery'
 import {
   Button,
   colors,
@@ -47,8 +43,8 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
   const [zoom, setZoom] = useState(1)
   const [status, setStatus] = useState('')
   const keyboard = useRef<ViewHandle>(null)
-  const grid = useRef<ListHandle>(null)
-  const strip = useRef<ListHandle>(null)
+  const grid = useRef<PicturesHandle>(null)
+  const strip = useRef<PicturesHandle>(null)
 
   const photos = useMemo(
     () =>
@@ -104,8 +100,8 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
     setSelected((last) =>
       extend ? new Set([...last, photo.path]) : new Set([photo.path])
     )
-    grid.current?.scrollIndexIntoView({ index, offset: 8 })
-    strip.current?.scrollIndexIntoView({ index })
+    grid.current?.scrollToItem(index)
+    strip.current?.scrollToItem(index)
   }
 
   const pick = (index: number, { modifiers }: MouseEvent) => {

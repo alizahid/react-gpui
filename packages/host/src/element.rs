@@ -4,13 +4,14 @@
 use std::{any::TypeId, cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, AnyWindowHandle, App, ElementId, FocusHandle, Hsla, IntoElement,
-    StatefulInteractiveElement, Styled, Window,
+    AnyElement, AnyWindowHandle, App, Axis, ElementId, FocusHandle, Hsla, IntoElement, Pixels,
+    Point, Size, StatefulInteractiveElement, Styled, Window, point, px,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
+    scroll::Scroll,
     style,
     tree::{self, Ask, State},
     view,
@@ -29,6 +30,16 @@ pub struct Node {
     id: u32,
     /// The load of the app it is from. Ids start over in the next one.
     load: u32,
+}
+
+/// How far a view or a list is scrolled, and how far it can be.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Scrolled {
+    /// How far it is from its start, from zero to `max`.
+    pub at: Point<Pixels>,
+    pub max: Point<Pixels>,
+    /// The size of what shows of it.
+    pub view: Size<Pixels>,
 }
 
 fn tree(cx: &App) -> Rc<RefCell<State>> {
@@ -310,6 +321,58 @@ impl Node {
         made
     }
 
+    fn scroller(self, cx: &App) -> Option<Scroll> {
+        self.read(cx, |state, _| state.scrolls.borrow().get(&self.id).cloned())?
+    }
+
+    /// Where the node is scrolled to, as it was last laid out and has been moved since. Nothing
+    /// for one that does not scroll, or has not been drawn yet.
+    pub fn scrolled(self, cx: &App) -> Option<Scrolled> {
+        let scroll = self.scroller(cx)?;
+
+        Some(Scrolled {
+            at: -scroll.at(),
+            max: scroll.max(),
+            view: scroll.view(),
+        })
+    }
+
+    /// Scrolls the node to a place, as far as it goes. JavaScript is told at once, and what it
+    /// renders for that is in the next frame. So it is for what hears of an event, not for use
+    /// while a frame is made.
+    pub fn scroll(self, to: Point<Pixels>, window: &mut Window, cx: &mut App) {
+        if let Some(scroll) = self.scroller(cx) {
+            let max = scroll.max();
+            let to = point(to.x.clamp(px(0.), max.x), to.y.clamp(px(0.), max.y));
+            let listens = self.read(cx, |_, node| node.hears("scroll")) == Some(true);
+
+            scroll.go(-to, false);
+            scroll.tell(self.id, listens, cx);
+            window.refresh();
+        }
+    }
+
+    /// Says that a scrollbar of the node is being dragged, or has been let go. Until then the
+    /// length of a list does not change by the rows that are measured on the way, and after that
+    /// a view with `snapToOffsets` comes to rest at one.
+    pub fn hold(self, held: bool, window: &mut Window, cx: &App) {
+        let Some(scroll) = self.scroller(cx) else {
+            return;
+        };
+
+        scroll.held(held);
+
+        if !held {
+            // As a view snaps along the vertical axis if it scrolls that way.
+            scroll.settle(if scroll.max().y > px(0.) {
+                Axis::Vertical
+            } else {
+                Axis::Horizontal
+            });
+            window.refresh();
+        }
+    }
+
     /// Calls the node's handler for an event, `onChange` for `change`, with what is in
     /// `payload`, an object. JavaScript runs once GPUI is done with what it is doing, so this
     /// can be called from anywhere. One that is `disabled` calls nothing, as no `<View>` does.
@@ -336,7 +399,7 @@ mod tests {
 
     use gpui::{
         Div, InteractiveElement, MouseButton, ParentElement, Stateful, canvas, deferred, div,
-        prelude::FluentBuilder, px,
+        prelude::FluentBuilder,
     };
 
     use super::*;
@@ -1299,6 +1362,72 @@ mod tests {
 
         if colors[0].is_some() {
             assert_eq!(colors, [Some([255, 0, 0]), Some([0, 0, 255])]);
+        }
+    }
+
+    #[test]
+    fn a_package_scrolls_a_view_or_a_list_and_reads_where_it_is() {
+        let size = json!({ "width": "100px", "height": "100px" });
+        let boxed =
+            json!([{ "d": { "size": size, "flex_shrink": 0., "overflow": { "y": "Scroll" } } }]);
+
+        for kind in ["view", "list", "uniform-list"] {
+            let mut commit = vec![
+                json!(["create", 2, kind]),
+                json!(["props", 2, { "count": 3, "estimatedItemHeight": 100, "overdraw": 300, "events": ["scroll"], "style": boxed }]),
+                json!(["append", WINDOW, 2]),
+            ];
+
+            for index in 0..3 {
+                let (row, inside) = (10 + index * 2, 11 + index * 2);
+
+                commit.extend([
+                    json!(["create", row, if kind == "view" { "view" } else { "row" }]),
+                    json!(["props", row, { "index": index, "style": [{ "d": { "flex_shrink": 0. } }] }]),
+                    json!(["create", inside, "view"]),
+                    json!(["props", inside, { "style": [{ "d": { "size": size } }] }]),
+                    json!(["append", row, inside]),
+                    json!(["append", 2, row]),
+                ]);
+            }
+
+            let mut window = Harness::new(100., 100.);
+
+            window.commit(commit.into());
+            window.draw();
+
+            let scrolled = |window: &mut Harness, id: u32| {
+                window.update(|_, cx| {
+                    let scrolled = Node::find(&json!(id), cx)?.scrolled(cx)?;
+                    let [at, max, view] =
+                        [scrolled.at.y, scrolled.max.y, scrolled.view.height].map(f32::from);
+
+                    Some([at, max, view])
+                })
+            };
+            let scroll = |window: &mut Harness, to: f32| {
+                window.update(|window, cx| {
+                    let node = Node::find(&json!(2), cx).unwrap();
+
+                    node.hold(true, window, cx);
+                    node.scroll(point(px(0.), px(to)), window, cx);
+                    node.hold(false, window, cx);
+                });
+
+                // JavaScript has heard before the frame.
+                let heard = window.heard();
+
+                window.draw();
+                heard.iter().any(|event| event["y"] == to.min(200.))
+            };
+
+            assert_eq!(scrolled(&mut window, 2), Some([0., 200., 100.]), "{kind}");
+            assert_eq!(scrolled(&mut window, 11), None, "{kind}");
+            assert!(scroll(&mut window, 50.), "{kind}");
+            assert_eq!(scrolled(&mut window, 2), Some([50., 200., 100.]), "{kind}");
+            // No further than its end.
+            assert!(scroll(&mut window, 900.), "{kind}");
+            assert_eq!(scrolled(&mut window, 2), Some([200., 200., 100.]), "{kind}");
         }
     }
 }

@@ -163,28 +163,33 @@ function Results() {
         {`${passed} passed, ${failed} failed, of ${Object.keys(checks).length}`}
       </Text>
       <List
-        data={results}
-        keyExtractor={([name]) => name}
-        renderItem={({ item: [name, result] }) => (
-          <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 4 }}>
-            <Text
-              style={{
-                width: 34,
-                color: {
-                  PASS: colors.good,
-                  FAIL: colors.bad,
-                  SKIP: colors.muted,
-                }[result.state],
-              }}
-            >
-              {result.state}
-            </Text>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text>{name}</Text>
-              <Text style={{ color: colors.muted }}>{result.detail}</Text>
+        count={results.length}
+        estimatedItemHeight={32}
+        itemKey={(index) => results[index][0]}
+        renderItem={(index) => {
+          const [name, result] = results[index]
+
+          return (
+            <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 4 }}>
+              <Text
+                style={{
+                  width: 34,
+                  color: {
+                    PASS: colors.good,
+                    FAIL: colors.bad,
+                    SKIP: colors.muted,
+                  }[result.state],
+                }}
+              >
+                {result.state}
+              </Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text>{name}</Text>
+                <Text style={{ color: colors.muted }}>{result.detail}</Text>
+              </View>
             </View>
-          </View>
-        )}
+          )
+        }}
         style={{ flex: 1 }}
       />
       <View style={{ height: 130, overflow: 'hidden' }}>{shown}</View>

@@ -86,23 +86,29 @@ function Chat() {
         style={box}
         value={text}
       />
-      <List
-        alignItemsAtEnd
-        data={shown}
-        empty={<Muted>Nothing here yet.</Muted>}
-        initialScrollAtEnd
-        keyExtractor={(message) => message._id}
-        maintainScrollAtEnd
-        maintainVisibleContentPosition
-        onStartReached={() => status === 'CanLoadMore' && loadMore(30)}
-        renderItem={({ item }) => (
-          <Row>
-            <Text style={{ color: colors.brand }}>{item.author}</Text>
-            <Text style={{ flex: 1 }}>{item.body}</Text>
-          </Row>
-        )}
-        style={{ flex: 1 }}
-      />
+      {shown.length ? (
+        <List
+          alignment="bottom"
+          count={shown.length}
+          estimatedItemHeight={24}
+          itemKey={(index) => shown[index]._id}
+          // Older ones go before the first, and what shows stays where it is.
+          onVisibleRangeChange={({ start }) =>
+            start === 0 && status === 'CanLoadMore' && loadMore(30)
+          }
+          renderItem={(index) => (
+            <Row>
+              <Text style={{ color: colors.brand }}>{shown[index].author}</Text>
+              <Text style={{ flex: 1 }}>{shown[index].body}</Text>
+            </Row>
+          )}
+          style={{ flex: 1 }}
+        />
+      ) : (
+        <View style={{ flex: 1 }}>
+          <Muted>Nothing here yet.</Muted>
+        </View>
+      )}
       <Row>
         <Input
           onChange={(event) => setDraft(event.value)}

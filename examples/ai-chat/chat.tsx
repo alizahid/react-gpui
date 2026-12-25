@@ -107,60 +107,66 @@ export function Chat() {
 
   return (
     <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
-      <List
-        alignItemsAtEnd
-        contentStyle={{ gap: 8 }}
-        data={messages}
-        empty={
-          <Text style={{ color: colors.muted }}>
-            Try: stream, slow, weather, location, confirm, fail, midfail, drop.
-          </Text>
-        }
-        initialScrollAtEnd
-        maintainScrollAtEnd
-        renderItem={({ item: message }) => (
-          <View
-            style={{
-              padding: 8,
-              gap: 4,
-              borderRadius: 8,
-              background:
-                message.role === 'user' ? colors.border : colors.surface,
-            }}
-          >
-            {message.parts.map((part, index) => {
-              const key = `${message.id}-${index}`
-              if (part.type === 'text') {
-                return <Text key={key}>{part.text}</Text>
-              }
-              if (part.type === 'reasoning') {
-                return (
-                  <Text key={key} style={{ color: colors.muted }}>
-                    {part.text}
-                  </Text>
-                )
-              }
-              if (part.type === 'file') {
-                return <Text key={key}>{`[file] ${part.filename}`}</Text>
-              }
-              return isToolUIPart(part) ? (
-                <ToolPart
-                  answer={(output) =>
-                    addToolOutput({
-                      tool: getToolName(part),
-                      toolCallId: part.toolCallId,
-                      output,
-                    })
+      {messages.length ? (
+        // It begins at its end, and stays there as an answer is written unless it is scrolled.
+        <List
+          alignment="bottom"
+          count={messages.length}
+          estimatedItemHeight={48}
+          itemKey={(index) => messages[index].id}
+          renderItem={(at) => {
+            const message = messages[at]
+
+            return (
+              <View
+                style={{
+                  padding: 8,
+                  marginBottom: 8,
+                  gap: 4,
+                  borderRadius: 8,
+                  background:
+                    message.role === 'user' ? colors.border : colors.surface,
+                }}
+              >
+                {message.parts.map((part, index) => {
+                  const key = `${message.id}-${index}`
+                  if (part.type === 'text') {
+                    return <Text key={key}>{part.text}</Text>
                   }
-                  key={key}
-                  part={part}
-                />
-              ) : null
-            })}
-          </View>
-        )}
-        style={{ flex: 1, minHeight: 0 }}
-      />
+                  if (part.type === 'reasoning') {
+                    return (
+                      <Text key={key} style={{ color: colors.muted }}>
+                        {part.text}
+                      </Text>
+                    )
+                  }
+                  if (part.type === 'file') {
+                    return <Text key={key}>{`[file] ${part.filename}`}</Text>
+                  }
+                  return isToolUIPart(part) ? (
+                    <ToolPart
+                      answer={(output) =>
+                        addToolOutput({
+                          tool: getToolName(part),
+                          toolCallId: part.toolCallId,
+                          output,
+                        })
+                      }
+                      key={key}
+                      part={part}
+                    />
+                  ) : null
+                })}
+              </View>
+            )
+          }}
+          style={{ flex: 1, minHeight: 0 }}
+        />
+      ) : (
+        <Text style={{ flex: 1, color: colors.muted }}>
+          Try: stream, slow, weather, location, confirm, fail, midfail, drop.
+        </Text>
+      )}
       {error ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Text style={{ color: colors.bad }}>{error.message}</Text>

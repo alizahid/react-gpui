@@ -1,7 +1,11 @@
 // What can be checked from code, run on launch. Each check shows here and prints to the
 // terminal. It opens and closes the other windows as it goes.
 
-import type { FocusHandle, WindowHandle } from '@react-gpui/core'
+import type {
+  FocusHandle,
+  VisibleRangeEvent,
+  WindowHandle,
+} from '@react-gpui/core'
 import { app, Text, View } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
 import type { RefObject } from 'react'
@@ -19,6 +23,10 @@ function expect(ok: unknown, message: string): asserts ok {
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** Whether the list shows this row. */
+const shows = (row: number) => (range: VisibleRangeEvent) =>
+  range.start <= row && row < range.end
 
 interface Props {
   home: RefObject<WindowHandle | null>
@@ -122,16 +130,16 @@ const checks: Record<string, (props: Props) => Promise<string> | string> = {
   },
   'list scrolls to the selection': async ({ patch }) => {
     patch({ selected: 3000 })
-    await until<number[]>('palette.viewable', (rows) => rows.includes(3000))
+    await until('palette.visible', shows(3000))
     patch({ selected: 0 })
-    await until<number[]>('palette.viewable', (rows) => rows.includes(0))
+    await until('palette.visible', shows(0))
     return `row 3000 and back, rows of ${ROW}px`
   },
   'list shows the top of new results': async ({ patch }) => {
     patch({ selected: 500 })
-    await until<number[]>('palette.viewable', (rows) => rows.includes(500))
+    await until('palette.visible', shows(500))
     patch({ query: 'open note', selected: 0 })
-    await until<number[]>('palette.viewable', (rows) => rows.includes(0))
+    await until('palette.visible', shows(0))
     patch({ query: '' })
     return 'row 0'
   },

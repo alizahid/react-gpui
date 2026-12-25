@@ -4,12 +4,13 @@
 // Keep part of the window in sight: GPUI draws nothing for one that is wholly covered, so no
 // image loads and nothing is laid out until it shows again.
 
-import type { ListHandle, ViewHandle } from '@react-gpui/core'
+import type { ViewHandle } from '@react-gpui/core'
 import { Image, Text, useWindowSize, View, Window } from '@react-gpui/core'
 import type { Photo } from 'photos-module'
 import { footprint, generate, list } from 'photos-module'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import type { PicturesHandle } from './gallery'
 import {
   Button,
   colors,
@@ -81,9 +82,9 @@ function Sent({
   done: (seen: number[]) => void
   horizontal?: boolean
   photos: Photo[]
-  send: (list: ListHandle) => void
+  send: (list: PicturesHandle) => void
 }) {
-  const ref = useRef<ListHandle>(null)
+  const ref = useRef<PicturesHandle>(null)
   const last = useRef<number[]>([])
   // biome-ignore lint/correctness/useExhaustiveDependencies: once
   useEffect(() => {
@@ -210,23 +211,21 @@ const checks: Record<string, (tools: Tools) => Promise<string>> = {
     expect(seen.length > 4 && seen.length < 60, `${seen.length} viewable`)
     return `${seen.length} of ${library.length} viewable`
   },
-  'masonry scrollToIndex': async ({ stage }) => {
+  'masonry scrollToItem': async ({ stage }) => {
     const seen = await stage<number[]>((done) => (
-      <Sent
-        done={done}
-        photos={library}
-        send={(it) => it.scrollToIndex({ index: 2000 })}
-      />
+      <Sent done={done} photos={library} send={(it) => it.scrollToItem(2000)} />
     ))
     expect(seen.includes(2000), `shows ${seen[0]}..${seen.at(-1)}`)
     return `shows ${seen[0]}..${seen.at(-1)}`
   },
-  'masonry scrollToEnd, animated': async ({ stage }) => {
+  'masonry to its end, animated': async ({ stage }) => {
     const seen = await stage<number[]>((done) => (
       <Sent
         done={done}
         photos={library.slice(0, 200)}
-        send={(it) => it.scrollToEnd({ animated: true })}
+        send={(it) =>
+          it.scrollTo({ animated: true, y: Number.POSITIVE_INFINITY })
+        }
       />
     ))
     expect(seen.includes(199), `shows ${seen[0]}..${seen.at(-1)}`)
@@ -238,7 +237,7 @@ const checks: Record<string, (tools: Tools) => Promise<string>> = {
         done={done}
         horizontal
         photos={library}
-        send={(it) => it.scrollIndexIntoView({ index: 1500 })}
+        send={(it) => it.scrollToItem(1500)}
       />
     ))
     expect(seen.includes(1500), `shows ${seen[0]}..${seen.at(-1)}`)
@@ -427,7 +426,7 @@ export function Bench() {
   const window = useWindowSize()
   const [photos, setPhotos] = useState<Photo[]>([])
   const [said, setSaid] = useState('Writing the test set…')
-  const grid = useRef<ListHandle>(null)
+  const grid = useRef<PicturesHandle>(null)
   const columns = Math.floor(window.width / 180)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, on opening
@@ -463,7 +462,7 @@ export function Bench() {
       const started = performance.now()
       let report = 1
       for (let offset = 0; offset < total; offset += 250) {
-        grid.current?.scrollToOffset({ offset })
+        grid.current?.scrollTo({ y: offset })
         // biome-ignore lint/performance/noAwaitInLoops: that is the scrolling
         await sleep(50)
         if (offset >= (total * report) / 5) {

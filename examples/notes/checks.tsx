@@ -324,19 +324,20 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return 'both done'
   },
-  'List: 1000 notes, scrollToIndex': async (stage) => {
+  'List: 1000 notes, scrollToItem': async (stage) => {
     const list = { current: null as ListHandle | null }
     const rendered = new Set<number>()
 
     stage.show(
       <List
-        data={Array.from({ length: 1000 }, (_, id) => ({ id }))}
+        count={1000}
+        estimatedItemHeight={16}
         key="list"
         ref={list}
-        renderItem={({ item }) => {
-          rendered.add(item.id)
+        renderItem={(index) => {
+          rendered.add(index)
 
-          return <Text>Note {item.id}</Text>
+          return <Text>Note {index}</Text>
         }}
         style={{ height: 100 }}
       />
@@ -344,9 +345,9 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
     await sleep(200)
     const first = rendered.size
 
-    list.current?.scrollToIndex({ index: 900 })
+    list.current?.scrollToItem(900)
     await sleep(300)
-    expect(first > 0 && first < 100, `${first} rendered at first`)
+    expect(first > 0 && first < 200, `${first} rendered at first`)
     expect(rendered.has(900), 'item 900 never rendered')
 
     return `${first} rendered at first, then got to 900`

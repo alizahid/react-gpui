@@ -1,9 +1,9 @@
 import type {
   FocusHandle,
-  ListHandle,
   MouseEvent,
   Style,
   Theme,
+  UniformListHandle,
   ViewHandle,
 } from '@react-gpui/core'
 import {
@@ -24,6 +24,7 @@ import {
   StyleSheet,
   Svg,
   Text,
+  UniformList,
   useTheme,
   useTrafficLights,
   useWindowSize,
@@ -82,6 +83,7 @@ import { Button, Card, Colors, spacing, themes } from './kit'
 import { LayoutCards } from './layout'
 import { Overlays } from './overlays'
 import { Pickers } from './pickers'
+import { Scrollbars } from './scrollbars'
 import { Toasts } from './toasts'
 import { Typed } from './typed'
 
@@ -1929,17 +1931,6 @@ function Scrolling() {
   )
 }
 
-const people = Array.from(
-  {
-    length: 10_000,
-  },
-  (_, id) => ({
-    id,
-  })
-)
-// Every 25th row is a heading, which stays at the top until the next one pushes it off.
-const headings = people.flatMap(({ id }) => (id % 25 === 0 ? [id] : []))
-
 const lines = [
   'Hello',
   'How is the list going?',
@@ -1948,17 +1939,8 @@ const lines = [
 
 function Lists() {
   const [seen, setSeen] = useState('')
-  const [messages, setMessages] = useState(() =>
-    Array.from(
-      {
-        length: 20,
-      },
-      (_, id) => ({
-        id,
-      })
-    )
-  )
-  const list = useRef<ListHandle>(null)
+  const [messages, setMessages] = useState(20)
+  const list = useRef<UniformListHandle>(null)
   const colors = useContext(Colors)
   const box: Style = {
     flex: 1,
@@ -1975,62 +1957,52 @@ function Lists() {
           gap: spacing.md,
         }}
       >
-        {/* Rows of a known size: `itemSize` is a number, or a function of the item. */}
-        <List
-          data={people}
-          itemSize={32}
-          onViewableItemsChanged={({ viewableItems }) =>
-            setSeen(
-              `Rows ${viewableItems[0]?.index} to ${viewableItems.at(-1)?.index}`
-            )
+        {/* Rows that are all as high as each other. */}
+        <UniformList
+          count={10_000}
+          onVisibleRangeChange={({ end, start }) =>
+            setSeen(`Rows ${start} to ${end - 1}`)
           }
           ref={list}
-          renderItem={({ item }) => (
+          renderItem={(index) => (
             <View
               style={{
                 height: 32,
                 justifyContent: 'center',
                 paddingX: 12,
-                background: item.id % 25 === 0 ? colors.border : '#0000',
+                background: index % 25 === 0 ? colors.border : '#0000',
               }}
             >
-              <Text>
-                {item.id % 25 === 0 ? `Rows from ${item.id}` : `Row ${item.id}`}
-              </Text>
+              <Text>Row {index}</Text>
             </View>
           )}
-          stickyItemIndices={headings}
           style={box}
         />
-        {/* Without `itemSize` the list measures its rows. This one is a chat: it starts at its
-            end, and stays there as messages arrive unless you have scrolled away. */}
+        {/* Rows of any height, each measured as it comes near. This one is a chat: it starts at
+            its end, and stays there as messages arrive unless you have scrolled away. */}
         <List
-          alignItemsAtEnd
-          // Padding, a border and gaps on the content are worked into where the items go.
-          contentStyle={{
-            gap: 8,
-            padding: 12,
-          }}
-          data={messages}
-          initialScrollAtEnd
-          maintainScrollAtEnd
-          renderItem={({ item }) => (
+          alignment="bottom"
+          count={messages}
+          estimatedItemHeight={48}
+          renderItem={(index) => (
             <View
               style={{
-                alignSelf: item.id % 2 ? 'flex-end' : 'flex-start',
+                alignSelf: index % 2 ? 'flex-end' : 'flex-start',
+                marginX: 12,
+                marginY: 4,
                 maxWidth: '80%',
                 paddingX: 12,
                 paddingY: 8,
                 borderRadius: 12,
-                background: item.id % 2 ? colors.brand : colors.border,
+                background: index % 2 ? colors.brand : colors.border,
               }}
             >
               <Text
                 style={{
-                  color: item.id % 2 ? '#fff' : colors.text,
+                  color: index % 2 ? '#fff' : colors.text,
                 }}
               >
-                {lines[item.id % lines.length]}
+                {lines[index % lines.length]}
               </Text>
             </View>
           )}
@@ -2044,35 +2016,13 @@ function Lists() {
           gap: 8,
         }}
       >
-        <Button
-          label="Top"
-          onPress={() =>
-            list.current?.scrollToOffset({
-              offset: 0,
-            })
-          }
-        />
+        <Button label="Top" onPress={() => list.current?.scrollToItem(0)} />
         <Button
           label="Row 5000"
-          onPress={() =>
-            list.current?.scrollToIndex({
-              index: 5000,
-              animated: true,
-            })
-          }
+          onPress={() => list.current?.scrollToItem(5000, 'center')}
         />
-        <Button label="End" onPress={() => list.current?.scrollToEnd()} />
-        <Button
-          label="Send"
-          onPress={() =>
-            setMessages((sent) => [
-              ...sent,
-              {
-                id: sent.length,
-              },
-            ])
-          }
-        />
+        <Button label="End" onPress={() => list.current?.scrollToItem(9999)} />
+        <Button label="Send" onPress={() => setMessages((sent) => sent + 1)} />
         <Text
           style={{
             color: colors.muted,
@@ -2483,6 +2433,7 @@ function KitchenSink() {
             <Stored />
             <Scrolling />
             <Lists />
+            <Scrollbars />
             <Styles />
             <Fields />
             <Choices />

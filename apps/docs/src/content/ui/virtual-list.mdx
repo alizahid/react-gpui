@@ -1,0 +1,114 @@
+export const description = 'Many things in a row or a column, whose sizes you know before they are drawn'
+
+```tsx
+import { Image } from '@react-gpui/core'
+import { VirtualList } from '@react-gpui/ui'
+import { useCallback } from 'react'
+
+export function Filmstrip({
+  photos,
+}: {
+  photos: {
+    height: number
+    path: string
+    width: number
+  }[]
+}) {
+  // As wide as it is for its height, and 8 pixels of space after it.
+  const sizeOf = useCallback(
+    (index: number) => {
+      const { height, width } = photos[index]
+
+      return (width / height) * 80 + 8
+    },
+    [photos]
+  )
+
+  return (
+    <VirtualList
+      count={photos.length}
+      itemKey={(index) => photos[index].path}
+      itemSize={sizeOf}
+      orientation="horizontal"
+      renderItem={(index) => (
+        <Image
+          src={photos[index].path}
+          style={{
+            width: sizeOf(index) - 8,
+            height: 80,
+          }}
+        />
+      )}
+      style={{ height: 80 }}
+    />
+  )
+}
+```
+
+Only the items near the ones that show are rendered. Each is given a box as long as its `itemSize`, that goes from one side of the list to the other. A `<View>` fills it with `flex: 1`, and an `<Image>` with a width and a height. What is larger than its box runs into the next one.
+
+`itemSize` is a number when all items are as long as each other. As a function it is called for every item, and again for every item each time it is another function. So keep it the same with `useCallback`, or outside the component.
+
+Space between the items is part of their `itemSize`. A `gap` or a `padding` on the list is not for them.
+
+## Which list
+
+A [`<UniformList>`](/docs/components/uniform-list) is for rows of one height, and a [`<List>`](/docs/components/list) for rows of heights that nobody knows until they are drawn. Use this one for what goes across, or when all sizes are known before: then every item has its place from the start, however different they are.
+
+It does less than those two:
+
+- Items put before the first move the ones that show. Scroll by their size to go on where you were.
+- What has the keyboard loses it when it is scrolled well out of sight, as it is unmounted. Keep the keyboard on the list, with `focusable` and `onKeyDown`, and give what is in the items `focusable={false}`.
+- A screen reader is told of a list and its items, but not how many there are.
+
+## Scroll from code
+
+The `ref` has what one on a [`<View>`](/docs/components/view#handle) does, and `scrollToItem`:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import {
+  VirtualList,
+  type VirtualListHandle,
+} from '@react-gpui/ui'
+import { useRef } from 'react'
+
+export function Days() {
+  const list = useRef<VirtualListHandle>(null)
+
+  return (
+    <View>
+      <VirtualList
+        count={365}
+        itemSize={64}
+        orientation="horizontal"
+        ref={list}
+        renderItem={(index) => (
+          <Text>Day {index + 1}</Text>
+        )}
+        style={{ height: 40 }}
+      />
+      <View
+        onClick={() =>
+          list.current?.scrollToItem(
+            182,
+            'center'
+          )
+        }
+      >
+        <Text>Go to the middle</Text>
+      </View>
+    </View>
+  )
+}
+```
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="VirtualListProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="VirtualListHandle" />

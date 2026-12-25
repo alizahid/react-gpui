@@ -30,14 +30,8 @@ import {
 import { AppState, removeWindow, setWindowActive } from './src/app-state'
 import { linearColorStop, linearGradient } from './src/background'
 import { deviceIntl } from './src/intl'
-import {
-  insets,
-  place,
-  range,
-  reveal,
-  stuck,
-  viewable,
-} from './src/list-layout'
+import type { RowsEvent } from './src/rows'
+import { around, begin, hear, kept } from './src/rows'
 import type { Runtime } from './src/style'
 import { normalizeMotion, normalizeStyle, StyleSheet } from './src/style'
 import { currentTheme, setSystemTheme, setTheme, subscribe } from './src/theme'
@@ -1836,115 +1830,155 @@ for (const [platform, code] of [
   assert.equal(start.exitCode, code, start.stderr.toString())
 }
 
-// The list: its layout maths, not the component.
+// The lists: which rows they make, as the host tells where they are and their rows change.
 {
-  // A content's padding and border, the nearer name over the wider one.
-  assert.deepEqual(insets(), {
-    bottom: 0,
-    left: 0,
-    right: 0,
-    top: 0,
-  })
-  assert.deepEqual(
-    insets({
-      borderTopWidth: 3,
-      borderWidth: 1,
-      padding: 10,
-      paddingLeft: 5,
-      paddingY: 20,
-    }),
-    {
-      bottom: 21,
-      left: 6,
-      right: 11,
-      top: 23,
+  const rows = (length: number, from = 0) =>
+    Array.from(
+      {
+        length,
+      },
+      (_, index) => `row ${from + index}`
+    )
+  /** A list whose rows are 20 high in a view of 200, and are measured 60 further on. */
+  const list = (keys: string[], tail = false) => {
+    let keyOf = (index: number) => keys[index]
+    let place = begin(keys.length, tail, 13, keyOf)
+
+    return {
+      before: () => place.before,
+      hear: (event: Partial<RowsEvent> & { start: number }) => {
+        const last = place
+
+        place = hear(
+          place,
+          {
+            before: place.before,
+            count: place.count,
+            ...event,
+          },
+          keyOf,
+          (height, rowsIn) => (height + 60) / (height / rowsIn)
+        )
+
+        return place !== last
+      },
+      made: () => around(place),
+      put: (next: string[]) => {
+        keyOf = (index) => next[index]
+        place = kept(place, next.length, keyOf)
+        // Rendered again, it is where it was.
+        assert.equal(kept(place, next.length, keyOf), place)
+      },
     }
-  )
-
-  // One column: a plain list, with a gap between items and none before the first.
-  const plain = place(4, (index) => [10, 20, 30, 40][index], 1, 5)
-
-  assert.deepEqual([...plain.starts], [0, 15, 40, 75])
-  assert.deepEqual([...plain.ends], [10, 35, 70, 115])
-  assert.equal(plain.length, 115)
-
-  // More: each item goes in the shortest column, the first when they are as short.
-  const masonry = place(5, (index) => [30, 10, 10, 10, 50][index], 2)
-
-  assert.deepEqual([...masonry.columns], [0, 1, 1, 1, 0])
-  assert.deepEqual([...masonry.starts], [0, 0, 10, 20, 30])
-  assert.equal(masonry.length, 80)
-
-  // The range takes in an item that is partly in view, and stops before one that starts at the end.
-  assert.deepEqual(range(plain, 0, 15), [0, 1])
-  assert.deepEqual(range(plain, 10, 41), [1, 3])
-  assert.deepEqual(range(plain, 200, 300), [4, 4])
-  // A long item in one column keeps the range open while short ones go by in the other.
-  assert.deepEqual(range(masonry, 25, 29), [0, 4])
-
-  // Any part showing counts by default; the thresholds ask for more.
-  assert.equal(viewable(90, 20, 0, 100), true)
-  assert.equal(viewable(100, 20, 0, 100), false)
-  assert.equal(
-    viewable(90, 20, 0, 100, {
-      itemVisiblePercentThreshold: 60,
-    }),
-    false
-  )
-  assert.equal(
-    viewable(85, 20, 0, 100, {
-      itemVisiblePercentThreshold: 60,
-    }),
-    true
-  )
-  assert.equal(
-    viewable(-150, 200, 0, 100, {
-      viewAreaCoveragePercentThreshold: 60,
-    }),
-    false
-  )
-  assert.equal(
-    viewable(-100, 200, 0, 100, {
-      viewAreaCoveragePercentThreshold: 60,
-    }),
-    true
-  )
-  // Whole in view is viewable however little of the view it covers.
-  assert.equal(
-    viewable(10, 5, 0, 100, {
-      viewAreaCoveragePercentThreshold: 60,
-    }),
-    true
-  )
-
-  // Items 0 and 2 are sticky. Nothing is held before the first, then each is held at the top
-  // until the next one pushes it out.
-  const sticky = place(4, () => 20)
-
-  assert.equal(stuck(sticky, [2], 10), undefined)
-  assert.deepEqual(stuck(sticky, [0, 2], 10), {
-    index: 0,
-    start: 10,
+  }
+  const showing = (start: number, end = start + 10) => ({
+    end,
+    focused: null,
+    height: 200,
+    start,
+    tail: false,
   })
-  assert.deepEqual(stuck(sticky, [0, 2], 30), {
-    index: 0,
-    start: 20,
-  })
-  assert.deepEqual(stuck(sticky, [0, 2], 70), {
-    index: 2,
-    start: 70,
-  })
-  assert.deepEqual(stuck(sticky, [0, 9], 70), {
-    index: 0,
-    start: 70,
-  })
+  const span = (indexes: number[]) => `${indexes[0]}..${indexes.at(-1)}`
 
-  // Nowhere if it shows, the least that shows it if not, its start if it cannot fit.
-  assert.equal(reveal(120, 160, 100, 200), 100)
-  assert.equal(reveal(60, 100, 100, 200), 60)
-  assert.equal(reveal(280, 340, 100, 200), 140)
-  assert.equal(reveal(280, 340, 100, 200, 10), 150)
-  assert.equal(reveal(250, 500, 100, 200), 250)
+  // As many as are measured on either side, and no more than there are.
+  const plain = list(rows(1000))
+
+  assert.equal(span(plain.made()), '0..23')
+  plain.hear(showing(0))
+  plain.hear({
+    start: 500,
+  })
+  assert.equal(span(plain.made()), '480..519')
+  plain.hear(showing(995, 1000))
+  assert.equal(plain.made().at(-1), 999)
+
+  // It renders again when it has come a few rows, and not for each of them.
+  assert.equal(plain.hear(showing(500)), true)
+  assert.equal(plain.hear(showing(503, 514)), false)
+  assert.equal(plain.hear(showing(504, 515)), true)
+
+  // A count that is no number is no reason to render again and again.
+  const broken = kept(begin(3, false, 13, undefined), Number.NaN, undefined)
+  assert.equal(kept(broken, Number.NaN, undefined), broken)
+
+  // One with nothing in it, and then something.
+  const none = list([])
+
+  assert.deepEqual(none.made(), [])
+  none.put(rows(5))
+  assert.equal(span(none.made()), '0..4')
+
+  // Rows put before the first are counted, a few or many, and so are those taken from there.
+  for (const [next, before] of [
+    [rows(1010, -10), 10],
+    [rows(4000, -3000), 3000],
+    // A log that is kept as long as it was.
+    [rows(1000, 25), -25],
+    // Some before and some after.
+    [rows(1100, -40), 40],
+    // At the end, which is no reason to move.
+    [rows(1200), 0],
+    // Every other one gone, and the one after it with them. It is known by row 496.
+    [rows(1000).filter((_, index) => index % 2 === 0), -248],
+    // Nothing that was there, and all that was there the other way round.
+    [rows(1000, 5000), 0],
+    [rows(1000).reverse(), 0],
+  ] as const) {
+    const moving = list(rows(1000))
+
+    moving.hear(showing(500))
+    moving.put([...next])
+    assert.equal(moving.before(), before)
+    assert.ok(moving.made().includes(500 + before))
+
+    // What the host says until it has drawn them is of the rows there were.
+    moving.hear({
+      before: 0,
+      count: 1000,
+      start: 520,
+    })
+    assert.equal(moving.before(), before)
+    assert.ok(moving.made().includes(520 + before))
+
+    // More come before it is heard of again.
+    for (let more = 1; more <= 50; more += 1) {
+      moving.put([...rows(more, 9000).reverse(), ...next])
+    }
+
+    assert.equal(moving.before(), before + 50)
+    assert.ok(moving.made().includes(570 + before))
+  }
+
+  // At its end it stays there, however many come.
+  const chat = list(rows(1000), true)
+
+  assert.equal(span(chat.made()), '984..999')
+  chat.hear({
+    ...showing(990, 1000),
+    tail: true,
+  })
+  chat.put(rows(1300))
+  assert.ok(chat.made().includes(1290))
+  assert.equal(chat.made().at(-1), 1299)
+
+  // The row with the keyboard is made wherever the list is, and wherever the row goes.
+  const typed = list(rows(1000))
+
+  typed.hear({
+    ...showing(0),
+    focused: 3,
+  })
+  typed.hear({
+    start: 500,
+  })
+  assert.deepEqual(typed.made().slice(0, 2), [3, 480])
+  typed.put(rows(1010, -10))
+  assert.equal(typed.made()[0], 13)
+  // One between it and the view goes.
+  typed.put(rows(1010, -10).filter((key) => key !== 'row 100'))
+  assert.equal(typed.made()[0], 13)
+  typed.hear(showing(510))
+  assert.notEqual(typed.made()[0], 13)
 }
 
 // `app.json`: what the schema lets through, and what macOS is told from it.

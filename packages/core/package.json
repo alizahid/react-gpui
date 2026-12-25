@@ -26,7 +26,7 @@
   ],
   "scripts": {
     "generate": "GENERATE=1 cargo test -p react-gpui the_schema && biome format --write style.schema.json && bun scripts/style.ts",
-    "test": "bun check.ts && bun check-list.ts",
+    "test": "bun check.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

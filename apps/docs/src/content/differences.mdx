@@ -22,7 +22,9 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | `TextInput` | `<Input>` and `<Textarea>` from [`@react-gpui/ui`](/docs/packages/ui) |
 | `onChangeText={setText}` | `onChange={(event) => setText(event.value)}` |
 | `ScrollView` | `<View style={{ overflow: 'scroll' }}>` |
-| `FlatList` | `<List>` |
+| `FlatList` | [`<List>`](/docs/components/list), or [`<UniformList>`](/docs/components/uniform-list) when the rows are of one height |
+| `keyExtractor`, `data` | `itemKey` and `count`, which go by a row's place |
+| `inverted` | `alignment="bottom"` on a `<List>` |
 | `Modal` | `<Window kind="dialog">` or `<Anchored>` |
 | `Platform.OS` | `platform` |
 | `Platform.select` | `{ default: 8, macos: 4 }` in a style |

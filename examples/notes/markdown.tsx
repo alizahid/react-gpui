@@ -96,19 +96,27 @@ const blockStyles: Record<Block['kind'], Style> = {
 }
 
 export function Preview({ source }: { source: string }) {
+  const blocks = parse(source)
+
   return (
     <List
-      contentStyle={{ gap: 8, padding: 16 }}
-      data={parse(source)}
-      renderItem={({ item }) => (
-        <View style={blockStyles[item.kind]}>
-          <Text>
-            {item.kind === 'item' ? '• ' : ''}
-            {item.kind === 'code' ? item.text : inline(item.text)}
-          </Text>
-        </View>
-      )}
-      style={styles.pane}
+      count={blocks.length}
+      estimatedItemHeight={24}
+      renderItem={(index) => {
+        const { kind, text } = blocks[index]
+
+        return (
+          <View style={{ paddingX: 16, paddingY: 4 }}>
+            <View style={blockStyles[kind]}>
+              <Text>
+                {kind === 'item' ? '• ' : ''}
+                {kind === 'code' ? text : inline(text)}
+              </Text>
+            </View>
+          </View>
+        )
+      }}
+      style={[styles.pane, { paddingY: 12 }]}
     />
   )
 }

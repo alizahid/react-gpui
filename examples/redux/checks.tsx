@@ -304,9 +304,10 @@ function Long({ count, shown }: { count: number; shown: Shown }) {
   const ids = useSelector(rowSelectors.selectIds)
   return ids.length === count ? (
     <List
-      data={ids as number[]}
-      keyExtractor={String}
-      renderItem={({ item }) => <Item id={item} onShown={shown} />}
+      count={count}
+      estimatedItemHeight={20}
+      itemKey={(index) => ids[index] as number}
+      renderItem={(index) => <Item id={ids[index] as number} onShown={shown} />}
       style={{ height: 120 }}
     />
   ) : (

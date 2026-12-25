@@ -865,7 +865,17 @@ export type ViewProps = Interactions &
 
 /** The building block: a box with styles and events. GPUI's `div`, but a flex column by default, as in React Native. */
 export function View(props: ViewProps) {
-  return element('view', {
+  return box('view', props)
+}
+
+/** A `<View>`, or a list, which is one with something else inside it. */
+export function box<
+  P extends Pick<
+    ViewProps,
+    'children' | 'focusable' | 'onClick' | 'tabIndex' | 'tooltip'
+  >,
+>(type: string, props: P) {
+  return element(type, {
     ...props,
     focusable:
       props.focusable ??

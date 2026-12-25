@@ -11,6 +11,7 @@
     "@react-gpui/core": "workspace:*",
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "photos-module": "workspace:*",
     "react": "^19.3.0"
   },

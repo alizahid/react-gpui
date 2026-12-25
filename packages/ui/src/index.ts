@@ -255,6 +255,7 @@ export {
   SankeyNode,
   type SankeyNodeProps,
 } from './sankey-chart'
+export { Scrollbar, type ScrollbarProps, ScrollbarThumb } from './scrollbar'
 export {
   Sheet,
   SheetBackdrop,
@@ -334,3 +335,8 @@ export {
   TooltipTrigger,
   type TooltipTriggerProps,
 } from './tooltip'
+export {
+  VirtualList,
+  type VirtualListHandle,
+  type VirtualListProps,
+} from './virtual-list'

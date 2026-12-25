@@ -9,6 +9,7 @@ await import('./dock')
 await import('./fields')
 await import('./layout')
 await import('./overlays')
+await import('./scrolling')
 await import('./toast')
 
 process.stdout.write('ui is right\n')

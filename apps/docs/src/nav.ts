@@ -164,6 +164,10 @@ export const nav = [
         title: 'List',
       },
       {
+        slug: 'components/uniform-list',
+        title: 'UniformList',
+      },
+      {
         slug: 'components/anchored',
         title: 'Anchored',
       },
@@ -289,6 +293,10 @@ export const nav = [
         title: 'SankeyChart',
       },
       {
+        slug: 'ui/scrollbar',
+        title: 'Scrollbar',
+      },
+      {
         slug: 'ui/sheet',
         title: 'Sheet',
       },
@@ -331,6 +339,10 @@ export const nav = [
       {
         slug: 'ui/tooltip',
         title: 'Tooltip',
+      },
+      {
+        slug: 'ui/virtual-list',
+        title: 'VirtualList',
       },
     ],
     title: 'UI components',

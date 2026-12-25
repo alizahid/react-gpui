@@ -29,7 +29,7 @@ use serde_json::{Value as Json, json};
 use crate::{
     a11y,
     host::{HostHandle, emit},
-    images, scroll, stats,
+    images, rows, scroll, stats,
     style::{self, Motion},
     text::{self, Paragraph},
     tree::{Ask, Node, Pseudo, State},
@@ -465,12 +465,17 @@ pub fn build(
         // With an id it is text a screen reader reads, and that a button takes its name from.
         "raw" => gpui::Text::new((id as usize).into(), SharedString::from(node.text.clone()))
             .into_any_element(),
-        "view" => {
-            let children: Vec<_> = node
-                .children
-                .iter()
-                .filter_map(|&child| build(state, child, width, window, cx))
-                .collect();
+        "view" | "list" | "uniform-list" => {
+            let children: Vec<_> = if node.kind == "view" {
+                node.children
+                    .iter()
+                    .filter_map(|&child| build(state, child, width, window, cx))
+                    .collect()
+            } else {
+                rows::draw(state, id, node, width, window, cx)
+                    .into_iter()
+                    .collect()
+            };
             let enabled = node.flag("focusable") && !node.flag("disabled");
             let (focus, reveal) = focus(state, node, id, enabled, window, cx);
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
@@ -746,10 +751,7 @@ pub fn build(
             let reveal = revealed(state, id, focus.as_ref(), window);
 
             // Left if the package has not asked for a handle, with nothing to do it to.
-            state
-                .wanted
-                .borrow_mut()
-                .retain(|&(wanted, _)| wanted != id);
+            forget(state, id);
 
             // `Node::view` sees to one that is painted over the window. This is not that.
             let laid = listened(state, node, id).filter(|_| !lifted(state, id));
@@ -889,8 +891,10 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
     );
     // ponytail: a copy of a view that scrolls shows it from its start. Give the copy
     // the view's offset if that is ever dragged.
-    let scroll = (!copying && (axes.x || axes.y)).then(|| {
-        let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
+    // Of a list it is the rows that scroll: see `rows.rs`.
+    let list = matches!(node.kind.as_str(), "list" | "uniform-list");
+    let scroll = (!copying && !list && (axes.x || axes.y)).then(|| {
+        let scroll = state.scroll(id);
 
         *scroll.snaps.borrow_mut() = node
             .props
@@ -906,6 +910,7 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
             axes,
             bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
             listens: node.hears("scroll"),
+            rows: None,
         }
     });
 
@@ -1649,13 +1654,9 @@ fn focus(
     // Asking it for the keyboard changes nothing. One that has it no longer tracks it, by which
     // GPUI has the window take it.
     if !enabled {
-        let show = asked(state, id, Ask::Show);
-        state
-            .wanted
-            .borrow_mut()
-            .retain(|&(wanted, _)| wanted != id);
+        forget(state, id);
 
-        return (None, show);
+        return (None, revealed(state, id, None, window));
     }
 
     let (handle, _) = focuses
@@ -1759,13 +1760,22 @@ pub fn obey(
 }
 
 /// Whether a node is to come into view: it was asked to, or it has just been given the keyboard.
+/// It is asked until it has been laid out in its place: a list also builds rows to measure them.
 fn revealed(state: &State, id: u32, handle: Option<&FocusHandle>, window: &Window) -> bool {
-    asked(state, id, Ask::Show)
+    state.wanted.borrow().contains(&(id, Ask::Show))
         || scroll::following(window) && handle.is_some_and(|handle| handle.is_focused(window))
 }
 
+/// Forgets what was asked of a node that cannot take the keyboard about the keyboard.
+fn forget(state: &State, id: u32) {
+    state
+        .wanted
+        .borrow_mut()
+        .retain(|&(wanted, ask)| wanted != id || ask == Ask::Show);
+}
+
 /// Whether JavaScript has asked this of this node with its ref. It is told once.
-fn asked(state: &State, id: u32, ask: Ask) -> bool {
+pub fn asked(state: &State, id: u32, ask: Ask) -> bool {
     let mut wanted = state.wanted.borrow_mut();
     let before = wanted.len();
 

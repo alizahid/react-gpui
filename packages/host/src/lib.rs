@@ -13,6 +13,7 @@ mod icon;
 mod images;
 mod locale;
 mod menu;
+mod rows;
 mod scroll;
 mod stats;
 mod style;
@@ -38,7 +39,7 @@ pub mod edit {
 }
 use crate::host::{Host, HostHandle};
 pub use crate::{
-    element::{Draw, Node},
+    element::{Draw, Node, Scrolled},
     host::{Events, Reply},
     style::background,
 };

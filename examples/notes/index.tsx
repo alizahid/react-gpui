@@ -3,10 +3,10 @@ import {
   Alert,
   App,
   Files,
-  List,
   MenuBar,
   render,
   Text,
+  UniformList,
   useTheme,
   View,
   Window,
@@ -313,25 +313,33 @@ function Notes() {
                 value={query}
               />
             </View>
-            <List
-              data={shown}
-              empty={<Text style={styles.editor}>No notes</Text>}
-              renderItem={({ item }) => (
-                <View
-                  onClick={() => setChosen(item.id)}
-                  style={styles.item(item.id === selected?.id)}
-                >
-                  <Text style={styles.line}>
-                    {dirty(item) ? '• ' : ''}
-                    {titleOf(item.body)}
-                  </Text>
-                  <Text style={[styles.line, styles.muted]}>
-                    {item.path ?? item.body.split('\n')[2] ?? ''}
-                  </Text>
-                </View>
-              )}
-              style={styles.pane}
-            />
+            {shown.length ? (
+              <UniformList
+                count={shown.length}
+                itemKey={(index) => shown[index].id}
+                renderItem={(index) => {
+                  const item = shown[index]
+
+                  return (
+                    <View
+                      onClick={() => setChosen(item.id)}
+                      style={styles.item(item.id === selected?.id)}
+                    >
+                      <Text style={styles.line}>
+                        {dirty(item) ? '• ' : ''}
+                        {titleOf(item.body)}
+                      </Text>
+                      <Text style={[styles.line, styles.muted]}>
+                        {item.path ?? item.body.split('\n')[2] ?? ''}
+                      </Text>
+                    </View>
+                  )
+                }}
+                style={styles.pane}
+              />
+            ) : (
+              <Text style={styles.editor}>No notes</Text>
+            )}
           </View>
           <View style={styles.pane}>
             <View style={styles.toolbar}>

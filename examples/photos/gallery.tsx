@@ -1,22 +1,18 @@
 // The pieces of the browser: a masonry grid, a filmstrip and a preview over them.
 
-import type {
-  KeyEvent,
-  ListHandle,
-  MouseEvent,
-  ViewHandle,
-} from '@react-gpui/core'
-import {
-  Anchored,
-  Image,
-  List,
-  Text,
-  useWindowSize,
-  View,
-} from '@react-gpui/core'
+import type { KeyEvent, MouseEvent, ViewHandle } from '@react-gpui/core'
+import { Anchored, Image, Text, useWindowSize, View } from '@react-gpui/core'
+import type { VirtualListHandle } from '@react-gpui/ui'
+import { VirtualList } from '@react-gpui/ui'
 import type { Photo } from 'photos-module'
 import type { Ref } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 export const colors = {
   background: '#0f1115',
@@ -28,7 +24,7 @@ export const colors = {
 } as const
 
 export const GAP = 8
-export const STRIP = 76
+export const STRIP = 84
 
 // Either slash: Windows' paths have both.
 export const name = (path: string) =>
@@ -43,18 +39,15 @@ export const heightFor = (photo: Photo, width: number) =>
         : 0.75)
   )
 
-/**
- * Where each picture is in the grid: the same rule as `<List masonryColumns>`, which does not
- * say where it put them, and the arrow keys need to know.
- */
+/** Where each picture is in the grid: in the column that is the shortest by then. */
 export function places(heights: number[], columns: number) {
-  const ends = new Array<number>(columns).fill(0)
+  const ends = new Array<number>(columns).fill(GAP)
 
   return heights.map((height) => {
     const column = ends.indexOf(Math.min(...ends))
     const top = ends[column]
     ends[column] = top + height + GAP
-    return { column, middle: top + height / 2 }
+    return { column, top, middle: top + height / 2, bottom: top + height }
   })
 }
 
@@ -130,12 +123,17 @@ export function Thumb({
   )
 }
 
+export type PicturesHandle = Pick<
+  VirtualListHandle,
+  'scrollTo' | 'scrollToItem'
+>
+
 interface PicturesProps {
   onOpen?: (index: number) => void
   onPick?: (index: number, event: MouseEvent) => void
   onSeen?: (indices: number[]) => void
   photos: Photo[]
-  ref?: Ref<ListHandle>
+  ref?: Ref<PicturesHandle>
   selected?: Set<string>
 }
 
@@ -198,11 +196,7 @@ function Cell({
   )
 }
 
-const seen =
-  (report: PicturesProps['onSeen']) =>
-  ({ viewableItems }: { viewableItems: { index: number }[] }) =>
-    report?.(viewableItems.map((item) => item.index))
-
+/** A masonry. Only the pictures near those that show are there: a screen above and one below. */
 export function Grid({
   photos,
   width,
@@ -211,47 +205,107 @@ export function Grid({
   onSeen,
   ...cell
 }: PicturesProps & { columns: number; width: number }) {
+  const view = useRef<ViewHandle>(null)
+  const offset = useRef(0)
+  const window = useWindowSize()
+  const [height, setHeight] = useState(window.height)
+  const [screen, setScreen] = useState(0)
   const column = (width - GAP * (columns + 1)) / columns
-  const size = useCallback((photo: Photo) => heightFor(photo, column), [column])
+  const spots = useMemo(
+    () =>
+      places(
+        photos.map((photo) => heightFor(photo, column)),
+        columns
+      ),
+    [photos, column, columns]
+  )
+  const total = spots.reduce((end, { bottom }) => Math.max(end, bottom), 0)
+
+  /** The pictures some part of which is between two places. */
+  const between = (from: number, to: number) =>
+    spots.flatMap(({ top, bottom }, index) =>
+      bottom > from && top < to ? [index] : []
+    )
+  const look = (y: number, high: number) => {
+    offset.current = y
+    setHeight(high)
+    setScreen(Math.floor(y / high))
+    onSeen?.(between(y, y + high))
+  }
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollTo: (to) => view.current?.scrollTo(to),
+      scrollToItem: (index) => {
+        const { top, bottom } = spots[index]
+        const y = Math.max(offset.current, bottom + GAP - height)
+        view.current?.scrollTo({ y: Math.max(0, Math.min(top - GAP, y)) })
+      },
+    }),
+    [spots, height]
+  )
 
   return (
-    <List
-      contentStyle={{ gap: GAP, padding: GAP }}
-      data={photos}
-      empty={
-        <View style={{ flex: 1, alignItems: 'center', paddingTop: 80 }}>
-          <Text style={{ color: colors.muted }}>
-            Drop files or folders here
-          </Text>
-        </View>
-      }
-      itemSize={size}
-      keyExtractor={(photo) => photo.path}
-      masonryColumns={columns}
-      onViewableItemsChanged={onSeen && seen(onSeen)}
-      ref={ref}
-      renderItem={({ item, index }) => (
-        <Cell {...cell} index={index} photo={item} />
+    <View
+      onLayout={(event) => look(offset.current, event.height)}
+      onScroll={({ y }) => look(y, height)}
+      ref={view}
+      style={{ flex: 1, minHeight: 0, overflow: 'scroll' }}
+    >
+      {photos.length ? null : (
+        <Text style={{ margin: 'auto', color: colors.muted }}>
+          Drop files or folders here
+        </Text>
       )}
-      style={{ flex: 1 }}
-    />
+      <View style={{ height: total + GAP, flexShrink: 0 }}>
+        {between((screen - 1) * height, (screen + 3) * height).map((index) => (
+          <View
+            key={photos[index].path}
+            style={{
+              position: 'absolute',
+              left: GAP + spots[index].column * (column + GAP),
+              top: spots[index].top,
+              width: column,
+            }}
+          >
+            <Cell
+              {...cell}
+              height={spots[index].bottom - spots[index].top}
+              index={index}
+              photo={photos[index]}
+            />
+          </View>
+        ))}
+      </View>
+    </View>
   )
 }
 
 export function Strip({ photos, ref, onSeen, ...cell }: PicturesProps) {
   return (
-    <List
-      contentStyle={{ gap: GAP, paddingX: GAP, paddingY: 4 }}
-      data={photos}
-      horizontal
+    <VirtualList
+      count={photos.length}
+      itemKey={(index) => photos[index].path}
       itemSize={STRIP}
-      keyExtractor={(photo) => photo.path}
-      onViewableItemsChanged={onSeen && seen(onSeen)}
-      ref={ref}
-      renderItem={({ item, index }) => (
-        <Cell {...cell} height={STRIP - 12} index={index} photo={item} />
+      onScroll={({ x, maxX }) => {
+        const first = Math.floor(x / STRIP)
+        const last = Math.ceil((x + photos.length * STRIP - maxX) / STRIP)
+        onSeen?.(Array.from({ length: last - first }, (_, at) => first + at))
+      }}
+      orientation="horizontal"
+      ref={ref as Ref<VirtualListHandle>}
+      renderItem={(index) => (
+        <View style={{ paddingLeft: GAP, paddingY: 4 }}>
+          <Cell
+            {...cell}
+            height={STRIP - GAP * 2}
+            index={index}
+            photo={photos[index]}
+          />
+        </View>
       )}
-      style={{ height: STRIP - 4, background: colors.surface }}
+      style={{ height: STRIP - GAP, background: colors.surface }}
     />
   )
 }

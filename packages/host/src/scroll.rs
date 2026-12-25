@@ -10,14 +10,20 @@ use std::{
 };
 
 use gpui::{
-    Along, AnyElement, App, Axis, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
-    Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle, Size, TouchPhase,
-    Window, WindowAppearance, WindowId, fill, hsla, point, px, size,
+    Along, AnyElement, App, Axis, Bounds, ContentMask, DispatchPhase, Element, ElementId,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ListState,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent,
+    ScrollHandle, Size, TouchPhase, Window, WindowAppearance, WindowId, fill, hsla, point, px,
+    size,
 };
 use serde_json::{Value as Json, json};
 
-use crate::{host::emit, tree::ROOT};
+use crate::{
+    host::{HostHandle, emit},
+    rows::{Drawn, Rows},
+    tree::{Ask, Node, ROOT},
+    view::asked,
+};
 
 /// How thick a thumb is, how far it stays from the view's edges, and the least it is long.
 const THICK: Pixels = px(6.);
@@ -27,7 +33,10 @@ const SHORTEST: Pixels = px(24.);
 /// What the host keeps, from frame to frame, for a view that scrolls.
 #[derive(Clone, Default)]
 pub struct Scroll {
+    /// Where the view is. A `<List>` says so itself: see [`Scroll::offset`].
     pub handle: ScrollHandle,
+    /// The rows of a list.
+    pub rows: Option<Rc<Rows>>,
     /// Where the view was when JavaScript was last told.
     told: Rc<Cell<Point<Pixels>>>,
     /// The thumb being dragged: its axis, then where the pointer and the view were on that axis
@@ -49,10 +58,70 @@ type Glide = (Point<Pixels>, Point<Pixels>, Instant);
 const GLIDE: Duration = Duration::from_millis(250);
 
 impl Scroll {
+    /// What to keep for a node.
+    pub fn of(node: Option<&Node>) -> Self {
+        let handle = ScrollHandle::new();
+
+        Self {
+            rows: node.and_then(|node| Rows::of(node, &handle)),
+            handle,
+            ..Self::default()
+        }
+    }
+
+    fn list(&self) -> Option<&ListState> {
+        self.rows.as_ref()?.list()
+    }
+
+    /// How far its content has been moved: below zero, as GPUI has it.
+    pub fn offset(&self) -> Point<Pixels> {
+        self.list().map_or_else(
+            || self.handle.offset(),
+            ListState::scroll_px_offset_for_scrollbar,
+        )
+    }
+
+    /// The furthest it can go, above zero.
+    pub fn max(&self) -> Point<Pixels> {
+        self.list().map_or_else(
+            || self.handle.max_offset(),
+            ListState::max_offset_for_scrollbar,
+        )
+    }
+
+    /// The size of what shows of it.
+    pub fn view(&self) -> Size<Pixels> {
+        self.list().map_or_else(
+            || self.handle.bounds().size,
+            |list| list.viewport_bounds().size,
+        )
+    }
+
+    fn set(&self, to: Point<Pixels>) {
+        if let Some(rows) = &self.rows {
+            rows.moved();
+        }
+
+        match self.list() {
+            Some(list) => list.set_offset_from_scrollbar(to),
+            None => self.handle.set_offset(to),
+        }
+    }
+
+    /// A thumb is being dragged, or has been let go. What rows are measured to be on the way
+    /// does not change how long a list is until then, or the thumb would go from the pointer.
+    pub fn held(&self, held: bool) {
+        match self.list() {
+            Some(list) if held => list.scrollbar_drag_started(),
+            Some(list) => list.scrollbar_drag_ended(),
+            None => {}
+        }
+    }
+
     /// Where the view is. The wheel takes it past its end until it is next laid out, so this is
     /// kept inside the content as it was last laid out.
-    fn at(&self) -> Point<Pixels> {
-        let (max, at) = (self.handle.max_offset(), self.handle.offset());
+    pub fn at(&self) -> Point<Pixels> {
+        let (max, at) = (self.max(), self.offset());
 
         point(at.x.clamp(-max.x, px(0.)), at.y.clamp(-max.y, px(0.)))
     }
@@ -60,18 +129,17 @@ impl Scroll {
     /// Puts the view at an offset, or sets it off towards one. GPUI keeps it inside the content.
     pub fn go(&self, to: Point<Pixels>, animated: bool) {
         if animated {
-            self.glide
-                .set(Some((self.handle.offset(), to, Instant::now())));
+            self.glide.set(Some((self.offset(), to, Instant::now())));
         } else {
             self.glide.set(None);
-            self.handle.set_offset(to);
+            self.set(to);
         }
     }
 
     /// Moves the view by a distance, and a move under way with it: what it was heading for is
     /// as far from where it is as before.
     pub fn shift(&self, by: Point<Pixels>) {
-        self.handle.set_offset(self.handle.offset() + by);
+        self.set(self.offset() + by);
 
         if let Some((from, to, began)) = self.glide.get() {
             self.glide.set(Some((from + by, to + by, began)));
@@ -83,13 +151,13 @@ impl Scroll {
     /// of the move's, and then that the move is over.
     fn step(&self) -> Option<Instant> {
         let (from, to, began) = self.glide.get()?;
-        let max = self.handle.max_offset();
+        let max = self.max();
         let to = point(to.x.clamp(-max.x, px(0.)), to.y.clamp(-max.y, px(0.)));
         let done = (began.elapsed().as_secs_f32() / GLIDE.as_secs_f32()).min(1.);
         // Fast away and slow to arrive.
         let eased = 1. - (1. - done).powi(3);
 
-        self.handle.set_offset(point(
+        self.set(point(
             from.x + (to.x - from.x) * eased,
             from.y + (to.y - from.y) * eased,
         ));
@@ -98,29 +166,32 @@ impl Scroll {
     }
 
     /// Sets the view off towards the snap offset nearest to where it is.
-    fn settle(&self, axis: Axis) {
+    pub fn settle(&self, axis: Axis) {
         let at = -f32::from(self.at().along(axis));
-        let max = f32::from(self.handle.max_offset().along(axis));
+        let max = f32::from(self.max().along(axis));
 
         if let Some(to) = nearest(&self.snaps.borrow(), at, max).filter(|to| (to - at).abs() > 0.5)
         {
-            self.go(self.handle.offset().apply_along(axis, |_| px(-to)), true);
+            self.go(self.offset().apply_along(axis, |_| px(-to)), true);
         }
     }
 
     /// Tells JavaScript where the view is, there and then, if it has moved since it was last
     /// told. JavaScript answers before the frame is built, so what it renders for the new place
     /// is in the same frame as the move. Not for use while a frame is being built.
-    fn tell(&self, id: u32, listens: bool, cx: &mut App) {
+    pub fn tell(&self, id: u32, listens: bool, cx: &mut App) {
         let at = self.at();
+        let rows = self.rows.as_ref().and_then(|rows| rows.ahead(id));
+        let moved = (self.told.replace(at) != at && listens).then(|| self.moved(id, at));
+        let events: Vec<_> = rows.into_iter().chain(moved).collect();
 
-        if self.told.replace(at) != at && listens {
-            emit(cx, "event", self.moved(id, at));
+        if !events.is_empty() {
+            emit(cx, "event", events.into());
         }
     }
 
     fn moved(&self, id: u32, at: Point<Pixels>) -> Json {
-        let max = self.handle.max_offset();
+        let max = self.max();
 
         json!({
             "id": id,
@@ -157,6 +228,8 @@ pub struct Scroller {
     pub bars: bool,
     /// Whether JavaScript listens to it.
     pub listens: bool,
+    /// What the rows of a list are drawn with.
+    pub rows: Option<Drawn>,
 }
 
 impl Scroller {
@@ -174,8 +247,8 @@ impl Scroller {
 pub type Laid = Rc<Cell<Option<Size<Pixels>>>>;
 
 /// A scrolling view as what is inside it sees it: its handle, the axes it scrolls along and
-/// where it is in the window.
-type Around = (ScrollHandle, Point<bool>, Bounds<Pixels>);
+/// where it is in the window. A `<List>` has no handle, and is asked in GPUI's own way.
+type Around = (Option<ScrollHandle>, Point<bool>, Bounds<Pixels>);
 
 thread_local! {
     /// The scrolling views around the element being laid out, outermost first.
@@ -188,6 +261,9 @@ thread_local! {
     static HEARD: Cell<Option<Instant>> = const { Cell::new(None) };
     /// Whether something in the window has kept the last wheel event from the window.
     static KEPT: Cell<bool> = const { Cell::new(false) };
+    /// Whether what is laid out now is not where it says, as it is a row nobody sees. What is in
+    /// it and is to come into view does so in the next frame, once the list has gone to the row.
+    static UNSEEN: Cell<bool> = const { Cell::new(false) };
     /// What a frame has found to tell JavaScript once it is built.
     static LATER: RefCell<Vec<Json>> = const { RefCell::new(Vec::new()) };
 }
@@ -330,10 +406,34 @@ struct Scrolled {
     sized: Option<Laid>,
 }
 
+/// What laying out a [`Scrolled`] leaves for painting it.
+#[derive(Default)]
+struct Placed {
+    /// Where a view with thumbs is, to tell whether something in front of it has the pointer.
+    hitbox: Option<Hitbox>,
+    /// The rows of a list that are drawn where nobody sees them, each with whether it comes
+    /// before those that show.
+    unseen: Vec<(bool, AnyElement)>,
+    /// Whether one of those has just been given the keyboard. The list goes to it, and what is in
+    /// it comes into view in the next frame, where it is in its place.
+    away: bool,
+}
+
+/// Paints the rows of a list that come before those that show, or those after, out of sight. GPUI
+/// takes the stops of Tab in the order they are painted in.
+fn paint_unseen(rows: &mut [(bool, AnyElement)], first: bool, window: &mut Window, cx: &mut App) {
+    window.with_content_mask(Some(ContentMask::default()), |window| {
+        for (before, row) in rows {
+            if *before == first {
+                row.paint(window, cx);
+            }
+        }
+    });
+}
+
 impl Element for Scrolled {
     type RequestLayoutState = ();
-    /// Where a view with thumbs is, to tell whether something in front of it has the pointer.
-    type PrepaintState = Option<Hitbox>;
+    type PrepaintState = Placed;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -361,9 +461,14 @@ impl Element for Scrolled {
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Hitbox> {
-        if self.reveal {
+    ) -> Placed {
+        if self.reveal && !UNSEEN.get() {
             reveal(bounds, window);
+            asked(
+                &cx.global::<HostHandle>().0.state.borrow(),
+                self.id,
+                Ask::Show,
+            );
         }
 
         if let Some(sized) = &self.sized {
@@ -390,17 +495,43 @@ impl Element for Scrolled {
             axes,
             listens,
             bars,
-            ..
+            rows,
         }) = &self.scroll
         else {
             self.inner.prepaint(window, cx);
 
-            return None;
+            return Placed::default();
         };
 
-        AROUND.with_borrow_mut(|around| around.push((scroll.handle.clone(), *axes, bounds)));
+        let kept = &scroll.rows;
+
+        if let Some(rows) = kept {
+            rows.begin();
+        }
+
+        let handle = scroll.list().is_none().then(|| scroll.handle.clone());
+
+        AROUND.with_borrow_mut(|around| around.push((handle, *axes, bounds)));
         self.inner.prepaint(window, cx);
         AROUND.with_borrow_mut(Vec::pop);
+
+        let away = following(window) && kept.as_ref().is_some_and(|rows| rows.away());
+
+        if let Some(event) = kept
+            .as_ref()
+            .and_then(|rows| rows.laid(self.id, bounds, away, window))
+        {
+            later(cx, event);
+        }
+
+        let unseen = rows.as_ref().map_or_else(Vec::new, |rows| {
+            let around = UNSEEN.replace(true);
+            let mask = Some(ContentMask::default());
+            let unseen = window.with_content_mask(mask, |window| rows.beyond(bounds, window, cx));
+
+            UNSEEN.set(around);
+            unseen
+        });
 
         // In front of what is inside the view, and behind whatever is painted over it.
         let hitbox = bars.then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
@@ -408,7 +539,7 @@ impl Element for Scrolled {
         // GPUI has now kept the view inside its content, so this is where it is painted. The
         // wheel, the thumb and a move under way have told JavaScript already. This is for what
         // put the view somewhere else: its content shrinking, or something brought into view.
-        let offset = scroll.handle.offset();
+        let offset = scroll.offset();
 
         if scroll.told.replace(offset) != offset && *listens {
             later(cx, scroll.moved(self.id, offset));
@@ -438,7 +569,11 @@ impl Element for Scrolled {
             });
         }
 
-        hitbox
+        Placed {
+            hitbox,
+            unseen,
+            away,
+        }
     }
 
     fn paint(
@@ -447,7 +582,7 @@ impl Element for Scrolled {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         (): &mut (),
-        hitbox: &mut Option<Hitbox>,
+        placed: &mut Placed,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -471,7 +606,7 @@ impl Element for Scrolled {
 
                 match holder() {
                     Some(holder) if holder != id => {
-                        scroll.handle.set_offset(before.get());
+                        scroll.set(before.get());
 
                         return;
                     }
@@ -485,6 +620,10 @@ impl Element for Scrolled {
                 if at != before.get() {
                     // The wheel takes over from a move under way.
                     scroll.glide.set(None);
+
+                    if let Some(rows) = &scroll.rows {
+                        rows.moved();
+                    }
                     scroll.tell(id, listens, cx);
                 }
 
@@ -513,7 +652,24 @@ impl Element for Scrolled {
             });
         }
 
+        // Whatever scrollbar has hold of a list may be gone before the button comes up.
+        if let Some(list) = self
+            .scroll
+            .as_ref()
+            .and_then(|scroller| scroller.scroll.list())
+        {
+            let list = list.clone();
+
+            window.on_mouse_event(move |_: &MouseUpEvent, _, _, _| list.scrollbar_drag_ended());
+        }
+
+        if placed.away {
+            follow(window);
+        }
+
+        paint_unseen(&mut placed.unseen, true, window, cx);
         self.inner.paint(window, cx);
+        paint_unseen(&mut placed.unseen, false, window, cx);
 
         let (
             Some(
@@ -525,15 +681,12 @@ impl Element for Scrolled {
                 },
             ),
             Some(hitbox),
-        ) = (&self.scroll, hitbox)
+        ) = (&self.scroll, &placed.hitbox)
         else {
             return;
         };
         let (id, listens) = (self.id, *listens);
-        let (max, inside) = (
-            scroll.handle.max_offset(),
-            bounds.contains(&window.mouse_position()),
-        );
+        let (max, inside) = (scroll.max(), bounds.contains(&window.mouse_position()));
         let color = match window.appearance() {
             WindowAppearance::Dark | WindowAppearance::VibrantDark => hsla(0., 0., 1., 0.4),
             WindowAppearance::Light | WindowAppearance::VibrantLight => hsla(0., 0., 0., 0.4),
@@ -551,6 +704,7 @@ impl Element for Scrolled {
 
             move |_: &MouseUpEvent, _, window, _| {
                 if scroll.drag.take().is_some() {
+                    scroll.held(false);
                     scroll.settle(snap);
                     window.refresh();
                 }
@@ -569,7 +723,7 @@ impl Element for Scrolled {
                 .max(SHORTEST)
                 .min(length - INSET * 2.);
             let travel = length - INSET * 2. - thumb;
-            let along = INSET + travel * (-scroll.handle.offset().along(axis) / range);
+            let along = INSET + travel * (-scroll.offset().along(axis) / range);
             let across = bounds.size.along(axis.invert()) - INSET - THICK;
             let thumb = match axis {
                 Axis::Horizontal => {
@@ -588,8 +742,7 @@ impl Element for Scrolled {
             // press on the thumb is not also a press on the row under it. A press on something
             // painted over the thumb is not a press on the thumb.
             window.on_mouse_event({
-                let (handle, drag) = (scroll.handle.clone(), scroll.drag.clone());
-                let hitbox = hitbox.clone();
+                let (scroll, hitbox) = (scroll.clone(), hitbox.clone());
 
                 move |event: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble
@@ -597,11 +750,12 @@ impl Element for Scrolled {
                         && thumb.contains(&event.position)
                         && hitbox.is_hovered(window)
                     {
-                        drag.set(Some((
+                        scroll.drag.set(Some((
                             axis,
                             event.position.along(axis),
-                            handle.offset().along(axis),
+                            scroll.offset().along(axis),
                         )));
+                        scroll.held(true);
                         cx.stop_propagation();
                     }
                 }
@@ -622,7 +776,7 @@ impl Element for Scrolled {
                     let moved = (event.position.along(axis) - from) * (range / travel);
                     let to = (start - moved).clamp(-range, px(0.));
 
-                    scroll.go(scroll.handle.offset().apply_along(axis, |_| to), false);
+                    scroll.go(scroll.offset().apply_along(axis, |_| to), false);
                     scroll.tell(id, listens, cx);
                     window.refresh();
                 }
@@ -635,21 +789,25 @@ impl Element for Scrolled {
 fn reveal(mut target: Bounds<Pixels>, window: &mut Window) {
     AROUND.with_borrow(|around| {
         for (handle, axes, view) in around.iter().rev() {
-            let before = handle.offset();
-            let mut offset = before;
+            let mut by = Point::default();
 
             if axes.x {
-                offset.x += shift(target.left(), target.right(), view.left(), view.right());
+                by.x = shift(target.left(), target.right(), view.left(), view.right());
             }
 
             if axes.y {
-                offset.y += shift(target.top(), target.bottom(), view.top(), view.bottom());
+                by.y = shift(target.top(), target.bottom(), view.top(), view.bottom());
             }
 
             // ponytail: a view that cannot go this far stops short when it is next laid out, and
-            // the views around it are not told. They move as if it had.
-            handle.set_offset(offset);
-            target.origin += offset - before;
+            // the views around it are not told. They move as if it had. And of a list inside a row
+            // of another, only the inner one moves: GPUI's lists hear one request at a time.
+            match handle {
+                Some(handle) => handle.set_offset(handle.offset() + by),
+                None => window.request_autoscroll(target),
+            }
+
+            target.origin += by;
         }
     });
 

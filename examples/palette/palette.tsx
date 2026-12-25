@@ -1,9 +1,13 @@
 // The launcher itself: the search field, the results and the action panel.
 
-import type { FocusHandle, ListHandle, ViewHandle } from '@react-gpui/core'
+import type {
+  FocusHandle,
+  UniformListHandle,
+  ViewHandle,
+} from '@react-gpui/core'
 import {
-  List,
   Text,
+  UniformList,
   useTrafficLights,
   useWindowSize,
   View,
@@ -67,7 +71,7 @@ export function Palette({
   query: string
   selected: number
 }) {
-  const list = useRef<ListHandle>(null)
+  const list = useRef<UniformListHandle>(null)
   const search = useRef<FocusHandle>(null)
   const button = useRef<ViewHandle>(null)
   const size = useWindowSize()
@@ -87,7 +91,7 @@ export function Palette({
   // The list follows the selection, and new results start at the top.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `matches` is what a new query changes
   useEffect(() => {
-    list.current?.scrollIndexIntoView({ index: selected })
+    list.current?.scrollToItem(selected)
   }, [selected, matches])
 
   return (
@@ -127,46 +131,45 @@ export function Palette({
         value={query}
       />
       <View style={{ height: 1, background: colors.surface }} />
-      <List
-        contentStyle={{ paddingLeft: 8, paddingRight: 8 }}
-        data={matches}
-        empty={
-          <View style={{ flex: 1, alignItems: 'center', paddingY: 32 }}>
-            <Text style={{ color: colors.muted }}>No commands match.</Text>
-          </View>
-        }
-        itemSize={ROW}
-        keyExtractor={({ command }) => command.id}
-        onViewableItemsChanged={({ viewableItems }) =>
-          note(
-            'palette.viewable',
-            viewableItems.map((token) => token.index)
-          )
-        }
-        ref={list}
-        renderItem={({ item, index }) => (
-          <View
-            focusable={false}
-            onClick={() => onRun(item.command)}
-            onMouseMove={() => index !== selected && onSelect(index)}
-            style={{
-              height: ROW,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingX: 10,
-              borderRadius: 8,
-              background: index === selected ? colors.surface : '#00000000',
-            }}
-          >
-            <Title hits={item.hits} title={item.command.title} />
-            <Text style={{ color: colors.muted, fontSize: 12 }}>
-              {item.command.subtitle}
-            </Text>
-          </View>
-        )}
-        style={{ flex: 1 }}
-      />
+      {matches.length ? (
+        <UniformList
+          count={matches.length}
+          itemKey={(index) => matches[index].command.id}
+          onVisibleRangeChange={(range) => note('palette.visible', range)}
+          ref={list}
+          renderItem={(index) => {
+            const item = matches[index]
+
+            return (
+              <View
+                focusable={false}
+                onClick={() => onRun(item.command)}
+                onMouseMove={() => index !== selected && onSelect(index)}
+                style={{
+                  height: ROW,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginX: 8,
+                  paddingX: 10,
+                  borderRadius: 8,
+                  background: index === selected ? colors.surface : '#00000000',
+                }}
+              >
+                <Title hits={item.hits} title={item.command.title} />
+                <Text style={{ color: colors.muted, fontSize: 12 }}>
+                  {item.command.subtitle}
+                </Text>
+              </View>
+            )
+          }}
+          style={{ flex: 1 }}
+        />
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', paddingY: 32 }}>
+          <Text style={{ color: colors.muted }}>No commands match.</Text>
+        </View>
+      )}
       <View
         onLayout={({ height }) => note(`panel.${Math.round(height)}`, height)}
         spring={{

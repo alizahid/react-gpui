@@ -19,6 +19,7 @@ use serde_json::{Map, Value as Json};
 use crate::{
     element::Draw,
     images::{Drawing, Key},
+    rows::Rows,
     scroll::{Laid, Scroll},
     style::Motion,
 };
@@ -161,6 +162,8 @@ pub enum Effect {
     },
     /// To tell JavaScript when the next frame is about to be drawn.
     Frame,
+    /// A list was moved from JavaScript, which is to make the rows that show now.
+    Rows(u32),
     QuitMode(String),
     /// `dark` or `light` to force the app's appearance, anything else to follow the system.
     Theme(String),
@@ -243,7 +246,8 @@ pub struct State {
     /// Set while a view is built again as what is dragged: the view, and how big it was when
     /// last laid out. What is built then looks as it does at rest and does nothing.
     pub copying: Cell<Option<(u32, Option<gpui::Size<gpui::Pixels>>)>>,
-    /// The scroll state of each `<View>` that scrolls, or that JavaScript has scrolled.
+    /// The scroll state of each view and list that scrolls, or that JavaScript has scrolled: see
+    /// [`State::scroll`].
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
     pub laid: RefCell<HashMap<u32, Laid>>,
@@ -415,6 +419,45 @@ fn source(root: &Path, src: &str) -> Resource {
 }
 
 impl State {
+    /// The scroll state of a node, made the first time it is asked for.
+    pub fn scroll(&self, id: u32) -> Scroll {
+        self.scrolls
+            .borrow_mut()
+            .entry(id)
+            .or_insert_with(|| Scroll::of(self.nodes.get(&id)))
+            .clone()
+    }
+
+    /// Brings the row a node is in into view, in each list around it. GPUI draws no other, and
+    /// what is not drawn cannot take the keyboard or say where it is.
+    pub fn uncover(&mut self, id: u32) {
+        let mut next = Some(id);
+
+        while let Some(node) = next.and_then(|id| self.nodes.get(&id)) {
+            next = node.parent;
+
+            if node.kind == "row"
+                && let Some(list) = node.parent
+                && let Some(index) = node.props.get("index").and_then(Json::as_u64)
+            {
+                self.move_rows(list, |rows| rows.show(index as usize, "nearest"));
+            }
+        }
+    }
+
+    /// Moves a list, and has JavaScript told of the rows that will show.
+    pub fn move_rows(&mut self, id: u32, to: impl FnOnce(&Rows)) {
+        if let Some(node) = self.nodes.get(&id)
+            && let Some(rows) = self.scroll(id).rows
+        {
+            // What moves it may be about rows that came in the commit just before.
+            rows.count(node);
+            to(&rows);
+            self.effects.push(Effect::Rows(id));
+            self.touch(id);
+        }
+    }
+
     /// What an `<Image>` shows.
     pub fn image(&self, node: &Node) -> Resource {
         let src = node
@@ -605,8 +648,19 @@ impl State {
 
     fn set_props(&mut self, id: u32, props: Json) {
         let Json::Object(props) = props else { return };
+        let follows = |state: &Self| {
+            let node = state.nodes.get(&id);
+
+            node.is_some_and(|node| node.flag("followTail"))
+        };
+        let followed = follows(self);
 
         self.update(id, |node| node.set_props(props));
+
+        // One that is there goes to its end now, for the rows there to be made by the next frame.
+        if !followed && follows(self) && self.scrolls.get_mut().contains_key(&id) {
+            self.move_rows(id, |_| ());
+        }
 
         if let (Some(window), Some(node)) = (self.windows.get(&id), self.nodes.get(&id)) {
             let title = node

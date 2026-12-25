@@ -1,4 +1,4 @@
-export const description = 'Make a view scroll, move it from code, and know when to use a List.'
+export const description = 'Make a view scroll, move it from code, and know when to use a list.'
 
 A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, from its own style or from its parent:
 
@@ -13,7 +13,7 @@ A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, fro
 </View>
 ```
 
-`overflowX` and `overflowY` set one axis each. A thin scrollbar shows over the content while the pointer is on the view. `scrollbar={false}` hides it.
+`overflowX` and `overflowY` set one axis each. A thin scrollbar shows over the content while the pointer is on the view. `scrollbar={false}` leaves it out, for a [`<Scrollbar>`](/docs/ui/scrollbar) from `@react-gpui/ui`, which you style and place yourself.
 
 ## Scroll from code
 
@@ -82,4 +82,12 @@ A place past the end is the end. `scrollBy` moves by a distance, and any view's 
 
 ## Long content
 
-A scrolling view renders all of its children. For more than a few hundred rows use a [List](/docs/components/list), which renders only the ones near the view.
+A scrolling view renders all of its children. For more than a few hundred rows use a list, which renders only the ones near the view:
+
+| Component | What it is for |
+| --- | --- |
+| [`<UniformList>`](/docs/components/uniform-list) | rows of one height. It is the fastest. |
+| [`<List>`](/docs/components/list) | rows of any height, a chat, a log |
+| [`<VirtualList>`](/docs/ui/virtual-list) | what goes across, or has sizes that you know before |
+
+A list scrolls as a view does, but by its rows: its `ref` has a `scrollToItem`, and `onVisibleRangeChange` says which of them show. A view's `scrollTo`, `scrollBy`, `onScroll` and `snapToOffsets` are not for it, but for the `scrollBy` of a `<List>` and the `onScroll` of a `<UniformList>`.

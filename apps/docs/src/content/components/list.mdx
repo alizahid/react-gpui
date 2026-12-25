@@ -1,15 +1,16 @@
-export const description = 'A long list that renders only the items near the view'
+export const description = 'Rows of any height, of which only the ones near the view are rendered'
 
 ```tsx
 import {
   List,
   Text,
+  View,
 } from '@react-gpui/core'
 
 const people = Array.from(
-  { length: 10_000 },
+  { length: 100_000 },
   (_, index) => ({
-    id: index,
+    id: `person ${index}`,
     name: `Person ${index + 1}`,
   })
 )
@@ -17,13 +18,15 @@ const people = Array.from(
 export function People() {
   return (
     <List
-      contentStyle={{
-        gap: 8,
-        padding: 16,
-      }}
-      data={people}
-      renderItem={({ item }) => (
-        <Text>{item.name}</Text>
+      count={people.length}
+      estimatedItemHeight={28}
+      itemKey={(index) => people[index].id}
+      renderItem={(index) => (
+        <View
+          style={{ paddingX: 16, paddingY: 4 }}
+        >
+          <Text>{people[index].name}</Text>
+        </View>
       )}
       style={{ flex: 1 }}
     />
@@ -31,11 +34,23 @@ export function People() {
 }
 ```
 
-The list needs a size, from its `style` or its parent. Items can be any height: each is measured as it is rendered. If you know the height, give it as `itemSize` and nothing has to be measured.
+The list has no data of its own. It asks for a row by its place, from 0 up to `count`, and only for the rows near the ones that show. It needs a height, from its `style` or from what it is in.
 
-An item's `key` or `id` tells it apart from the others. Use `keyExtractor` when your items have neither.
+A row can be any height, and is measured as it comes near. Until then it is taken to be as high as `estimatedItemHeight`. The guess need not be right, but should be near. The scrollbar goes by it for the rows that nobody has come to yet. A guess that is far too low renders many more rows than show, and one that is far too high can leave a gap for a frame. When all rows are as high as each other, use a [`<UniformList>`](/docs/components/uniform-list), which has less to do.
 
-## Load more at the end
+Space between rows and around them is for the rows themselves, as `padding`. A `padding` on the list is around what scrolls and does not scroll with it. A `gap` does nothing. A row that renders nothing takes no room, so a list of only such rows renders every one of them.
+
+## Rows that change
+
+Give `itemKey` whenever rows can be added, removed or moved. It should be the `id` of what the row shows, and no two rows can have the same one. With it a row keeps its state when its place changes, and rows put before the first leave the ones that show where they are. Without it a row is known by its place alone.
+
+A list at its very top stays where it is too, so new rows put before the first are above the view. Call `scrollTo({ index: 0 })` to show them.
+
+A row renders again when `renderItem` is another function, which it is when something it uses has changed. A row that is far from the view is unmounted, so keep what is typed or opened in it above the list, by its `id`.
+
+The row that has the keyboard, or has something in it that does, is the exception. It stays when it is scrolled out of sight and keeps the keyboard, so the keys still go to it though it is not seen. Tab goes on from there, and scrolls to what it comes to.
+
+## Load more near the end
 
 ```tsx
 import {
@@ -45,31 +60,19 @@ import {
 import { useState } from 'react'
 
 export function Feed() {
-  const [items, setItems] = useState(
-    () =>
-      Array.from(
-        { length: 50 },
-        (_, id) => ({ id })
-      )
-  )
+  const [count, setCount] = useState(50)
 
   return (
     <List
-      data={items}
-      footer={<Text>Loading</Text>}
-      onEndReached={() =>
-        setItems([
-          ...items,
-          ...Array.from(
-            { length: 50 },
-            (_, index) => ({
-              id: items.length + index,
-            })
-          ),
-        ])
-      }
-      renderItem={({ item }) => (
-        <Text>Item {item.id}</Text>
+      count={count}
+      estimatedItemHeight={24}
+      onVisibleRangeChange={({ end }) => {
+        if (end > count - 10) {
+          setCount(count + 50)
+        }
+      }}
+      renderItem={(index) => (
+        <Text>Item {index}</Text>
       )}
       style={{ flex: 1 }}
     />
@@ -77,9 +80,11 @@ export function Feed() {
 }
 ```
 
+`onVisibleRangeChange` is called when the rows that show are no longer the same ones, and not for every pixel. There is no `onScroll`: how far down a list is depends on rows that nobody has measured yet. For what is before or after the rows, such as a line that says that more is loading, count one row more and render it there.
+
 ## A chat
 
-These keep a list at its newest message, and keep your place when older ones are added above:
+A list with `alignment="bottom"` starts at its newest message and stays there as others come. It stops once it is scrolled up, and goes on when it is back at the end. Older messages put before the first leave the ones that show where they are:
 
 ```tsx
 import {
@@ -89,21 +94,27 @@ import {
 
 export function Chat({
   messages,
+  onOlder,
 }: {
   messages: {
     id: string
     text: string
   }[]
+  onOlder: () => void
 }) {
   return (
     <List
-      alignItemsAtEnd
-      data={messages}
-      initialScrollAtEnd
-      maintainScrollAtEnd
-      maintainVisibleContentPosition
-      renderItem={({ item }) => (
-        <Text>{item.text}</Text>
+      alignment="bottom"
+      count={messages.length}
+      estimatedItemHeight={40}
+      itemKey={(index) => messages[index].id}
+      onVisibleRangeChange={({ start }) => {
+        if (start === 0) {
+          onOlder()
+        }
+      }}
+      renderItem={(index) => (
+        <Text>{messages[index].text}</Text>
       )}
       style={{ flex: 1 }}
     />
@@ -111,20 +122,77 @@ export function Chat({
 }
 ```
 
+With `followTail` in place of `alignment` the list goes to its end and stays there in the same way, but rows that do not fill it are at its top, as in a log.
+
+## Scroll from code
+
+```tsx
+import {
+  List,
+  type ListHandle,
+  Text,
+  View,
+} from '@react-gpui/core'
+import { useRef } from 'react'
+
+export function Lines() {
+  const list = useRef<ListHandle>(null)
+
+  return (
+    <View style={{ flex: 1 }}>
+      <List
+        count={5000}
+        estimatedItemHeight={24}
+        ref={list}
+        renderItem={(index) => (
+          <Text>Line {index}</Text>
+        )}
+        style={{ flex: 1 }}
+      />
+      <View
+        onClick={() =>
+          list.current?.scrollTo({
+            index: 2500,
+          })
+        }
+      >
+        <Text>Go to the middle</Text>
+      </View>
+    </View>
+  )
+}
+```
+
+It goes there at once, and not over a few frames.
+
+## Screen readers
+
+The list is a `List`, and each row a `ListItem` that is told as the third of 5000. A reader is given only the rows that are made. An `aria-label` says what the list is of. With another `role`, the rows are not items: give what they show a role that goes with it.
+
+## How fast it is
+
+Only the rows near the view are rendered, however many there are. In a test with 100,000 of them on an M-series Mac, one step of the wheel took 0.4 milliseconds until it was drawn, one that went 2000 pixels at once 6 milliseconds, and adding a row 4 milliseconds.
+
+## What it does not do
+
+- It goes down and not across. For a row of things whose widths you know, there is [`VirtualList`](/docs/ui/virtual-list).
+- It has no headers that stay at the top, no columns and no places to snap to. Put a header above the list, and for a grid render a row of several things.
+- It finds its place again after rows are added or removed anywhere, unless the row it was at is gone. Then it stays at the same number. That is also so when more than 1000 rows are put before the one it was at while others go or come after it.
+
 ## Props
 
-<Props of="ListProps" />
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="ListProps" without="Interactions AccessibilityProps Moves" />
+
+`alignment` and `overdraw` are read when the list is made. Give it another `key` to change them.
+
+## Event
+
+What `onVisibleRangeChange` gets
+
+<Props of="VisibleRangeEvent" />
 
 ## Handle
 
 <Props of="ListHandle" />
-
-`animated` goes there over a few frames, and `offset` stops that many pixels short.
-
-## Viewability
-
-<Props of="ViewabilityConfig" />
-
-## Types
-
-<Types names="ViewToken Key ScrollOptions ListContentStyle" />

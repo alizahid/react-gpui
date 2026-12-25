@@ -22,6 +22,7 @@ mod popup;
 mod radio;
 mod resizable;
 mod sankey_chart;
+mod scrollbar;
 mod slider;
 mod switch;
 mod tabs;
@@ -83,6 +84,8 @@ impl Module for Ui {
             ("resizable-handle", resizable::handle),
             ("resizable-panel", resizable::panel),
             ("sankey-chart", sankey_chart::sankey_chart),
+            ("scrollbar", scrollbar::scrollbar),
+            ("scrollbar-thumb", scrollbar::thumb),
             ("slider", slider::slider),
             ("slider-indicator", slider::indicator),
             ("slider-thumb", slider::thumb),

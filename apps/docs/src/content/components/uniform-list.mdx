@@ -1,0 +1,133 @@
+export const description = 'Rows of one height, of which only the ones near the view are rendered'
+
+```tsx
+import {
+  Text,
+  UniformList,
+  View,
+} from '@react-gpui/core'
+
+export function Files({
+  files,
+}: {
+  files: { id: string; name: string }[]
+}) {
+  return (
+    <UniformList
+      count={files.length}
+      itemKey={(index) => files[index].id}
+      renderItem={(index) => (
+        <View
+          style={{
+            height: 28,
+            justifyContent: 'center',
+            paddingX: 12,
+          }}
+        >
+          <Text>{files[index].name}</Text>
+        </View>
+      )}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+It works as a [`<List>`](/docs/components/list) does. It asks for the rows near the ones that show by their place, it needs a height, and the row that has the keyboard stays when it is scrolled out of sight. Give `itemKey` whenever rows can be added, removed or moved.
+
+What it does not do is measure each row. It measures one of them and takes the rest to be as high, so nothing has to be guessed. The scrollbar is right from the start, and there is less to do for each frame. A row that is higher runs into the next one, so give the rows a `height`, or keep them to one line of text. When they differ, use a `<List>`.
+
+Space between the rows is for the rows themselves, as `padding`. A `gap` on the list does nothing.
+
+## Scroll from code
+
+`scrollToItem` puts a row where you say, and without a place scrolls as little as shows it. That is what a list needs whose arrow keys move a selection:
+
+```tsx
+import {
+  Text,
+  UniformList,
+  type UniformListHandle,
+  View,
+} from '@react-gpui/core'
+import { useRef, useState } from 'react'
+
+export function Commands({
+  names,
+}: {
+  names: string[]
+}) {
+  const list = useRef<UniformListHandle>(null)
+  const [selected, setSelected] = useState(0)
+
+  const select = (index: number) => {
+    if (index >= 0 && index < names.length) {
+      setSelected(index)
+      list.current?.scrollToItem(index)
+    }
+  }
+
+  return (
+    <UniformList
+      aria-label="Commands"
+      count={names.length}
+      focusable
+      onKeyDown={({ key }) => {
+        if (key === 'down') {
+          select(selected + 1)
+        } else if (key === 'up') {
+          select(selected - 1)
+        }
+      }}
+      ref={list}
+      renderItem={(index) => (
+        <View
+          onMouseDown={() => select(index)}
+          style={{
+            height: 32,
+            paddingX: 12,
+            justifyContent: 'center',
+            background:
+              index === selected
+                ? '#dbeafe'
+                : undefined,
+          }}
+        >
+          <Text>{names[index]}</Text>
+        </View>
+      )}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+It goes there at once, and not over a few frames. To go to a place in pixels, such as one that `onScroll` gave, there is no method: work out the row.
+
+## Screen readers
+
+A screen reader is told [the same as of a `<List>`](/docs/components/list#screen-readers).
+
+## How fast it is
+
+In a test with 100,000 rows on an M-series Mac, one step of the wheel took 0.3 milliseconds until it was drawn, and adding a row 2 milliseconds.
+
+## What it does not do
+
+It goes down and not across, and has no headers that stay at the top, no columns and no places to snap to. [`VirtualList`](/docs/ui/virtual-list) goes across too, for things whose sizes you know.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="UniformListProps" without="Interactions AccessibilityProps Moves" />
+
+## Event
+
+What `onVisibleRangeChange` gets
+
+<Props of="VisibleRangeEvent" />
+
+## Handle
+
+<Props of="UniformListHandle" />

@@ -21,7 +21,9 @@ use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, V
 use serde_json::{Value as Json, json};
 
 use crate::{
-    Context, Factory, Module, stats,
+    Context, Factory, Module,
+    rows::Rows,
+    stats,
     tree::{Effect, State},
     view::RootView,
 };
@@ -512,6 +514,22 @@ impl Host {
                     cx.update(|cx| answer(cx, &host, "timer", json!(id)));
                 })
                 .detach();
+            }
+            // Before the next frame, as for the wheel.
+            Effect::Rows(id) => {
+                let (scroll, listens) = {
+                    let state = self.state.borrow();
+
+                    (
+                        state.scroll(id),
+                        state
+                            .nodes
+                            .get(&id)
+                            .is_some_and(|node| node.hears("scroll")),
+                    )
+                };
+
+                scroll.tell(id, listens, cx);
             }
             // As often as the screen draws, whichever window is first. A window that is not seen
             // draws nothing, and one that closes never will: it is once a second without one.
@@ -1153,6 +1171,10 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 wanted.retain(|&(_, asked)| asked != ask);
             }
             wanted.push((id, ask));
+
+            if ask == crate::tree::Ask::Focus {
+                state.uncover(id);
+            }
             state.touch(id);
         }
         // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
@@ -1162,10 +1184,11 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
             if payload["show"].as_bool() == Some(true) {
                 state.wanted.get_mut().push((id, crate::tree::Ask::Show));
+                state.uncover(id);
             } else if state.nodes.contains_key(&id) {
                 // A view that has not been painted yet starts where it is put.
-                let scroll = state.scrolls.get_mut().entry(id).or_default();
-                let now = scroll.handle.offset();
+                let scroll = state.scroll(id);
+                let now = scroll.offset();
                 let to = |axis: &str, now| payload[axis].as_f64().map_or(now, |to| px(-to as f32));
 
                 // `ref.scrollBy()` gives distances, which are from nowhere.
@@ -1180,6 +1203,24 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             }
 
             state.touch(id);
+        }
+        // What the ref of a list does: `scrollTo`, `scrollToItem`, `scrollBy` and `scrollToEnd`.
+        "rows" => {
+            let id = payload["id"].as_u64().unwrap_or(0) as u32;
+            let pixels = |name: &str| px(payload[name].as_f64().unwrap_or(0.) as f32);
+            // Half of an odd count is a row too.
+            let index = payload["index"].as_f64().unwrap_or(0.) as usize;
+
+            match payload["to"].as_str() {
+                Some("start") => state.move_rows(id, |rows| rows.go(index, pixels("offset"))),
+                Some("end") => state.move_rows(id, Rows::end),
+                Some("by") => {
+                    let scroll = state.scroll(id);
+
+                    state.move_rows(id, |_| scroll.shift(point(px(0.), -pixels("offset"))));
+                }
+                place => state.move_rows(id, |rows| rows.show(index, place.unwrap_or("nearest"))),
+            }
         }
         "native" => state.effects.push(Effect::Native {
             id: payload["id"].as_u64().unwrap_or(0) as u32,
