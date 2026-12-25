@@ -3,8 +3,10 @@
 
 mod button;
 mod calendar;
+mod chart;
 mod checkbox;
 mod common;
+mod figure;
 mod grid_layout;
 mod hover;
 mod input;
@@ -12,9 +14,11 @@ mod layer;
 mod link;
 mod modal;
 mod nav_stack;
+mod pie_chart;
 mod popup;
 mod radio;
 mod resizable;
+mod sankey_chart;
 mod slider;
 mod switch;
 mod tabs;
@@ -40,6 +44,10 @@ impl Module for Ui {
             ("backdrop", modal::backdrop),
             ("button", button::button),
             ("calendar", calendar::calendar),
+            ("chart", chart::chart),
+            ("chart-axis", figure::part),
+            ("chart-part", figure::part),
+            ("chart-tooltip", figure::tooltip),
             ("checkbox", checkbox::checkbox),
             ("grid-drag-handle", grid_layout::drag_handle),
             ("grid-item", grid_layout::item),
@@ -52,12 +60,14 @@ impl Module for Ui {
             ("modal", modal::modal),
             ("nav-page", nav_stack::page),
             ("nav-stack", nav_stack::stack),
+            ("pie-chart", pie_chart::pie_chart),
             ("popup", popup::popup),
             ("radio", radio::radio),
             ("radio-group", radio::group),
             ("resizable", resizable::resizable),
             ("resizable-handle", resizable::handle),
             ("resizable-panel", resizable::panel),
+            ("sankey-chart", sankey_chart::sankey_chart),
             ("slider", slider::slider),
             ("slider-indicator", slider::indicator),
             ("slider-thumb", slider::thumb),

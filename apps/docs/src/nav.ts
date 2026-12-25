@@ -201,6 +201,10 @@ export const nav = [
         title: 'Calendar',
       },
       {
+        slug: 'ui/chart',
+        title: 'Chart',
+      },
+      {
         slug: 'ui/checkbox',
         title: 'Checkbox',
       },
@@ -241,6 +245,10 @@ export const nav = [
         title: 'Pagination',
       },
       {
+        slug: 'ui/pie-chart',
+        title: 'PieChart',
+      },
+      {
         slug: 'ui/popover',
         title: 'Popover',
       },
@@ -253,12 +261,20 @@ export const nav = [
         title: 'Progress',
       },
       {
+        slug: 'ui/radar-chart',
+        title: 'RadarChart',
+      },
+      {
         slug: 'ui/radio-group',
         title: 'RadioGroup',
       },
       {
         slug: 'ui/resizable',
         title: 'Resizable',
+      },
+      {
+        slug: 'ui/sankey-chart',
+        title: 'SankeyChart',
       },
       {
         slug: 'ui/sheet',

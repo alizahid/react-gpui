@@ -58,6 +58,23 @@ export {
   type CalendarYearsProps,
 } from './calendar'
 export {
+  Chart,
+  ChartArea,
+  type ChartAreaProps,
+  type ChartAxisProps,
+  ChartBar,
+  type ChartBarProps,
+  ChartGrid,
+  type ChartGridProps,
+  ChartLine,
+  type ChartLineProps,
+  type ChartProps,
+  ChartXAxis,
+  ChartYAxis,
+  RadarChart,
+  type RadarChartProps,
+} from './chart'
+export {
   Checkbox,
   type CheckboxEvent,
   CheckboxIndicator,
@@ -99,6 +116,12 @@ export {
   type DialogTriggerProps,
 } from './dialog'
 export {
+  type ChartHover,
+  type ChartHoverEvent,
+  ChartTooltip,
+  type ChartTooltipProps,
+} from './figure'
+export {
   type GridArea,
   GridDragHandle,
   GridItem,
@@ -139,6 +162,12 @@ export {
   paginate,
 } from './pagination'
 export {
+  PieChart,
+  type PieChartProps,
+  PieSlice,
+  type PieSliceProps,
+} from './pie-chart'
+export {
   Popover,
   PopoverPopup,
   type PopoverPopupProps,
@@ -171,6 +200,14 @@ export {
   type ResizablePanelProps,
   type ResizableProps,
 } from './resizable'
+export {
+  SankeyChart,
+  type SankeyChartProps,
+  SankeyLink,
+  type SankeyLinkProps,
+  SankeyNode,
+  type SankeyNodeProps,
+} from './sankey-chart'
 export {
   Sheet,
   SheetBackdrop,

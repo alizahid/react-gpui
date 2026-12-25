@@ -2,6 +2,7 @@
 // own, and they share one app, so one is done before the next renders.
 
 await import('./calendar')
+await import('./charts')
 await import('./color-picker')
 await import('./controls')
 await import('./layout')

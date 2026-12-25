@@ -1,0 +1,91 @@
+export const description = 'The parts of a whole, as a pie or a ring'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  ChartTooltip,
+  PieChart,
+  PieSlice,
+} from '@react-gpui/ui'
+
+const costs = [
+  {
+    color: '#2563eb',
+    name: 'Rent',
+    value: 900,
+  },
+  {
+    color: '#db2777',
+    name: 'Food',
+    value: 400,
+  },
+  {
+    color: '#f59e0b',
+    name: 'Travel',
+    value: 200,
+  },
+] as const
+
+export function Costs() {
+  return (
+    <PieChart
+      aria-label="Costs"
+      gap={2}
+      innerRadius="60%"
+      style={{ height: 200 }}
+    >
+      {costs.map(({ color, name, value }) => (
+        <PieSlice
+          aria-label={name}
+          fill={color}
+          key={name}
+          value={value}
+        />
+      ))}
+      <Text>1500 in all</Text>
+      <ChartTooltip
+        style={{
+          padding: 8,
+          background: '#ffffff',
+        }}
+      >
+        {({ index, values }) => (
+          <Text>
+            {`${costs[index]?.name}: ${values[0]}`}
+          </Text>
+        )}
+      </ChartTooltip>
+    </PieChart>
+  )
+}
+```
+
+A chart is as big as its style says, so give it a `height`. The pie is as wide as the smaller of the two, in the middle.
+
+The slices go clockwise from the top, in their order. Each is as big as its `value` is of all of them together, so they can be percentages or anything else. One of 0 or less is not there. One without a `fill` has the colour of the chart's text.
+
+With an `innerRadius` it is a ring. What is not a part of the chart is drawn over it, in the middle, which is where the text goes here.
+
+The slices have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns a `PieSlice` throws an error. There is no text on the slices, and nothing moves when they change.
+
+The `ChartTooltip` shows by the pointer while that is on a slice. What it takes is in [Chart](/docs/ui/chart#charttooltip). The `index` is that of the slice, those of 0 counted too, and `values` has its one value.
+
+A screen reader finds a figure, called by the `aria-label` of the chart, with a line for each slice, such as `Rent: 900`.
+
+## Props
+
+### PieChart
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="PieChartProps" without="Interactions AccessibilityProps Moves" />
+
+### PieSlice
+
+<Props of="PieSliceProps" />
+
+## Event
+
+What `onHover` gets
+
+<Props of="ChartHoverEvent" />
