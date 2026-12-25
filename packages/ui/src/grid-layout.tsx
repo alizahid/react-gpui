@@ -1,6 +1,12 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
-import type { ControlProps, GroupProps, Handler, States } from './control'
+import type {
+  ControlProps,
+  DragProps,
+  GroupProps,
+  Handler,
+  States,
+} from './control'
 import { useControlled, useDragging } from './control'
 
 /** Where a box is on the grid, by columns and rows that are counted from 0. */
@@ -162,11 +168,7 @@ export function GridLayout<Area extends GridArea = GridArea>({
   )
 }
 
-export interface GridItemProps
-  extends Omit<
-    ControlProps,
-    'drag' | 'dragFiles' | 'dragPreview' | 'dragType' | 'onDragStart'
-  > {
+export interface GridItemProps extends Omit<ControlProps, DragProps> {
   /** Which of the `areas` is its own. Without one of that `id` it does not show. */
   id: string
 }

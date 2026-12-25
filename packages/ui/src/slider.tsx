@@ -1,7 +1,13 @@
 import type { Application, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import { createContext, useContext } from 'react'
-import type { ControlProps, GroupProps, Handler, States } from './control'
+import type {
+  ControlProps,
+  DragProps,
+  GroupProps,
+  Handler,
+  States,
+} from './control'
 import { Part, useControlled } from './control'
 
 /** Where a slider is, or where a range starts and ends. */
@@ -20,16 +26,7 @@ type Moved<Value extends SliderValue> = Value extends number
 
 // A thumb keeps the keys that move it, so `onKeyDown` is for the thumb.
 export interface SliderProps<Value extends SliderValue = number>
-  extends Omit<
-    GroupProps,
-    | 'drag'
-    | 'dragFiles'
-    | 'dragPreview'
-    | 'dragType'
-    | 'onDragStart'
-    | 'onKeyDown'
-    | 'role'
-  > {
+  extends Omit<GroupProps, DragProps | 'onKeyDown' | 'role'> {
   // What is `never` here goes on the thumb. TypeScript lets any `aria-*` by unless it is declared.
   'aria-description'?: never
   /** What its thumb is called, unless that has a label of its own. */
@@ -156,15 +153,7 @@ export function SliderIndicator(props: ViewProps) {
 }
 
 export interface SliderThumbProps
-  extends Omit<
-    ControlProps,
-    | 'disabled'
-    | 'drag'
-    | 'dragFiles'
-    | 'dragPreview'
-    | 'dragType'
-    | 'onDragStart'
-  > {}
+  extends Omit<ControlProps, 'disabled' | DragProps> {}
 
 const NativeThumb = requireNativeComponent<SliderThumbProps>('ui.slider-thumb')
 

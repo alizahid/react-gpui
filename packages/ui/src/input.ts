@@ -6,6 +6,7 @@ import type {
 } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { Ref } from 'react'
+import type { DragProps } from './control'
 
 export interface InputEvent {
   type: 'change' | 'submit'
@@ -19,14 +20,10 @@ export interface FieldProps
     ViewProps,
     | 'children'
     | 'disabled'
-    | 'drag'
-    | 'dragFiles'
-    | 'dragPreview'
-    | 'dragType'
+    | DragProps
     | 'dragWindow'
     | 'focusable'
     | 'group'
-    | 'onDragStart'
     | 'onKeyDown'
     | 'onScroll'
     | 'ref'

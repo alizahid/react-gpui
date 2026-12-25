@@ -14,8 +14,14 @@ import {
 import type { ButtonProps } from './button'
 import { Button } from './button'
 import { flat, isPart } from './children'
-import type { ControlProps, GroupProps, Handler, States } from './control'
-import { Part, useControlled } from './control'
+import type {
+  ControlProps,
+  DragProps,
+  GroupProps,
+  Handler,
+  States,
+} from './control'
+import { Part, useControlled, useDragging } from './control'
 import type {
   DockLayout,
   DockNode,
@@ -594,19 +600,15 @@ export const DockDropIndicator = requireNativeComponent<ViewProps>(
   'ui.dock-drop-indicator'
 )
 
-export interface DockHandleProps
-  extends Omit<
-    ControlProps,
-    'drag' | 'dragFiles' | 'dragPreview' | 'dragType' | 'onDragStart'
-  > {}
+export interface DockHandleProps extends Omit<ControlProps, DragProps> {}
 
 const NativeHandle = requireNativeComponent<
-  DockHandleProps & {
-    at: number
-    dragging: boolean
-    onChange: Handler<{ sizes: [number, number] }>
-    onHold: Handler<{ held: boolean }>
-  }
+  DockHandleProps &
+    States & {
+      at: number
+      onChange: Handler<{ sizes: [number, number] }>
+      onDrag: Handler<{ dragging: boolean; type: 'drag' }>
+    }
 >('ui.dock-handle')
 
 /**
@@ -620,24 +622,14 @@ export function DockHandle(props: DockHandleProps) {
     'DockHandle',
     'what the renderHandle of a Dock draws'
   )
-  const [held, setHeld] = useState(false)
-  const { disabled } = props
-
-  // One that is turned off while it is held is let go, and tells nobody.
-  useEffect(() => {
-    if (disabled) {
-      setHeld(false)
-    }
-  }, [disabled])
 
   return (
     <NativeHandle
       role="Splitter"
       {...props}
+      {...useDragging(props.disabled)}
       at={at}
-      dragging={held}
       onChange={({ sizes }, by) => onChange(sizes, by)}
-      onHold={(event) => setHeld(event.held)}
     />
   )
 }

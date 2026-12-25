@@ -1,6 +1,7 @@
 import type { Color, StyleProp, ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
 import type { ReactNode } from 'react'
+import type { DragProps } from './control'
 
 /** What every text has that a drag selects. It is no control, and holds none. */
 export interface SelectableProps
@@ -8,14 +9,10 @@ export interface SelectableProps
     ViewProps,
     | 'children'
     | 'disabled'
-    | 'drag'
-    | 'dragFiles'
-    | 'dragPreview'
-    | 'dragType'
+    | DragProps
     | 'dragWindow'
     | 'focusable'
     | 'onBlur'
-    | 'onDragStart'
     | 'onFocus'
     | 'tabIndex'
   > {

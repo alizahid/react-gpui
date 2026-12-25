@@ -418,7 +418,7 @@ assert.deepEqual(
     .map((tab) => tab.props['aria-label']),
   ['e', 'b', 'd']
 )
-await send('horizontal', 'hold', { held: true })
+await send('horizontal', 'drag', { dragging: true })
 assert.equal(props('horizontal')?.dragging, true)
 
 for (const disabled of [true, false]) {

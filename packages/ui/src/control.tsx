@@ -3,6 +3,10 @@ import { View } from '@react-gpui/core'
 import type { ReactNode, Ref } from 'react'
 import { useState } from 'react'
 
+/** What makes a view something to drag, for what the pointer has another use for. */
+export type DragProps =
+  'drag' | 'dragFiles' | 'dragPreview' | 'dragType' | 'onDragStart'
+
 /** What a control that is pressed takes: what a `<View>` does, but for what is not for one. */
 export interface ControlProps
   extends Omit<ViewProps, 'dragWindow' | 'focusable' | 'onScroll' | 'ref'> {

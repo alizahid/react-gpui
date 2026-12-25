@@ -578,7 +578,7 @@ pub fn handle(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                         long: held.beside(at),
                         now: None,
                     }));
-                    node.send("hold", json!({ "held": true }), cx);
+                    node.send("drag", json!({ "dragging": true }), cx);
                 })
                 .on_key_down(move |event, _, cx| {
                     let key = &event.keystroke;
@@ -614,7 +614,7 @@ fn drag(
                 node.send("change", sized(sizes), cx);
             }
 
-            node.send("hold", json!({ "held": false }), cx);
+            node.send("drag", json!({ "dragging": false }), cx);
         }
     };
 
@@ -741,7 +741,7 @@ mod tests {
         let handle = json!({
             "aria-label": "Resize",
             "at": 1,
-            "events": ["change", "focus", "hold"],
+            "events": ["change", "focus", "drag"],
             "role": "Splitter",
             "style": styled(json!({ "background": "#808080", "flex_basis": "4px" })),
         });
@@ -995,13 +995,13 @@ mod tests {
         drag(&mut window, 252., 100.);
         // There, and not told yet.
         assert_eq!([245., 260.].map(|x| window.color(x, 100.)), [RED, BLUE]);
-        assert_eq!(told(&mut window), [r#"hold 12 {"held":true}"#]);
+        assert_eq!(told(&mut window), [r#"drag 12 {"dragging":true}"#]);
         up(&mut window, 252., 100.);
         assert_eq!(
             told(&mut window),
             [
                 r#"change 12 {"sizes":[1.25,0.75]}"#,
-                r#"hold 12 {"held":false}"#
+                r#"drag 12 {"dragging":false}"#
             ]
         );
         // The app did not store it.
@@ -1080,7 +1080,7 @@ mod tests {
         let handle = |at: u32| {
             json!({
                 "at": at,
-                "events": ["change", "hold"],
+                "events": ["change", "drag"],
                 "style": styled(json!({ "background": "#808080", "flex_basis": "2px" })),
             })
         };
@@ -1108,7 +1108,7 @@ mod tests {
         let told = told(&mut window);
 
         assert_eq!(told.len(), 2, "{told:?}");
-        assert_eq!(told[1], r#"hold 14 {"held":false}"#);
+        assert_eq!(told[1], r#"drag 14 {"dragging":false}"#);
         // And it is the app's again how long they are.
         window.commit(json!([["props", 15, { "size": 3 }]]));
         window.draw();

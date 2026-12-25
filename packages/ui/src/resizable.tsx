@@ -1,6 +1,12 @@
 import type { ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
-import type { ControlProps, GroupProps, Handler, States } from './control'
+import type {
+  ControlProps,
+  DragProps,
+  GroupProps,
+  Handler,
+  States,
+} from './control'
 import { useDragging } from './control'
 
 /** How long a panel is along the way they go: in pixels, or as a share of the whole. */
@@ -73,11 +79,7 @@ export interface ResizablePanelProps
 export const ResizablePanel =
   requireNativeComponent<ResizablePanelProps>('ui.resizable-panel')
 
-export interface ResizableHandleProps
-  extends Omit<
-    ControlProps,
-    'drag' | 'dragFiles' | 'dragPreview' | 'dragType' | 'onDragStart'
-  > {}
+export interface ResizableHandleProps extends Omit<ControlProps, DragProps> {}
 
 const NativeHandle = requireNativeComponent<
   ResizableHandleProps &
