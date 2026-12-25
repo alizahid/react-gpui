@@ -5,6 +5,7 @@
 //! elements on every frame. No JavaScript runs during layout or paint.
 
 mod a11y;
+mod element;
 #[cfg(test)]
 mod harness;
 mod host;
@@ -36,8 +37,11 @@ pub use serde_json::{Value as Json, json};
 pub mod edit {
     pub use crate::menu::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 }
-pub use crate::host::{Events, Reply};
 use crate::host::{Host, HostHandle};
+pub use crate::{
+    element::{Draw, Node},
+    host::{Events, Reply},
+};
 
 /// The Rust half of a package: what its JavaScript half calls into. Its crate has a
 /// `pub fn module() -> Box<dyn Module>`, and `react-gpui` builds each app a host with the
@@ -66,6 +70,13 @@ pub trait Module {
     /// Left alone, it answers with what [`Module::call`] does.
     fn call_async(&mut self, method: &str, payload: Json, reply: Reply, cx: &mut App) {
         reply.send(cx, self.call(method, payload));
+    }
+
+    /// What it draws, each by the name of its element. JavaScript has `button` of the module
+    /// `ui` by `requireNativeComponent("ui.button")`, a component whose props and children the
+    /// [`Node`] has. Left alone, it draws nothing.
+    fn elements(&self) -> &'static [(&'static str, Draw)] {
+        &[]
     }
 
     /// Called once, when the module is made and before the app runs, with GPUI's context: to

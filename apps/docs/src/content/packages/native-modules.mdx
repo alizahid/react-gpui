@@ -388,6 +388,164 @@ export function Seconds() {
 }
 ```
 
+## Drawing
+
+A module can also draw. It names its elements in `elements`, and each has a function that makes it out of GPUI's own. This one is a line through some values from 0 to 1:
+
+```rust
+use react_gpui::{
+    Context, Draw, Module, Node,
+    gpui::{
+        AnyElement, App, PathBuilder, Window,
+        canvas, div, point, prelude::*, px,
+    },
+    json,
+};
+
+struct Chart;
+
+fn sparkline(
+    node: Node,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let values: Vec<f32> = node
+        .prop("values", cx)
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|value| value.as_f64())
+        .map(|value| value as f32)
+        .collect();
+    let last = values.last().copied();
+
+    let line = canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let steps = values.len().max(2) - 1;
+            let step = bounds.size.width / steps as f32;
+            let mut path = PathBuilder::stroke(px(2.));
+
+            for (index, value) in values.iter().enumerate() {
+                let to = bounds.bottom_left()
+                    + point(
+                        step * index as f32,
+                        -bounds.size.height * *value,
+                    );
+
+                if index == 0 {
+                    path.move_to(to);
+                } else {
+                    path.line_to(to);
+                }
+            }
+
+            if let Ok(path) = path.build() {
+                let color = window.text_style().color;
+
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size_full();
+
+    let element = div()
+        .id(node.id())
+        .on_click(move |_, _, cx| {
+            let pick = json!({ "value": last });
+
+            node.send("pick", pick, cx);
+        })
+        .child(line);
+
+    node.view(element, window, cx)
+}
+
+impl Module for Chart {
+    fn name(&self) -> &'static str {
+        "chart"
+    }
+
+    fn elements(
+        &self,
+    ) -> &'static [(&'static str, Draw)] {
+        &[("sparkline", sparkline)]
+    }
+}
+
+pub fn module(
+    _context: &Context,
+) -> Box<dyn Module> {
+    Box::new(Chart)
+}
+```
+
+`requireNativeComponent` makes a component of it, by the module's name and the element's:
+
+```tsx
+import {
+  requireNativeComponent,
+  type ViewProps,
+} from '@react-gpui/core'
+
+type SparklineProps = ViewProps & {
+  onPick?: (event: {
+    value: number
+  }) => void
+  values: number[]
+}
+
+export const Sparkline =
+  requireNativeComponent<SparklineProps>(
+    'chart.sparkline'
+  )
+
+export function Load() {
+  return (
+    <Sparkline
+      onPick={({ value }) =>
+        console.log(value)
+      }
+      style={{
+        color: {
+          default: '#888',
+          ':hover': '#06f',
+        },
+        height: 40,
+      }}
+      tooltip="Load, the last minute"
+      values={[0.2, 0.5, 0.3, 0.9]}
+    />
+  )
+}
+```
+
+The function runs for every frame the element is in, so it should only make elements. Keep slow work out of it.
+
+### The node
+
+A `Node` is what React has: the props and children of one element. `node.view` gives your element everything a [View](/docs/components/view) has, from its styles and events to its animations. A `Node` can be copied into any closure, and does nothing once its element is gone.
+
+| Method | What it is for |
+| --- | --- |
+| `id()` | the id to give the GPUI element |
+| `prop(name, cx)` | a prop as JSON, `null` when there is none |
+| `flag(name, cx)` | whether a prop is `true` |
+| `contents(window, cx)` | its children, drawn |
+| `children(cx)` | its children as nodes, to draw each with `draw(window, cx)` or tell apart with `is(kind, cx)` |
+| `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick` |
+| `view(element, window, cx)` | makes the element all that a `<View>` is |
+| `decorate(element, window, cx)` | the same without scrolling, dragging and motion. It returns the type it was given. |
+| `styled(element, window, cx)` | the styles alone, for an element that takes no events |
+| `focus(None, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
+| `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. It is dropped with the element. |
+
+A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.
+
+### Refs
+
+A `ref` on one has the methods it has on a `<View>`, and an `id`. For a method of your own, call the module with that `id`. `Node::find(&payload["id"], cx)` is the node, and `node.window(cx)` is the window it is in.
+
 ## The app and GPUI
 
 `module` gets a `Context` that says which app it is in. Keep what you need from it:
@@ -568,6 +726,7 @@ The `notes` and `photos` apps in the repository's `examples` folder have modules
 | What you see | What to check |
 | --- | --- |
 | `no module named "hello" is built into this app's host` | the app depends on the package, `package.json` has `"react-gpui": { "crate": … }`, `name` returns `"hello"`, and `bun dev` was started again |
+| `no package built into this app's host draws "chart.sparkline"` | the same, and `elements` has `"sparkline"` in it |
 | `hello has no greet` | the method name is the same in both halves |
 | `hello has no crate in …` | `crate` points to the folder with `Cargo.toml` in it |
 | `cannot find function module` | the crate has a `pub fn module(context: &Context)` in `lib.rs`, and its library has the package's name |

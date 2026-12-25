@@ -488,7 +488,8 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
     setWindowActive(id, state.active)
   }
 
-  if (type === 'close') {
+  // A dialog of a package's can close too.
+  if (type === 'close' && target?.type === 'window') {
     setWindowActive(id, false)
   }
 
@@ -500,7 +501,7 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
       dragType: target?.props.dragType,
     }
   }
-  if (type === 'drop' || type.startsWith('drag')) {
+  if (type === 'drop' || type === 'dragStart' || type === 'dragMove') {
     Object.assign(event, dragged)
   }
 

@@ -292,15 +292,26 @@ impl Host {
             Runtime::enable_sampling_profiler_with_rate(1000.)?;
         }
 
-        let state = Rc::new(RefCell::new(State::default()));
         let started = Instant::now();
-        let modules: Rc<RefCell<HashMap<_, _>>> = Rc::new(RefCell::new(
-            modules
-                .iter()
-                .map(|make| make(context))
-                .map(|module| (module.name(), module))
-                .collect(),
-        ));
+        let modules: HashMap<_, _> = modules
+            .iter()
+            .map(|make| make(context))
+            .map(|module| (module.name(), module))
+            .collect();
+        let draws = modules
+            .iter()
+            .flat_map(|(name, module)| {
+                module
+                    .elements()
+                    .iter()
+                    .map(move |&(element, draw)| (format!("{name}.{element}"), draw))
+            })
+            .collect();
+        let state = Rc::new(RefCell::new(State {
+            draws,
+            ..State::default()
+        }));
+        let modules = Rc::new(RefCell::new(modules));
 
         let function = Function::from_closure(&runtime, "__host", 2, {
             let state = state.clone();
@@ -897,9 +908,10 @@ impl Host {
                     return Some(None);
                 }
 
-                view.update(cx, |view, cx| {
-                    view.node = id;
-                    cx.notify();
+                // A new view, and not the old one with another node: GPUI keeps what is an
+                // element's by its id and its view's, and the new app's ids are the old one's.
+                window.replace_root(cx, |window, cx| {
+                    RootView::new(id, opened.clone(), window, cx)
                 });
                 window.set_window_title(title);
 
@@ -1156,6 +1168,14 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             runtime["theme"] = json!(state.theme);
             runtime["platform"] = json!(std::env::consts::OS);
             return Some(runtime);
+        }
+        // Whether a package draws this, before React has a node made for it.
+        "draws" => {
+            return Some(json!(
+                payload
+                    .as_str()
+                    .is_some_and(|kind| state.draws.contains_key(kind))
+            ));
         }
         "now" => return Some(json!(started.elapsed().as_secs_f64() * 1000.)),
         "random" => {

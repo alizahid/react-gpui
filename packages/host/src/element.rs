@@ -1,0 +1,802 @@
+//! What a package draws with: a node of React's tree to read, and all the host does for a node
+//! of its own, done for an element the package makes.
+
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{
+    AnyElement, AnyWindowHandle, App, ElementId, FocusHandle, IntoElement,
+    StatefulInteractiveElement, Styled, Window,
+};
+use serde_json::{Value as Json, json};
+
+use crate::{
+    host::{HostHandle, emit},
+    tree::{self, State},
+    view,
+};
+
+/// Draws a node. It is called for each frame the node is in, and no JavaScript runs during it.
+pub type Draw = fn(Node, &mut Window, &mut App) -> AnyElement;
+
+/// A node of React's tree: an element a package draws, or something inside one.
+///
+/// It is only a name for the node, so what GPUI calls later can keep a copy: what draws a
+/// popover, or hears a click. Once React has taken the node away, or the app has been loaded
+/// again, it has no props and nothing inside it, and what is sent to it goes nowhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Node {
+    id: u32,
+    /// The load of the app it is from. Ids start over in the next one.
+    load: u32,
+}
+
+fn tree(cx: &App) -> Rc<RefCell<State>> {
+    cx.global::<HostHandle>().0.state.clone()
+}
+
+impl Node {
+    pub(crate) fn new(state: &State, id: u32) -> Self {
+        Self {
+            id,
+            load: state.load,
+        }
+    }
+
+    /// The node a ref is of, by the `id` it has in JavaScript. A package's `ref.select()` calls
+    /// its module with that.
+    pub fn find(id: &Json, cx: &App) -> Option<Self> {
+        let state = tree(cx);
+        let state = state.borrow();
+        let id = id.as_u64()? as u32;
+
+        state.nodes.contains_key(&id).then(|| Self::new(&state, id))
+    }
+
+    fn of(self, state: &State) -> Option<&tree::Node> {
+        state
+            .nodes
+            .get(&self.id)
+            .filter(|_| state.load == self.load)
+    }
+
+    fn read<R>(self, cx: &App, read: impl FnOnce(&State, &tree::Node) -> R) -> Option<R> {
+        // Shared, as every borrow is while a frame is made, so one inside another is fine.
+        let state = tree(cx);
+        let state = state.borrow();
+
+        self.of(&state).map(|node| read(&state, node))
+    }
+
+    /// Its id for GPUI: `div().id(node.id())`.
+    pub fn id(self) -> ElementId {
+        // As the host's own elements have it.
+        (self.id as usize).into()
+    }
+
+    /// The window it is in, unless that has not opened yet. JavaScript is often called by
+    /// something that window is doing, so change it in a `cx.defer`.
+    pub fn window(self, cx: &App) -> Option<AnyWindowHandle> {
+        self.read(cx, |state, _| {
+            let mut id = self.id;
+
+            loop {
+                if let Some(window) = state.windows.get(&id) {
+                    return Some(*window);
+                }
+
+                id = state.nodes.get(&id)?.parent?;
+            }
+        })?
+    }
+
+    /// Whether it is of this kind, `ui.tab`: to tell apart what is inside another.
+    pub fn is(self, kind: &str, cx: &App) -> bool {
+        self.read(cx, |_, node| node.kind == kind) == Some(true)
+    }
+
+    /// A prop, as JavaScript gave it, or `null` without one. A function is not here: it is
+    /// called with [`Node::send`].
+    pub fn prop(self, name: &str, cx: &App) -> Json {
+        self.read(cx, |_, node| node.props.get(name).cloned())
+            .flatten()
+            .unwrap_or_default()
+    }
+
+    /// Whether a prop is `true`.
+    pub fn flag(self, name: &str, cx: &App) -> bool {
+        self.read(cx, |_, node| node.flag(name)) == Some(true)
+    }
+
+    /// The nodes inside it.
+    pub fn children(self, cx: &App) -> Vec<Self> {
+        self.read(cx, |state, node| {
+            node.children
+                .iter()
+                .map(|&child| Self::new(state, child))
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    /// The node as it shows in the tree, whoever draws it, with all that is inside it. Nothing
+    /// for one that shows nothing, as a tooltip does not until it is up.
+    pub fn draw(self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        let state = tree(cx);
+        let state = state.borrow();
+        let width = f32::from(window.viewport_size().width);
+
+        self.of(&state)?;
+        view::build(&state, self.id, width, window, cx)
+    }
+
+    /// What is inside it, drawn.
+    pub fn contents(self, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
+        self.children(cx)
+            .into_iter()
+            .filter_map(|child| child.draw(window, cx))
+            .collect()
+    }
+
+    /// Makes an element all that a `<View>` is, with the node's props: all of
+    /// [`Node::decorate`], and it scrolls, is dragged, and moves by `animation` and `spring`.
+    pub fn view<E>(self, element: E, window: &Window, cx: &App) -> AnyElement
+    where
+        E: Styled + StatefulInteractiveElement + IntoElement + 'static,
+    {
+        let state = tree(cx);
+        let state = state.borrow();
+
+        match self.of(&state) {
+            Some(node) => view::viewed(element, &state, node, self.id, window, false, None),
+            None => element.into_any_element(),
+        }
+    }
+
+    /// Gives an element the node's styles, with every state they can be for, its events, its
+    /// tooltip, and what a screen reader is told of it. It is still the element it was, for a
+    /// component that wants one of its own parts.
+    pub fn decorate<E>(self, element: E, window: &Window, cx: &App) -> E
+    where
+        E: Styled + StatefulInteractiveElement,
+    {
+        let state = tree(cx);
+        let state = state.borrow();
+
+        match self.of(&state) {
+            Some(node) => view::decorate(element, &state, node, self.id, window),
+            None => element,
+        }
+    }
+
+    /// Gives an element that hears nothing the node's styles. Of the states they can be for, it
+    /// has those the node is in, `:disabled` and those of the keyboard, and not the pointer's.
+    pub fn styled<E: Styled>(self, element: E, window: &Window, cx: &App) -> E {
+        let state = tree(cx);
+        let state = state.borrow();
+
+        match self.of(&state) {
+            Some(node) => view::styled(element, &state, node, self.id, window),
+            None => element,
+        }
+    }
+
+    /// What the node has the keyboard by, for the element to `track_focus`. Asked for as the
+    /// node is drawn, it makes `ref.focus()`, `tabIndex`, `onFocus` and `onBlur` work, and the
+    /// styles for the keyboard. `own` is for a component that makes its own, as an input does.
+    pub fn focus(self, own: Option<FocusHandle>, cx: &mut App) -> FocusHandle {
+        let state = tree(cx);
+        let state = state.borrow();
+        let Some(node) = self.of(&state) else {
+            return own.unwrap_or_else(|| cx.focus_handle());
+        };
+        let mut focuses = state.focuses.borrow_mut();
+        let (handle, _) = focuses
+            .entry(self.id)
+            .or_insert_with(|| (cx.focus_handle(), false));
+
+        if let Some(own) = own {
+            *handle = own;
+        }
+
+        view::ordered(handle.clone(), node)
+    }
+
+    /// What the package keeps for the node from one frame to the next, such as the `Entity` a
+    /// component keeps its state in. `make` makes it the first time. It is dropped when React
+    /// takes the node away.
+    pub fn keep<T: Clone + 'static>(self, cx: &mut App, make: impl FnOnce(&mut App) -> T) -> T {
+        let kept = self.read(cx, |state, _| {
+            state
+                .kept
+                .borrow()
+                .get(&self.id)?
+                .downcast_ref::<T>()
+                .cloned()
+        });
+
+        if let Some(kept) = kept.flatten() {
+            return kept;
+        }
+
+        let made = make(cx);
+
+        self.read(cx, |state, _| {
+            state
+                .kept
+                .borrow_mut()
+                .insert(self.id, Box::new(made.clone()))
+        });
+
+        made
+    }
+
+    /// Calls the node's handler for an event, `onChange` for `change`, with what is in
+    /// `payload`, an object. JavaScript runs once GPUI is done with what it is doing, so this
+    /// can be called from anywhere.
+    pub fn send(self, event: &'static str, mut payload: Json, cx: &mut App) {
+        cx.defer(move |cx| {
+            if self.read(cx, |_, node| node.hears(event)) != Some(true) {
+                return;
+            }
+
+            if !payload.is_object() {
+                payload = json!({});
+            }
+
+            payload["id"] = self.id.into();
+            payload["type"] = event.into();
+            emit(cx, "event", payload);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::Cell, rc::Weak};
+
+    use gpui::{
+        Div, InteractiveElement, MouseButton, ParentElement, Stateful, canvas, deferred, div, px,
+    };
+
+    use super::*;
+    use crate::{
+        Context, Module, Reply,
+        harness::{Harness, WINDOW},
+    };
+
+    thread_local! {
+        /// The last `test.box` drawn, as something outside of a frame would have it.
+        static LAST: Cell<Option<Node>> = const { Cell::new(None) };
+        /// What the last `test.box` keeps.
+        static KEPT: RefCell<Weak<()>> = const { RefCell::new(Weak::new()) };
+        /// The node GPUI's own state for that element was made for.
+        static FIRST: Cell<Option<Node>> = const { Cell::new(None) };
+    }
+
+    struct Test;
+
+    fn column(node: Node) -> Stateful<Div> {
+        div().flex().flex_col().id(node.id())
+    }
+
+    /// All a `<View>` is, and it tracks its own focus.
+    fn whole(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+        let kept = node.keep(cx, |_| Rc::new(()));
+        let first = window.use_keyed_state(node.id(), cx, |_, _| node);
+
+        FIRST.set(Some(*first.read(cx)));
+        KEPT.set(Rc::downgrade(&kept));
+        LAST.set(Some(node));
+
+        let focus = node.focus(None, cx);
+        let element = column(node)
+            .track_focus(&focus)
+            .on_click(move |_, _, cx| node.send("change", json!({ "value": 5 }), cx))
+            .children(node.contents(window, cx));
+
+        node.view(element, window, cx)
+    }
+
+    /// Has the keyboard on something inside it, and a part of its own that is only styled.
+    fn field(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+        let own = node.keep(cx, |cx| cx.focus_handle());
+        let focus = node.focus(Some(own), cx);
+        let part = node
+            .children(cx)
+            .into_iter()
+            .find(|child| child.is("test.part", cx))
+            .map(|part| part.styled(div(), window, cx));
+        let inside = div()
+            .id("inside")
+            .size(px(10.))
+            .track_focus(&focus)
+            .children(part);
+
+        node.decorate(column(node), window, cx)
+            .child(inside)
+            .into_any_element()
+    }
+
+    /// Draws what is inside it as it is laid out, over the rest of the window, as a popover does.
+    fn late(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+        let content = canvas(
+            move |bounds, window, cx| {
+                let mut content = deferred(
+                    div()
+                        .absolute()
+                        .left(bounds.left())
+                        .top(bounds.top())
+                        .children(node.contents(window, cx)),
+                )
+                .into_any_element();
+
+                content.prepaint_as_root(bounds.origin, window.viewport_size().into(), window, cx);
+                content
+            },
+            |_, mut content, window, cx| content.paint(window, cx),
+        );
+
+        node.decorate(column(node), window, cx)
+            .child(content)
+            .into_any_element()
+    }
+
+    impl Module for Test {
+        fn name(&self) -> &'static str {
+            "test"
+        }
+
+        fn elements(&self) -> &'static [(&'static str, Draw)] {
+            &[
+                ("box", whole),
+                ("field", field),
+                ("late", late),
+                ("part", |_, _, _| div().into_any_element()),
+            ]
+        }
+
+        /// What `ref.current.paint()` of a package's would call: it does something to the window.
+        fn call_async(&mut self, _: &str, payload: Json, reply: Reply, cx: &mut App) {
+            let node = Node::find(&payload["id"], cx);
+            let window = node.and_then(|node| node.window(cx));
+
+            cx.defer(move |cx| {
+                let size = window.and_then(|window| {
+                    window
+                        .update(cx, |_, window, _| window.viewport_size())
+                        .ok()
+                });
+
+                reply.send(cx, Ok(json!(size.map(|size| f32::from(size.width)))));
+            });
+        }
+    }
+
+    fn module(_: &Context) -> Box<dyn Module> {
+        Box::new(Test)
+    }
+
+    fn window() -> Harness {
+        let mut window = Harness::with(100., 100., &[module]);
+
+        window.activate();
+        window
+    }
+
+    fn square(size: f32, color: &str) -> Json {
+        let size = format!("{size}px");
+
+        json!({ "d": { "size": { "width": size, "height": size }, "background": color } })
+    }
+
+    fn color(state: &str, color: &str) -> Json {
+        json!({ "s": state, "d": { "background": color } })
+    }
+
+    /// The commands that make a node and put it in another.
+    fn node(id: u32, kind: &str, parent: u32, props: Json) -> Vec<Json> {
+        vec![
+            json!(["create", id, kind]),
+            json!(["props", id, props]),
+            json!(["append", parent, id]),
+        ]
+    }
+
+    fn types(window: &mut Harness) -> Vec<String> {
+        window
+            .heard()
+            .iter()
+            .map(|event| format!("{} {}", event["id"], event["type"].as_str().unwrap()))
+            .collect()
+    }
+
+    const RED: Option<[u8; 3]> = Some([255, 0, 0]);
+    const GREEN: Option<[u8; 3]> = Some([0, 255, 0]);
+    const BLUE: Option<[u8; 3]> = Some([0, 0, 255]);
+
+    #[test]
+    fn what_a_package_draws_has_styles_and_events() {
+        let mut window = window();
+
+        window.commit(Json::Array(node(
+            2,
+            "test.box",
+            WINDOW,
+            json!({
+                "events": ["change", "click", "mouseEnter"],
+                "checked": true,
+                "style": [
+                    square(50., "#ffffff"),
+                    { "is": ["checked"], "d": { "background": "#ff0000" } },
+                    color("hover", "#0000ff"),
+                ],
+            }),
+        )));
+
+        if let Some(red) = window.color(25., 25.) {
+            assert_eq!(Some(red), RED);
+            window.hover(25., 25.);
+            assert_eq!(window.color(25., 25.), BLUE);
+        }
+
+        window.press(25., 25., MouseButton::Left);
+
+        let heard = window.heard();
+        let change = heard.iter().find(|event| event["type"] == "change");
+
+        assert_eq!(heard.len(), 3, "{heard:?}");
+        assert_eq!(
+            change,
+            Some(&json!({ "id": 2, "type": "change", "value": 5 }))
+        );
+    }
+
+    #[test]
+    fn what_a_package_draws_has_the_keyboard() {
+        let mut window = window();
+        let states = || {
+            json!([
+                square(50., "#ffffff"),
+                color("focusWithin", "#00ff00"),
+                color("focus", "#ff0000"),
+                color("focusVisible", "#0000ff"),
+            ])
+        };
+        let props = || json!({ "events": ["focus", "blur"], "style": states() });
+
+        // The first has it itself, and the second on something inside of it.
+        window.commit(Json::Array(
+            [
+                node(2, "test.box", WINDOW, props()),
+                node(3, "test.field", WINDOW, props()),
+                node(
+                    4,
+                    "test.part",
+                    3,
+                    json!({ "style": [
+                    square(10., "#ffffff"),
+                    color("disabled", "#ff0000"),
+                ] }),
+                ),
+            ]
+            .concat(),
+        ));
+
+        window.key("tab");
+        assert_eq!(types(&mut window), ["2 focus"]);
+
+        let drawn = window.color(25., 25.).is_some();
+        let colors = |window: &mut Harness| [window.color(25., 25.), window.color(25., 75.)];
+        let white = Some([255, 255, 255]);
+
+        if drawn {
+            assert_eq!(colors(&mut window), [BLUE, white]);
+        }
+
+        window.key("tab");
+        assert_eq!(types(&mut window), ["2 blur", "3 focus"]);
+
+        if drawn {
+            assert_eq!(colors(&mut window), [white, BLUE]);
+            // By the mouse it has the keyboard, and does not show it as Tab does.
+            window.press(5., 55., MouseButton::Left);
+            assert_eq!(colors(&mut window), [white, RED]);
+        }
+
+        window.heard();
+        window.call("focus", json!({ "id": 2, "focus": true }));
+        assert_eq!(types(&mut window), ["2 focus", "3 blur"]);
+        window.call("focus", json!({ "id": 2, "focus": false }));
+        assert_eq!(types(&mut window), ["2 blur"]);
+
+        // One that is disabled gives it up, and Tab goes to what is left.
+        window.call("focus", json!({ "id": 2, "focus": true }));
+        window.commit(json!([
+            ["props", 2, { "events": ["focus", "blur"], "disabled": true, "style": states() }],
+            ["props", 4, { "disabled": true, "style": [
+                square(10., "#ffffff"),
+                color("disabled", "#ff0000"),
+            ] }],
+        ]));
+        assert!(types(&mut window).contains(&"2 blur".to_owned()));
+
+        if drawn {
+            assert_eq!(window.color(25., 25.), white);
+            // The part that is only styled.
+            assert_eq!(window.color(5., 55.), RED);
+        }
+    }
+
+    #[test]
+    fn what_a_package_draws_moves_scrolls_and_is_dragged() {
+        let mut window = window();
+        let motion = json!({
+            "duration": 1000,
+            "from": { "background": "#ff0000" },
+            "to": { "background": "#0000ff" },
+        });
+        let scrolls = json!({
+            "events": ["layout", "scroll", "dragStart"],
+            "drag": true,
+            "scrollbar": false,
+            "style": [{ "d": {
+                "size": { "width": "50px", "height": "50px" },
+                "overflow": { "y": "Scroll" },
+            } }],
+        });
+
+        window.commit(Json::Array(
+            [
+                node(2, "test.box", WINDOW, scrolls),
+                node(
+                    3,
+                    "test.box",
+                    2,
+                    json!({
+                        "animation": [motion],
+                        "style": [{ "d": {
+                            "size": { "width": "50px", "height": "50px" },
+                            "flex_shrink": 0.0,
+                        } }],
+                    }),
+                ),
+                node(
+                    4,
+                    "test.field",
+                    2,
+                    json!({ "style": [{ "d": {
+                    "size": { "width": "50px", "height": "50px" },
+                    "flex_shrink": 0.0,
+                    "background": "#00ff00",
+                } }] }),
+                ),
+            ]
+            .concat(),
+        ));
+
+        let laid = window.heard();
+
+        assert_eq!(laid[0]["type"], "layout", "{laid:?}");
+        assert_eq!(laid[0]["height"], 50.);
+
+        let drawn = window.color(25., 25.).is_some();
+
+        if drawn {
+            assert_eq!(window.color(25., 25.), RED);
+            window.wait(2000);
+            assert_eq!(window.color(25., 25.), BLUE);
+        }
+
+        // `ref.scrollIntoView()`.
+        window.call("scroll", json!({ "id": 4, "show": true }));
+        window.draw();
+        assert!(types(&mut window).contains(&"2 scroll".to_owned()));
+
+        if drawn {
+            assert_eq!(window.color(25., 25.), GREEN);
+        }
+
+        window.input(gpui::MouseDownEvent {
+            position: crate::harness::at(40., 40.),
+            modifiers: gpui::Modifiers::default(),
+            button: MouseButton::Left,
+            click_count: 1,
+            first_mouse: false,
+        });
+        window.input(gpui::MouseMoveEvent {
+            position: crate::harness::at(60., 60.),
+            modifiers: gpui::Modifiers::default(),
+            pressed_button: Some(MouseButton::Left),
+        });
+        assert!(types(&mut window).contains(&"2 dragStart".to_owned()));
+    }
+
+    #[test]
+    fn a_package_can_draw_what_is_inside_later() {
+        let mut window = window();
+
+        window.commit(Json::Array(
+            [
+                node(
+                    2,
+                    "test.late",
+                    WINDOW,
+                    json!({ "style": [
+                    square(20., "#ff0000"),
+                    color("focusWithin", "#0000ff"),
+                ] }),
+                ),
+                // Over the view that comes after it.
+                node(
+                    3,
+                    "view",
+                    2,
+                    json!({ "focusable": true, "style": [
+                    { "d": { "margin": { "top": "20px" } } },
+                    square(20., "#00ff00"),
+                ] }),
+                ),
+                node(
+                    4,
+                    "view",
+                    WINDOW,
+                    json!({ "style": [square(50., "#ff0000")] }),
+                ),
+            ]
+            .concat(),
+        ));
+
+        if window.color(5., 5.).is_some() {
+            assert_eq!(window.color(5., 30.), GREEN);
+            window.key("tab");
+            assert_eq!(window.color(5., 5.), BLUE);
+        }
+    }
+
+    #[test]
+    fn a_node_from_before_a_reload_is_no_node() {
+        let mut window = window();
+        let made = || {
+            Json::Array(
+                [
+                    json!(["create", WINDOW, "window"]),
+                    json!(["props", WINDOW, {}]),
+                    json!(["append", tree::ROOT, WINDOW]),
+                ]
+                .into_iter()
+                .chain(node(
+                    2,
+                    "test.box",
+                    WINDOW,
+                    json!({ "events": ["change"], "on": true }),
+                ))
+                .collect(),
+            )
+        };
+
+        window.commit(made());
+
+        let old = LAST.get().unwrap();
+        let kept = KEPT.with_borrow(Weak::clone);
+
+        assert!(window.update(|_, cx| old.flag("on", cx)));
+        assert!(kept.upgrade().is_some());
+
+        window.reload(made());
+
+        let new = LAST.get().unwrap();
+
+        // The same id, in the same window, and nothing of the old one's.
+        assert_eq!(old.id(), new.id());
+        assert_ne!(old, new);
+        assert!(kept.upgrade().is_none());
+        assert_eq!(FIRST.get(), Some(new));
+        window.heard();
+
+        let told = |window: &mut Harness, node: Node| {
+            window.update(|window, cx| {
+                node.send("change", Json::Null, cx);
+                assert_eq!(node.window(cx).is_some(), node == new);
+                // Nothing is drawn outside of a frame, which the old one does not come to.
+                assert!(node == new || node.draw(window, cx).is_none());
+            });
+            types(window)
+        };
+
+        assert!(told(&mut window, old).is_empty());
+        assert_eq!(told(&mut window, new), ["2 change"]);
+    }
+
+    #[test]
+    fn what_a_package_keeps_goes_with_its_node() {
+        let mut window = window();
+
+        window.commit(Json::Array(
+            [
+                node(
+                    2,
+                    "view",
+                    WINDOW,
+                    json!({ "style": [
+                    square(50., "#ff0000"),
+                    color("focusWithin", "#0000ff"),
+                ] }),
+                ),
+                node(3, "test.box", 2, json!({ "events": ["change", "blur"] })),
+            ]
+            .concat(),
+        ));
+
+        let node = LAST.get().unwrap();
+        let kept = KEPT.with_borrow(Weak::clone);
+
+        window.key("tab");
+        assert!(kept.upgrade().is_some());
+        window.commit(json!([["remove", 2, 3]]));
+        assert!(kept.upgrade().is_none());
+        window.heard();
+        window.update(|_, cx| node.send("change", Json::Null, cx));
+        assert!(window.heard().is_empty());
+
+        if window.color(25., 25.).is_some() {
+            assert_eq!(window.color(25., 25.), RED);
+        }
+
+        // The keyboard is not lost with it.
+        window.commit(Json::Array(self::node(
+            4,
+            "test.box",
+            2,
+            json!({ "events": ["focus"] }),
+        )));
+        window.key("tab");
+        assert_eq!(types(&mut window), ["4 focus"]);
+    }
+
+    #[test]
+    fn each_window_has_its_own_nodes() {
+        let mut window = window();
+        let other = WINDOW + 10;
+
+        window.commit(Json::Array(
+            [
+                vec![
+                    json!(["create", other, "window"]),
+                    json!(["props", other, {}]),
+                    json!(["append", tree::ROOT, other]),
+                ],
+                node(2, "test.box", WINDOW, json!({ "events": ["focus"] })),
+                node(3, "test.box", other, json!({ "events": ["focus"] })),
+            ]
+            .concat(),
+        ));
+
+        // The window the commit asks for is opened here, on no screen.
+        window.host.state.borrow_mut().effects.clear();
+
+        let opened = window.open(other, 70.);
+
+        window.heard();
+        window.key("tab");
+        assert_eq!(types(&mut window), ["2 focus"]);
+
+        let nodes =
+            window.update(|_, cx| [2, 3].map(|id| Node::find(&json!(id), cx).unwrap().window(cx)));
+
+        assert_eq!(nodes[1], Some(opened));
+        assert_ne!(nodes[0], nodes[1]);
+
+        // What a ref's method does ends in the window its node is in.
+        window
+            .host
+            .run("globalThis.__dispatch = (kind, payload) => { globalThis.answer = payload }; ''");
+        window.call(
+            "native",
+            json!({ "id": 1, "module": "test", "method": "paint", "payload": { "id": 3 } }),
+        );
+
+        let answer: Json = serde_json::from_str(&window.host.run("answer")).unwrap();
+
+        assert_eq!(answer["value"], 70.);
+    }
+}

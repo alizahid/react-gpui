@@ -47,6 +47,7 @@ export {
   type MouseEvent,
   type NodeHandle,
   type ObjectFit,
+  requireNativeComponent,
   type ScrollEvent,
   type Size,
   type Spring,

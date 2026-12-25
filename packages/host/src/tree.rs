@@ -1,11 +1,15 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
 use std::{
+    any::Any,
     cell::{Cell, OnceCell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -13,6 +17,7 @@ use gpui::{AnyWindowHandle, Entity, FocusHandle, Image, ImageFormat, Resource, S
 use serde_json::{Map, Value as Json};
 
 use crate::{
+    element::Draw,
     images::{Drawing, Key},
     scroll::{Laid, Scroll},
     style::Motion,
@@ -28,9 +33,10 @@ pub const ROOT: u32 = 0;
 pub enum Pseudo {
     Hover,
     Active,
+    // Under the two after it, as GPUI has its own.
+    FocusWithin,
     Focus,
     FocusVisible,
-    FocusWithin,
     Disabled,
     ContextMenu,
     GroupHover,
@@ -56,6 +62,8 @@ pub struct Rule {
 #[derive(Default)]
 pub struct Node {
     pub kind: String,
+    /// What draws it, for one that is a package's.
+    pub draw: Option<Draw>,
     pub parent: Option<u32>,
     pub children: Vec<u32>,
     pub text: String,
@@ -187,6 +195,13 @@ pub enum Effect {
 }
 
 pub struct State {
+    /// Which load of the app this is the tree of. No two in a process have the same.
+    pub load: u32,
+    /// What packages draw, by the kinds of node they draw it for: `ui.button`.
+    pub draws: HashMap<String, Draw>,
+    /// What packages keep for their nodes from frame to frame. Made, like the inputs, while the
+    /// tree is borrowed.
+    pub kept: RefCell<HashMap<u32, Box<dyn Any>>>,
     pub nodes: HashMap<u32, Node>,
     pub windows: HashMap<u32, AnyWindowHandle>,
     /// Windows left open by the app a reload replaced, oldest first, for the new app to take over.
@@ -252,7 +267,12 @@ pub enum Ask {
 
 impl Default for State {
     fn default() -> Self {
+        static LOADS: AtomicU32 = AtomicU32::new(0);
+
         Self {
+            load: LOADS.fetch_add(1, Ordering::Relaxed),
+            draws: HashMap::new(),
+            kept: RefCell::default(),
             nodes: HashMap::from([(ROOT, Node::default())]),
             windows: HashMap::new(),
             spare: VecDeque::new(),
@@ -530,6 +550,7 @@ impl State {
                     self.nodes.insert(
                         id(1),
                         Node {
+                            draw: self.draws.get(&kind).copied(),
                             kind,
                             ..Default::default()
                         },
@@ -646,6 +667,7 @@ impl State {
 
         while let Some(id) = pending.pop() {
             self.inputs.get_mut().remove(&id);
+            self.kept.get_mut().remove(&id);
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);
             self.laid.get_mut().remove(&id);

@@ -410,6 +410,37 @@ function element<
   )
 }
 
+// --- What packages draw ---
+
+const drawn = new Set<string>()
+
+/** The kind, once the host has said that a package built into it draws this. */
+function native(kind: string) {
+  if (!drawn.has(kind)) {
+    if (!call<boolean>('draws', kind)) {
+      throw new Error(`no package built into this app's host draws "${kind}"`)
+    }
+
+    drawn.add(kind)
+  }
+
+  return kind
+}
+
+/**
+ * The component for an element that the Rust half of a package draws, by the names of its module
+ * and of the element: `requireNativeComponent<ButtonProps>('ui.button')`. React Native's.
+ *
+ * It hands the Rust half its props and children. Its `style`, `animation`, `spring`, `tooltip`
+ * and `ref` are what they are on a `<View>`, and a prop that is a function, as `onChange`, is
+ * called when the Rust half sends that event.
+ */
+export function requireNativeComponent<Props extends object = ViewProps>(
+  name: string
+): (props: Props) => ReactNode {
+  return (props) => element(native(name), props)
+}
+
 // --- App ---
 
 export interface AppProps {

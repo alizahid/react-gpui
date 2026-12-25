@@ -90,6 +90,21 @@ impl Harness {
         self.draw();
     }
 
+    /// Opens another window, for a `<Window>` of this id in the tree, on no screen either.
+    pub fn open(&mut self, id: u32, width: f32) -> AnyWindowHandle {
+        let window = self
+            .cx
+            .open_window(size(px(width), px(100.)), |window, cx| {
+                cx.new(|cx| RootView::new(id, Json::Null, window, cx))
+            })
+            .unwrap()
+            .into();
+
+        self.host.state.borrow_mut().windows.insert(id, window);
+        self.cx.run_until_parked();
+        window
+    }
+
     /// Loads the app again as a save does, with a bundle that makes this commit. The window goes
     /// to the first `<Window>` in it.
     pub fn reload(&mut self, commands: Json) {
@@ -175,6 +190,36 @@ impl Harness {
             button,
             click_count: 1,
         });
+    }
+
+    /// Presses a key, `a` or `shift-tab`, and lets it go.
+    pub fn key(&mut self, key: &'static str) {
+        let keystroke = gpui::Keystroke::parse(key).unwrap();
+
+        self.update(|window, cx| {
+            window.dispatch_keystroke(keystroke.clone(), cx);
+        });
+        self.draw();
+        self.input(gpui::KeyUpEvent { keystroke });
+    }
+
+    /// Makes it the window in front, which is the one with the keyboard.
+    pub fn activate(&mut self) {
+        self.update(|window, _| window.activate_window());
+        self.cx.run_until_parked();
+        // GPUI asks where the mouse is again, which here is the corner.
+        self.hover(-1., -1.);
+        self.heard();
+    }
+
+    /// Does what a ref's method does, or anything else JavaScript can ask of the host.
+    pub fn call(&mut self, op: &str, payload: Json) {
+        let payload = Json::String(payload.to_string());
+
+        self.host.run(&format!("__host('{op}', {payload}); ''"));
+        // What JavaScript asks for is done once it returns.
+        self.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+        self.draw();
     }
 
     /// The events JavaScript has heard since it was last asked.

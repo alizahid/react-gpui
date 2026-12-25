@@ -2321,6 +2321,69 @@ Terminal=false
   assert.equal(sent.filter(([op]) => op === 'props').length, 2)
 }
 
+// What a package draws goes to the host by its own name, with what any view has. An event of its
+// own can have the name of one of the host's.
+{
+  const sent: unknown[][] = []
+
+  Object.assign(globalThis, {
+    __host: (op: string, payload: string) => {
+      if (op === 'commit') {
+        sent.push(...JSON.parse(payload))
+      }
+
+      return op === 'draws' ? String(payload === '"ui.dialog"') : undefined
+    },
+  })
+
+  const { createElement: h } = await import('react')
+  const { requireNativeComponent } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const Dialog = requireNativeComponent<{
+    dragging: boolean
+    onClose: (event: unknown) => void
+    onDragEnd: (event: unknown) => void
+    style: object
+    tooltip: string
+  }>('ui.dialog')
+  const closed: unknown[] = []
+
+  assert.throws(
+    () => requireNativeComponent('ui.other')({}),
+    /no package built into this app's host draws "ui.other"/u
+  )
+  render(
+    h(Dialog, {
+      dragging: true,
+      onClose: (event) => closed.push(event),
+      onDragEnd: (event) => closed.push(event),
+      style: { opacity: { default: 1, ':open': 0.5 } },
+      tooltip: 'more',
+    })
+  )
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  const [, id] =
+    sent.find(([op, , kind]) => op === 'create' && kind === 'ui.dialog') ?? []
+  const [, , props] =
+    sent.find(([op, node]) => op === 'props' && node === id) ?? []
+
+  assert.deepEqual(props, {
+    dragging: true,
+    events: ['close', 'dragEnd'],
+    style: [{ d: { opacity: 1 } }, { d: { opacity: 0.5 }, is: ['open'] }],
+  })
+  assert.ok(sent.some(([op, , kind]) => op === 'create' && kind === 'tooltip'))
+
+  const { __dispatch: dispatch } = globalThis as unknown as {
+    __dispatch: (kind: string, payload: string) => void
+  }
+
+  dispatch('event', JSON.stringify({ id, type: 'close' }))
+  dispatch('event', JSON.stringify({ id, type: 'dragEnd', value: 3 }))
+  assert.deepEqual(closed, [{ type: 'close' }, { type: 'dragEnd', value: 3 }])
+}
+
 // All that is asked for before a frame is called in it, once the host is told, and what those
 // ask for is for the next. This is last: it puts the app's own globals in place of Bun's.
 {

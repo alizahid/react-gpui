@@ -223,12 +223,12 @@ impl Render for RootView {
                 )
         });
 
-        scroll::followed(window);
-
         // Painted first, so it hears each wheel event before any view does.
         let wheel = canvas(
             |_, _, _| (),
             |_, (), window, _| {
+                // By now everything is built, what a package draws as it is laid out too.
+                scroll::followed(window);
                 window.on_mouse_event(|event: &ScrollEvent, phase, _, _| {
                     if phase == DispatchPhase::Capture {
                         scroll::gesture(event);
@@ -392,7 +392,8 @@ fn deferred_priority(node: &Node) -> Option<usize> {
         .map(|priority| priority as usize)
 }
 
-fn build(
+/// The element of a node, or nothing for one that does not show.
+pub fn build(
     state: &State,
     id: u32,
     width: f32,
@@ -418,65 +419,24 @@ fn build(
                 .iter()
                 .filter_map(|&child| build(state, child, width, window, cx))
                 .collect();
+            let enabled = node.flag("focusable") && !node.flag("disabled");
+            let (focus, reveal) = focus(state, node, id, enabled, window, cx);
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
-            let mut view = div().flex().flex_col().id(id as usize);
-            let (focus, reveal) = focus(state, node, id, window, cx);
+            let view = div()
+                .flex()
+                .flex_col()
+                .id(id as usize)
+                .when_some(focus, |view, focus| view.track_focus(&focus))
+                .children(children);
 
-            if let Some(focus) = focus {
-                view = view.track_focus(&focus);
-            }
-
-            let mut view = decorate(view, state, node, id, width, window);
-            let drags = node.flag("drag") || node.props.contains_key("dragFiles");
-            let sized = (drags && !copying).then(scroll::Laid::default);
-
-            if let Some(sized) = &sized {
-                view = draggable(view, state, node, id, sized.clone());
-            }
-
-            // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
-            // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
-            let overflow = view.style().overflow.clone();
-            let axes = point(
-                overflow.x == Some(Overflow::Scroll),
-                overflow.y == Some(Overflow::Scroll),
-            );
-            // ponytail: a copy of a view that scrolls shows it from its start. Give the copy
-            // the view's offset if that is ever dragged.
-            let scroll = (!copying && (axes.x || axes.y)).then(|| {
-                let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
-
-                *scroll.snaps.borrow_mut() = node
-                    .props
-                    .get("snapToOffsets")
-                    .and_then(Json::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|offset| offset.as_f64().map(|offset| offset as f32))
-                    .collect();
-
-                scroll::Scroller {
-                    scroll,
-                    axes,
-                    bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
-                    listens: node.hears("scroll"),
-                }
-            });
-
-            if let Some(scroller) = &scroll {
-                view = view.track_scroll(&scroller.scroll.handle);
-            }
-
-            let laid = (!copying && node.hears("layout"))
-                .then(|| state.laid.borrow_mut().entry(id).or_default().clone());
-
-            scroll::wrap(
-                animated(view.children(children), state, node, id),
+            viewed(
+                view,
+                state,
+                node,
                 id,
-                scroll,
+                window,
                 reveal,
-                laid,
-                sized,
+                listened(state, node, id),
             )
         }
         // What floats over a view is not the view.
@@ -493,7 +453,6 @@ fn build(
                 state,
                 node,
                 id,
-                width,
                 window,
             )
             .block_mouse_except_scroll()
@@ -567,7 +526,7 @@ fn build(
                 Some(Role::Label) => div().id(id as usize).aria_value(text.clone()),
                 _ => div().id(id as usize).aria_label(text.clone()),
             };
-            let paragraph = decorate(element, state, node, id, width, window);
+            let paragraph = decorate(element, state, node, id, window);
             let styled = StyledText::new(text).with_highlights(said.highlights);
 
             // Something to click in it makes it GPUI's `InteractiveText`, for the hand over what
@@ -653,7 +612,7 @@ fn build(
             }
             .object_fit(fit);
 
-            let image = decorate(image.id(id as usize), state, node, id, width, window);
+            let image = decorate(image.id(id as usize), state, node, id, window);
 
             animated(image, state, node, id)
         }
@@ -698,7 +657,7 @@ fn build(
             )
             .size_full();
 
-            decorate(element, state, node, id, width, window)
+            decorate(element, state, node, id, window)
                 .child(drawn)
                 .into_any_element()
         }
@@ -715,7 +674,7 @@ fn build(
                 .when(!node.flag("multiline"), Styled::justify_center)
                 .id(id as usize);
 
-            decorate(field, state, node, id, width, window)
+            decorate(field, state, node, id, window)
                 .children(text)
                 .into_any_element()
         }
@@ -776,7 +735,7 @@ fn build(
                     |field, placeholder| field.aria_placeholder(placeholder.to_owned()),
                 );
 
-            let field = decorate(field, state, node, id, width, window)
+            let field = decorate(field, state, node, id, window)
                 .when(enabled, move |field| {
                     field
                         .on_key_down(move |event, window, cx| {
@@ -827,7 +786,34 @@ fn build(
 
             scroll::wrap(field, id, None, reveal, None, None)
         }
-        _ => return None,
+        // A package's.
+        _ => {
+            let draw = node.draw?;
+
+            // ponytail: a copy of one is its box and what is in it, with nothing the package
+            // draws itself. Have the package draw the copy if that ever shows.
+            if copying {
+                let children: Vec<_> = node
+                    .children
+                    .iter()
+                    .filter_map(|&child| build(state, child, width, window, cx))
+                    .collect();
+
+                return Some(
+                    decorate(div().id(id as usize), state, node, id, window)
+                        .children(children)
+                        .into_any_element(),
+                );
+            }
+
+            let element = draw(crate::Node::new(state, id), window, cx);
+            // It has a handle to take the keyboard by if the package asked for one, just now or
+            // for a frame before.
+            let enabled = state.focuses.borrow().contains_key(&id) && !node.flag("disabled");
+            let (_, reveal) = focus(state, node, id, enabled, window, cx);
+
+            scroll::wrap(element, id, None, reveal, listened(state, node, id), None)
+        }
     };
 
     // GPUI paints in tree order. What it also has is a way to paint an element after the rest
@@ -836,6 +822,125 @@ fn build(
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
+}
+
+/// The size JavaScript was last told a node has, if it listens for that.
+fn listened(state: &State, node: &Node, id: u32) -> Option<scroll::Laid> {
+    (state.copying.get().is_none() && node.hears("layout"))
+        .then(|| state.laid.borrow_mut().entry(id).or_default().clone())
+}
+
+/// An element with all that a `<View>` has: what `decorate` gives it, and it is dragged, scrolls
+/// and moves.
+pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
+    element: E,
+    state: &State,
+    node: &Node,
+    id: u32,
+    window: &Window,
+    reveal: bool,
+    laid: Option<scroll::Laid>,
+) -> AnyElement {
+    let copying = state.copying.get().is_some();
+    let mut view = decorate(element, state, node, id, window);
+    let drags = node.flag("drag") || node.props.contains_key("dragFiles");
+    let sized = (drags && !copying).then(scroll::Laid::default);
+
+    if let Some(sized) = &sized {
+        view = draggable(view, state, node, id, sized.clone());
+    }
+
+    // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
+    // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
+    let overflow = view.style().overflow.clone();
+    let axes = point(
+        overflow.x == Some(Overflow::Scroll),
+        overflow.y == Some(Overflow::Scroll),
+    );
+    // ponytail: a copy of a view that scrolls shows it from its start. Give the copy
+    // the view's offset if that is ever dragged.
+    let scroll = (!copying && (axes.x || axes.y)).then(|| {
+        let scroll = state.scrolls.borrow_mut().entry(id).or_default().clone();
+
+        *scroll.snaps.borrow_mut() = node
+            .props
+            .get("snapToOffsets")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|offset| offset.as_f64().map(|offset| offset as f32))
+            .collect();
+
+        scroll::Scroller {
+            scroll,
+            axes,
+            bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
+            listens: node.hears("scroll"),
+        }
+    });
+
+    if let Some(scroller) = &scroll {
+        view = view.track_scroll(&scroller.scroll.handle);
+    }
+
+    scroll::wrap(
+        animated(view, state, node, id),
+        id,
+        scroll,
+        reveal,
+        laid,
+        sized,
+    )
+}
+
+/// Gives an element that hears nothing a node's styles, with those for the states that are
+/// known as it is built.
+pub fn styled<E: Styled>(
+    mut element: E,
+    state: &State,
+    node: &Node,
+    id: u32,
+    window: &Window,
+) -> E {
+    let disabled = node.flag("disabled");
+    let mut rules: Vec<_> = node
+        .rules(f32::from(window.viewport_size().width))
+        .filter(|rule| match rule.pseudo {
+            None => true,
+            Some(Pseudo::Disabled) => disabled,
+            Some(pseudo) => !disabled && keyboard(state, node, id, pseudo, window) == Some(true),
+        })
+        .collect();
+
+    rules.sort_by_key(|rule| rule.pseudo);
+
+    for rule in rules {
+        element.style().refine(&rule.style);
+    }
+
+    element
+}
+
+/// Whether the keyboard is where a style is for, if that is the host's to say. GPUI says it for
+/// an element that tracks what it has the keyboard by. A package's may do so on something
+/// inside, and nothing of GPUI's is for what has the keyboard inside it.
+fn keyboard(state: &State, node: &Node, id: u32, pseudo: Pseudo, window: &Window) -> Option<bool> {
+    let has = || {
+        state
+            .focuses
+            .borrow()
+            .get(&id)
+            .is_some_and(|(handle, _)| handle.is_focused(window))
+    };
+
+    match pseudo {
+        Pseudo::FocusWithin => Some(within(state, id, window)),
+        Pseudo::Focus if node.draw.is_some() => Some(has()),
+        Pseudo::FocusVisible if node.draw.is_some() => {
+            Some(has() && window.last_input_was_keyboard())
+        }
+        _ => None,
+    }
 }
 
 /// A listener that has a text box do something when an action reaches it.
@@ -849,14 +954,14 @@ fn edit<A>(
 }
 
 /// Applies a node's styles and events to its element.
-fn decorate<E: Styled + StatefulInteractiveElement>(
+pub fn decorate<E: Styled + StatefulInteractiveElement>(
     mut element: E,
     state: &State,
     node: &Node,
     id: u32,
-    width: f32,
     window: &Window,
 ) -> E {
+    let width = f32::from(window.viewport_size().width);
     // In the order of `Pseudo`, which the styles of a drag go on in.
     let mut conditional: BTreeMap<Pseudo, Rc<StyleRefinement>> = BTreeMap::new();
     // The group each of `GroupHover`, `GroupActive` and `GroupDragOver` is about. `style.ts` lets a style name
@@ -981,9 +1086,10 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     let files = node.hears("dropFiles");
 
     for (pseudo, refinement) in conditional {
-        // GPUI has a style for what is inside of what has the keyboard, and none for what has it
-        // inside. Only a state of the pointer's goes over this one, so it is as good as its own.
-        if pseudo == Pseudo::FocusWithin && !within(state, id, window) {
+        // GPUI puts these on under its other states, so they are as good as the view's own.
+        let known = keyboard(state, node, id, pseudo, window);
+
+        if known == Some(false) {
             continue;
         }
 
@@ -998,17 +1104,18 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             style
         };
 
+        if known.is_some() {
+            let style = refine(StyleRefinement::default());
+
+            element.style().refine(&style);
+            continue;
+        }
+
         element = match pseudo {
             Pseudo::Hover => element.hover(refine),
             Pseudo::Active => element.active(refine),
             Pseudo::Focus => element.focus(refine),
             Pseudo::FocusVisible => element.focus_visible(refine),
-            Pseudo::FocusWithin => {
-                let style = refine(StyleRefinement::default());
-
-                element.style().refine(&style);
-                element
-            }
             Pseudo::GroupHover => element.group_hover(groups[&pseudo].to_owned(), refine),
             Pseudo::GroupActive => element.group_active(groups[&pseudo].to_owned(), refine),
             // While anything is dragged over its group. GPUI styles nothing on an element
@@ -1057,10 +1164,12 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
                         }
                     })
             }
-            // Taken out above, or on a view nothing can be dropped on.
-            Pseudo::Disabled | Pseudo::ContextMenu | Pseudo::DragAccept | Pseudo::DragReject => {
-                element
-            }
+            // Taken out or put on above, or on a view nothing can be dropped on.
+            Pseudo::Disabled
+            | Pseudo::ContextMenu
+            | Pseudo::FocusWithin
+            | Pseudo::DragAccept
+            | Pseudo::DragReject => element,
         };
     }
 
@@ -1490,13 +1599,14 @@ fn loaded(
     }
 }
 
-/// The focus handle of a view that can take the keyboard. It is kept from frame to frame, so that
-/// JavaScript can send the keyboard to it, and can be told when it comes and goes. With it,
-/// whether the view is to come into view, which any view can be asked to.
+/// The focus handle of a node, if it can take the keyboard, which is what `enabled` says. It is
+/// kept from frame to frame, so that JavaScript can send the keyboard to it, and can be told when
+/// it comes and goes. With it, whether the node is to come into view, which any can be asked to.
 fn focus(
     state: &State,
     node: &Node,
     id: u32,
+    enabled: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> (Option<FocusHandle>, bool) {
@@ -1504,7 +1614,6 @@ fn focus(
         return (None, false);
     }
 
-    let enabled = node.flag("focusable") && !node.flag("disabled");
     let mut focuses = state.focuses.borrow_mut();
 
     // One that could take it before still has to give it up and say so. Any other is done here,
@@ -1546,7 +1655,7 @@ fn focus(
 /// A focus handle given a node's `tabIndex`, which is HTML's: below zero and Tab passes it
 /// over, zero or none and it comes where it is in the tree, above zero and it comes before all
 /// of those, lowest first.
-fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
+pub fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
     let index = node
         .props
         .get("tabIndex")
