@@ -4,7 +4,7 @@
 use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt::Display,
     path::Path,
     rc::{Rc, Weak},
@@ -15,7 +15,7 @@ use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, ClipboardEntry, ClipboardItem, Global, Image,
     ImageFormat, PathPromptOptions, PromptButton, PromptLevel, QuitMode, SharedString,
     SystemNotification, SystemNotificationAction, TitlebarOptions, Window, WindowAppearance,
-    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
+    WindowBackgroundAppearance, WindowBounds, WindowId, WindowKind, WindowOptions, point, px, size,
 };
 use rusty_hermes::{CompileOptions, Function, JsString, Runtime, RuntimeConfig, Value};
 use serde_json::{Value as Json, json};
@@ -35,6 +35,11 @@ pub struct Host {
     /// Where `REACT_GPUI_PROFILE` says to write what JavaScript spent its first ten seconds on,
     /// as a profile Chrome's DevTools opens, until it is written.
     profile: Cell<Option<(String, Instant)>>,
+    /// Since when JavaScript has waited to be told of a frame, while it does.
+    awaited: Cell<Option<Instant>>,
+    /// The windows that are to tell of their next frame. One that is not seen has none until it
+    /// is, so a window is not asked again before it has told.
+    telling: RefCell<HashSet<WindowId>>,
 }
 
 /// How GPUI callbacks reach the host.
@@ -347,6 +352,8 @@ impl Host {
             state,
             modules,
             profile: Cell::new(profile.map(|file| (file, Instant::now()))),
+            awaited: Cell::default(),
+            telling: RefCell::default(),
         }))
     }
 
@@ -474,6 +481,13 @@ impl Host {
         }
     }
 
+    /// Tells JavaScript that a frame is about to be drawn, if it waits for one.
+    fn frame(self: &Rc<Self>, cx: &mut App) {
+        if self.awaited.take().is_some() {
+            self.dispatch(cx, "frame", Json::Null);
+        }
+    }
+
     fn perform(self: &Rc<Self>, cx: &mut App, effect: Effect) {
         let host = Rc::downgrade(self);
 
@@ -492,25 +506,35 @@ impl Host {
             // As often as the screen draws, whichever window is first. A window that is not seen
             // draws nothing, and one that closes never will: it is once a second without one.
             Effect::Frame => {
-                let told = Rc::new(Cell::new(false));
-                let tell = move |cx: &mut App| {
-                    if !told.replace(true) {
-                        answer(cx, &host, "frame", Json::Null);
-                    }
-                };
+                let asked = Some(Instant::now());
                 let timer = cx.background_executor().timer(Duration::from_secs(1));
 
-                for &window in self.state.borrow().windows.values() {
-                    let tell = tell.clone();
+                self.awaited.set(asked);
 
-                    with_window(cx, window, |window| {
-                        window.on_next_frame(move |_, cx| tell(cx));
-                    });
+                for &window in self.state.borrow().windows.values() {
+                    let (id, host) = (window.window_id(), host.clone());
+
+                    if self.telling.borrow_mut().insert(id) {
+                        with_window(cx, window, move |window| {
+                            window.on_next_frame(move |_, cx| {
+                                if let Some(host) = host.upgrade() {
+                                    host.telling.borrow_mut().remove(&id);
+                                    host.frame(cx);
+                                }
+                            });
+                        });
+                    }
                 }
 
                 cx.spawn(async move |cx| {
                     timer.await;
-                    cx.update(|cx| tell(cx));
+                    cx.update(|cx| {
+                        if let Some(host) = host.upgrade()
+                            && host.awaited.get() == asked
+                        {
+                            host.frame(cx);
+                        }
+                    });
                 })
                 .detach();
             }
@@ -958,6 +982,10 @@ pub fn closed(cx: &mut App, window: gpui::WindowId) {
     let Some(host) = cx.try_global::<HostHandle>().map(|host| host.0.clone()) else {
         return;
     };
+
+    // The frame it was asked for will not come.
+    host.telling.borrow_mut().remove(&window);
+
     let id = {
         let mut state = host.state.borrow_mut();
         let id = state

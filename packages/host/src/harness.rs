@@ -224,6 +224,51 @@ fn a_frame_is_told_of_once_as_it_begins_or_after_a_while_without_one() {
 }
 
 #[test]
+fn a_window_that_is_not_seen_is_asked_for_one_frame_and_no_more() {
+    let mut window = Harness::new(100., 100.);
+    // Given no frames below, as the system gives none to a window behind another.
+    let hidden: AnyWindowHandle = window
+        .cx
+        .open_window(size(px(100.), px(100.)), |window, cx| {
+            cx.new(|cx| RootView::new(WINDOW + 1, Json::Null, window, cx))
+        })
+        .unwrap()
+        .into();
+
+    window
+        .host
+        .state
+        .borrow_mut()
+        .windows
+        .insert(WINDOW + 1, hidden);
+    window.host.run(
+        "globalThis.frames = 0;
+         globalThis.__dispatch = (kind) => {
+             if (kind === 'frame') { frames += 1; __host('frame', 'null') }
+         };
+         __host('frame', 'null'); ''",
+    );
+    window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+
+    for _ in 0..10 {
+        window.cx.run_until_parked();
+        window.update(|window, cx| window.simulate_next_frame(cx));
+    }
+
+    assert_eq!(window.host.run("String(frames)"), "10");
+    window.cx.run_until_parked();
+
+    let kept = window
+        .cx
+        .update_window(hidden, |_, window, cx| window.simulate_next_frame(cx))
+        .unwrap();
+
+    // The one it has is for whichever frame is asked for by the time it is seen.
+    assert_eq!(kept, 1);
+    assert_eq!(window.host.run("String(frames)"), "11");
+}
+
+#[test]
 fn an_animation_goes_from_one_style_to_the_next() {
     let mut window = Harness::new(100., 100.);
     let run = |from: &str, to: &str| {
