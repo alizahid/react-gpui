@@ -12,8 +12,9 @@ pub fn settings() -> Json {
     settings
 }
 
-/// How dates and numbers are written: the calendar, the digits, and whether a day, a month and a
-/// year are padded. Each is as CLDR names it.
+/// How dates, times and numbers are written: the calendar, the digits, whether a day, a month and
+/// a year are padded, and whether the hours of a day are counted twice to 12 or once to 24. Each
+/// is as CLDR names it.
 #[cfg(target_os = "macos")]
 fn written(locale: &str) -> Json {
     use objc2_foundation::{NSLocale, NSString};
@@ -37,7 +38,7 @@ fn written(locale: &str) -> Json {
 fn written(_locale: &str) -> Json {
     use windows_sys::Win32::Globalization::{
         GetLocaleInfoEx, LOCALE_ICALENDARTYPE, LOCALE_IDIGITSUBSTITUTION, LOCALE_RETURN_NUMBER,
-        LOCALE_SNATIVEDIGITS, LOCALE_SSHORTDATE,
+        LOCALE_SNATIVEDIGITS, LOCALE_SSHORTDATE, LOCALE_STIMEFORMAT,
     };
 
     // The longest of these is a date pattern, which is 80 at most.
@@ -81,6 +82,7 @@ fn written(_locale: &str) -> Json {
         windows_calendar(number(LOCALE_ICALENDARTYPE)),
         numbering(digits),
         padding(&text(LOCALE_SSHORTDATE)),
+        cycle(&text(LOCALE_STIMEFORMAT)),
     )
 }
 
@@ -89,33 +91,40 @@ fn written(_locale: &str) -> Json {
 fn written(locale: &str) -> Json {
     // SAFETY: an empty name is the environment's, and no locale is built on another.
     let time = unsafe { libc::newlocale(libc::LC_TIME_MASK, c"".as_ptr(), std::ptr::null_mut()) };
-    let mut pattern = String::new();
+    let (mut date, mut clock) = (String::new(), String::new());
 
     // Null when the environment names a locale that is not installed.
     if !time.is_null() {
-        // SAFETY: the string lives as long as the locale, and is copied before that is freed.
+        // SAFETY: the strings live as long as the locale, and are copied before that is freed.
         unsafe {
-            pattern = std::ffi::CStr::from_ptr(libc::nl_langinfo_l(libc::D_FMT, time))
-                .to_string_lossy()
-                .into_owned();
+            for (pattern, what) in [(&mut date, libc::D_FMT), (&mut clock, libc::T_FMT)] {
+                *pattern = std::ffi::CStr::from_ptr(libc::nl_langinfo_l(what, time))
+                    .to_string_lossy()
+                    .into_owned();
+            }
             libc::freelocale(time);
         }
     }
 
     let (calendar, digits) = usual(locale);
 
-    dated(calendar, digits, strftime_padding(&pattern))
+    dated(
+        calendar,
+        digits,
+        strftime_padding(&date),
+        strftime_cycle(&clock),
+    )
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn written(_locale: &str) -> Json {
-    dated("gregory", "latn", [false; 3])
+    dated("gregory", "latn", [false; 3], "h23")
 }
 
 /// Whether a year, a month and a day are written with two digits.
 type Padding = [bool; 3];
 
-fn dated(calendar: &str, digits: &str, [year, month, day]: Padding) -> Json {
+fn dated(calendar: &str, digits: &str, [year, month, day]: Padding, cycle: &str) -> Json {
     let padded = |two: bool| if two { "2-digit" } else { "numeric" };
 
     json!({
@@ -124,6 +133,7 @@ fn dated(calendar: &str, digits: &str, [year, month, day]: Padding) -> Json {
         "year": padded(year),
         "month": padded(month),
         "day": padded(day),
+        "hourCycle": cycle,
     })
 }
 
@@ -151,6 +161,29 @@ fn padding(pattern: &str) -> Padding {
         count('M') + count('L') == 2,
         count('d') == 2,
     ]
+}
+
+/// How the hours are counted in such a pattern of a time, `h:mm a` or `HH:mm`. French has an `h`
+/// for a word in it too, `HH 'h'`.
+#[cfg(any(test, not(target_os = "linux")))]
+fn cycle(pattern: &str) -> &'static str {
+    if pattern.contains(['h', 'K']) && !pattern.contains(['H', 'k']) {
+        "h12"
+    } else {
+        "h23"
+    }
+}
+
+/// The same of a `strftime` pattern, where `%r` is a time with AM or PM.
+#[cfg(any(test, target_os = "linux"))]
+fn strftime_cycle(pattern: &str) -> &'static str {
+    let twelve = ["%r", "%I", "%-I", "%OI", "%l"];
+
+    if twelve.iter().any(|field| pattern.contains(field)) {
+        "h12"
+    } else {
+        "h23"
+    }
 }
 
 /// The padding in a `strftime` pattern, such as `%d.%m.%Y`, which Linux uses. A year of `%y` is
@@ -235,11 +268,11 @@ fn of(locale: &objc2_foundation::NSLocale) -> Json {
     use objc2_foundation::{NSDateFormatter, NSNumber, NSNumberFormatter, ns_string};
 
     let calendar = locale.calendarIdentifier().to_string();
-    // The order and padding this locale writes a short date of numbers with, as `dd/MM/y`.
-    let pattern =
-        NSDateFormatter::dateFormatFromTemplate_options_locale(ns_string!("yMd"), 0, Some(locale))
+    let pattern = |template| {
+        NSDateFormatter::dateFormatFromTemplate_options_locale(template, 0, Some(locale))
             .map(|pattern| pattern.to_string())
-            .unwrap_or_default();
+            .unwrap_or_default()
+    };
     let numbers = NSNumberFormatter::new();
 
     numbers.setLocale(Some(locale));
@@ -256,7 +289,10 @@ fn of(locale: &objc2_foundation::NSLocale) -> Json {
             other => other,
         },
         numbering(zero),
-        padding(&pattern),
+        // The order and padding this locale writes a short date of numbers with, as `dd/MM/y`.
+        padding(&pattern(ns_string!("yMd"))),
+        // An hour, the way the locale has it, or the user where they chose the other.
+        cycle(&pattern(ns_string!("j"))),
     )
 }
 
@@ -271,35 +307,36 @@ mod tests {
     #[test]
     fn a_locale_says_how_it_writes_dates_and_numbers() {
         let of = |id| of(&NSLocale::localeWithLocaleIdentifier(id));
-        let written = |calendar, digits, month, day| {
+        let written = |calendar, digits, month, day, cycle| {
             json!({
                 "calendar": calendar,
                 "numberingSystem": digits,
                 "year": "numeric",
                 "month": month,
                 "day": day,
+                "hourCycle": cycle,
             })
         };
 
         assert_eq!(
             of(ns_string!("en_US")),
-            written("gregory", "latn", "numeric", "numeric")
+            written("gregory", "latn", "numeric", "numeric", "h12")
         );
         assert_eq!(
             of(ns_string!("en_GB")),
-            written("gregory", "latn", "2-digit", "2-digit")
+            written("gregory", "latn", "2-digit", "2-digit", "h23")
         );
         assert_eq!(
             of(ns_string!("th_TH")),
-            written("buddhist", "latn", "numeric", "numeric")
+            written("buddhist", "latn", "numeric", "numeric", "h23")
         );
         assert_eq!(
             of(ns_string!("fa_IR")),
-            written("persian", "arabext", "numeric", "numeric")
+            written("persian", "arabext", "numeric", "numeric", "h23")
         );
         assert_eq!(
             of(ns_string!("ar_SA")),
-            written("islamic-umalqura", "arab", "numeric", "numeric")
+            written("islamic-umalqura", "arab", "numeric", "numeric", "h12")
         );
     }
 
@@ -369,5 +406,26 @@ mod tests {
         assert_eq!(strftime_padding("%F"), [false, true, true]);
         assert_eq!(strftime_padding("100% %"), [false, false, false]);
         assert_eq!(windows_calendar(7), "buddhist");
+    }
+
+    #[test]
+    fn a_time_pattern_says_how_the_hours_are_counted() {
+        for (pattern, wanted) in [
+            ("h a", "h12"),
+            ("h:mm:ss tt", "h12"),
+            ("HH 'h'", "h23"),
+            ("", "h23"),
+        ] {
+            assert_eq!(cycle(pattern), wanted, "{pattern}");
+        }
+        for (pattern, wanted) in [
+            ("%r", "h12"),
+            ("%I:%M:%S  %p", "h12"),
+            ("%T", "h23"),
+            ("%H:%M:%S", "h23"),
+            ("", "h23"),
+        ] {
+            assert_eq!(strftime_cycle(pattern), wanted, "{pattern}");
+        }
     }
 }

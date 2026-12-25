@@ -305,7 +305,11 @@ assert.ok((globalThis as { navigator?: unknown }).navigator)
 
 // `Intl` without a polyfill says what the device is set to, and formats nothing. A formatter a
 // polyfill puts there takes the device's language over the first it is given, as near as it can.
-const intl = deviceIntl({ locale: 'de-CH', timeZone: 'Europe/Zurich' }) as {
+const intl = deviceIntl({
+  hourCycle: 'h12',
+  locale: 'de-CH',
+  timeZone: 'Europe/Zurich',
+}) as {
   DateTimeFormat: (...args: unknown[]) => Intl.DateTimeFormat
   NumberFormat: {
     __defaultLocale?: string
@@ -315,6 +319,7 @@ const intl = deviceIntl({ locale: 'de-CH', timeZone: 'Europe/Zurich' }) as {
 const device = intl.DateTimeFormat().resolvedOptions()
 assert.equal(device.locale, 'de-CH')
 assert.equal(device.timeZone, 'Europe/Zurich')
+assert.equal(device.hourCycle, 'h12')
 assert.throws(() => intl.DateTimeFormat('de'), /polyfill/u)
 
 const available = new Set<string>()

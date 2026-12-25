@@ -1,7 +1,7 @@
 // Hermes is built without `Intl`. What is here is what the device itself knows: its language,
-// time zone, calendar and way of writing a date, from `Intl.DateTimeFormat().resolvedOptions()`. Formatting is left to
-// a polyfill such as FormatJS's, which takes the time zone from here by itself, and is given the
-// language as it loads.
+// time zone, calendar and way of writing a date and an hour, from
+// `Intl.DateTimeFormat().resolvedOptions()`. Formatting is left to a polyfill such as FormatJS's,
+// which takes the time zone from here by itself, and is given the language as it loads.
 
 import { call, globals } from './host'
 
@@ -9,6 +9,7 @@ import { call, globals } from './host'
 interface Device {
   calendar?: string
   day?: string
+  hourCycle?: string
   locale?: string | null
   month?: string
   numberingSystem?: string
@@ -77,6 +78,7 @@ export function deviceIntl(device: Device) {
     year: device.year ?? 'numeric',
     month: device.month ?? 'numeric',
     day: device.day ?? 'numeric',
+    hourCycle: device.hourCycle ?? 'h23',
   })
 
   // A polyfill puts each of its formatters here with `defineProperty`, which is seen.

@@ -30,7 +30,7 @@ const { locale, timeZone } =
   Intl.DateTimeFormat().resolvedOptions()
 ```
 
-It also has `calendar`, `numberingSystem`, `year`, `month` and `day`, as the device's locale writes them. Linux keeps no calendar or digits, so there they are what is usual for the locale.
+It also has `calendar`, `numberingSystem`, `year`, `month` and `day`, as the device's locale writes them, and `hourCycle`, which is `h12` where a time has AM or PM and `h23` where the hours go to 24. Linux keeps no calendar or digits, so there they are what is usual for the locale.
 
 Without it, `toLocaleDateString`, `toLocaleString` and the rest ignore the locale and time zone they are given.
 
