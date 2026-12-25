@@ -1,17 +1,7 @@
-import type { ViewProps } from '@react-gpui/core'
 import { requireNativeComponent } from '@react-gpui/core'
+import type { ControlProps } from './control'
 
-export interface ButtonProps
-  extends Omit<
-    ViewProps,
-    'dragWindow' | 'focusable' | 'onScroll' | 'scrollbar' | 'snapToOffsets'
-  > {
-  /**
-   * Takes the keyboard when it first appears, and is scrolled to, as by `ref.focus()`.
-   * @default false
-   */
-  autoFocus?: boolean
-}
+export interface ButtonProps extends ControlProps {}
 
 /**
  * Something to press, by the mouse or with Return and Space while it has the keyboard, and a

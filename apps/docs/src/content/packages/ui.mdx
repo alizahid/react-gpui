@@ -1,4 +1,4 @@
-export const description = 'Buttons and text fields with behaviour, and no look of their own.'
+export const description = 'Controls and text fields with behaviour, and no look of their own.'
 
 ```bash
 bun add @react-gpui/ui
@@ -6,13 +6,27 @@ bun add @react-gpui/ui
 
 If the app is not a new one, update `@react-gpui/core` and `@react-gpui/host` with it.
 
-The package has the parts of an interface that are hard to get right: the keyboard, selecting and editing text, undo, input methods and what a screen reader is told. How they look is up to you. It is made from [gpui-base](https://crates.io/crates/gpui-base), GPUI's own set of components without a style.
+The package has the parts of an interface that are hard to get right: the keyboard, dragging, selecting and editing text, undo, input methods and what a screen reader is told. How they look is up to you. It is made from [gpui-base](https://crates.io/crates/gpui-base), GPUI's own set of components without a style.
 
 | Component | What it is |
 | --- | --- |
+| [`Accordion`](/docs/ui/accordion) | Items that open and close, one under the other |
+| [`Avatar`](/docs/ui/avatar) | A picture of someone, or their initials until it is there |
 | [`Button`](/docs/ui/button) | Something to press |
+| [`Checkbox`](/docs/ui/checkbox) | Something that is on, off or partly on |
+| [`Collapsible`](/docs/ui/collapsible) | One thing that opens and closes |
 | [`Input`](/docs/ui/input) | A text field of one line |
+| [`Link`](/docs/ui/link) | Something to press that goes somewhere |
+| [`Pagination`](/docs/ui/pagination) | Which pages to show when there are many |
+| [`Progress`](/docs/ui/progress) | How far something has come |
+| [`RadioGroup`](/docs/ui/radio-group) | Several things of which one is chosen |
+| [`Slider`](/docs/ui/slider) | A value, or a range, chosen along a line |
+| [`Switch`](/docs/ui/switch) | A setting that is on or off |
+| [`Table`](/docs/ui/table) | Rows and cells that a screen reader knows for a table |
+| [`Tabs`](/docs/ui/tabs) | Panels of which one is shown |
 | [`Textarea`](/docs/ui/textarea) | A text field of many lines |
+| [`Toggle`](/docs/ui/toggle) | A button that stays pressed in, alone or in a group |
+| [`Toolbar`](/docs/ui/toolbar) | Controls that the arrow keys go between |
 
 ## Styles
 
@@ -56,6 +70,65 @@ export function Save() {
 
 Give what has the keyboard a style too, under `:focus` or `:focus-visible`. There is none unless you do.
 
+What a control is in is a condition as well, and it is one for its own parts too, such as a `CheckboxIndicator`, but not for a `<View>` or a `<Text>` in it: `:checked`, `:indeterminate`, `:open`, `:pressed`, `:selected` and `:disabled`. So the box of a checkbox can fill as the checkbox is turned on, though the press was on its label:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Checkbox,
+  CheckboxIndicator,
+} from '@react-gpui/ui'
+
+export function Remember() {
+  return (
+    <Checkbox
+      defaultChecked
+      style={{
+        gap: 8,
+      }}
+    >
+      <CheckboxIndicator
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: 4,
+          borderWidth: 1,
+          background: {
+            ':checked': '#2563eb',
+          },
+        }}
+      />
+      <Text>Remember me</Text>
+    </Checkbox>
+  )
+}
+```
+
 On an `Input` or a `Textarea`, `:active` is for a press on the padding, not on the text.
 
-They take the rest of what a `<View>` does as well: [events](/docs/guides/events), a [tooltip](/docs/guides/overlays), [accessibility props](/docs/guides/accessibility) and [animation](/docs/guides/animation).
+The components take the rest of what a `<View>` does as well: [events](/docs/guides/events), a [tooltip](/docs/guides/overlays), [accessibility props](/docs/guides/accessibility) and [animation](/docs/guides/animation).
+
+## Values
+
+A control that has a value keeps it itself, from `defaultChecked`, `defaultValue` and the like. Give it the value instead, as `checked` or `value`, and the app keeps it: the control shows what the app says, and changes only if `onChange` stores what it gets.
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Switch } from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Notifications() {
+  const [on, setOn] = useState(false)
+
+  return (
+    <Switch
+      checked={on}
+      onChange={(event) => setOn(event.checked)}
+    >
+      <Text>
+        Notifications are {on ? 'on' : 'off'}
+      </Text>
+    </Switch>
+  )
+}
+```

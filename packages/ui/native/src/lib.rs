@@ -1,9 +1,20 @@
 //! gpui-base's components, each drawn from a node of React's tree: it has the behaviour, and the
-//! app the look.
+//! app the look. Those with no behaviour are `<View>`s, on the JavaScript side.
 
 mod button;
+mod checkbox;
+mod common;
 mod input;
+mod link;
+mod radio;
+mod slider;
+mod switch;
+mod tabs;
+mod toggle;
+mod toolbar;
+mod trigger;
 
+use gpui_base::LayoutDirection;
 use react_gpui::{
     Context, Draw, Module,
     gpui::{App, KeyBinding, NoAction},
@@ -19,13 +30,29 @@ impl Module for Ui {
     fn elements(&self) -> &'static [(&'static str, Draw)] {
         &[
             ("button", button::button),
+            ("checkbox", checkbox::checkbox),
             ("input", input::input),
+            ("link", link::link),
+            ("radio", radio::radio),
+            ("radio-group", radio::group),
+            ("slider", slider::slider),
+            ("slider-indicator", slider::indicator),
+            ("slider-thumb", slider::thumb),
+            ("switch", switch::switch),
+            ("tab", tabs::tab),
+            ("tab-list", tabs::list),
             ("textarea", input::textarea),
+            ("toggle", toggle::toggle),
+            ("toolbar", toolbar::toolbar),
+            ("trigger", trigger::trigger),
         ]
     }
 
     fn start(&mut self, cx: &mut App) {
         gpui_base::init(cx);
+        // It goes by the system's language, and turns arrow keys and sliders round for one that
+        // reads from right to left. What an app draws is not turned round.
+        LayoutDirection::Ltr.set_global(cx);
 
         // gpui-base indents with these in a text of many lines. Tab is to go to the next field, as
         // in a browser, and the others are the app's.

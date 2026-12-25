@@ -1,0 +1,85 @@
+export const description = 'Controls that go together, with arrow keys to go between them'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Button,
+  Toolbar,
+  ToolbarGroup,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  toolbar: {
+    gap: 16,
+    padding: 4,
+    background: '#f1f5f9',
+  },
+  button: {
+    padding: 8,
+    borderRadius: 6,
+    background: {
+      ':hover': '#e2e8f0',
+      ':focus-visible': '#cbd5e1',
+    },
+  },
+})
+
+export function Editing() {
+  return (
+    <Toolbar
+      aria-label="Editing"
+      style={styles.toolbar}
+    >
+      <ToolbarGroup aria-label="History">
+        <Button
+          onClick={() => console.log('undo')}
+          style={styles.button}
+        >
+          <Text>Undo</Text>
+        </Button>
+        <Button
+          onClick={() => console.log('redo')}
+          style={styles.button}
+        >
+          <Text>Redo</Text>
+        </Button>
+      </ToolbarGroup>
+      <Button
+        onClick={() => console.log('share')}
+        style={styles.button}
+      >
+        <Text>Share</Text>
+      </Button>
+    </Toolbar>
+  )
+}
+```
+
+Anything that takes the keyboard can be in it, and in views of your own too.
+
+A `ToolbarGroup` is some of the controls, in a row. In a `vertical` toolbar, give it a `flexDirection` of `column` for a column.
+
+A screen reader is told of the toolbar and of each group in it. An `aria-label` on each says what its controls are for.
+
+A press on a toolbar does not move the window, even between the controls. In a [title bar](/docs/guides/title-bar) of your own, put a `<View dragWindow style={{ flex: 1 }} />` in the toolbar where it should.
+
+## Keys
+
+Left and Right go from one control to the next, and round from the last to the first. With `orientation="vertical"` the controls are in a column, and Up and Down do that. A `disabled` one is passed over. With Shift, Command or another such key held, an arrow key is left to the app.
+
+Tab goes through the controls as it does outside of a toolbar, and on to what comes after it.
+
+A control that has its own use for an arrow key keeps it: a [`Slider`](/docs/ui/slider) for its value, and a [`RadioGroup`](/docs/ui/radio-group), or a [`TabList`](/docs/ui/tabs) that goes the same way, to go round in. Tab goes on from there. A text field keeps one for its caret until that is at the end of the text, and then the key goes on to the next control.
+
+A [`ToggleGroup`](/docs/ui/toggle) does not: the arrow keys go through its toggles and on to the next control.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="ToolbarProps" without="Interactions AccessibilityProps Moves" />
+
+A `ToolbarGroup` takes what a [`<View>`](/docs/components/view) does.

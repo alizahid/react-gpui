@@ -1,0 +1,93 @@
+export const description = 'Something that opens and closes in place'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  trigger: {
+    padding: 8,
+    borderRadius: 6,
+    background: {
+      default: '#f1f5f9',
+      ':open': '#e2e8f0',
+      ':focus-visible': '#cbd5e1',
+    },
+  },
+  panel: {
+    padding: 8,
+  },
+})
+
+export function Details() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Collapsible
+      onChange={(event) =>
+        setOpen(event.open)
+      }
+      open={open}
+    >
+      <CollapsibleTrigger
+        style={styles.trigger}
+      >
+        <Text>
+          {open ? 'Less' : 'More'}
+        </Text>
+      </CollapsibleTrigger>
+      <CollapsiblePanel style={styles.panel}>
+        <Text>Version 1.2.0</Text>
+      </CollapsiblePanel>
+    </Collapsible>
+  )
+}
+```
+
+Tab reaches the trigger, and Return and Space press it.
+
+Leave `open` out and it keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, a press does nothing unless `onChange` stores what it gets. The sample does that so that the trigger can say something else while it is open. For a style, `:open` is enough, on the `Collapsible` and on its trigger.
+
+`CollapsiblePanel` is there only while it is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the `Collapsible`.
+
+`disabled` turns off the trigger, and an open panel stays open.
+
+To a screen reader the trigger is a button, named by the text in it, that says whether it is open. One with only an icon in it needs an `aria-label`.
+
+For several of which one is open at a time, use an [`Accordion`](/docs/ui/accordion).
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Collapsible
+
+<Props of="CollapsibleProps" without="Interactions AccessibilityProps Moves" />
+
+### CollapsibleTrigger
+
+<Props of="CollapsibleTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### CollapsiblePanel
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+## Handle
+
+What a `ref` on a `CollapsibleTrigger` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="OpenEvent" />

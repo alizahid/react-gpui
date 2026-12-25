@@ -1,0 +1,96 @@
+export const description = 'Something that is on or off, with its label'
+
+```tsx
+import {
+  Svg,
+  Text,
+} from '@react-gpui/core'
+import {
+  Checkbox,
+  CheckboxIndicator,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function News() {
+  const [on, setOn] = useState(false)
+
+  return (
+    <Checkbox
+      checked={on}
+      onChange={(event) =>
+        setOn(event.checked)
+      }
+      style={{
+        gap: 8,
+        padding: 4,
+        borderWidth: 1,
+        borderRadius: 6,
+        borderColor: {
+          default: '#0000',
+          ':focus-visible': '#2563eb',
+        },
+      }}
+    >
+      <CheckboxIndicator
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: 4,
+          background: {
+            default: '#cbd5e1',
+            ':checked': '#2563eb',
+          },
+          color: {
+            default: '#0000',
+            ':checked': '#ffffff',
+          },
+        }}
+      >
+        <Svg
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          viewBox="0 0 16 16"
+        >
+          <path d="m4 8 3 3 5-6" />
+        </Svg>
+      </CheckboxIndicator>
+      <Text>Send me news</Text>
+    </Checkbox>
+  )
+}
+```
+
+A press anywhere on it turns it on or off, its label included, and so do Return and Space. A link or a button in the label takes its own press, and the checkbox stays as it is. A screen reader presses the middle of the checkbox, so a link there gets that press.
+
+It is as wide as the column it is in, and all of that can be pressed. `alignSelf: 'flex-start'` makes it as wide as what is in it.
+
+With `checked`, a press changes it only if `onChange` stores what it gets. Leave `checked` out and the checkbox keeps its own, which `defaultChecked` starts on.
+
+The indicator is always there. `:checked`, `:indeterminate` and `:disabled` are for it as they are for the checkbox, so its style can show a mark. `:focus-visible` is only for the checkbox. For the pointer on any of it, give the checkbox `group` and the indicator `:group-hover`.
+
+What is inside is in a row. A long label wraps if its `<Text>` has `minWidth: 0`, and `flexShrink: 0` keeps the indicator from giving up its room to it.
+
+To a screen reader it is a checkbox, named by the text in it. One with no text needs an `aria-label`.
+
+## Some of several
+
+`indeterminate` is for a checkbox that stands for several things, of which some are on. It has `:indeterminate` then, and not `:checked`. A press calls `onChange` with `checked` as `true`, and `indeterminate` stays until you take it away. VoiceOver on macOS reads it as on.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="CheckboxProps" without="Interactions AccessibilityProps Moves" />
+
+A `CheckboxIndicator` takes what a [`<View>`](/docs/components/view) does.
+
+## Handle
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="CheckboxEvent" />

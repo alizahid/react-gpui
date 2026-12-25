@@ -1,0 +1,48 @@
+export const description = 'Something to press that goes somewhere'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Link } from '@react-gpui/ui'
+
+export function Help() {
+  return (
+    <Link
+      href="https://react-gpui.dev/docs"
+      style={{
+        alignSelf: 'flex-start',
+        cursor: 'pointing-hand',
+        color: {
+          default: '#2563eb',
+          ':hover': '#1d4ed8',
+        },
+        underline: {
+          ':focus-visible': {
+            thickness: 1,
+            wavy: false,
+          },
+        },
+      }}
+    >
+      <Text>Read the docs</Text>
+    </Link>
+  )
+}
+```
+
+Tab reaches it, and Return and Space press it. To a screen reader it is a link, named by the text in it. One with only an icon in it needs an `aria-label`.
+
+`href` is opened by the app the system has for it, which is the browser for a web page. For a link to somewhere in the app, leave `href` out and go there in `onClick`. The [router](/docs/packages/router) has a `Link` of its own for its screens.
+
+`onClick` is called first, and it cannot keep `href` from being opened. For a link that asks before it goes, leave `href` out and call `app.openUrl` when it is time.
+
+It is a box, with what is inside it in a row, and cannot be a part of a sentence. For that, give a `<Text>` inside another [an `onClick`](/docs/components/text#links).
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="LinkProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="FocusHandle" />

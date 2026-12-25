@@ -1,0 +1,132 @@
+export const description = 'Several things in one place, shown one at a time'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  list: {
+    gap: 4,
+    borderBottomWidth: 1,
+    borderColor: '#cbd5e1',
+  },
+  tab: {
+    padding: 8,
+    borderBottomWidth: 2,
+    borderColor: {
+      default: '#0000',
+      ':selected': '#2563eb',
+    },
+    color: {
+      default: '#64748b',
+      ':selected': '#0f172a',
+      ':focus-visible': '#2563eb',
+    },
+  },
+  panel: {
+    padding: 8,
+  },
+})
+
+export function Settings() {
+  return (
+    <Tabs defaultValue="general">
+      <TabList
+        aria-label="Settings"
+        style={styles.list}
+      >
+        <Tab
+          style={styles.tab}
+          value="general"
+        >
+          <Text>General</Text>
+        </Tab>
+        <Tab
+          style={styles.tab}
+          value="privacy"
+        >
+          <Text>Privacy</Text>
+        </Tab>
+      </TabList>
+      <TabPanel
+        style={styles.panel}
+        value="general"
+      >
+        <Text>Your name and language</Text>
+      </TabPanel>
+      <TabPanel
+        style={styles.panel}
+        value="privacy"
+      >
+        <Text>Who can see your profile</Text>
+      </TabPanel>
+    </Tabs>
+  )
+}
+```
+
+`:selected` in the style of a `Tab` is for the one that is selected. The text in it takes its colour from the tab. What is inside a tab is in a row and in the middle, as in a [`Button`](/docs/ui/button). A line of text in it is as tall as its letters too, and a `lineHeight` in the style changes that.
+
+Leave `value` out and the tabs keep which one is selected. `defaultValue` is the one they start with, and without it they start with none. With `value`, a press selects nothing unless `onChange` stores what it gets.
+
+A `TabPanel` is there only while its tab is selected. What is inside it starts again each time, so keep what is typed there in the state of something around the tabs.
+
+Each `Tab` has to be inside a `TabList`, though views of your own can be between them. The keyboard does not reach one that is not.
+
+A press on a button inside a `Tab` selects the tab too. Put one that closes the tab beside it, with a `<View>` around the two.
+
+The views around a `Tab`, the `TabList` too, do not hear a press on it: their `onClick` and `onMouseDown` are not called.
+
+## Keys
+
+Tab comes to the tab that is selected, or to the first when none is or that one is `disabled`, and the next Tab goes on past the rest. Left and Right go from one to the next, and round from the last to the first. Home and End go to the first and the last. A `disabled` one is passed over.
+
+Going to a tab does not select it. Return and Space do.
+
+With `orientation="vertical"` the tabs are in a column, and Up and Down take the place of Left and Right.
+
+## Screen readers
+
+Each tab is named by the text in it, and is read with whether it is selected. On Windows and Linux it is also told which of how many it is. One with only an icon in it needs an `aria-label`. An `aria-label` on the `TabList` says what the tabs are for, and one on a `TabPanel` names it: it does not take the name of its tab.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Tabs
+
+<Props of="TabsProps" without="Interactions AccessibilityProps Moves" />
+
+### TabList
+
+<Props of="TabListProps" without="Interactions AccessibilityProps Moves" />
+
+### Tab
+
+It takes no `onMouseDown`, and no `tabIndex`: Tab stops once in the list.
+
+<Props of="TabProps" without="Interactions AccessibilityProps Moves" />
+
+### TabPanel
+
+<Props of="TabPanelProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on a `Tab` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="TabsEvent" />

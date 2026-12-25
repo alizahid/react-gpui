@@ -4,4 +4,4 @@
 "@react-gpui/host-darwin-arm64": patch
 ---
 
-`@react-gpui/ui` has a `Button`, an `Input` and a `Textarea`, from gpui-base. They have behaviour and no look of their own: `style` them as a `<View>`.
+`@react-gpui/ui` is a package of components with behaviour and no look of their own, from gpui-base: `Accordion`, `Avatar`, `Button`, `Checkbox`, `Collapsible`, `Input`, `Link`, `Pagination`, `Progress`, `RadioGroup`, `Slider`, `Switch`, `Table`, `Tabs`, `Textarea`, `Toggle`, `ToggleGroup` and `Toolbar`. `style` them and their parts as a `<View>`.

@@ -1,0 +1,90 @@
+import type { Application, ViewProps } from '@react-gpui/core'
+import { requireNativeComponent } from '@react-gpui/core'
+import { createContext, useContext } from 'react'
+import type { ControlProps, Handler, States } from './control'
+import { Part, useControlled } from './control'
+
+export interface OpenEvent {
+  /** Whether it is open now. */
+  open: boolean
+  type: 'change'
+}
+
+/** What opens and closes a `Collapsible`, and an item of an `Accordion`. */
+export const Trigger = requireNativeComponent<
+  ControlProps & States & { onChange: Handler<OpenEvent> }
+>('ui.trigger')
+
+export interface CollapsibleProps extends ViewProps {
+  /**
+   * Whether it starts open, when it has no `open`.
+   * @default false
+   */
+  defaultOpen?: boolean
+  /** Turns off its trigger. What it shows stays as it is. */
+  disabled?: boolean
+  /** When its trigger is pressed. */
+  onChange?: (event: OpenEvent, app: Application) => void
+  /**
+   * Whether it is open, which the `:open` condition is for. With it the collapsible is
+   * controlled: a press changes it only if `onChange` stores it. Leave it out and it keeps its
+   * own.
+   */
+  open?: boolean
+}
+
+interface State extends States {
+  onChange?: (event: OpenEvent, app: Application) => void
+}
+
+const Collapse = createContext<State>({})
+
+/** Something that can be put away: a `CollapsibleTrigger` and the `CollapsiblePanel` it shows. */
+export function Collapsible({
+  children,
+  defaultOpen = false,
+  disabled,
+  onChange,
+  open: given,
+  ...props
+}: CollapsibleProps) {
+  const [open, setOpen] = useControlled(given, defaultOpen)
+  const state: State = {
+    disabled,
+    onChange: (event, app) => {
+      setOpen(event.open)
+      onChange?.(event, app)
+    },
+    open,
+  }
+
+  return (
+    <Part {...props} disabled={disabled} open={open}>
+      <Collapse value={state}>{children}</Collapse>
+    </Part>
+  )
+}
+
+export interface CollapsibleTriggerProps extends ControlProps {}
+
+/**
+ * What is pressed to open and close it. What is inside it is in a row, and `:open` is for while it
+ * is open.
+ */
+export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
+  const { disabled, onChange, open } = useContext(Collapse)
+
+  return (
+    <Trigger
+      {...props}
+      disabled={props.disabled || disabled}
+      onChange={(event, app) => onChange?.(event, app)}
+      open={open}
+    />
+  )
+}
+
+/** What it shows. It is there only while it is open. */
+export function CollapsiblePanel(props: ViewProps) {
+  return useContext(Collapse).open ? <Part open {...props} /> : null
+}

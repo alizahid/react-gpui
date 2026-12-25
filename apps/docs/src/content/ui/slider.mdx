@@ -1,0 +1,155 @@
+export const description = 'A value, or a range, chosen by dragging along a line'
+
+```tsx
+import { StyleSheet } from '@react-gpui/core'
+import {
+  Slider,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  slider: {
+    height: 24,
+    marginX: 8,
+    opacity: {
+      default: 1,
+      ':disabled': 0.5,
+    },
+  },
+  track: {
+    height: 4,
+    borderRadius: 2,
+    background: '#cbd5e1',
+  },
+  indicator: {
+    borderRadius: 2,
+    background: '#2563eb',
+  },
+  thumb: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: {
+      default: '#2563eb',
+      ':focus-visible': '#0f172a',
+    },
+    background: '#ffffff',
+  },
+})
+
+export function Volume() {
+  const [volume, setVolume] = useState(50)
+
+  return (
+    <Slider
+      aria-label="Volume"
+      onChange={(event) =>
+        setVolume(event.value)
+      }
+      style={styles.slider}
+      value={volume}
+    >
+      <SliderTrack style={styles.track}>
+        <SliderIndicator
+          style={styles.indicator}
+        />
+      </SliderTrack>
+      <SliderThumb style={styles.thumb} />
+    </Slider>
+  )
+}
+```
+
+The `SliderIndicator` goes in the `SliderTrack`, and the `SliderThumb` beside the track. The slider places both, and their styles say the rest.
+
+A press anywhere on the slider moves the thumb there, beside the track too. So give the slider a height that is easy to hit, however thin its track is. At each end the middle of the thumb is where the track ends, and half of it is past that. A margin or a padding on the slider leaves room for it. A margin on the track does not: the thumb goes by the slider.
+
+Leave `value` out and the slider keeps its own, from `defaultValue`, or from `min` without one. With a `value` it moves only if `onChange` stores the new one.
+
+`onChange` is called for each value the thumb comes to while it is dragged. What is slow, such as saving, is for `onRelease`, which is called once the thumb is let go, and after each key that moves it. It gets the value the slider has by then, which with a `value` is what `onChange` stored. So store it there at once, and not in a timer or a transition.
+
+A `vertical` slider needs a `height`, and its track a `width`.
+
+## Keys
+
+Tab reaches the thumb, and so does a press on the slider. The arrow keys move it by one `step`, Page Up and Page Down by ten steps, and Home and End as far as it goes. With a `step` of 0 it stops anywhere, and an arrow key moves it by a hundredth of what is from `min` to `max`.
+
+The thumb is what has the keyboard, so `:focus` and `:focus-visible` are for its style. When the slider is `disabled`, `:disabled` works in the styles of all its parts.
+
+To a screen reader the thumb is a slider, with its value, `min`, `max` and `step`, which the screen reader can move it by. Its name is the `aria-label` of the slider, unless it has one of its own. Where the number alone does not say it, give the thumb an `aria-value`, such as ``aria-value={`${volume}%`}``. The other accessibility props go on the thumb too, and not on the slider.
+
+## Over a wide range
+
+With `mapping="logarithmic"` there is as much room from 10 to 100 as from 100 to 1000, as for a frequency. Its `min` has to be above 0, or it is laid out as any other. The keys still go by the `step`, so 1 is a small move at the high end.
+
+## A range
+
+With two numbers for its `value`, a slider has a start and an end. Give it two thumbs, the start's first, each with its own `aria-label`:
+
+```tsx
+import {
+  Slider,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from '@react-gpui/ui'
+
+export function Price() {
+  return (
+    <Slider
+      defaultValue={[20, 80]}
+      onRelease={({ value: [from, to] }) =>
+        console.log(from, to)
+      }
+    >
+      <SliderTrack>
+        <SliderIndicator />
+      </SliderTrack>
+      <SliderThumb aria-label="Lowest price" />
+      <SliderThumb aria-label="Highest price" />
+    </Slider>
+  )
+}
+```
+
+The indicator goes from one thumb to the other. A press moves the nearer thumb, and neither goes past the other. Two in one place go the way they are pulled. Style them as above: without a size and a colour, none of the parts shows.
+
+To keep the value yourself, say that it is a pair: `useState<[number, number]>([20, 80])`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Slider
+
+`Value` and `Moved<Value>` are both a number, or a pair of them for a range.
+
+<Props of="SliderProps" without="Interactions AccessibilityProps Moves" />
+
+### SliderTrack
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+### SliderIndicator
+
+It takes what a [`<View>`](/docs/components/view) does. The slider says where it is and how long.
+
+### SliderThumb
+
+<Props of="SliderThumbProps" without="Interactions AccessibilityProps Moves" />
+
+## Event
+
+What `onChange` and `onRelease` get
+
+<Props of="SliderEvent" />
+
+## Handle
+
+What the `ref` of a `SliderThumb` gives
+
+<Props of="FocusHandle" />

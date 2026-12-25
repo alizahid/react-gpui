@@ -21,7 +21,7 @@
     "build": "cargo build -p react-gpui-ui",
     "format": "cargo fmt -p react-gpui-ui",
     "lint": "cargo fmt -p react-gpui-ui --check && cargo clippy -p react-gpui-ui --all-targets -- -D warnings",
-    "test": "cargo test -p react-gpui-ui",
+    "test": "bun check.tsx && cargo test -p react-gpui-ui",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

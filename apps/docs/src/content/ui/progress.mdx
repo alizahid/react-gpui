@@ -1,0 +1,98 @@
+export const description = 'How far something has come'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Button,
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Setup() {
+  const [done, setDone] = useState(1)
+
+  return (
+    <>
+      <Progress
+        aria-label="Setup"
+        max={4}
+        value={done}
+      >
+        <ProgressTrack
+          style={{
+            height: 6,
+            borderRadius: 3,
+            background: '#e2e8f0',
+          }}
+        >
+          <ProgressIndicator
+            style={{
+              borderRadius: 3,
+              background: '#2563eb',
+            }}
+          />
+        </ProgressTrack>
+      </Progress>
+      <Button
+        onClick={() => setDone(done + 1)}
+      >
+        <Text>Next step</Text>
+      </Button>
+    </>
+  )
+}
+```
+
+The indicator is as wide as what is done is of the track, and as tall as the track, so give the track a `height`. Neither can be seen until it has a colour.
+
+A `value` below 0 is 0, and one above `max` is `max`.
+
+To a screen reader it is a progress bar, with its `value` and its `max`. It has no text to be named by, so give it an `aria-label`. An `aria-value`, such as `Step 2 of 4`, is read in place of the number.
+
+## Not known yet
+
+Leave `value` out while there is no telling how much is left. The indicator then fills the track, and all three parts have `:indeterminate` in their styles. For a shorter one, give it a `width` for that state alone: `width: { ':indeterminate': '30%' }`. Nothing moves unless you give it an [animation](/docs/guides/animation):
+
+```tsx
+import {
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+} from '@react-gpui/ui'
+
+export function Connecting() {
+  return (
+    <Progress aria-label="Connecting">
+      <ProgressTrack
+        style={{ height: 6 }}
+      >
+        <ProgressIndicator
+          animation={{
+            bounce: true,
+            duration: 1500,
+            repeat: true,
+            from: { opacity: 1 },
+            to: { opacity: 0.4 },
+          }}
+          style={{
+            borderRadius: 3,
+            background: '#2563eb',
+          }}
+        />
+      </ProgressTrack>
+    </Progress>
+  )
+}
+```
+
+If a `value` can come later, give the `animation` only while there is none, as it goes on otherwise.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="ProgressProps" without="Interactions AccessibilityProps Moves" />
+
+`ProgressTrack` and `ProgressIndicator` take what a `<View>` does.

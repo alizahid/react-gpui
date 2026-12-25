@@ -1,0 +1,89 @@
+export const description = 'A setting that is on or off'
+
+```tsx
+import {
+  Switch,
+  SwitchThumb,
+  SwitchTrack,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Sounds() {
+  const [on, setOn] = useState(true)
+
+  return (
+    <Switch
+      aria-label="Sounds"
+      checked={on}
+      onChange={(event) =>
+        setOn(event.checked)
+      }
+      style={{
+        alignSelf: 'flex-start',
+        borderWidth: 2,
+        borderRadius: 12,
+        borderColor: {
+          default: '#0000',
+          ':focus-visible': '#1e40af',
+        },
+      }}
+    >
+      <SwitchTrack
+        style={{
+          width: 36,
+          padding: 2,
+          borderRadius: 10,
+          background: {
+            default: '#cbd5e1',
+            ':checked': '#2563eb',
+          },
+        }}
+      >
+        <SwitchThumb
+          spring={{
+            damping: 40,
+            phase: on,
+            stiffness: 500,
+            from: { marginLeft: 0 },
+            to: { marginLeft: 16 },
+          }}
+          style={{
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            background: '#ffffff',
+          }}
+        />
+      </SwitchTrack>
+    </Switch>
+  )
+}
+```
+
+A press turns it on or off, and so do Return and Space. With `checked`, that changes it only if `onChange` stores what it gets. Leave `checked` out and the switch keeps its own, which `defaultChecked` starts on.
+
+`:checked` and `:disabled` are for the track and the thumb as they are for the switch. `:focus-visible` is only for the switch.
+
+The thumb is where its style puts it. To have it slide, give it a [`spring`](/docs/guides/animation#spring) with both ends in `from` and `to`. Its `phase` is your own state, so a switch that slides has a `checked`. Without a spring, `marginLeft: { default: 0, ':checked': 16 }` puts the thumb at the other end at once.
+
+A label can go in the switch, in a row with the track, and a press on it counts too, but not one on a link in it.
+
+To a screen reader it is a switch, named by the text in it. One with no text, as here, needs an `aria-label`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="SwitchProps" without="Interactions AccessibilityProps Moves" />
+
+A `SwitchTrack` and a `SwitchThumb` take what a [`<View>`](/docs/components/view) does.
+
+## Handle
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="SwitchEvent" />

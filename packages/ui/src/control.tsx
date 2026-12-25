@@ -1,0 +1,59 @@
+import type { Application, FocusHandle, ViewProps } from '@react-gpui/core'
+import { View } from '@react-gpui/core'
+import type { ReactNode, Ref } from 'react'
+import { useState } from 'react'
+
+/** What a control that is pressed takes: what a `<View>` does, but for what is not for one. */
+export interface ControlProps
+  extends Omit<
+    ViewProps,
+    | 'dragWindow'
+    | 'focusable'
+    | 'onScroll'
+    | 'ref'
+    | 'scrollbar'
+    | 'snapToOffsets'
+  > {
+  /**
+   * Takes the keyboard when it first appears, and is scrolled to, as by `ref.focus()`.
+   * @default false
+   */
+  autoFocus?: boolean
+  ref?: Ref<FocusHandle>
+}
+
+/** What a group of controls takes: what a `<View>` does, but for what is not for one. */
+export type GroupProps = Omit<
+  ViewProps,
+  | 'dragWindow'
+  | 'focusable'
+  | 'onBlur'
+  | 'onFocus'
+  | 'onScroll'
+  | 'scrollbar'
+  | 'snapToOffsets'
+  | 'tabIndex'
+>
+
+/** A handler for a control's own event, which gets the app too, as every handler does. */
+export type Handler<Event> = (event: Event, app: Application) => void
+
+/** What a control is in. Each is a condition of a style: `checked` is `:checked`. */
+export interface States {
+  checked?: boolean
+  disabled?: boolean
+  indeterminate?: boolean
+  open?: boolean
+  pressed?: boolean
+  selected?: boolean
+}
+
+/** A `<View>` that is a part of a control, told what the control is in for its style. */
+export const Part = View as (props: ViewProps & States) => ReactNode
+
+/** A value that is the app's while it gives one, and the control's own while it does not. */
+export function useControlled<Value>(value: Value | undefined, initial: Value) {
+  const [own, setOwn] = useState(initial)
+
+  return [value === undefined ? own : value, setOwn] as const
+}

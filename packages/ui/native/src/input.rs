@@ -9,7 +9,8 @@ use std::{
 };
 
 use gpui_base::{
-    Scrollbar,
+    LayoutDirection, Scrollbar,
+    actions::{SelectLeft, SelectRight},
     input::{self, InputBaseState, InputEditorStyle, InputEvent, InputModeKind},
 };
 use react_gpui::{
@@ -530,7 +531,47 @@ fn frame<M: InputModeKind>(
         frame.on_action(|_: &input::Enter, _, _| {})
     });
 
-    edits!(frame, Undo, Redo, Cut, Copy, Paste, SelectAll)
+    let frame = edits!(frame, Undo, Redo, Cut, Copy, Paste, SelectAll);
+
+    /// Has Left and Right go the way they point in a line that reads from right to left.
+    /// gpui-base sees to that only while the whole app reads that way.
+    macro_rules! mirrors {
+        ($frame:expr, $($action:path),*) => {
+            $frame$(.capture_action({
+                let state = state.clone();
+
+                move |_: &$action, _, cx| {
+                    let text = state.read(cx);
+
+                    // Each window is drawn again for it, so only for a text with a letter that can
+                    // go that way, which all come after this one. A password shows none of its own.
+                    if !text.presentation().is_masked()
+                        && text.value().chars().any(|letter| letter >= '\u{590}')
+                    {
+                        LayoutDirection::Rtl.set_global(cx);
+                        cx.defer(|cx| LayoutDirection::Ltr.set_global(cx));
+                    }
+                }
+            })
+            // At the end of the text the key goes on to what the field is in, such as a toolbar.
+            .on_action(|_: &$action, _, cx| {
+                LayoutDirection::Ltr.set_global(cx);
+                cx.propagate();
+            }))*
+        };
+    }
+
+    mirrors!(
+        frame,
+        input::MoveLeft,
+        input::MoveRight,
+        input::MoveToPreviousWord,
+        input::MoveToNextWord,
+        SelectLeft,
+        SelectRight,
+        input::SelectToPreviousWordStart,
+        input::SelectToNextWordEnd
+    )
 }
 
 pub fn input(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -1567,5 +1608,41 @@ mod tests {
                 assert_eq!(color, [0, 0, 255], "{kind}");
             }
         }
+    }
+
+    #[test]
+    fn left_and_right_go_the_way_they_point_in_a_line_that_reads_from_the_right() {
+        // The caret is after the last letter, on the left. `!` is put where it goes.
+        for (value, keys, last) in [
+            (
+                "\u{5d0}\u{5d1}\u{5d2}",
+                &["right", "!"][..],
+                "change \u{5d0}\u{5d1}!\u{5d2}",
+            ),
+            (
+                "\u{5d0}\u{5d1}\u{5d2}",
+                &["left", "!"],
+                "change \u{5d0}\u{5d1}\u{5d2}!",
+            ),
+            ("abc", &["left", "!"], "change ab!c"),
+        ] {
+            let mut window = window("ui.input", &props(json!({ "value": value })), "");
+
+            window.key("tab");
+            assert_eq!(typed(&mut window, keys).last().unwrap(), last, "{keys:?}");
+        }
+    }
+
+    #[test]
+    fn left_goes_left_in_a_password_whatever_its_letters() {
+        let value = "\u{5d0}\u{5d1}\u{5d2}";
+        let props = props(json!({ "value": value, "secure": true }));
+        let mut window = window("ui.input", &props, "");
+
+        window.key("tab");
+        assert_eq!(
+            typed(&mut window, &["left", "!"]).last().unwrap(),
+            "change \u{5d0}\u{5d1}!\u{5d2}"
+        );
     }
 }

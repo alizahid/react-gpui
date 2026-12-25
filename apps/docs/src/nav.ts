@@ -181,16 +181,72 @@ export const nav = [
   {
     pages: [
       {
+        slug: 'ui/accordion',
+        title: 'Accordion',
+      },
+      {
+        slug: 'ui/avatar',
+        title: 'Avatar',
+      },
+      {
         slug: 'ui/button',
         title: 'Button',
+      },
+      {
+        slug: 'ui/checkbox',
+        title: 'Checkbox',
+      },
+      {
+        slug: 'ui/collapsible',
+        title: 'Collapsible',
       },
       {
         slug: 'ui/input',
         title: 'Input',
       },
       {
+        slug: 'ui/link',
+        title: 'Link',
+      },
+      {
+        slug: 'ui/pagination',
+        title: 'Pagination',
+      },
+      {
+        slug: 'ui/progress',
+        title: 'Progress',
+      },
+      {
+        slug: 'ui/radio-group',
+        title: 'RadioGroup',
+      },
+      {
+        slug: 'ui/slider',
+        title: 'Slider',
+      },
+      {
+        slug: 'ui/switch',
+        title: 'Switch',
+      },
+      {
+        slug: 'ui/table',
+        title: 'Table',
+      },
+      {
+        slug: 'ui/tabs',
+        title: 'Tabs',
+      },
+      {
         slug: 'ui/textarea',
         title: 'Textarea',
+      },
+      {
+        slug: 'ui/toggle',
+        title: 'Toggle',
+      },
+      {
+        slug: 'ui/toolbar',
+        title: 'Toolbar',
       },
     ],
     title: 'UI components',

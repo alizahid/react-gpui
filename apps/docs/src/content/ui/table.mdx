@@ -1,0 +1,79 @@
+export const description = 'Rows and columns that a screen reader knows for a table'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@react-gpui/ui'
+
+const files = [
+  { name: 'notes.txt', size: '2 KB' },
+  { name: 'photo.png', size: '3 MB' },
+]
+
+const styles = StyleSheet.create({
+  name: { flex: 1 },
+  row: {
+    padding: 8,
+    borderBottomWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  size: { width: 80 },
+})
+
+export function Files() {
+  return (
+    <Table aria-label="Files">
+      <TableHeader>
+        <TableRow style={styles.row}>
+          <TableHead style={styles.name}>
+            <Text>Name</Text>
+          </TableHead>
+          <TableHead style={styles.size}>
+            <Text>Size</Text>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {files.map(({ name, size }) => (
+          <TableRow
+            key={name}
+            style={styles.row}
+          >
+            <TableCell
+              style={styles.name}
+            >
+              <Text>{name}</Text>
+            </TableCell>
+            <TableCell
+              style={styles.size}
+            >
+              <Text>{size}</Text>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+```
+
+Each part is a `<View>` with a role. A `TableRow` has its cells in a row, and a cell can be narrower than what is in it. A `TableHeader` needs a `TableRow` in it, as a `TableBody` does.
+
+Nothing lines up the columns for you. Give the cells of one column the same `width`, or `flex: 1` for one that takes the room that is left. A text that does not fit wraps.
+
+A screen reader is told of a table, its rows, its cells and the head of each column. Give the `Table` an `aria-label`: a `TableCaption` is text in it, and does not name it.
+
+A `TableRow` with an `onClick` is still a row to a screen reader. Tab stops at it, and Return and Space click it.
+
+## Props
+
+`Table`, `TableCaption`, `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell` take what a [`<View>`](/docs/components/view) does.

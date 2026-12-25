@@ -1,0 +1,92 @@
+export const description = 'Buttons to go from page to page'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Button,
+  paginate,
+  Pagination,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Results() {
+  const [at, goTo] = useState(1)
+  const { items, next, page, previous } =
+    paginate({ page: at, total: 20 })
+
+  return (
+    <Pagination
+      style={{
+        flexDirection: 'row',
+        gap: 12,
+      }}
+    >
+      <Button
+        aria-label="Previous page"
+        disabled={!previous}
+        onClick={() => goTo(page - 1)}
+      >
+        <Text>‹</Text>
+      </Button>
+      {items.map((item) =>
+        item.type === 'ellipsis' ? (
+          <Text key={item.from}>…</Text>
+        ) : (
+          <Button
+            aria-description={
+              item.page === page
+                ? 'Current page'
+                : undefined
+            }
+            key={item.page}
+            onClick={() =>
+              goTo(item.page)
+            }
+            style={{
+              opacity:
+                item.page === page
+                  ? 1
+                  : 0.5,
+            }}
+          >
+            <Text>{item.page}</Text>
+          </Button>
+        )
+      )}
+      <Button
+        aria-label="Next page"
+        disabled={!next}
+        onClick={() => goTo(page + 1)}
+      >
+        <Text>›</Text>
+      </Button>
+    </Pagination>
+  )
+}
+```
+
+`paginate` says which pages to show: the first, the last and those around the one it is on. What it leaves out is an `ellipsis`, with the first and the last page it stands for as `from` and `to`. It draws nothing, so the buttons are yours.
+
+There are never more items than `visible`, which counts as 5 if it is less. When it is odd and there are more pages than that, there are always that many. Give the buttons and the ellipsis one `width`, and none of them moves as the page changes.
+
+`previous` and `next` are `undefined` at the ends. When there come to be fewer pages than the one you ask for, `page` is the last there is, so use the one it gives. With only one page there are no items.
+
+`Pagination` is a `<View>` that a screen reader knows as navigation, called "Pagination". Where there are two, give each an `aria-label`. A screen reader does not see which page looks different, so the sample says it in an `aria-description`.
+
+## Props
+
+`Pagination` takes what a [`<View>`](/docs/components/view) does.
+
+## paginate
+
+What it takes
+
+<Props of="PaginateOptions" />
+
+What it gives
+
+<Props of="Pages" />
+
+## Types
+
+<Types names="PageItem" />

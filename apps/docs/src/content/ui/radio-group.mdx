@@ -1,0 +1,117 @@
+export const description = 'Several things of which one is chosen'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Radio,
+  RadioGroup,
+  RadioIndicator,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  radio: {
+    gap: 8,
+    padding: 4,
+    borderRadius: 6,
+    background: {
+      ':focus-visible': '#bfdbfe',
+    },
+  },
+  circle: {
+    width: 16,
+    height: 16,
+    padding: 5,
+    borderRadius: 8,
+    background: {
+      default: '#cbd5e1',
+      ':checked': '#2563eb',
+    },
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    background: '#ffffff',
+  },
+})
+
+export function Size() {
+  const [size, setSize] =
+    useState('small')
+
+  return (
+    <RadioGroup
+      aria-label="Size"
+      onChange={(event) =>
+        setSize(event.value)
+      }
+      value={size}
+    >
+      {['small', 'large'].map(
+        (value) => (
+          <Radio
+            key={value}
+            style={styles.radio}
+            value={value}
+          >
+            <RadioIndicator
+              style={styles.circle}
+            >
+              <RadioIndicator
+                style={styles.dot}
+              />
+            </RadioIndicator>
+            <Text>{value}</Text>
+          </Radio>
+        )
+      )}
+    </RadioGroup>
+  )
+}
+```
+
+A press anywhere on a radio chooses it, its label included, but for a link or a button in it.
+
+Tab comes to the one that is chosen, or to the first that is not `disabled` if none is or that one is off, and the next Tab leaves the group. The arrow keys choose the next radio or the one before, go from the last to the first, and pass over a `disabled` one. All four arrow keys work, in a column and in a row. Return and Space choose the radio that has the keyboard, if it is not chosen already.
+
+With `value`, the choice changes only if `onChange` stores what it gets, though an arrow key moves the keyboard all the same. `null` is none of them. Leave `value` out and the group keeps its own, which starts as `defaultValue`.
+
+The radios are in a column, or in a row with `orientation="horizontal"`. They can be inside other views in the group. One outside of a group cannot be chosen.
+
+`:checked` and `:disabled` are for the indicator as they are for its radio. `:focus-visible` is only for the radio.
+
+To a screen reader each is a radio button, named by the text in it. On Windows and Linux it is also told which of how many it is. Give the group an `aria-label`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### RadioGroup
+
+<Props of="RadioGroupProps" without="Interactions AccessibilityProps Moves" />
+
+### Radio
+
+It takes no `tabIndex`: Tab stops once in the group.
+
+<Props of="RadioProps" without="Interactions AccessibilityProps Moves" />
+
+### RadioIndicator
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+## Handle
+
+What the `ref` of a `Radio` has
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="RadioGroupEvent" />

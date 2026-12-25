@@ -1,0 +1,299 @@
+//! What more than one of the components is made with.
+
+use std::any::type_name;
+
+use react_gpui::{
+    Node,
+    gpui::{
+        App, Axis, ClickEvent, ElementId, FocusHandle, InteractiveElement, Interactivity,
+        IntoElement, MouseButton, RenderOnce, StatefulInteractiveElement, StyleRefinement, Styled,
+        ViewElement, Window, prelude::FluentBuilder,
+    },
+};
+
+/// A control that is off takes a press on it, as gpui-base has a button do, so that what the
+/// control is in does not hear one.
+pub fn inert<E: InteractiveElement + FluentBuilder>(element: E, disabled: bool) -> E {
+    element.when(disabled, |element| {
+        element.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    })
+}
+
+/// Whether a press was on something in a control that takes presses itself, such as a link in its
+/// label. As in HTML it is not on the control then.
+pub fn taken(
+    node: Node,
+    event: &ClickEvent,
+    focus: &FocusHandle,
+    window: &Window,
+    cx: &App,
+) -> bool {
+    // A field, or another control, took the keyboard by the press.
+    let within = !focus.is_focused(window) && focus.contains_focused(window, cx);
+
+    matches!(event, ClickEvent::Mouse(_)) && (within || node.pressed_inside(cx))
+}
+
+/// Which way the things in a node go, by its `orientation`.
+pub fn axis(node: Node, default: Axis, cx: &App) -> Axis {
+    match node.prop("orientation", cx).as_str() {
+        Some("horizontal") => Axis::Horizontal,
+        Some("vertical") => Axis::Vertical,
+        _ => default,
+    }
+}
+
+/// Puts what is in an element in a line along an axis.
+pub fn along<E: Styled>(element: E, axis: Axis) -> E {
+    match axis {
+        Axis::Horizontal => element.flex().items_center(),
+        Axis::Vertical => element.flex().flex_col(),
+    }
+}
+
+/// The nearest node of a kind that a node is in.
+pub fn around(node: Node, kind: &str, cx: &App) -> Option<Node> {
+    let mut around = node.parent(cx)?;
+
+    while !around.is(kind, cx) {
+        around = around.parent(cx)?;
+    }
+
+    Some(around)
+}
+
+/// Where a node comes among those of its kind in the group it is in, from one, and how many of
+/// them there are.
+/// ponytail: it looks through all that is in the group for each, and a hundred of them in rows take
+/// 6 ms. Have the group count them once a frame if that is felt with a screen reader.
+pub fn place(node: Node, kind: &str, group: &str, cx: &App) -> (usize, usize) {
+    fn collect(around: Node, kind: &str, group: &str, found: &mut Vec<Node>, cx: &App) {
+        for child in around.children(cx) {
+            if child.is(kind, cx) {
+                found.push(child);
+            } else if !child.is(group, cx) {
+                collect(child, kind, group, found, cx);
+            }
+        }
+    }
+
+    let mut found = Vec::new();
+
+    if let Some(around) = around(node, group, cx) {
+        collect(around, kind, group, &mut found, cx);
+    }
+
+    let at = found.iter().position(|&other| other == node);
+
+    at.map_or((1, 1), |at| (at + 1, found.len()))
+}
+
+/// A component of gpui-base's that makes what it has the keyboard by itself and takes no other,
+/// given the node's in place of it.
+pub struct Focused<E: IntoElement + 'static> {
+    pub element: E,
+    pub id: ElementId,
+    pub focus: FocusHandle,
+}
+
+impl<E: IntoElement> IntoElement for Focused<E> {
+    type Element = ViewElement<Self>;
+
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+
+impl<E: IntoElement + Styled> Styled for Focused<E> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.element.style()
+    }
+}
+
+impl<E: IntoElement + InteractiveElement> InteractiveElement for Focused<E> {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.element.interactivity()
+    }
+}
+
+impl<E: IntoElement + StatefulInteractiveElement> StatefulInteractiveElement for Focused<E> {}
+
+impl<E: IntoElement> RenderOnce for Focused<E> {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The state it keeps its own in, by the name GPUI gives what a component draws, which is
+        // here before the component is.
+        let kept = window.with_id(type_name::<E>(), |window| {
+            window.use_keyed_state(self.id, cx, |_, _| self.focus.clone().tab_stop(false))
+        });
+        let stop = kept.read(cx).tab_stop;
+
+        // Whether Tab stops at it is up to what it is in, not the node: a copy of a handle is as
+        // the handle was last said to be, and what it has is a copy.
+        let _ = self.focus.tab_stop(stop);
+
+        self.element
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use react_gpui::{
+        Json,
+        gpui::MouseButton,
+        harness::{Harness, WINDOW, spoken},
+        json,
+    };
+
+    /// The commands that put a node with these props in another.
+    pub fn node(id: u32, kind: &str, parent: u32, props: &Json) -> Vec<Json> {
+        vec![
+            json!(["create", id, kind]),
+            json!(["props", id, props]),
+            json!(["append", parent, id]),
+        ]
+    }
+
+    /// A box of this size, red.
+    pub fn sized(width: &str, height: &str) -> Json {
+        json!({ "size": { "width": width, "height": height }, "background": "#ff0000" })
+    }
+
+    pub fn window(nodes: Vec<Vec<Json>>) -> Harness {
+        let mut window = Harness::with(300., 200., &[crate::module]);
+
+        window.activate();
+        window.commit(Json::Array(nodes.concat()));
+        window
+    }
+
+    /// What was heard, in short: `change 2 {"checked":true}`.
+    pub fn told(window: &mut Harness) -> Vec<String> {
+        window
+            .heard()
+            .iter()
+            .map(|event| {
+                let kind = event["type"].as_str().unwrap();
+
+                match &event["sent"] {
+                    Json::Null => format!("{kind} {}", event["id"]),
+                    sent => format!("{kind} {} {sent}", event["id"]),
+                }
+            })
+            .collect()
+    }
+
+    /// Each control that is pressed: what it is, what it is in, what it tells of a press, and what
+    /// it is to a screen reader.
+    const PRESSED: [(&str, &str, &str, &str); 7] = [
+        ("ui.checkbox", "view", r#" {"checked":true}"#, "CheckBox"),
+        ("ui.switch", "view", r#" {"checked":true}"#, "Switch"),
+        ("ui.toggle", "view", r#" {"pressed":true}"#, "Button"),
+        ("ui.trigger", "view", r#" {"open":true}"#, "Button"),
+        (
+            "ui.radio",
+            "ui.radio-group",
+            r#" {"checked":true}"#,
+            "RadioButton",
+        ),
+        ("ui.tab", "ui.tab-list", r#" {"selected":true}"#, "Tab"),
+        ("ui.link", "view", "", "Link"),
+    ];
+
+    #[test]
+    fn a_press_and_a_key_change_a_control_and_a_disabled_one_takes_both() {
+        for (kind, group, sent, _) in PRESSED {
+            let props = |disabled: bool| {
+                json!({
+                    "disabled": disabled,
+                    "events": ["change", "click"],
+                    "style": [{ "d": sized("50px", "50px") }],
+                })
+            };
+            let around = json!({
+                "events": ["click", "mouseDown"],
+                "style": [{ "d": sized("100px", "100px") }],
+            });
+            let mut window = window(vec![
+                node(2, group, WINDOW, &around),
+                node(3, kind, 2, &props(false)),
+            ]);
+            let mut wanted = vec!["click 3".to_owned()];
+
+            if !sent.is_empty() {
+                wanted.push(format!("change 3{sent}"));
+            }
+
+            let hears = |window: &mut Harness, what: &str| {
+                let heard = told(window);
+
+                assert!(
+                    wanted.iter().all(|wanted| heard.contains(wanted)),
+                    "{kind} {what} {heard:?}"
+                );
+            };
+
+            window.press(25., 25., MouseButton::Left);
+            hears(&mut window, "press");
+
+            for key in ["space", "enter"] {
+                window.key(key);
+                hears(&mut window, key);
+            }
+
+            window.commit(json!([["props", 3, props(true)]]));
+            window.press(25., 25., MouseButton::Left);
+            window.key("enter");
+            assert_eq!(told(&mut window), [""; 0], "{kind}");
+        }
+    }
+
+    #[test]
+    fn a_press_on_a_link_in_a_control_is_not_on_the_control() {
+        for (kind, group, sent, _) in [PRESSED[0], PRESSED[1], PRESSED[4]] {
+            // One is known by its `onClick`, as a link in a text is, and one by the keyboard.
+            for (inside, event) in [("view", "click"), ("ui.toggle", "change")] {
+                let props = |event: &str, size: &str| json!({ "events": [event], "style": [{ "d": sized(size, size) }] });
+                let mut window = window(vec![
+                    node(2, group, WINDOW, &json!({})),
+                    node(3, kind, 2, &props("change", "50px")),
+                    node(4, inside, 3, &props(event, "50%")),
+                ]);
+
+                window.press(10., 25., MouseButton::Left);
+
+                let heard = told(&mut window);
+
+                assert_eq!(heard.len(), 1, "{kind} {heard:?}");
+                assert!(heard[0].starts_with(&format!("{event} 4")), "{heard:?}");
+                window.press(40., 25., MouseButton::Left);
+                assert_eq!(told(&mut window), [format!("change 3{sent}")], "{kind}");
+                // One that its own app takes away as it is pressed.
+                window.run(
+                    "globalThis.__dispatch = (kind, payload) => {
+                         if (kind !== 'event') return;
+                         heard.push(JSON.parse(payload));
+                         __host('commit', '[[\"remove\", 3, 4]]');
+                     }; ''",
+                );
+                window.press(10., 25., MouseButton::Left);
+                assert_eq!(told(&mut window).len(), 1, "{kind}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_control_is_what_it_is_to_a_screen_reader() {
+        for (kind, group, _, role) in PRESSED {
+            let commit = [
+                node(2, group, WINDOW, &json!({})),
+                node(3, kind, 2, &json!({ "aria-label": "It" })),
+            ];
+            let read = spoken(&[crate::module], commit.concat().into(), 3);
+            let focus = read["gpui_focus"].as_str().unwrap();
+            let aria = &read["nodes"][focus]["aria"];
+
+            assert_eq!(aria["role"], role, "{kind} {aria}");
+            assert_eq!(aria["label"], "It", "{kind} {aria}");
+        }
+    }
+}

@@ -1,0 +1,117 @@
+export const description = 'Headings that each open and close what is under them'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+} from '@react-gpui/ui'
+
+const questions = [
+  {
+    question: 'When does it ship?',
+    answer: 'The day after you order it.',
+  },
+  {
+    question: 'Can I send it back?',
+    answer: 'Yes, for 30 days.',
+  },
+]
+
+const styles = StyleSheet.create({
+  item: {
+    borderBottomWidth: 1,
+    borderColor: '#cbd5e1',
+  },
+  trigger: {
+    paddingY: 12,
+    color: {
+      default: '#0f172a',
+      ':open': '#2563eb',
+      ':focus-visible': '#2563eb',
+    },
+  },
+  panel: {
+    paddingBottom: 12,
+  },
+})
+
+export function Questions() {
+  return (
+    <Accordion>
+      {questions.map(({ answer, question }) => (
+        <AccordionItem
+          key={question}
+          style={styles.item}
+          value={question}
+        >
+          <AccordionHeader>
+            <AccordionTrigger
+              style={styles.trigger}
+            >
+              <Text>{question}</Text>
+            </AccordionTrigger>
+          </AccordionHeader>
+          <AccordionPanel style={styles.panel}>
+            <Text>{answer}</Text>
+          </AccordionPanel>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  )
+}
+```
+
+Tab goes from one trigger to the next, and Return and Space open and close the item. A press on any part of the trigger does too.
+
+Opening an item closes the one that was open, and a press on that one closes it. With `multiple`, any number can be open. `value` is a list either way.
+
+Leave `value` out and the accordion keeps which are open. `defaultValue` is those it starts with, and without it they are all closed. Without `multiple`, give either no more than one. With `value`, a press opens and closes nothing unless `onChange` stores what it gets.
+
+`:open` is for while the item is open, in the style of the `AccordionItem`, the `AccordionHeader` and the `AccordionTrigger`. `disabled` on the accordion, an item or a trigger turns off the triggers there, and what is open stays open.
+
+An `AccordionPanel` is there only while its item is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the accordion.
+
+To a screen reader each trigger is a button, named by the text in it, that says whether it is open, and it is in a heading. One with only an icon in it needs an `aria-label`. `level` is how deep that heading is among those around the accordion. The panel is a region, which an `aria-label` names.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Accordion
+
+<Props of="AccordionProps" without="Interactions AccessibilityProps Moves" />
+
+### AccordionItem
+
+<Props of="AccordionItemProps" without="Interactions AccessibilityProps Moves" />
+
+### AccordionHeader
+
+<Props of="AccordionHeaderProps" without="Interactions AccessibilityProps Moves" />
+
+### AccordionTrigger
+
+<Props of="AccordionTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### AccordionPanel
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+## Handle
+
+What a `ref` on an `AccordionTrigger` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="AccordionEvent" />

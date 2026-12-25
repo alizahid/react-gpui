@@ -1,0 +1,114 @@
+export const description = 'A button that stays pressed in, alone or in a group'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Toggle,
+  ToggleGroup,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  group: {
+    gap: 4,
+  },
+  toggle: {
+    width: 28,
+    height: 28,
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':focus-visible': '#2563eb',
+    },
+    background: {
+      default: '#ffffff',
+      ':pressed': '#bfdbfe',
+    },
+  },
+})
+
+export function Format() {
+  const [value, setValue] = useState([
+    'bold',
+  ])
+
+  return (
+    <ToggleGroup
+      aria-label="Format"
+      multiple
+      onChange={(event) =>
+        setValue(event.value)
+      }
+      style={styles.group}
+      value={value}
+    >
+      <Toggle
+        aria-label="Bold"
+        style={styles.toggle}
+        value="bold"
+      >
+        <Text>B</Text>
+      </Toggle>
+      <Toggle
+        aria-label="Italic"
+        style={styles.toggle}
+        value="italic"
+      >
+        <Text>I</Text>
+      </Toggle>
+    </ToggleGroup>
+  )
+}
+```
+
+A press on a toggle keeps it in, and another lets it out. Return and Space do the same. `:pressed` is for one that is in, and `:active` is for the time a press on it lasts.
+
+A `Toggle` needs no group. With `pressed`, a press changes it only if `onChange` stores what it gets. Leave `pressed` out and the toggle keeps its own, which `defaultPressed` starts in.
+
+What is inside is in a row and in the middle. A line of text in it is as tall as its letters, as in a [`Button`](/docs/ui/button).
+
+To a screen reader it is a button that is on or off, named by the text in it. One with only an icon in it needs an `aria-label`.
+
+## In a group
+
+The `value` of a `ToggleGroup` has the `value` of each toggle that is in. With it, a press changes the group only if `onChange` stores what it gets. Leave it out and the group keeps its own, which starts as `defaultValue`, and not by the `defaultPressed` of its toggles. A toggle with no `value` is not part of that.
+
+Without `multiple`, pressing one lets the other out, and pressing the one that is in leaves none. `value` is a list either way, here of one or none.
+
+The toggles are in a row. Left and Right go from one to the next, and from the last to the first, without pressing any. With `orientation="vertical"` they are in a column, and Up and Down do that. Tab goes through them too. In a [`Toolbar`](/docs/ui/toolbar) that goes the same way, the arrow keys go on from the last toggle to what is after the group.
+
+`disabled` turns off every toggle in the group.
+
+A screen reader hears the group as a toolbar. Give it an `aria-label`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Toggle
+
+<Props of="ToggleProps" without="Interactions AccessibilityProps Moves" />
+
+### ToggleGroup
+
+<Props of="ToggleGroupProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What the `ref` of a `Toggle` has
+
+<Props of="FocusHandle" />
+
+## Event
+
+What the `onChange` of a `Toggle` gets
+
+<Props of="ToggleEvent" />
+
+What the `onChange` of a `ToggleGroup` gets
+
+<Props of="ToggleGroupEvent" />
