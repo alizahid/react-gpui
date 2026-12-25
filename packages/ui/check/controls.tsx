@@ -1,132 +1,22 @@
-// `bun check.tsx` runs the components in the real reconciler, against a stand-in for the host: who
-// keeps the value, what each part is told of it, and the sums.
+// Who keeps the value of a control, what each part is told of it, and the sums.
 
 import assert from 'node:assert/strict'
-
-interface Node {
-  children: number[]
-  kind: string
-  parent?: number
-  props: Record<string, unknown>
-}
-
-const nodes = new Map<number, Node>()
-const later = globalThis.setTimeout
-
-const take = (id: number) => {
-  const { parent } = nodes.get(id) ?? {}
-  const around = parent === undefined ? undefined : nodes.get(parent)
-
-  if (around) {
-    around.children = around.children.filter((child) => child !== id)
-  }
-}
-
-const put = (parent: number, id: number, before?: number) => {
-  take(id)
-
-  const around = nodes.get(parent) ?? { children: [], kind: '', props: {} }
-  const at =
-    before === undefined
-      ? around.children.length
-      : around.children.indexOf(before)
-
-  around.children.splice(at, 0, id)
-  nodes.set(parent, around)
-  Object.assign(nodes.get(id) as Node, { parent })
-}
-
-const change = ([command, id, given, before]: [
-  string,
-  number,
-  // biome-ignore lint/suspicious/noExplicitAny: what it is depends on the command
-  any,
-  number | undefined,
-]) => {
-  if (command === 'create') {
-    nodes.set(id, { children: [], kind: given, props: {} })
-  } else if (command === 'props') {
-    Object.assign(nodes.get(id) as Node, { props: given })
-  } else if (command === 'append' || command === 'insert') {
-    put(id, given, before)
-  } else if (command === 'remove') {
-    take(given)
-  }
-}
-
-;(globalThis as Record<string, unknown>).__host = (
-  op: string,
-  payload?: string
-) => {
-  const data = payload === undefined ? undefined : JSON.parse(payload)
-
-  if (op === 'runtime') {
-    return JSON.stringify({ platform: 'macos', theme: 'dark' })
-  }
-  if (op === 'draws') {
-    return 'true'
-  }
-  if (
-    op === 'log' &&
-    data.level === 'error' &&
-    !data.message.startsWith('Error: not this')
-  ) {
-    throw new Error(data.message)
-  }
-  if (op === 'timer') {
-    later(() => dispatch('timer', data.id), data.ms)
-  }
-  if (op === 'openUrl') {
-    opened.push(data)
-  }
-  if (op === 'commit') {
-    data.forEach(change)
-  }
-}
-
-const opened: unknown[] = []
-
-const dispatch = (kind: string, payload: unknown) =>
-  (
-    globalThis as unknown as {
-      __dispatch: (kind: string, payload: string) => void
-    }
-  ).__dispatch(kind, JSON.stringify(payload))
-
-const { render, Text } = await import('@react-gpui/core')
-const { useState } = await import('react')
-const ui = await import('./src/index')
-
-const settle = () => new Promise((resolve) => later(resolve, 10))
-
-/** The one node with this `aria-label` that is there now. */
-const find = (label: string) => {
-  const there = (id: number, node: Node): boolean =>
-    node.parent === undefined ||
-    ((nodes.get(node.parent)?.children.includes(id) ?? false) &&
-      (node.parent === 1 || there(node.parent, nodes.get(node.parent) as Node)))
-
-  for (const [id, node] of nodes) {
-    if (node.props['aria-label'] === label && there(id, node)) {
-      return { id, ...node }
-    }
-  }
-}
-
-const props = (label: string) => find(label)?.props
-
-/** What Rust sends when something is done to a control. */
-const send = async (label: string, type: string, sent?: object) => {
-  dispatch('event', { id: find(label)?.id, sent, type })
-  await settle()
-}
-
-const told: unknown[] = []
-const tell = (event: object, app: { openUrl?: unknown }) => {
-  assert.equal(typeof app.openUrl, 'function')
-  told.push(event)
-}
-const heard = () => told.splice(0)
+import {
+  dispatch,
+  find,
+  heard,
+  nodes,
+  opened,
+  props,
+  render,
+  send,
+  settle,
+  Text,
+  tell,
+  told,
+  ui,
+  useState,
+} from './host'
 
 function Kept() {
   const [on, setOn] = useState(false)
@@ -506,6 +396,3 @@ for (const visible of [5, 5.5, 6, 7, 8.9, 12]) {
     }
   }
 }
-
-process.stdout.write('ui is right\n')
-process.exit(0)

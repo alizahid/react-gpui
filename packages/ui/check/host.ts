@@ -1,0 +1,128 @@
+// The real reconciler, against a stand-in for the host: what each check has to go by.
+
+import assert from 'node:assert/strict'
+
+interface Node {
+  children: number[]
+  kind: string
+  parent?: number
+  props: Record<string, unknown>
+}
+
+export const nodes = new Map<number, Node>()
+const later = globalThis.setTimeout
+
+const take = (id: number) => {
+  const { parent } = nodes.get(id) ?? {}
+  const around = parent === undefined ? undefined : nodes.get(parent)
+
+  if (around) {
+    around.children = around.children.filter((child) => child !== id)
+  }
+}
+
+const put = (parent: number, id: number, before?: number) => {
+  take(id)
+
+  const around = nodes.get(parent) ?? { children: [], kind: '', props: {} }
+  const at =
+    before === undefined
+      ? around.children.length
+      : around.children.indexOf(before)
+
+  around.children.splice(at, 0, id)
+  nodes.set(parent, around)
+  Object.assign(nodes.get(id) as Node, { parent })
+}
+
+const change = ([command, id, given, before]: [
+  string,
+  number,
+  // biome-ignore lint/suspicious/noExplicitAny: what it is depends on the command
+  any,
+  number | undefined,
+]) => {
+  if (command === 'create') {
+    nodes.set(id, { children: [], kind: given, props: {} })
+  } else if (command === 'props') {
+    Object.assign(nodes.get(id) as Node, { props: given })
+  } else if (command === 'append' || command === 'insert') {
+    put(id, given, before)
+  } else if (command === 'remove') {
+    take(given)
+  }
+}
+
+;(globalThis as Record<string, unknown>).__host = (
+  op: string,
+  payload?: string
+) => {
+  const data = payload === undefined ? undefined : JSON.parse(payload)
+
+  if (op === 'runtime') {
+    return JSON.stringify({ platform: 'macos', theme: 'dark' })
+  }
+  if (op === 'draws') {
+    return 'true'
+  }
+  if (
+    op === 'log' &&
+    data.level === 'error' &&
+    !data.message.startsWith('Error: not this')
+  ) {
+    throw new Error(data.message)
+  }
+  if (op === 'timer') {
+    later(() => dispatch('timer', data.id), data.ms)
+  }
+  if (op === 'openUrl') {
+    opened.push(data)
+  }
+  if (op === 'commit') {
+    data.forEach(change)
+  }
+}
+
+export const opened: unknown[] = []
+
+export const dispatch = (kind: string, payload: unknown) =>
+  (
+    globalThis as unknown as {
+      __dispatch: (kind: string, payload: string) => void
+    }
+  ).__dispatch(kind, JSON.stringify(payload))
+
+export const { render, Text } = await import('@react-gpui/core')
+export const { useState } = await import('react')
+export const ui = await import('../src/index')
+
+export const settle = () => new Promise((resolve) => later(resolve, 10))
+
+/** The one node with this `aria-label` that is there now. */
+export const find = (label: string) => {
+  const there = (id: number, node: Node): boolean =>
+    node.parent === undefined ||
+    ((nodes.get(node.parent)?.children.includes(id) ?? false) &&
+      (node.parent === 1 || there(node.parent, nodes.get(node.parent) as Node)))
+
+  for (const [id, node] of nodes) {
+    if (node.props['aria-label'] === label && there(id, node)) {
+      return { id, ...node }
+    }
+  }
+}
+
+export const props = (label: string) => find(label)?.props
+
+/** What Rust sends when something is done to a control. */
+export const send = async (label: string, type: string, sent?: object) => {
+  dispatch('event', { id: find(label)?.id, sent, type })
+  await settle()
+}
+
+export const told: unknown[] = []
+export const tell = (event: object, app: { openUrl?: unknown }) => {
+  assert.equal(typeof app.openUrl, 'function')
+  told.push(event)
+}
+export const heard = () => told.splice(0)
