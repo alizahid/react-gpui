@@ -72,8 +72,8 @@ for (const [index, wanted] of [
 same(moved('b', { panel: 'd', side: 'left' }).center, {
   children: [
     { panels: ['a', 'c'], selected: 'c' },
-    { panels: ['b'], selected: 'b', size: 0.5 },
-    { panels: ['d'], size: 0.5 },
+    { panels: ['b'], selected: 'b', weight: 0.5 },
+    { panels: ['d'], weight: 0.5 },
   ],
   orientation: 'horizontal',
 })
@@ -107,8 +107,8 @@ assert.deepEqual(moved('e'), moved('e', { panel: 'gone' }))
 same(ui.moveDockPanel({}, 'a'), { center: { panels: ['a'] } })
 // A side opens for one that is shown.
 same(
-  ui.selectDockPanel({ left: { closed: true, panels: ['e'], size: 9 } }, 'e'),
-  { left: { closed: false, panels: ['e'], selected: 'e', size: 9 } }
+  ui.selectDockPanel({ left: { open: false, panels: ['e'], size: 9 } }, 'e'),
+  { left: { open: true, panels: ['e'], selected: 'e', size: 9 } }
 )
 assert.equal(ui.selectDockPanel(row, 'gone'), row)
 
@@ -290,20 +290,20 @@ const split = layoutOf().center
 
 assert.ok(split && 'children' in split)
 assert.deepEqual(
-  split.children.map(({ size }) => size),
+  split.children.map(({ weight }) => weight),
   [1.5, 0.5]
 )
 
 // What is put away is not drawn, and has its place still. One opened by the app is shown.
 set({
-  layout: { ...row, left: { closed: true, panels: ['e'], size: 200 } },
+  layout: { ...row, left: { open: false, panels: ['e'], size: 200 } },
   open: ['a', 'b', 'c', 'd', 'e', 'new'],
 })
 await settle()
 assert.equal(find('tab e'), undefined)
 assert.ok(find('panel e'))
 assert.equal(props('with a')?.shown, 'new')
-assert.equal(layoutOf().left?.closed, true)
+assert.equal(layoutOf().left?.open, false)
 
 // The keyboard goes from a tab that is closed to the one in its place, and with one that is moved.
 // It does not come back to one that was put away.
@@ -328,9 +328,9 @@ set({ layout: row, open: ['a', 'b', 'c', 'd', 'e'] })
 await settle()
 await send('tab e', 'focus')
 
-for (const closed of [true, false]) {
+for (const shown of [false, true]) {
   set({
-    layout: { ...row, left: { closed, panels: ['e'], size: 200 } },
+    layout: { ...row, left: { open: shown, panels: ['e'], size: 200 } },
     open: ['a', 'b', 'c', 'd', 'e'],
   })
   // biome-ignore lint/performance/noAwaitInLoops: one after the other

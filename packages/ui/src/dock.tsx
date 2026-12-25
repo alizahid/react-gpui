@@ -249,7 +249,7 @@ export function Dock({
         panes={at.children.map((child) => ({
           content: node(child),
           key: keyOf(child),
-          size: child.size ?? 1,
+          size: child.weight ?? 1,
         }))}
       />
     )
@@ -257,7 +257,7 @@ export function Dock({
   const side = (name: 'bottom' | 'left' | 'right'): Pane[] => {
     const at = layout[name]
 
-    return at && !at.closed
+    return at && at.open !== false
       ? [{ content: node(at), fixed: true, key: name, size: at.size }]
       : []
   }
@@ -343,7 +343,7 @@ const resized = (split: DockSplit, sizes: Sizes): DockSplit => ({
   ...split,
   children: split.children.map((child) => ({
     ...child,
-    size: sizes[keyOf(child)] ?? child.size,
+    weight: sizes[keyOf(child)] ?? child.weight,
   })),
 })
 

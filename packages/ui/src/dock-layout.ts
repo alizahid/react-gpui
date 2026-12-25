@@ -11,10 +11,10 @@ export interface DockTabs {
   /** The `id` of the one that shows. Without it, that is the first. */
   selected?: string
   /**
-   * How much of the split it is in it takes, next to the `size` of the others there.
+   * How much of the split it is in it takes, next to the `weight` of the others there.
    * @default 1
    */
-  size?: number
+  weight?: number
 }
 
 /** Groups of tabs beside each other, or splits of their own. */
@@ -24,18 +24,21 @@ export interface DockSplit {
   /** `horizontal` has them side by side, and `vertical` one above the other. */
   orientation: 'horizontal' | 'vertical'
   /**
-   * How much of the split it is in it takes, next to the `size` of the others there.
+   * How much of the split it is in it takes, next to the `weight` of the others there.
    * @default 1
    */
-  size?: number
+  weight?: number
 }
 
 export type DockNode = DockSplit | DockTabs
 
 /** What is at one side of the dock. Its `size` is in pixels, which it keeps as the window changes. */
 export type DockSide = DockNode & {
-  /** Puts it away, with all that is in it. */
-  closed?: boolean
+  /**
+   * Whether it is there. `false` puts it away, with all that is in it.
+   * @default true
+   */
+  open?: boolean
   size: number
 }
 
@@ -75,11 +78,9 @@ function change(
     const now = was && edit(was)
 
     if (now !== was) {
-      next[region] = now && {
-        ...now,
-        closed: (was as DockSide).closed,
-        size: was?.size,
-      }
+      const { open, size } = was as DockSide
+
+      next[region] = now && { ...now, open, size }
     }
   }
 
@@ -118,16 +119,16 @@ function trim(
       return left ?? []
     }
 
-    const whole = left.children.reduce((sum, { size = 1 }) => sum + size, 0)
+    const whole = left.children.reduce((sum, { weight = 1 }) => sum + weight, 0)
 
     return left.children.map((inner) => ({
       ...inner,
-      size: ((left.size ?? 1) * (inner.size ?? 1)) / whole,
+      weight: ((left.weight ?? 1) * (inner.weight ?? 1)) / whole,
     }))
   })
 
   if (children.length < 2) {
-    return children[0] && { ...children[0], size: node.size }
+    return children[0] && { ...children[0], weight: node.weight }
   }
 
   return children.length === node.children.length &&
@@ -215,7 +216,7 @@ export function moveDockPanel(
     return add(rest, [id])
   }
 
-  const { panels, selected, size } = group
+  const { panels, selected, weight } = group
 
   if (side) {
     const pair: DockNode[] = [{ panels, selected }, { panels: [id] }]
@@ -225,7 +226,7 @@ export function moveDockPanel(
         children: side === 'left' || side === 'top' ? pair.reverse() : pair,
         orientation:
           side === 'left' || side === 'right' ? 'horizontal' : 'vertical',
-        size,
+        weight,
       }),
       id
     )
@@ -255,8 +256,11 @@ export function selectDockPanel(layout: DockLayout, id: string): DockLayout {
   for (const side of ['left', 'right', 'bottom'] as const) {
     const at = next[side]
 
-    if (at?.closed && groupsOf(at).some(({ panels }) => panels.includes(id))) {
-      next[side] = { ...at, closed: false }
+    if (
+      at?.open === false &&
+      groupsOf(at).some(({ panels }) => panels.includes(id))
+    ) {
+      next[side] = { ...at, open: true }
     }
   }
 

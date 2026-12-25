@@ -158,7 +158,7 @@ A tab is dragged to another place among the tabs, to those of another group, or 
 
 A view in a panel that has an `onDrop` hears of a tab too, as of anything that is dragged. An `accept` without `dock-panel` in it keeps tabs out.
 
-What is in a panel keeps its state wherever the panel goes, and while another tab is in front of it or its side is closed. Only the panels that show are drawn. What `renderGroup` and `renderHandle` return is not kept: it can start again when a group is split, joins another, or gets another first tab. So keep the state of a tab or a group outside of it.
+What is in a panel keeps its state wherever the panel goes, and while another tab is in front of it or its side is put away. Only the panels that show are drawn. What `renderGroup` and `renderHandle` return is not kept: it can start again when a group is split, joins another, or gets another first tab. So keep the state of a tab or a group outside of it.
 
 ## Opening and closing
 
@@ -204,13 +204,13 @@ A stored layout can be from another version of your app, or from before a file w
 
 So render the panels of a stored layout from the start. One that comes later, such as a file that is still being read, has lost its place by then: render its `DockPanel` at once, with something in it that says so.
 
-In a split, `size` is how much a group takes next to the others there: 2 is twice as much as 1. They share what there is as the window changes. The `size` of a side is in pixels.
+In a split, `weight` is how much a group takes next to the others there: 2 is twice as much as 1. They share what there is as the window changes. The `size` of a side is in pixels, and it keeps that.
 
 With `layout` the dock is controlled: it changes only if `onChange` stores what it gets. That is for changing it yourself, as below. Your component renders again each time then, and the panels with it, though not while something is dragged.
 
 ## Sides
 
-`left`, `right` and `bottom` are beside the `center`, and hold what it can. `closed` puts one away and keeps what is in it:
+`left`, `right` and `bottom` are beside the `center`, and hold what it can. `open: false` puts one away and keeps what is in it:
 
 ```tsx
 import { Text } from '@react-gpui/core'
@@ -228,7 +228,11 @@ import { useState } from 'react'
 export function Sides() {
   const [layout, setLayout] =
     useState<DockLayout>({
-      left: { panels: ['files'], size: 200 },
+      left: {
+        open: true,
+        panels: ['files'],
+        size: 200,
+      },
       center: { panels: ['one', 'two'] },
     })
   const { left } = layout
@@ -241,7 +245,7 @@ export function Sides() {
             ...layout,
             left: left && {
               ...left,
-              closed: !left.closed,
+              open: !left.open,
             },
           })
         }
@@ -367,7 +371,7 @@ What `layout` is, and what `onChange` gives
 
 ### DockSide
 
-One of those two. It has to have a `size`, which is in pixels here, and `closed: true` puts it away with all that is in it.
+One of those two, with a `size` in pixels, which it has to have, and `open: false` while it is put away with all that is in it.
 
 ## Groups
 

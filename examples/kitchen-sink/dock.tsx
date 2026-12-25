@@ -20,7 +20,7 @@ const initial: DockLayout = {
     children: [{ panels: ['main.rs', 'view.rs'] }, { panels: ['notes.md'] }],
     orientation: 'horizontal',
   },
-  left: { panels: ['files', 'search'], size: 160 },
+  left: { open: true, panels: ['files', 'search'], size: 160 },
 }
 
 const tools = [
@@ -47,11 +47,11 @@ export function Docks() {
     >
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button
-          label={layout.left?.closed ? 'Show the side' : 'Hide the side'}
+          label={layout.left?.open ? 'Hide the side' : 'Show the side'}
           onPress={() =>
             setLayout(({ left, ...rest }) => ({
               ...rest,
-              left: left && { ...left, closed: !left.closed },
+              left: left && { ...left, open: !left.open },
             }))
           }
         />
