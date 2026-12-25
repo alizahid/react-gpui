@@ -40,6 +40,7 @@ use crate::host::{Host, HostHandle};
 pub use crate::{
     element::{Draw, Node},
     host::{Events, Reply},
+    style::background,
 };
 
 /// The Rust half of a package: what its JavaScript half calls into. Its crate has a

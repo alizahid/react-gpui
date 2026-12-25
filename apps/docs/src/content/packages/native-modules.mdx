@@ -544,6 +544,8 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `raise(priority, cx)` | says that what is inside it is painted over the window, by a `deferred` of this priority. An [Anchored](/docs/components/anchored) in there, or what has a `deferred` of its own, is then painted over it and not under it. |
 | `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. There is one of each type, and it is dropped with the element. |
 
+A prop that is a colour is `node.color(name, cx)`. One that can be a gradient too, as a `background` can, is `react_gpui::background(&node.prop(name, cx))`, which gives what GPUI fills with.
+
 A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.
 
 ### The keyboard

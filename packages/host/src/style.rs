@@ -41,7 +41,10 @@ pub fn color(value: &Json) -> Option<Hsla> {
 
 /// A colour is a solid background. The rest are GPUI's functions by name, with their arguments
 /// in order, as `background.ts` writes them.
-fn background(value: &Json) -> Option<Background> {
+///
+/// It is for a package too, whose element has a prop that is one of these: what a `<View>` does
+/// with `background` in its style, for what is painted and has no style.
+pub fn background(value: &Json) -> Option<Background> {
     let number = |value: &Json| value.as_f64().map(|number| number as f32);
     let stop = |value: &Json| Some(linear_color_stop(color(&value[0])?, number(&value[1])?));
 
