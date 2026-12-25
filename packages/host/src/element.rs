@@ -4,14 +4,15 @@
 use std::{any::TypeId, cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, AnyWindowHandle, App, ElementId, FocusHandle, IntoElement,
+    AnyElement, AnyWindowHandle, App, ElementId, FocusHandle, Hsla, IntoElement,
     StatefulInteractiveElement, Styled, Window,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
-    tree::{self, State},
+    style,
+    tree::{self, Ask, State},
     view,
 };
 
@@ -106,6 +107,11 @@ impl Node {
     /// Whether a prop is `true`.
     pub fn flag(self, name: &str, cx: &App) -> bool {
         self.read(cx, |_, node| node.flag(name)) == Some(true)
+    }
+
+    /// A prop that is a colour, written as one in a style is: `#rrggbb`.
+    pub fn color(self, name: &str, cx: &App) -> Option<Hsla> {
+        self.read(cx, |_, node| node.props.get(name).and_then(style::color))?
     }
 
     /// The node it is in, for a part to find what it is a part of.
@@ -204,9 +210,16 @@ impl Node {
         }
     }
 
+    /// Whether what is drawn now is the copy that follows the pointer while the node, or a view it
+    /// is in, is dragged. The node is still drawn in its place, so what can be in one place only,
+    /// an `Entity` or a focus handle of the package's own, is to be left out of the copy.
+    pub fn copied(self, cx: &App) -> bool {
+        tree(cx).borrow().copying.get().is_some()
+    }
+
     /// What the node has the keyboard by, for the element to `track_focus`. It makes
-    /// `ref.focus()`, `tabIndex`, `onFocus` and `onBlur` work, and the styles for the keyboard.
-    /// `own` is for a component that makes its own, as an input does.
+    /// `ref.focus()`, `autoFocus`, `tabIndex`, `onFocus` and `onBlur` work, and the styles for the
+    /// keyboard. `own` is for a component that makes its own, as an input does.
     ///
     /// It is to be asked for in each frame, before the function that draws the node returns, and
     /// not by the `render` of a view that function returns.
@@ -216,10 +229,20 @@ impl Node {
         let Some(node) = self.of(&state) else {
             return own.unwrap_or_else(|| cx.focus_handle());
         };
+
+        // A copy never has the keyboard.
+        if state.copying.get().is_some() {
+            return cx.focus_handle();
+        }
+
         let mut focuses = state.focuses.borrow_mut();
-        let (handle, _) = focuses
-            .entry(self.id)
-            .or_insert_with(|| (cx.focus_handle(), false));
+        let (handle, _) = focuses.entry(self.id).or_insert_with(|| {
+            if node.flag("autoFocus") {
+                state.wanted.borrow_mut().push((self.id, Ask::Focus));
+            }
+
+            (cx.focus_handle(), false)
+        });
 
         if let Some(own) = own {
             *handle = own;
@@ -399,6 +422,11 @@ mod tests {
 
     /// Draws what is inside it as it is laid out, over the rest of the window, as a popover does.
     fn late(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+        // What floats over it is not it, and GPUI draws no `deferred` in a copy.
+        if node.copied(cx) {
+            return node.view(column(node), window, cx);
+        }
+
         let content = canvas(
             move |bounds, window, cx| {
                 let mut content = deferred(

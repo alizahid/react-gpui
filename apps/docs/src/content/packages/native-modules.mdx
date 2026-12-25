@@ -539,6 +539,7 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |
 | `styled(element, window, cx)` | the styles alone, for an element that takes no events |
 | `focus(None, window, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
+| `copied(cx)` | whether this is the copy that follows the pointer in a drag. Leave out of it an `Entity`, a focus handle of your own and what floats over the element: each can be in one place only. |
 | `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. There is one of each type, and it is dropped with the element. |
 
 A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.

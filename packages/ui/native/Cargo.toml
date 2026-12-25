@@ -1,0 +1,13 @@
+[package]
+name = "react-gpui-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# The host an app has installed: react-gpui puts it in place of one from crates.io.
+react-gpui = "0.1"
+# It is for one version of GPUI, and changes what it has between its own versions.
+gpui-base = "=1.1.0"
+
+[dev-dependencies]
+react-gpui = { version = "0.1", features = ["harness"] }

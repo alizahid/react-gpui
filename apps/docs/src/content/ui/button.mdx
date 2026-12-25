@@ -1,0 +1,39 @@
+export const description = 'Something to press, by mouse or keyboard'
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Button } from '@react-gpui/ui'
+
+export function Send() {
+  return (
+    <Button
+      onClick={() => console.log('sent')}
+      style={{
+        padding: 8,
+        borderRadius: 6,
+        background: {
+          default: '#e2e8f0',
+          ':hover': '#cbd5e1',
+        },
+        borderWidth: 1,
+        borderColor: {
+          default: '#e2e8f0',
+          ':focus-visible': '#2563eb',
+        },
+      }}
+    >
+      <Text>Send</Text>
+    </Button>
+  )
+}
+```
+
+Tab reaches it, and Return and Space click it. To a screen reader it is a button, named by the text in it. One with only an icon in it needs an `aria-label`.
+
+What is inside is in a row and in the middle. A line of text in it is as tall as its letters, so the space around the text is all from your `padding`. A `lineHeight` in the style changes that.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="ButtonProps" without="Interactions AccessibilityProps Moves" />

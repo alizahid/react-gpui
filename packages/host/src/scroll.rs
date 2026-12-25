@@ -17,7 +17,7 @@ use gpui::{
 };
 use serde_json::{Value as Json, json};
 
-use crate::host::emit;
+use crate::{host::emit, tree::ROOT};
 
 /// How thick a thumb is, how far it stays from the view's edges, and the least it is long.
 const THICK: Pixels = px(6.);
@@ -186,6 +186,8 @@ thread_local! {
     /// The scroll gesture under way, and when a wheel event was last heard.
     static GESTURE: Cell<Gesture> = const { Cell::new(Gesture { holder: None, touching: false }) };
     static HEARD: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// Whether something in the window has kept the last wheel event from the window.
+    static KEPT: Cell<bool> = const { Cell::new(false) };
     /// What a frame has found to tell JavaScript once it is built.
     static LATER: RefCell<Vec<Json>> = const { RefCell::new(Vec::new()) };
 }
@@ -244,11 +246,22 @@ pub fn gesture(event: &ScrollEvent) {
         .replace(Some(Instant::now()))
         .is_none_or(|heard| heard.elapsed() > IDLE);
 
+    // What a package draws holds the gesture it was scrolled by too: no view is the root.
+    if KEPT.replace(true) && holder().is_none() {
+        hold(ROOT);
+    }
+
     GESTURE.set(
         GESTURE
             .get()
             .after(event.touch_phase, event.delta.precise(), idle),
     );
+}
+
+/// The window calls this once for each wheel event too, after everything in it, if nothing there
+/// has kept the event for itself.
+pub fn passed() {
+    KEPT.set(false);
 }
 
 /// The view that holds the gesture, if one has moved in it.

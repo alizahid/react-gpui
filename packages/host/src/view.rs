@@ -255,6 +255,8 @@ impl Render for RootView {
                 window.on_mouse_event(|event: &ScrollEvent, phase, _, _| {
                     if phase == DispatchPhase::Capture {
                         scroll::gesture(event);
+                    } else {
+                        scroll::passed();
                     }
                 });
                 // A new press is nobody's yet. It ends the `:context-menu` of a view that has
@@ -814,26 +816,16 @@ pub fn build(
         _ => {
             let draw = node.draw?;
 
-            // ponytail: a copy of one is its box and what is in it, with nothing the package
-            // draws itself. Have the package draw the copy if that ever shows.
-            if copying {
-                let children: Vec<_> = node
-                    .children
-                    .iter()
-                    .filter_map(|&child| build(state, child, width, window, cx))
-                    .collect();
-
-                return Some(
-                    decorate(div().id(id as usize), state, node, id, window)
-                        .children(children)
-                        .into_any_element(),
-                );
-            }
-
             // In a place of its own, for what GPUI keeps by where in the code it was asked to.
             let element = window.with_id(id as usize, |window| {
                 draw(crate::Node::new(state, id), window, cx)
             });
+
+            // The package has seen to that: see `Node::copied`.
+            if copying {
+                return Some(element);
+            }
+
             let focus = state.focuses.borrow().get(&id).map(|(it, _)| it.clone());
             let reveal = revealed(state, id, focus.as_ref(), window);
 

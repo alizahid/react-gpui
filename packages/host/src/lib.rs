@@ -6,8 +6,8 @@
 
 mod a11y;
 mod element;
-#[cfg(test)]
-mod harness;
+#[cfg(any(test, feature = "harness"))]
+pub mod harness;
 mod host;
 mod icon;
 mod images;

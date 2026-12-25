@@ -44,8 +44,8 @@ pub(crate) fn role(node: &Node) -> Option<Role> {
 
 pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, node: &Node) -> E {
     // A package may have given its element a role, which only the app's own `role` replaces.
-    // ponytail: GPUI can be asked only of this type. A component of its own type is to set its
-    // role as it is drawn, or after `decorate`.
+    // GPUI can be asked only of this type. A component of its own type sets its role as it is
+    // drawn, or after `decorate`.
     let given = (&element as &dyn Any)
         .downcast_ref::<Stateful<Div>>()
         .and_then(Element::a11y_role)
@@ -112,17 +112,32 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
         });
     }
 
-    // GPUI has no method for these two, so they go on the node itself.
+    // GPUI has no method for these, so they go on the node itself. The app's own role is among
+    // them since a component of a package's may set one as it is drawn, over the one from here.
+    let own = node
+        .props
+        .get("role")
+        .and_then(Json::as_str)
+        .and_then(named);
     let disabled = node.flag("disabled") || flag(node, "aria-disabled") == Some(true);
     let hidden = flag(node, "aria-hidden") == Some(true);
+    let readonly = node.flag("readOnly");
 
-    if disabled || hidden {
+    if own.is_some() || disabled || hidden || readonly {
         element = element.a11y_synthetic_children(move |tree| {
+            let node = tree.parent_node();
+
+            if let Some(role) = own {
+                node.set_role(role);
+            }
             if disabled {
-                tree.parent_node().set_disabled();
+                node.set_disabled();
             }
             if hidden {
-                tree.parent_node().set_hidden();
+                node.set_hidden();
+            }
+            if readonly {
+                node.set_read_only();
             }
         });
     }

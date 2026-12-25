@@ -325,9 +325,7 @@ impl Host {
                     .transpose()?
                     .unwrap_or_default();
                 let payload = match arguments.get(1) {
-                    Some(value) if value.is_string() => {
-                        serde_json::from_str(&value.to_rust_string()?).unwrap_or(Json::Null)
-                    }
+                    Some(value) if value.is_string() => read(&op, &value.to_rust_string()?),
                     _ => Json::Null,
                 };
 
@@ -401,7 +399,7 @@ impl Host {
     }
 
     /// Runs some JavaScript and gives what it comes to, for the tests.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "harness"))]
     pub fn run(&self, source: &str) -> String {
         self.runtime
             .eval(source)
@@ -1032,6 +1030,41 @@ pub fn with_window(
     });
 }
 
+/// What JavaScript sent. One of its strings that was cut in the middle of an emoji has half of a
+/// character in it, which it writes as `\ud83d`. Rust has no such thing, so that becomes the
+/// character for one that could not be read.
+fn read(op: &str, payload: &str) -> Json {
+    serde_json::from_str(payload)
+        .or_else(|_| {
+            let mut whole = String::with_capacity(payload.len());
+            let mut rest = payload;
+
+            // `JSON.stringify` writes an escape of this kind for a half alone, not for a pair.
+            while let Some(at) = rest.find('\\') {
+                let half = matches!(
+                    rest.as_bytes().get(at + 1..at + 4),
+                    Some([b'u', b'd', b'8'..=b'f'])
+                );
+                let end = at + if half { 6 } else { 2 };
+                let (Some(kept), Some(after)) =
+                    (rest.get(..if half { at } else { end }), rest.get(end..))
+                else {
+                    break;
+                };
+
+                whole.push_str(kept);
+                whole.extend(half.then_some('\u{fffd}'));
+                rest = after;
+            }
+
+            serde_json::from_str(&(whole + rest))
+        })
+        .unwrap_or_else(|error| {
+            eprintln!("[host] could not read what {op:?} was given: {error}");
+            Json::Null
+        })
+}
+
 /// Handles one `__host(op, payload)` call. It may only touch `state`: GPUI's context is borrowed
 /// by whoever called into JavaScript, so anything that needs it is queued as an [`Effect`].
 fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<Json> {
@@ -1195,6 +1228,22 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn half_an_emoji_does_not_lose_the_rest_of_what_was_sent() {
+        let read = |payload: &str| super::read("commit", payload);
+
+        assert_eq!(
+            read(r#"["a\ud83d\n","b"]"#),
+            super::json!(["a\u{fffd}\n", "b"])
+        );
+        // These are the characters themselves, and a pair is let be.
+        assert_eq!(
+            read(r#"["\ud83d","\\ud83d","\\\ude00","😀"]"#),
+            super::json!(["\u{fffd}", "\\ud83d", "\\\u{fffd}", "😀"])
+        );
+        assert!(read("[\\").is_null());
+    }
+
     #[test]
     fn a_picked_file_says_its_name_size_and_type() {
         let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

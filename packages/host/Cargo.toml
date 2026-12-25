@@ -10,6 +10,8 @@ rust-version = "1.100.0"
 # Turn it off for release builds on a machine that has it (faster startup).
 default = ["runtime-shaders"]
 runtime-shaders = ["gpui_platform/runtime_shaders"]
+# `harness.rs`, for the tests of a package that draws.
+harness = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform_apple"]
 
 [dependencies]
 # GPUI's roles, for their names. Keep it at the version GPUI uses.
@@ -69,6 +71,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSString",
     "NSValue",
 ] }
+# The text of a test's window, for a package's tests as for those here.
+gpui_platform_apple = { version = "0.3", optional = true }
 
 # The same of Windows.
 [target.'cfg(target_os = "windows")'.dependencies]

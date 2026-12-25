@@ -1,11 +1,12 @@
 //! A window that is on no screen, for tests: what a commit draws in it, pixel by pixel where the
-//! system can say, and what JavaScript hears of what is done to it.
+//! system can say, and what JavaScript hears of what is done to it. A package that draws has this
+//! for its own tests with the `harness` feature.
 
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
-    AnyWindowHandle, AppContext, HeadlessAppContext, InputEvent, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, point, px, size,
+    AnyWindowHandle, App, AppContext, HeadlessAppContext, InputEvent, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, TestAppContext, point, px, size,
 };
 use serde_json::{Value as Json, json};
 
@@ -13,7 +14,7 @@ use crate::{
     Context, Factory, Modules,
     host::{Host, HostHandle},
     menu,
-    tree::ROOT,
+    tree::{Ask, ROOT},
     view::RootView,
 };
 
@@ -28,8 +29,28 @@ const HEARD: &str = "globalThis.heard = [];
 
 pub struct Harness {
     cx: HeadlessAppContext,
-    pub host: Rc<Host>,
+    pub(crate) host: Rc<Host>,
     window: AnyWindowHandle,
+}
+
+/// The host of an app with these packages built into it, and an empty `<Window>` in its tree.
+fn host(modules: &[Factory], cx: &mut App) -> Rc<Host> {
+    let context = Context::new("check");
+    let host = Host::new(&context, modules).unwrap();
+
+    cx.set_global(Modules(context, modules.to_vec()));
+    host.start(cx);
+    host.run(HEARD);
+    // Not by its effect: the window is opened here, where it can be on no screen.
+    host.state.borrow_mut().commit(json!([
+        ["create", WINDOW, "window"],
+        ["props", WINDOW, { "backgroundColor": "#ffffff" }],
+        ["append", ROOT, WINDOW],
+    ]));
+    host.state.borrow_mut().effects.clear();
+    cx.set_global(HostHandle(host.clone()));
+    menu::init(cx);
+    host
 }
 
 impl Harness {
@@ -45,26 +66,7 @@ impl Harness {
             std::sync::Arc::new(()),
             gpui_platform::current_headless_renderer,
         );
-        let context = Context::new("check");
-        let host = Host::new(&context, modules).unwrap();
-
-        cx.update(|cx| {
-            cx.set_global(Modules(context, modules.to_vec()));
-            host.start(cx);
-        });
-        host.run(HEARD);
-        // Not by its effect: the window is opened here, where it can be on no screen.
-        host.state.borrow_mut().commit(json!([
-            ["create", WINDOW, "window"],
-            ["props", WINDOW, { "backgroundColor": "#ffffff" }],
-            ["append", ROOT, WINDOW],
-        ]));
-        host.state.borrow_mut().effects.clear();
-        cx.update(|cx| {
-            cx.set_global(HostHandle(host.clone()));
-            menu::init(cx);
-        });
-
+        let host = cx.update(|cx| host(modules, cx));
         let window = cx
             .open_window(size(px(width), px(height)), |window, cx| {
                 // As `opened_with` has a `<Window>` with no props, for a reload to know it by.
@@ -222,10 +224,47 @@ impl Harness {
         self.draw();
     }
 
+    /// Runs some JavaScript in the app, and gives the string it comes to.
+    pub fn run(&mut self, source: &str) -> String {
+        self.host.run(source)
+    }
+
     /// The events JavaScript has heard since it was last asked.
     pub fn heard(&mut self) -> Vec<Json> {
         serde_json::from_str(&self.host.run("JSON.stringify(heard.splice(0))")).unwrap()
     }
+}
+
+/// What a screen reader is told of a window with this commit in it, once the keyboard is in the
+/// node `focus`: GPUI's own account of it, for a person to read.
+pub fn spoken(modules: &[Factory], commit: Json, focus: u32) -> Json {
+    let mut cx = TestAppContext::single();
+    let host = cx.update(|cx| host(modules, cx));
+
+    host.state.borrow_mut().commit(commit);
+
+    let (_, cx) = cx.add_window_view(|window, cx| RootView::new(WINDOW, json!({}), window, cx));
+    let window = cx.update(|window, _| window.window_handle());
+
+    host.state.borrow_mut().windows.insert(WINDOW, window);
+    host.state
+        .borrow_mut()
+        .wanted
+        .borrow_mut()
+        .push((focus, Ask::Focus));
+    cx.simulate_accessibility_activation();
+
+    for _ in 0..2 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        cx.run_until_parked();
+    }
+
+    let tree = cx.update(|window, _| window.debug_a11y_tree_json());
+
+    serde_json::from_str(&tree.unwrap()).unwrap()
 }
 
 #[cfg(target_os = "macos")]

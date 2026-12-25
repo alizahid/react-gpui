@@ -86,6 +86,10 @@ export const nav = [
   {
     pages: [
       {
+        slug: 'packages/ui',
+        title: 'UI',
+      },
+      {
         slug: 'packages/router',
         title: 'Router',
       },
@@ -177,6 +181,23 @@ export const nav = [
       },
     ],
     title: 'Components',
+  },
+  {
+    pages: [
+      {
+        slug: 'ui/button',
+        title: 'Button',
+      },
+      {
+        slug: 'ui/input',
+        title: 'Input',
+      },
+      {
+        slug: 'ui/textarea',
+        title: 'Textarea',
+      },
+    ],
+    title: 'UI components',
   },
   {
     pages: [

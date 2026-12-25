@@ -1,0 +1,51 @@
+export const description = 'A text field of many lines'
+
+```tsx
+import { Textarea } from '@react-gpui/ui'
+
+export function Message() {
+  return (
+    <Textarea
+      autoResize
+      maxRows={8}
+      onSubmit={({ value }) =>
+        console.log(value)
+      }
+      placeholder="Message"
+      style={{
+        padding: 8,
+        borderWidth: 1,
+      }}
+      submitOnEnter
+    />
+  )
+}
+```
+
+The text wraps, Return starts a line, and Command with Return submits, or Control with Return on Windows and Linux. With `submitOnEnter`, Return submits and Shift with Return starts a line. Tab goes to the next field.
+
+It has no look of its own, as an [`Input`](/docs/ui/input) has none, and `value` and `defaultValue` work as they do there. `textAlign` does nothing here: a line starts at the left, or at the right in a language that is written from there.
+
+## Height
+
+The field is two rows tall. `rows` makes it taller, and so does a `height` in its style. Text that does not fit scrolls.
+
+With `autoResize` it is as tall as its text, from `rows` to `maxRows`. Do not give that one a `height` or a `maxHeight`: they cut the text off, and it does not scroll.
+
+A row is as tall as the `lineHeight` of the style.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="TextareaProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` and `onSubmit` get
+
+<Props of="InputEvent" />

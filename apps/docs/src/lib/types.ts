@@ -22,7 +22,7 @@ const BAR_AT_START = /^\| /u
 
 const packages = join(process.cwd(), '../../packages')
 
-const PACKAGES = ['core', 'networking', 'storage']
+const PACKAGES = ['core', 'networking', 'storage', 'ui']
 
 let program: ts.Program | undefined
 let readAt = 0

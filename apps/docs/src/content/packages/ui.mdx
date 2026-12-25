@@ -1,0 +1,61 @@
+export const description = 'Buttons and text fields with behaviour, and no look of their own.'
+
+```bash
+bun add @react-gpui/ui
+```
+
+If the app is not a new one, update `@react-gpui/core` and `@react-gpui/host` with it.
+
+The package has the parts of an interface that are hard to get right: the keyboard, selecting and editing text, undo, input methods and what a screen reader is told. How they look is up to you. It is made from [gpui-base](https://crates.io/crates/gpui-base), GPUI's own set of components without a style.
+
+| Component | What it is |
+| --- | --- |
+| [`Button`](/docs/ui/button) | Something to press |
+| [`Input`](/docs/ui/input) | A text field of one line |
+| [`Textarea`](/docs/ui/textarea) | A text field of many lines |
+
+## Styles
+
+Each takes a `style`, as a `<View>` does, with the same [conditions](/docs/reference/conditions). They come with no border, padding or colour:
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import { Button } from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  button: {
+    paddingX: 12,
+    paddingY: 8,
+    borderRadius: 6,
+    background: {
+      default: '#2563eb',
+      ':hover': '#1d4ed8',
+      ':active': '#1e40af',
+      ':disabled': '#94a3b8',
+    },
+  },
+  label: {
+    color: '#ffffff',
+  },
+})
+
+export function Save() {
+  return (
+    <Button
+      onClick={() => console.log('saved')}
+      style={styles.button}
+    >
+      <Text style={styles.label}>Save</Text>
+    </Button>
+  )
+}
+```
+
+Give what has the keyboard a style too, under `:focus` or `:focus-visible`. There is none unless you do.
+
+On an `Input` or a `Textarea`, `:active` is for a press on the padding, not on the text.
+
+They take the rest of what a `<View>` does as well: [events](/docs/guides/events), a [tooltip](/docs/guides/overlays), [accessibility props](/docs/guides/accessibility) and [animation](/docs/guides/animation).

@@ -30,6 +30,7 @@
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/router": "workspace:*",
     "@react-gpui/storage": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
     "@reduxjs/toolkit": "^2.16.0",
     "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/turbopack": "4.3.5",
