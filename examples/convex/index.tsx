@@ -5,6 +5,7 @@ import {
 import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react'
 import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import { useStream } from '@convex-dev/persistent-text-streaming/react'
+import type { ListHandle, ViewHandle } from '@react-gpui/core'
 import {
   App,
   Files,
@@ -27,11 +28,11 @@ import {
   usePaginatedQuery,
   useQuery,
 } from 'convex/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Checks } from './checks'
 import { convex, URL_SITE } from './client'
 import { api } from './convex/_generated/api'
-import { Button, box, colors, Muted, Row } from './ui'
+import { Bar, Button, box, colors, Muted, Row } from './ui'
 
 // Where Convex Auth keeps the session: on disk, so a restart stays signed in.
 const tokens = {
@@ -73,6 +74,7 @@ function Chat() {
     }
   )
   const shown = text ? (found ?? []) : [...results].reverse()
+  const list = useRef<ListHandle>(null)
 
   const submit = (body: string) => {
     send({ room, author: 'you', body }).catch(console.error)
@@ -87,23 +89,29 @@ function Chat() {
         value={text}
       />
       {shown.length ? (
-        <List
-          alignment="bottom"
-          count={shown.length}
-          estimatedItemHeight={24}
-          itemKey={(index) => shown[index]._id}
-          // Older ones go before the first, and what shows stays where it is.
-          onVisibleRangeChange={({ start }) =>
-            start === 0 && status === 'CanLoadMore' && loadMore(30)
-          }
-          renderItem={(index) => (
-            <Row>
-              <Text style={{ color: colors.brand }}>{shown[index].author}</Text>
-              <Text style={{ flex: 1 }}>{shown[index].body}</Text>
-            </Row>
-          )}
-          style={{ flex: 1 }}
-        />
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <List
+            alignment="bottom"
+            count={shown.length}
+            estimatedItemHeight={24}
+            itemKey={(index) => shown[index]._id}
+            // Older ones go before the first, and what shows stays where it is.
+            onVisibleRangeChange={({ start }) =>
+              start === 0 && status === 'CanLoadMore' && loadMore(30)
+            }
+            ref={list}
+            renderItem={(index) => (
+              <Row>
+                <Text style={{ color: colors.brand }}>
+                  {shown[index].author}
+                </Text>
+                <Text style={{ flex: 1 }}>{shown[index].body}</Text>
+              </Row>
+            )}
+            style={{ flex: 1 }}
+          />
+          <Bar target={list} />
+        </View>
       ) : (
         <View style={{ flex: 1 }}>
           <Muted>Nothing here yet.</Muted>
@@ -193,6 +201,7 @@ function Uploads() {
   const save = useMutation(api.files.save)
   const remove = useMutation(api.files.remove)
   const [error, setError] = useState('')
+  const view = useRef<ViewHandle>(null)
 
   const pick = async () => {
     setError('')
@@ -220,25 +229,31 @@ function Uploads() {
   }
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 8, overflow: 'scroll' }}>
-      <Row>
-        <Button label="Upload a file" onPress={pick} />
-        <Text style={{ color: colors.bad }}>{error}</Text>
-      </Row>
-      {files?.map((file) => (
-        <Row key={file._id}>
-          {file.url && file.type?.startsWith('image/') ? (
-            <Image
-              objectFit="cover"
-              src={file.url}
-              style={{ width: 48, height: 48, borderRadius: 4 }}
-            />
-          ) : null}
-          <Text>{file.name}</Text>
-          <Muted>{file.size} bytes</Muted>
-          <Button label="Delete" onPress={() => remove({ id: file._id })} />
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View
+        ref={view}
+        style={{ flex: 1, padding: 16, gap: 8, overflow: 'scroll' }}
+      >
+        <Row>
+          <Button label="Upload a file" onPress={pick} />
+          <Text style={{ color: colors.bad }}>{error}</Text>
         </Row>
-      ))}
+        {files?.map((file) => (
+          <Row key={file._id}>
+            {file.url && file.type?.startsWith('image/') ? (
+              <Image
+                objectFit="cover"
+                src={file.url}
+                style={{ width: 48, height: 48, borderRadius: 4 }}
+              />
+            ) : null}
+            <Text>{file.name}</Text>
+            <Muted>{file.size} bytes</Muted>
+            <Button label="Delete" onPress={() => remove({ id: file._id })} />
+          </Row>
+        ))}
+      </View>
+      <Bar target={view} />
     </View>
   )
 }

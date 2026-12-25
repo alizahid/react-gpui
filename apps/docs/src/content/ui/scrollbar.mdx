@@ -46,7 +46,6 @@ export function Rows() {
         renderItem={(index) => (
           <Text>Row {index}</Text>
         )}
-        scrollbar={false}
         style={{ flex: 1 }}
       />
       <Scrollbar
@@ -60,7 +59,7 @@ export function Rows() {
 }
 ```
 
-`target` is the `ref` of what it scrolls: a [`<View>`](/docs/components/view) with `overflow`, a [`<List>`](/docs/components/list), a [`<UniformList>`](/docs/components/uniform-list) or a [`<VirtualList>`](/docs/ui/virtual-list). Each has a thin scrollbar of its own, which `scrollbar={false}` leaves out.
+`target` is the `ref` of what it scrolls: a [`<View>`](/docs/components/view) with `overflow`, a [`<List>`](/docs/components/list), a [`<UniformList>`](/docs/components/uniform-list) or a [`<VirtualList>`](/docs/ui/virtual-list). None of them shows a scrollbar by itself.
 
 The scrollbar goes anywhere in the same window. Here it is over the list, in the `<View>` around both. In a row beside the list it takes room of its own, and the wheel over it does nothing. It has no size until its style gives it one: a `width`, and a height from its style or from what it is in. Its style is the track, and may have a `background` and a `padding`.
 
@@ -109,7 +108,6 @@ export function Code({
     <View>
       <View
         ref={view}
-        scrollbar={false}
         style={{
           flexDirection: 'row',
           overflowX: 'scroll',

@@ -2,6 +2,7 @@
 // written as an object.
 
 import { useChat, experimental_useObject as useObject } from '@ai-sdk/react'
+import type { ListHandle } from '@react-gpui/core'
 import { Files, List, Text, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import { storage } from '@react-gpui/storage'
@@ -13,10 +14,10 @@ import {
   isToolUIPart,
   lastAssistantMessageIsCompleteWithToolCalls,
 } from 'ai'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toFilePart } from './attach'
 import { recipeSchema, SERVER } from './shared'
-import { Button, colors } from './ui'
+import { Bar, Button, colors } from './ui'
 
 const transport = new DefaultChatTransport({
   api: `${SERVER}/api/chat`,
@@ -61,6 +62,7 @@ function ToolPart({
 export function Chat() {
   const [input, setInput] = useState('')
   const [files, setFiles] = useState<FileUIPart[]>([])
+  const list = useRef<ListHandle>(null)
   const {
     messages,
     sendMessage,
@@ -109,59 +111,63 @@ export function Chat() {
     <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
       {messages.length ? (
         // It begins at its end, and stays there as an answer is written unless it is scrolled.
-        <List
-          alignment="bottom"
-          count={messages.length}
-          estimatedItemHeight={48}
-          itemKey={(index) => messages[index].id}
-          renderItem={(at) => {
-            const message = messages[at]
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <List
+            alignment="bottom"
+            count={messages.length}
+            estimatedItemHeight={48}
+            itemKey={(index) => messages[index].id}
+            ref={list}
+            renderItem={(at) => {
+              const message = messages[at]
 
-            return (
-              <View
-                style={{
-                  padding: 8,
-                  marginBottom: 8,
-                  gap: 4,
-                  borderRadius: 8,
-                  background:
-                    message.role === 'user' ? colors.border : colors.surface,
-                }}
-              >
-                {message.parts.map((part, index) => {
-                  const key = `${message.id}-${index}`
-                  if (part.type === 'text') {
-                    return <Text key={key}>{part.text}</Text>
-                  }
-                  if (part.type === 'reasoning') {
-                    return (
-                      <Text key={key} style={{ color: colors.muted }}>
-                        {part.text}
-                      </Text>
-                    )
-                  }
-                  if (part.type === 'file') {
-                    return <Text key={key}>{`[file] ${part.filename}`}</Text>
-                  }
-                  return isToolUIPart(part) ? (
-                    <ToolPart
-                      answer={(output) =>
-                        addToolOutput({
-                          tool: getToolName(part),
-                          toolCallId: part.toolCallId,
-                          output,
-                        })
-                      }
-                      key={key}
-                      part={part}
-                    />
-                  ) : null
-                })}
-              </View>
-            )
-          }}
-          style={{ flex: 1, minHeight: 0 }}
-        />
+              return (
+                <View
+                  style={{
+                    padding: 8,
+                    marginBottom: 8,
+                    gap: 4,
+                    borderRadius: 8,
+                    background:
+                      message.role === 'user' ? colors.border : colors.surface,
+                  }}
+                >
+                  {message.parts.map((part, index) => {
+                    const key = `${message.id}-${index}`
+                    if (part.type === 'text') {
+                      return <Text key={key}>{part.text}</Text>
+                    }
+                    if (part.type === 'reasoning') {
+                      return (
+                        <Text key={key} style={{ color: colors.muted }}>
+                          {part.text}
+                        </Text>
+                      )
+                    }
+                    if (part.type === 'file') {
+                      return <Text key={key}>{`[file] ${part.filename}`}</Text>
+                    }
+                    return isToolUIPart(part) ? (
+                      <ToolPart
+                        answer={(output) =>
+                          addToolOutput({
+                            tool: getToolName(part),
+                            toolCallId: part.toolCallId,
+                            output,
+                          })
+                        }
+                        key={key}
+                        part={part}
+                      />
+                    ) : null
+                  })}
+                </View>
+              )
+            }}
+            style={{ flex: 1, minHeight: 0 }}
+          />
+          <Bar target={list} />
+        </View>
       ) : (
         <Text style={{ flex: 1, color: colors.muted }}>
           Try: stream, slow, weather, location, confirm, fail, midfail, drop.

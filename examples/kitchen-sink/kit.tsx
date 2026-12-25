@@ -1,6 +1,7 @@
-import type { Application, Color } from '@react-gpui/core'
+import type { Application, Color, Style } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
-import { Button as Pressable } from '@react-gpui/ui'
+import type { ScrollbarProps } from '@react-gpui/ui'
+import { Button as Pressable, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -86,6 +87,37 @@ export function Card({
       </Text>
       {children}
     </View>
+  )
+}
+
+const over: Style = {
+  position: 'absolute',
+  top: 2,
+  right: 2,
+  bottom: 2,
+  width: 8,
+}
+
+/**
+ * A scrollbar for what it is given the `ref` of. Without a `style` it is over the right edge of
+ * the box that both are in.
+ */
+export function Bar({ style = over, ...props }: ScrollbarProps) {
+  const colors = useContext(Colors)
+
+  return (
+    <Scrollbar style={style} {...props}>
+      <ScrollbarThumb
+        style={{
+          borderRadius: 4,
+          background: {
+            default: colors.muted,
+            ':dragging': colors.brand,
+            ':hover': { default: colors.text, ':dragging': colors.brand },
+          },
+        }}
+      />
+    </Scrollbar>
   )
 }
 

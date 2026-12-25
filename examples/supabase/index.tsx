@@ -26,7 +26,7 @@ import { useEffect, useState } from 'react'
 import { checks, dispose } from './checks'
 import { REAL, URL_BASE } from './client'
 import { TodoApp } from './todos'
-import { colors } from './ui'
+import { colors, Scroll } from './ui'
 
 interface Result {
   detail: string
@@ -88,14 +88,16 @@ function Home() {
         fontSize: 12,
       }}
     >
-      <View style={{ width: 300, padding: 12, overflow: 'scroll' }}>
-        <TodoApp />
+      <View style={{ width: 300, padding: 12 }}>
+        <Scroll>
+          <TodoApp />
+        </Scroll>
       </View>
       <View style={{ flex: 1, minWidth: 0, padding: 12, gap: 6 }}>
         <Text style={{ fontSize: 14, fontWeight: 700 }}>
           {`${passed} passed, ${results.length - passed} failed, of ${checks.length}`}
         </Text>
-        <View style={{ flex: 1, gap: 4, overflow: 'scroll' }}>
+        <Scroll gap={4}>
           {results.map(({ name, ok, detail }) => (
             <View key={name} style={{ flexDirection: 'row', gap: 8 }}>
               <Text style={{ color: ok ? colors.good : colors.bad, width: 34 }}>
@@ -107,7 +109,7 @@ function Home() {
               </View>
             </View>
           ))}
-        </View>
+        </Scroll>
       </View>
     </View>
   )

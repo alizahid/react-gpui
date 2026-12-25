@@ -30,7 +30,6 @@ export interface FieldProps
     | 'onKeyDown'
     | 'onScroll'
     | 'ref'
-    | 'scrollbar'
     | 'style'
   > {
   /**

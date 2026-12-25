@@ -577,7 +577,6 @@ pub fn draw(
     let scroller = Scroller {
         scroll,
         axes: point(false, true),
-        bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
         listens: node.hears("scroll"),
         rows: Some(beyond),
     };
@@ -587,7 +586,7 @@ pub fn draw(
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollDelta, ScrollEvent};
+    use gpui::{MouseButton, ScrollDelta, ScrollEvent};
 
     use super::*;
     use crate::harness::{Harness, WINDOW, at, spoken};
@@ -630,7 +629,6 @@ mod tests {
             "count": 1000,
             "estimatedItemHeight": 20,
             "overdraw": 100,
-            "scrollbar": false,
             "events": ["rows"],
             "style": [{ "d": { "size": { "width": "100px", "height": "100px" } } }],
         });
@@ -987,32 +985,18 @@ mod tests {
     }
 
     #[test]
-    fn a_thumb_that_is_dragged_says_where_it_is_before_the_frame() {
+    fn one_that_a_package_scrolls_says_where_it_is_before_the_frame() {
         for kind in ["list", "uniform-list"] {
-            let mut window = window(kind, &json!({ "scrollbar": true }), 0..40, 20.);
-            let press = |y| MouseDownEvent {
-                position: at(95., y),
-                modifiers: Modifiers::default(),
-                button: MouseButton::Left,
-                click_count: 1,
-                first_mouse: false,
-            };
-            let drag = |y| MouseMoveEvent {
-                position: at(95., y),
-                modifiers: Modifiers::default(),
-                pressed_button: Some(MouseButton::Left),
-            };
+            let mut window = window(kind, &json!({}), 0..40, 20.);
 
-            window.hover(95., 10.);
-            window.input(press(10.));
             told(&mut window);
-            // The thumb goes 72 pixels while the list goes 19,900.
-            window.input(drag(46.));
+            window.update(|window, cx| {
+                let list = crate::Node::find(&json!(LIST), cx).unwrap();
 
-            let told = told(&mut window);
-
-            assert_eq!(told[0], "497", "{kind} {told:?}");
-            assert_eq!(told[1].split_once("..").unwrap().0, "497", "{kind}");
+                list.scroll(point(px(0.), px(9950.)), window, cx);
+            });
+            window.draw();
+            assert_eq!(told(&mut window), ["497", "497..503"], "{kind}");
         }
     }
 

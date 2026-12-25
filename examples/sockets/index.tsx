@@ -1,7 +1,9 @@
 // A small chat on socket.io, with checks of the library that run on launch.
 // They need `bun run server` beside the app.
+import type { ViewHandle } from '@react-gpui/core'
 import { App, render, Text, View, Window } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
 import { io } from 'socket.io-client'
@@ -34,6 +36,25 @@ function Button({ label, onPress }: { label: string; onPress: () => void }) {
       }}
     >
       <Text>{label}</Text>
+    </View>
+  )
+}
+
+/** What scrolls, with a scrollbar over its right edge. */
+function Scroll({ children, gap }: { children: ReactNode; gap?: number }) {
+  const view = useRef<ViewHandle>(null)
+
+  return (
+    <View style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
+        {children}
+      </View>
+      <Scrollbar
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+        target={view}
+      >
+        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+      </Scrollbar>
     </View>
   )
 }
@@ -82,11 +103,11 @@ function Chat() {
     <View style={{ width: 260, padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 14, fontWeight: 700 }}>#lobby</Text>
       <Text style={{ color: colors.muted }}>{status}</Text>
-      <View style={{ flex: 1, gap: 4, overflow: 'scroll' }}>
+      <Scroll gap={4}>
         {messages.map(({ key, from, message }) => (
           <Text key={key}>{`${from.slice(0, 4)}: ${message}`}</Text>
         ))}
-      </View>
+      </Scroll>
       <Input
         onChange={(event) => setDraft(event.value)}
         onSubmit={send}
@@ -138,7 +159,7 @@ function Checks() {
       <Text style={{ fontSize: 14, fontWeight: 700 }}>
         {`${passed} passed, ${results.length - passed} failed, of ${Object.keys(checks).length}`}
       </Text>
-      <View style={{ flex: 1, gap: 2, overflow: 'scroll' }}>
+      <Scroll gap={2}>
         {/* Failures first, so they are seen without scrolling. */}
         {[...results]
           .sort((a, b) => Number(a.ok) - Number(b.ok))
@@ -153,7 +174,7 @@ function Checks() {
               </Text>
             </View>
           ))}
-      </View>
+      </Scroll>
     </View>
   )
 }

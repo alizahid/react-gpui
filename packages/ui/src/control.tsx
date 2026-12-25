@@ -5,10 +5,7 @@ import { useState } from 'react'
 
 /** What a control that is pressed takes: what a `<View>` does, but for what is not for one. */
 export interface ControlProps
-  extends Omit<
-    ViewProps,
-    'dragWindow' | 'focusable' | 'onScroll' | 'ref' | 'scrollbar'
-  > {
+  extends Omit<ViewProps, 'dragWindow' | 'focusable' | 'onScroll' | 'ref'> {
   /**
    * Takes the keyboard when it first appears, and is scrolled to, as by `ref.focus()`.
    * @default false
@@ -20,13 +17,7 @@ export interface ControlProps
 /** What a group of controls takes: what a `<View>` does, but for what is not for one. */
 export type GroupProps = Omit<
   ViewProps,
-  | 'dragWindow'
-  | 'focusable'
-  | 'onBlur'
-  | 'onFocus'
-  | 'onScroll'
-  | 'scrollbar'
-  | 'tabIndex'
+  'dragWindow' | 'focusable' | 'onBlur' | 'onFocus' | 'onScroll' | 'tabIndex'
 >
 
 /** A handler for a control's own event, which gets the app too, as every handler does. */

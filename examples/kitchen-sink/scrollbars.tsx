@@ -1,9 +1,9 @@
 import type { Style, UniformListHandle, ViewHandle } from '@react-gpui/core'
 import { Text, UniformList, View } from '@react-gpui/core'
 import type { VirtualListHandle } from '@react-gpui/ui'
-import { Scrollbar, ScrollbarThumb, VirtualList } from '@react-gpui/ui'
+import { VirtualList } from '@react-gpui/ui'
 import { useContext, useRef } from 'react'
-import { Button, Card, Colors } from './kit'
+import { Bar, Button, Card, Colors } from './kit'
 
 const words = 'A scrollbar goes beside what it scrolls, or over it. '.repeat(20)
 
@@ -20,23 +20,14 @@ export function Scrollbars() {
     borderWidth: 1,
     borderColor: colors.border,
   }
-  const thumb: Style = {
-    borderRadius: 4,
-    background: {
-      default: colors.muted,
-      ':dragging': colors.brand,
-      ':hover': { default: colors.text, ':dragging': colors.brand },
-    },
-  }
 
   return (
     <Card title="scrollbars" wide>
       <View style={{ flexDirection: 'row', gap: 16 }}>
-        {/* Beside a view, and always there. `scrollbar={false}` leaves out the view's own. */}
+        {/* Beside a view, and always there. */}
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4 }}>
           <View
             ref={text}
-            scrollbar={false}
             style={{
               ...box,
               flex: 1,
@@ -47,7 +38,7 @@ export function Scrollbars() {
           >
             <Text>{words}</Text>
           </View>
-          <Scrollbar
+          <Bar
             mode="always"
             style={{
               width: 12,
@@ -56,9 +47,7 @@ export function Scrollbars() {
               background: colors.border,
             }}
             target={text}
-          >
-            <ScrollbarThumb style={thumb} />
-          </Scrollbar>
+          />
         </View>
         {/* Over a list, while it scrolls. */}
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -68,21 +57,9 @@ export function Scrollbars() {
             renderItem={(index) => (
               <Text style={{ paddingX: 12, paddingY: 4 }}>Row {index}</Text>
             )}
-            scrollbar={false}
             style={box}
           />
-          <Scrollbar
-            style={{
-              position: 'absolute',
-              top: 2,
-              right: 2,
-              bottom: 2,
-              width: 8,
-            }}
-            target={rows}
-          >
-            <ScrollbarThumb style={thumb} />
-          </Scrollbar>
+          <Bar target={rows} />
         </View>
       </View>
       {/* A row of five thousand, of which the ones near those that show are rendered. */}
@@ -104,18 +81,15 @@ export function Scrollbars() {
             <Text>{index}</Text>
           </View>
         )}
-        scrollbar={false}
         style={{ height: 48 }}
       />
       {/* Along the bottom, and only while the pointer is on it. */}
-      <Scrollbar
+      <Bar
         mode="hover"
         orientation="horizontal"
         style={{ height: 8 }}
         target={strip}
-      >
-        <ScrollbarThumb style={thumb} />
-      </Scrollbar>
+      />
       <Button
         label="Item 2500"
         onPress={() => strip.current?.scrollToItem(2500, 'center')}

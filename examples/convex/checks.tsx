@@ -3,6 +3,7 @@
 
 import { useSignUpWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react'
 import { useAuthActions } from '@convex-dev/auth/react'
+import type { ViewHandle } from '@react-gpui/core'
 import { app, Text, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import { ConvexHttpClient } from 'convex/browser'
@@ -12,7 +13,7 @@ import { ConvexError } from 'convex/values'
 import { useEffect, useRef, useState } from 'react'
 import { convex, URL_CLOUD, URL_SITE } from './client'
 import { api } from './convex/_generated/api'
-import { Button, colors, Row } from './ui'
+import { Bar, Button, colors, Row } from './ui'
 
 function expect(ok: unknown, message: string): asserts ok {
   if (!ok) {
@@ -358,6 +359,7 @@ function useAuthCheck(report: (name: string, result: Result) => void) {
 
 export function Checks() {
   const [results, setResults] = useState<Record<string, Result>>({})
+  const view = useRef<ViewHandle>(null)
   const report = useRef((name: string, result: Result) => {
     console.log(
       `[check] ${result.ok ? 'PASS' : 'FAIL'} ${name}: ${result.detail}`
@@ -391,20 +393,26 @@ export function Checks() {
   }, [])
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 6, overflow: 'scroll' }}>
-      <Row>
-        <Button label="Run again" onPress={run} />
-        <Button label="Quit" onPress={() => app.quit()} />
-      </Row>
-      {Object.entries(results).map(([name, { ok, detail }]) => (
-        <Row key={name}>
-          <Text style={{ color: ok ? colors.good : colors.bad, width: 40 }}>
-            {ok ? 'PASS' : 'FAIL'}
-          </Text>
-          <Text style={{ width: 260 }}>{name}</Text>
-          <Text style={{ color: colors.muted, flex: 1 }}>{detail}</Text>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View
+        ref={view}
+        style={{ flex: 1, padding: 16, gap: 6, overflow: 'scroll' }}
+      >
+        <Row>
+          <Button label="Run again" onPress={run} />
+          <Button label="Quit" onPress={() => app.quit()} />
         </Row>
-      ))}
+        {Object.entries(results).map(([name, { ok, detail }]) => (
+          <Row key={name}>
+            <Text style={{ color: ok ? colors.good : colors.bad, width: 40 }}>
+              {ok ? 'PASS' : 'FAIL'}
+            </Text>
+            <Text style={{ width: 260 }}>{name}</Text>
+            <Text style={{ color: colors.muted, flex: 1 }}>{detail}</Text>
+          </Row>
+        ))}
+      </View>
+      <Bar target={view} />
     </View>
   )
 }

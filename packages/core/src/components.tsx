@@ -812,18 +812,12 @@ export type ViewProps = Interactions &
      */
     onLayout?: (event: LayoutEvent, app: Application) => void
     /**
-     * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
-     * `scrollTo`. For the wheel and the scrollbar it is called before the frame that shows the
+     * When a view whose `overflow` is `scroll` has moved, by the wheel, a scrollbar or
+     * `scrollTo`. For the wheel and a scrollbar it is called before the frame that shows the
      * move, so what it renders is in that frame.
      */
     onScroll?: (event: ScrollEvent, app: Application) => void
     ref?: Ref<ViewHandle>
-    /**
-     * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is on
-     * it. `false` hides it.
-     * @default true
-     */
-    scrollbar?: boolean
     /**
      * Where the view comes as Tab moves through the window, as in HTML. Below zero, Tab passes
      * it over, though a click and `ref.focus()` still reach it. Zero is where it is in the tree.

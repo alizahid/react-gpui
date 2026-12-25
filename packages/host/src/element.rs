@@ -1064,7 +1064,6 @@ mod tests {
         let scrolls = json!({
             "events": ["layout", "scroll", "dragStart"],
             "drag": true,
-            "scrollbar": false,
             "style": [{ "d": {
                 "size": { "width": "50px", "height": "50px" },
                 "overflow": { "y": "Scroll" },

@@ -1,7 +1,6 @@
 //! What a scrolling view needs past the scrolling, which GPUI does itself for `overflow: scroll`:
-//! the thumb that shows where the view is, bringing something inside one into view, and telling
-//! JavaScript when one moves. Also here, because it is found out in the same place: telling
-//! JavaScript the size of a view.
+//! bringing something inside one into view, and telling JavaScript when one moves. Also here,
+//! because it is found out in the same place: telling JavaScript the size of a view.
 
 use std::{
     cell::{Cell, RefCell},
@@ -10,11 +9,9 @@ use std::{
 };
 
 use gpui::{
-    Along, AnyElement, App, Axis, Bounds, ContentMask, DispatchPhase, Element, ElementId,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, ListState,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent,
-    ScrollHandle, Size, TouchPhase, Window, WindowAppearance, WindowId, fill, hsla, point, px,
-    size,
+    AnyElement, App, Bounds, ContentMask, DispatchPhase, Element, ElementId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, ListState, MouseUpEvent, Pixels, Point, ScrollEvent,
+    ScrollHandle, Size, TouchPhase, Window, WindowId, point, px,
 };
 use serde_json::{Value as Json, json};
 
@@ -24,11 +21,6 @@ use crate::{
     tree::{Ask, Node, ROOT},
     view::asked,
 };
-
-/// How thick a thumb is, how far it stays from the view's edges, and the least it is long.
-const THICK: Pixels = px(6.);
-const INSET: Pixels = px(2.);
-const SHORTEST: Pixels = px(24.);
 
 /// What the host keeps, from frame to frame, for a view that scrolls.
 #[derive(Clone, Default)]
@@ -41,9 +33,6 @@ pub struct Scroll {
     pub axes: Rc<Cell<Point<bool>>>,
     /// Where the view was when JavaScript was last told.
     told: Rc<Cell<Point<Pixels>>>,
-    /// The thumb being dragged: its axis, then where the pointer and the view were on that axis
-    /// when the drag began.
-    drag: Rc<Cell<Option<(Axis, Pixels, Pixels)>>>,
 }
 
 impl Scroll {
@@ -98,8 +87,9 @@ impl Scroll {
         }
     }
 
-    /// A thumb is being dragged, or has been let go. What rows are measured to be on the way
-    /// does not change how long a list is until then, or the thumb would go from the pointer.
+    /// The thumb of a scrollbar is being dragged, or has been let go. What rows are measured to
+    /// be on the way does not change how long a list is until then, or the thumb would go from
+    /// the pointer.
     pub fn held(&self, held: bool) {
         match self.list() {
             Some(list) if held => list.scrollbar_drag_started(),
@@ -158,8 +148,6 @@ pub struct Scroller {
     pub scroll: Scroll,
     /// The axes it scrolls along.
     pub axes: Point<bool>,
-    /// Whether it draws its thumbs.
-    pub bars: bool,
     /// Whether JavaScript listens to it.
     pub listens: bool,
     /// What the rows of a list are drawn with.
@@ -329,8 +317,6 @@ struct Scrolled {
 /// What laying out a [`Scrolled`] leaves for painting it.
 #[derive(Default)]
 struct Placed {
-    /// Where a view with thumbs is, to tell whether something in front of it has the pointer.
-    hitbox: Option<Hitbox>,
     /// The rows of a list that are drawn where nobody sees them, each with whether it comes
     /// before those that show.
     unseen: Vec<(bool, AnyElement)>,
@@ -410,7 +396,6 @@ impl Element for Scrolled {
             scroll,
             axes,
             listens,
-            bars,
             rows,
         }) = &self.scroll
         else {
@@ -449,11 +434,8 @@ impl Element for Scrolled {
             unseen
         });
 
-        // In front of what is inside the view, and behind whatever is painted over it.
-        let hitbox = bars.then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
-
         // GPUI has now kept the view inside its content, so this is where it is painted. The
-        // wheel and the thumb have told JavaScript already. This is for what put the view
+        // wheel and a scrollbar have told JavaScript already. This is for what put the view
         // somewhere else: a ref, its content shrinking, or something brought into view.
         let offset = scroll.offset();
 
@@ -461,18 +443,14 @@ impl Element for Scrolled {
             later(cx, scroll.moved(self.id, offset));
         }
 
-        Placed {
-            hitbox,
-            unseen,
-            away,
-        }
+        Placed { unseen, away }
     }
 
     fn paint(
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
+        _: Bounds<Pixels>,
         (): &mut (),
         placed: &mut Placed,
         window: &mut Window,
@@ -535,115 +513,6 @@ impl Element for Scrolled {
         paint_unseen(&mut placed.unseen, true, window, cx);
         self.inner.paint(window, cx);
         paint_unseen(&mut placed.unseen, false, window, cx);
-
-        let (
-            Some(Scroller {
-                scroll,
-                axes,
-                listens,
-                ..
-            }),
-            Some(hitbox),
-        ) = (&self.scroll, &placed.hitbox)
-        else {
-            return;
-        };
-        let (id, listens) = (self.id, *listens);
-        let (max, inside) = (scroll.max(), bounds.contains(&window.mouse_position()));
-        let color = match window.appearance() {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => hsla(0., 0., 1., 0.4),
-            WindowAppearance::Light | WindowAppearance::VibrantLight => hsla(0., 0., 0., 0.4),
-        };
-
-        // The thumbs show while the pointer is over the view, so it is painted again when the
-        // pointer crosses its edge. A drag ends wherever the button comes up.
-        window.on_mouse_event(move |event: &MouseMoveEvent, _, window, _| {
-            if bounds.contains(&event.position) != inside {
-                window.refresh();
-            }
-        });
-        window.on_mouse_event({
-            let scroll = scroll.clone();
-
-            move |_: &MouseUpEvent, _, window, _| {
-                if scroll.drag.take().is_some() {
-                    scroll.held(false);
-                    window.refresh();
-                }
-            }
-        });
-
-        for axis in [Axis::Horizontal, Axis::Vertical] {
-            let (length, range) = (bounds.size.along(axis), max.along(axis));
-
-            if !axes.along(axis) || range <= px(0.) {
-                continue;
-            }
-
-            // As long, against the view, as the view is against its content.
-            let thumb = (length * (length / (length + range)))
-                .max(SHORTEST)
-                .min(length - INSET * 2.);
-            let travel = length - INSET * 2. - thumb;
-            let along = INSET + travel * (-scroll.offset().along(axis) / range);
-            let across = bounds.size.along(axis.invert()) - INSET - THICK;
-            let thumb = match axis {
-                Axis::Horizontal => {
-                    Bounds::new(bounds.origin + point(along, across), size(thumb, THICK))
-                }
-                Axis::Vertical => {
-                    Bounds::new(bounds.origin + point(across, along), size(THICK, thumb))
-                }
-            };
-
-            if inside || matches!(scroll.drag.get(), Some((dragged, ..)) if dragged == axis) {
-                window.paint_quad(fill(thumb, color).corner_radii(THICK / 2.));
-            }
-
-            // These are heard before anything inside the view, which was painted first, so a
-            // press on the thumb is not also a press on the row under it. A press on something
-            // painted over the thumb is not a press on the thumb.
-            window.on_mouse_event({
-                let (scroll, hitbox) = (scroll.clone(), hitbox.clone());
-
-                move |event: &MouseDownEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble
-                        && event.button == MouseButton::Left
-                        && thumb.contains(&event.position)
-                        && hitbox.is_hovered(window)
-                    {
-                        scroll.drag.set(Some((
-                            axis,
-                            event.position.along(axis),
-                            scroll.offset().along(axis),
-                        )));
-                        scroll.held(true);
-                        cx.stop_propagation();
-                    }
-                }
-            });
-            window.on_mouse_event({
-                let scroll = scroll.clone();
-
-                move |event: &MouseMoveEvent, phase, window, cx| {
-                    let Some((dragged, from, start)) = scroll.drag.get() else {
-                        return;
-                    };
-
-                    if dragged != axis || phase != DispatchPhase::Bubble || travel <= px(0.) {
-                        return;
-                    }
-
-                    // The thumb goes its `travel` while the view goes its `range`.
-                    let moved = (event.position.along(axis) - from) * (range / travel);
-                    let to = (start - moved).clamp(-range, px(0.));
-
-                    scroll.go(scroll.offset().apply_along(axis, |_| to));
-                    scroll.tell(id, listens, cx);
-                    window.refresh();
-                }
-            });
-        }
     }
 }
 

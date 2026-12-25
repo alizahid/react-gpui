@@ -16,7 +16,7 @@ import { createClient as createWsClient } from 'graphql-ws'
 import { useState } from 'react'
 import { Client, Provider, subscriptionExchange, useSubscription } from 'urql'
 import { colors } from './harness'
-import { Button } from './ui'
+import { Button, Scroll } from './ui'
 
 const URL_HTTP = 'https://api.entur.io/realtime/v2/vehicles/graphql'
 const URL_WS = 'wss://api.entur.io/realtime/v2/vehicles/subscriptions'
@@ -123,7 +123,7 @@ function Vehicles() {
           {(error ?? all.error)?.message}
         </Text>
       ) : null}
-      <View style={{ flex: 1, gap: 2, overflow: 'scroll' }}>
+      <Scroll gap={2}>
         {data?.latest.map((each) => (
           <View key={each.vehicleId} style={{ flexDirection: 'row', gap: 8 }}>
             <Text style={{ width: 260 }}>{each.vehicleId ?? 'unknown'}</Text>
@@ -137,7 +137,7 @@ function Vehicles() {
             </Text>
           </View>
         ))}
-      </View>
+      </Scroll>
     </View>
   )
 }

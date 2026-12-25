@@ -540,7 +540,7 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `reveal(bounds, window, cx)` | scrolls it, and the views around it, to what is at these `bounds` of the window, such as a line of its text |
 | `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick`. It does nothing while the component is `disabled`. |
 | `view(element, window, cx)` | makes the element all that a `<View>` is, but for the keyboard |
-| `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |
+| `decorate(element, window, cx)` | the same without dragging, motion, `onScroll` and scrolling by a ref. It returns the type it was given. |
 | `styled(element, window, cx)` | the styles alone, for an element that takes no events |
 | `focus(None, window, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
 | `defer(element, priority, cx)` | paints an element of yours over the window. It is GPUI's `deferred` with this priority, which would panic in a `tooltip` or a `dragPreview`: there this paints the element where it is. |

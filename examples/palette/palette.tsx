@@ -12,7 +12,7 @@ import {
   useWindowSize,
   View,
 } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 import { useEffect, useRef } from 'react'
 import type { Command, Match } from './commands'
 import { note } from './probe'
@@ -132,39 +132,56 @@ export function Palette({
       />
       <View style={{ height: 1, background: colors.surface }} />
       {matches.length ? (
-        <UniformList
-          count={matches.length}
-          itemKey={(index) => matches[index].command.id}
-          onVisibleRangeChange={(range) => note('palette.visible', range)}
-          ref={list}
-          renderItem={(index) => {
-            const item = matches[index]
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <UniformList
+            count={matches.length}
+            itemKey={(index) => matches[index].command.id}
+            onVisibleRangeChange={(range) => note('palette.visible', range)}
+            ref={list}
+            renderItem={(index) => {
+              const item = matches[index]
 
-            return (
-              <View
-                focusable={false}
-                onClick={() => onRun(item.command)}
-                onMouseMove={() => index !== selected && onSelect(index)}
-                style={{
-                  height: ROW,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginX: 8,
-                  paddingX: 10,
-                  borderRadius: 8,
-                  background: index === selected ? colors.surface : '#00000000',
-                }}
-              >
-                <Title hits={item.hits} title={item.command.title} />
-                <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  {item.command.subtitle}
-                </Text>
-              </View>
-            )
-          }}
-          style={{ flex: 1 }}
-        />
+              return (
+                <View
+                  focusable={false}
+                  onClick={() => onRun(item.command)}
+                  onMouseMove={() => index !== selected && onSelect(index)}
+                  style={{
+                    height: ROW,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginX: 8,
+                    paddingX: 10,
+                    borderRadius: 8,
+                    background:
+                      index === selected ? colors.surface : '#00000000',
+                  }}
+                >
+                  <Title hits={item.hits} title={item.command.title} />
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {item.command.subtitle}
+                  </Text>
+                </View>
+              )
+            }}
+            style={{ flex: 1 }}
+          />
+          <Scrollbar
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: 6,
+            }}
+            target={list}
+          >
+            <ScrollbarThumb
+              style={{ borderRadius: 3, background: colors.muted }}
+            />
+          </Scrollbar>
+        </View>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', paddingY: 32 }}>
           <Text style={{ color: colors.muted }}>No commands match.</Text>

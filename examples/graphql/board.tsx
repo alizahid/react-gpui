@@ -19,7 +19,7 @@ import {
 import * as apolloOps from './apollo'
 import type { Todo } from './documents'
 import { colors } from './harness'
-import { Button } from './ui'
+import { Button, Scroll } from './ui'
 import * as urqlOps from './urql'
 
 const LIST = 'board'
@@ -62,7 +62,7 @@ function Column({ error, more, onAdd, onToggle, tick, title, todos }: Props) {
         }}
         value={draft}
       />
-      <View style={{ flex: 1, gap: 2, overflow: 'scroll' }}>
+      <Scroll gap={2}>
         {todos.map((todo) => (
           <View
             key={todo.id}
@@ -79,7 +79,7 @@ function Column({ error, more, onAdd, onToggle, tick, title, todos }: Props) {
           </View>
         ))}
         {more ? <Button label="Load more" onPress={more} /> : null}
-      </View>
+      </Scroll>
     </View>
   )
 }

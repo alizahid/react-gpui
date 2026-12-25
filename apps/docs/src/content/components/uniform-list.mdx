@@ -35,7 +35,7 @@ export function Files({
 
 It works as a [`<List>`](/docs/components/list) does. It asks for the rows near the ones that show by their place, it needs a height, and the row that has the keyboard stays when it is scrolled out of sight. Give `itemKey` whenever rows can be added, removed or moved.
 
-What it does not do is measure each row. It measures one of them and takes the rest to be as high, so nothing has to be guessed. The scrollbar is right from the start, and there is less to do for each frame. A row that is higher runs into the next one, so give the rows a `height`, or keep them to one line of text. When they differ, use a `<List>`.
+What it does not do is measure each row. It measures one of them and takes the rest to be as high, so nothing has to be guessed. A [scrollbar](/docs/ui/scrollbar) for it is right from the start, and there is less to do for each frame. A row that is higher runs into the next one, so give the rows a `height`, or keep them to one line of text. When they differ, use a `<List>`.
 
 Space between the rows is for the rows themselves, as `padding`. A `gap` on the list does nothing.
 

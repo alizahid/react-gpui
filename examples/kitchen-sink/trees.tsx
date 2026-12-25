@@ -1,14 +1,8 @@
 import { StyleSheet, Svg, Text, View } from '@react-gpui/core'
 import type { TreeHandle } from '@react-gpui/ui'
-import {
-  Scrollbar,
-  ScrollbarThumb,
-  Tree,
-  TreeItem,
-  TreeItemTrigger,
-} from '@react-gpui/ui'
+import { Tree, TreeItem, TreeItemTrigger } from '@react-gpui/ui'
 import { useContext, useRef, useState } from 'react'
-import { Button, Card, Colors, spacing } from './kit'
+import { Bar, Button, Card, Colors, spacing } from './kit'
 
 interface Entry {
   children?: Entry[]
@@ -135,15 +129,10 @@ export function Trees() {
               )}
             </TreeItem>
           )}
-          scrollbar={false}
           selected={chosen}
           style={{ flex: 1 }}
         />
-        <Scrollbar mode="always" style={{ width: 8 }} target={tree}>
-          <ScrollbarThumb
-            style={{ borderRadius: 4, background: colors.border }}
-          />
-        </Scrollbar>
+        <Bar style={{ width: 8 }} target={tree} />
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button

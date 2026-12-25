@@ -1,8 +1,9 @@
 // A small feed on tRPC and TanStack Query, with checks of what tRPC is used for running
 // beside it. It needs `bun run server`.
 
+import type { ViewHandle } from '@react-gpui/core'
 import { App, AppState, render, Text, View, Window } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 import {
   focusManager,
   QueryClient,
@@ -13,7 +14,7 @@ import {
 } from '@tanstack/react-query'
 import { useSubscription } from '@trpc/tanstack-react-query'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { checks } from './checks'
 import { makeClient, TRPCProvider, useTRPC } from './client'
 import { Line, sleep, stage } from './harness'
@@ -41,6 +42,25 @@ function Button({ label, onPress }: { label: string; onPress: () => void }) {
       }}
     >
       <Text>{label}</Text>
+    </View>
+  )
+}
+
+/** What scrolls, with a scrollbar over its right edge. */
+function Scroll({ children, gap }: { children: ReactNode; gap?: number }) {
+  const view = useRef<ViewHandle>(null)
+
+  return (
+    <View style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
+        {children}
+      </View>
+      <Scrollbar
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+        target={view}
+      >
+        <ScrollbarThumb style={{ borderRadius: 3, background: '#94a3b8' }} />
+      </Scrollbar>
     </View>
   )
 }
@@ -92,7 +112,7 @@ function Feed() {
       {feed.error ? (
         <Text style={{ color: '#f87171' }}>{feed.error.message}</Text>
       ) : null}
-      <View style={{ flex: 1, minHeight: 0, gap: 4, overflow: 'scroll' }}>
+      <Scroll gap={4}>
         {feed.data?.pages
           .flatMap((page) => page.items)
           .map((post) => (
@@ -103,7 +123,7 @@ function Feed() {
         {feed.hasNextPage ? (
           <Button label="Load more" onPress={() => feed.fetchNextPage()} />
         ) : null}
-      </View>
+      </Scroll>
     </View>
   )
 }
@@ -184,14 +204,14 @@ function Home() {
           <Text>Running checks</Text>
         </View>
       )}
-      <View style={{ flex: 1, minWidth: 0, gap: 2, overflow: 'scroll' }}>
+      <Scroll gap={2}>
         <Text style={{ fontSize: 14, fontWeight: 700 }}>
           {`${passed}/${all.length} passed, of ${total}`}
         </Text>
         {all.map(([name, result]) => (
           <Line key={name} name={name} {...result} />
         ))}
-      </View>
+      </Scroll>
       {/* The components the checks render. */}
       {probes.map(({ id, node }) => (
         <View key={id}>{node}</View>

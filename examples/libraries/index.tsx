@@ -1,8 +1,11 @@
 // Popular npm libraries and web APIs, each tried once on launch. The network checks need
 // `bun run server` beside the app.
 
+import type { ViewHandle } from '@react-gpui/core'
 import { App, app, render, Text, View, Window } from '@react-gpui/core'
-import { useEffect, useState } from 'react'
+import { Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import type { ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Checks, Probe } from './harness'
 import { box, colors, Line, SERVER, sleep, stage } from './harness'
 import { dateChecks } from './intl'
@@ -44,6 +47,25 @@ function Button({ label, onPress }: { label: string; onPress: () => void }) {
       }}
     >
       <Text>{label}</Text>
+    </View>
+  )
+}
+
+/** What scrolls, with a scrollbar over its right edge. */
+function Scroll({ children, gap }: { children: ReactNode; gap?: number }) {
+  const view = useRef<ViewHandle>(null)
+
+  return (
+    <View style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
+        {children}
+      </View>
+      <Scrollbar
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+        target={view}
+      >
+        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+      </Scrollbar>
     </View>
   )
 }
@@ -118,27 +140,27 @@ function Home() {
           />
           <Button label="Quit" onPress={() => app.quit()} />
         </View>
-        <View style={{ flex: 1, gap: 2, overflow: 'scroll' }}>
+        <Scroll gap={2}>
           {all
             .filter(([, result]) => !(failuresOnly && result.ok))
             .map(([name, result]) => (
               <Line key={name} name={name} {...result} />
             ))}
-        </View>
+        </Scroll>
       </View>
       {/* The components the checks render. */}
       <View
         style={{
           width: 220,
           padding: 12,
-          gap: 4,
           background: colors.surface,
-          overflow: 'scroll',
         }}
       >
-        {probes.map(({ id, node }) => (
-          <View key={id}>{node}</View>
-        ))}
+        <Scroll gap={4}>
+          {probes.map(({ id, node }) => (
+            <View key={id}>{node}</View>
+          ))}
+        </Scroll>
       </View>
     </View>
   )

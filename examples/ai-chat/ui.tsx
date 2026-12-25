@@ -1,4 +1,6 @@
 import { Text, View } from '@react-gpui/core'
+import type { ScrollbarProps } from '@react-gpui/ui'
+import { Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 
 export const colors = {
   background: '#0f172a',
@@ -30,5 +32,17 @@ export function Button({
     >
       <Text>{label}</Text>
     </View>
+  )
+}
+
+/** A scrollbar over the right edge of the box that it and its `target` are in. */
+export function Bar({ target }: Pick<ScrollbarProps, 'target'>) {
+  return (
+    <Scrollbar
+      style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+      target={target}
+    >
+      <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+    </Scrollbar>
   )
 }

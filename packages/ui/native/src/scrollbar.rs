@@ -295,7 +295,6 @@ mod tests {
             "estimatedItemHeight": 100,
             "overdraw": 100,
             "events": ["scroll"],
-            "scrollbar": false,
             "style": [{ "d": {
                 "size": { "width": "100px", "height": "100px" },
                 "flex_direction": if across { "Row" } else { "Column" },

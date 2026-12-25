@@ -70,7 +70,7 @@ export interface TreeItemInfo<Item extends TreeNode = TreeNode> {
 
 export interface TreeProps<Item extends TreeNode>
   extends Omit<ControlProps, 'children' | 'onKeyDown' | 'ref'>,
-    Pick<ViewProps, 'onScroll' | 'scrollbar'> {
+    Pick<ViewProps, 'onScroll'> {
   /** The `id` of each item that starts open, when it has no `expanded`. */
   defaultExpanded?: string[]
   /** The `id` of each item that starts selected, when it has no `selected`. */
@@ -220,7 +220,6 @@ export function Tree<Item extends TreeNode>({
   openOnPress = true,
   ref,
   renderItem,
-  scrollbar,
   selected: givenSelected,
   ...props
 }: TreeProps<Item>) {
@@ -608,7 +607,6 @@ export function Tree<Item extends TreeNode>({
         renderItem={renderRow}
         // The tree is what a screen reader is told of.
         role="GenericContainer"
-        scrollbar={scrollbar}
         style={{ flex: 1 }}
       />
     </Native>

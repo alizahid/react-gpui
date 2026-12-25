@@ -1,8 +1,9 @@
 // The markdown a note is likely to have: headings, lists, quotes, fences and inline marks.
 
-import type { Style } from '@react-gpui/core'
+import type { ListHandle, Style } from '@react-gpui/core'
 import { List, Text, View } from '@react-gpui/core'
-import { styles } from './ui'
+import { useRef } from 'react'
+import { Bar, styles } from './ui'
 
 export interface Block {
   id: number
@@ -97,26 +98,31 @@ const blockStyles: Record<Block['kind'], Style> = {
 
 export function Preview({ source }: { source: string }) {
   const blocks = parse(source)
+  const list = useRef<ListHandle>(null)
 
   return (
-    <List
-      count={blocks.length}
-      estimatedItemHeight={24}
-      renderItem={(index) => {
-        const { kind, text } = blocks[index]
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <List
+        count={blocks.length}
+        estimatedItemHeight={24}
+        ref={list}
+        renderItem={(index) => {
+          const { kind, text } = blocks[index]
 
-        return (
-          <View style={{ paddingX: 16, paddingY: 4 }}>
-            <View style={blockStyles[kind]}>
-              <Text>
-                {kind === 'item' ? '• ' : ''}
-                {kind === 'code' ? text : inline(text)}
-              </Text>
+          return (
+            <View style={{ paddingX: 16, paddingY: 4 }}>
+              <View style={blockStyles[kind]}>
+                <Text>
+                  {kind === 'item' ? '• ' : ''}
+                  {kind === 'code' ? text : inline(text)}
+                </Text>
+              </View>
             </View>
-          </View>
-        )
-      }}
-      style={[styles.pane, { paddingY: 12 }]}
-    />
+          )
+        }}
+        style={[styles.pane, { paddingY: 12 }]}
+      />
+      <Bar target={list} />
+    </View>
   )
 }

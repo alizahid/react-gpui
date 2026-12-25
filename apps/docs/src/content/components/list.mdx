@@ -36,7 +36,9 @@ export function People() {
 
 The list has no data of its own. It asks for a row by its place, from 0 up to `count`, and only for the rows near the ones that show. It needs a height, from its `style` or from what it is in.
 
-A row can be any height, and is measured as it comes near. Until then it is taken to be as high as `estimatedItemHeight`. The guess need not be right, but should be near. The scrollbar goes by it for the rows that nobody has come to yet. A guess that is far too low renders many more rows than show, and one that is far too high can leave a gap for a frame. When all rows are as high as each other, use a [`<UniformList>`](/docs/components/uniform-list), which has less to do.
+A row can be any height, and is measured as it comes near. Until then it is taken to be as high as `estimatedItemHeight`. The guess need not be right, but should be near. A scrollbar goes by it for the rows that nobody has come to yet. A guess that is far too low renders many more rows than show, and one that is far too high can leave a gap for a frame. When all rows are as high as each other, use a [`<UniformList>`](/docs/components/uniform-list), which has less to do.
+
+A list shows no scrollbar by itself. Put a [`<Scrollbar>`](/docs/ui/scrollbar) from `@react-gpui/ui` over it or beside it.
 
 Space between rows and around them is for the rows themselves, as `padding`. A `padding` on the list is around what scrolls and does not scroll with it. A `gap` does nothing. A row that renders nothing takes no room, so a list of only such rows renders every one of them.
 

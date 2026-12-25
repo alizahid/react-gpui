@@ -3,7 +3,7 @@
 import type { KeyEvent, MouseEvent, ViewHandle } from '@react-gpui/core'
 import { Anchored, Image, Text, useWindowSize, View } from '@react-gpui/core'
 import type { VirtualListHandle } from '@react-gpui/ui'
-import { VirtualList } from '@react-gpui/ui'
+import { Scrollbar, ScrollbarThumb, VirtualList } from '@react-gpui/ui'
 import type { Photo } from 'photos-module'
 import type { Ref } from 'react'
 import {
@@ -247,37 +247,47 @@ export function Grid({
   )
 
   return (
-    <View
-      onLayout={(event) => look(offset.current, event.height)}
-      onScroll={({ y }) => look(y, height)}
-      ref={view}
-      style={{ flex: 1, minHeight: 0, overflow: 'scroll' }}
-    >
-      {photos.length ? null : (
-        <Text style={{ margin: 'auto', color: colors.muted }}>
-          Drop files or folders here
-        </Text>
-      )}
-      <View style={{ height: total + GAP, flexShrink: 0 }}>
-        {between((screen - 1) * height, (screen + 3) * height).map((index) => (
-          <View
-            key={photos[index].path}
-            style={{
-              position: 'absolute',
-              left: GAP + spots[index].column * (column + GAP),
-              top: spots[index].top,
-              width: column,
-            }}
-          >
-            <Cell
-              {...cell}
-              height={spots[index].bottom - spots[index].top}
-              index={index}
-              photo={photos[index]}
-            />
-          </View>
-        ))}
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View
+        onLayout={(event) => look(offset.current, event.height)}
+        onScroll={({ y }) => look(y, height)}
+        ref={view}
+        style={{ flex: 1, overflow: 'scroll' }}
+      >
+        {photos.length ? null : (
+          <Text style={{ margin: 'auto', color: colors.muted }}>
+            Drop files or folders here
+          </Text>
+        )}
+        <View style={{ height: total + GAP, flexShrink: 0 }}>
+          {between((screen - 1) * height, (screen + 3) * height).map(
+            (index) => (
+              <View
+                key={photos[index].path}
+                style={{
+                  position: 'absolute',
+                  left: GAP + spots[index].column * (column + GAP),
+                  top: spots[index].top,
+                  width: column,
+                }}
+              >
+                <Cell
+                  {...cell}
+                  height={spots[index].bottom - spots[index].top}
+                  index={index}
+                  photo={photos[index]}
+                />
+              </View>
+            )
+          )}
+        </View>
       </View>
+      <Scrollbar
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
+        target={view}
+      >
+        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
+      </Scrollbar>
     </View>
   )
 }

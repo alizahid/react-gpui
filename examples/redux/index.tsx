@@ -1,10 +1,11 @@
 // Redux Toolkit, react-redux, RTK Query and redux-persist: a todo list with a live feed, and
 // checks that run on launch. Needs `bun run server` beside it.
 
+import type { ListHandle } from '@react-gpui/core'
 import { App, List, render, Text, View, Window } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Provider } from 'react-redux'
 import { PersistGate } from 'redux-persist/integration/react'
 import { api, SERVER } from './api'
@@ -151,6 +152,7 @@ function Clicks() {
 function Results() {
   const [results, setResults] = useState<[string, Result][]>([])
   const [shown, setShown] = useState<ReactNode>(null)
+  const list = useRef<ListHandle>(null)
   useEffect(() => {
     stage.show = setShown
     run((name, result) => setResults((before) => [...before, [name, result]]))
@@ -162,36 +164,53 @@ function Results() {
       <Text style={{ fontWeight: 700 }}>
         {`${passed} passed, ${failed} failed, of ${Object.keys(checks).length}`}
       </Text>
-      <List
-        count={results.length}
-        estimatedItemHeight={32}
-        itemKey={(index) => results[index][0]}
-        renderItem={(index) => {
-          const [name, result] = results[index]
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <List
+          count={results.length}
+          estimatedItemHeight={32}
+          itemKey={(index) => results[index][0]}
+          ref={list}
+          renderItem={(index) => {
+            const [name, result] = results[index]
 
-          return (
-            <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 4 }}>
-              <Text
-                style={{
-                  width: 34,
-                  color: {
-                    PASS: colors.good,
-                    FAIL: colors.bad,
-                    SKIP: colors.muted,
-                  }[result.state],
-                }}
-              >
-                {result.state}
-              </Text>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text>{name}</Text>
-                <Text style={{ color: colors.muted }}>{result.detail}</Text>
+            return (
+              <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 4 }}>
+                <Text
+                  style={{
+                    width: 34,
+                    color: {
+                      PASS: colors.good,
+                      FAIL: colors.bad,
+                      SKIP: colors.muted,
+                    }[result.state],
+                  }}
+                >
+                  {result.state}
+                </Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text>{name}</Text>
+                  <Text style={{ color: colors.muted }}>{result.detail}</Text>
+                </View>
               </View>
-            </View>
-          )
-        }}
-        style={{ flex: 1 }}
-      />
+            )
+          }}
+          style={{ flex: 1 }}
+        />
+        <Scrollbar
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: 6,
+          }}
+          target={list}
+        >
+          <ScrollbarThumb
+            style={{ borderRadius: 3, background: colors.muted }}
+          />
+        </Scrollbar>
+      </View>
       <View style={{ height: 130, overflow: 'hidden' }}>{shown}</View>
     </View>
   )

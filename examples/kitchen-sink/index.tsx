@@ -1,5 +1,6 @@
 import type {
   FocusHandle,
+  ListHandle,
   MouseEvent,
   Style,
   Theme,
@@ -80,7 +81,7 @@ import logo from '~/assets/logo.svg'
 import { Charts } from './charts'
 import { Docks } from './dock'
 import { CodeEditor } from './editor'
-import { Button, Card, Colors, spacing, themes } from './kit'
+import { Bar, Button, Card, Colors, spacing, themes } from './kit'
 import { LayoutCards } from './layout'
 import { Overlays } from './overlays'
 import { Pickers } from './pickers'
@@ -1871,39 +1872,42 @@ function Scrolling() {
 
   return (
     <Card title="scrolling">
-      {/* A view scrolls along the axes its `overflow` says, and shows a thumb under the pointer. */}
-      <View
-        onScroll={(event) =>
-          setPlace(`${Math.round(event.y)} of ${Math.round(event.maxY)}`)
-        }
-        ref={list}
-        style={{
-          height: 140,
-          overflowY: 'scroll',
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 8,
-        }}
-      >
-        {rows.map((row) => (
-          <View
-            key={row}
-            // Tab brings the row it moves to into view.
-            onClick={() => setPlace(`Row ${row}`)}
-            ref={row === 20 ? twentieth : undefined}
-            style={{
-              paddingX: 12,
-              paddingY: 6,
-              background: {
-                default: '#0000',
-                ':hover': colors.border,
-                ':focus-visible': colors.brand,
-              },
-            }}
-          >
-            <Text>Row {row}</Text>
-          </View>
-        ))}
+      {/* A view scrolls along the axes its `overflow` says. The box is for the scrollbar. */}
+      <View>
+        <View
+          onScroll={(event) =>
+            setPlace(`${Math.round(event.y)} of ${Math.round(event.maxY)}`)
+          }
+          ref={list}
+          style={{
+            height: 140,
+            overflowY: 'scroll',
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 8,
+          }}
+        >
+          {rows.map((row) => (
+            <View
+              key={row}
+              // Tab brings the row it moves to into view.
+              onClick={() => setPlace(`Row ${row}`)}
+              ref={row === 20 ? twentieth : undefined}
+              style={{
+                paddingX: 12,
+                paddingY: 6,
+                background: {
+                  default: '#0000',
+                  ':hover': colors.border,
+                  ':focus-visible': colors.brand,
+                },
+              }}
+            >
+              <Text>Row {row}</Text>
+            </View>
+          ))}
+        </View>
+        <Bar target={list} />
       </View>
       <View
         style={{
@@ -1954,12 +1958,16 @@ function Lists() {
   const [seen, setSeen] = useState('')
   const [messages, setMessages] = useState(20)
   const list = useRef<UniformListHandle>(null)
+  const chat = useRef<ListHandle>(null)
   const colors = useContext(Colors)
   const box: Style = {
-    flex: 1,
     height: 260,
     borderWidth: 1,
     borderColor: colors.border,
+  }
+  const half: Style = {
+    flex: 1,
+    minWidth: 0,
   }
 
   return (
@@ -1971,56 +1979,63 @@ function Lists() {
         }}
       >
         {/* Rows that are all as high as each other. */}
-        <UniformList
-          count={10_000}
-          onVisibleRangeChange={({ end, start }) =>
-            setSeen(`Rows ${start} to ${end - 1}`)
-          }
-          ref={list}
-          renderItem={(index) => (
-            <View
-              style={{
-                height: 32,
-                justifyContent: 'center',
-                paddingX: 12,
-                background: index % 25 === 0 ? colors.border : '#0000',
-              }}
-            >
-              <Text>Row {index}</Text>
-            </View>
-          )}
-          style={box}
-        />
-        {/* Rows of any height, each measured as it comes near. This one is a chat: it starts at
-            its end, and stays there as messages arrive unless you have scrolled away. */}
-        <List
-          alignment="bottom"
-          count={messages}
-          estimatedItemHeight={48}
-          renderItem={(index) => (
-            <View
-              style={{
-                alignSelf: index % 2 ? 'flex-end' : 'flex-start',
-                marginX: 12,
-                marginY: 4,
-                maxWidth: '80%',
-                paddingX: 12,
-                paddingY: 8,
-                borderRadius: 12,
-                background: index % 2 ? colors.brand : colors.border,
-              }}
-            >
-              <Text
+        <View style={half}>
+          <UniformList
+            count={10_000}
+            onVisibleRangeChange={({ end, start }) =>
+              setSeen(`Rows ${start} to ${end - 1}`)
+            }
+            ref={list}
+            renderItem={(index) => (
+              <View
                 style={{
-                  color: index % 2 ? '#fff' : colors.text,
+                  height: 32,
+                  justifyContent: 'center',
+                  paddingX: 12,
+                  background: index % 25 === 0 ? colors.border : '#0000',
                 }}
               >
-                {lines[index % lines.length]}
-              </Text>
-            </View>
-          )}
-          style={box}
-        />
+                <Text>Row {index}</Text>
+              </View>
+            )}
+            style={box}
+          />
+          <Bar target={list} />
+        </View>
+        {/* Rows of any height, each measured as it comes near. This one is a chat: it starts at
+            its end, and stays there as messages arrive unless you have scrolled away. */}
+        <View style={half}>
+          <List
+            alignment="bottom"
+            count={messages}
+            estimatedItemHeight={48}
+            ref={chat}
+            renderItem={(index) => (
+              <View
+                style={{
+                  alignSelf: index % 2 ? 'flex-end' : 'flex-start',
+                  marginX: 12,
+                  marginY: 4,
+                  maxWidth: '80%',
+                  paddingX: 12,
+                  paddingY: 8,
+                  borderRadius: 12,
+                  background: index % 2 ? colors.brand : colors.border,
+                }}
+              >
+                <Text
+                  style={{
+                    color: index % 2 ? '#fff' : colors.text,
+                  }}
+                >
+                  {lines[index % lines.length]}
+                </Text>
+              </View>
+            )}
+            style={box}
+          />
+          <Bar target={chat} />
+        </View>
       </View>
       <View
         style={{
@@ -2228,6 +2243,7 @@ function Styles() {
 function Home({ children }: { children: ReactNode }) {
   const { width, height } = useWindowSize()
   const colors = useContext(Colors)
+  const page = useRef<ViewHandle>(null)
   const lights = useTrafficLights()
   // The title bar is as tall as the window's buttons and the room around them, where the
   // system puts buttons over the content, and of a height for the system where it does not.
@@ -2314,18 +2330,27 @@ function Home({ children }: { children: ReactNode }) {
       {/* A grid of one column, or four once the window is at least 768px wide. */}
       <View
         style={{
-          overflowY: 'scroll',
-          display: 'grid',
-          gap: spacing.md,
-          gridColumns: {
-            default: 1,
-            sm: 2,
-            md: 3,
-          },
-          padding: spacing.lg,
+          flex: 1,
+          minHeight: 0,
         }}
       >
-        {children}
+        <View
+          ref={page}
+          style={{
+            overflowY: 'scroll',
+            display: 'grid',
+            gap: spacing.md,
+            gridColumns: {
+              default: 1,
+              sm: 2,
+              md: 3,
+            },
+            padding: spacing.lg,
+          }}
+        >
+          {children}
+        </View>
+        <Bar target={page} />
       </View>
     </View>
   )

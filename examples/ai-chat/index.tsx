@@ -1,12 +1,13 @@
 // A chat app on the Vercel AI SDK, with checks of the SDK that run on launch. Run
 // `bun run server` beside it.
 
+import type { ViewHandle } from '@react-gpui/core'
 import { App, render, Text, View, Window } from '@react-gpui/core'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Chat, Recipe } from './chat'
 import { checks, stage } from './checks'
-import { Button, colors } from './ui'
+import { Bar, Button, colors } from './ui'
 
 interface Result {
   detail: string
@@ -17,6 +18,7 @@ interface Result {
 function Checks() {
   const [results, setResults] = useState<Result[]>([])
   const [running, setRunning] = useState<ReactNode>(null)
+  const list = useRef<ViewHandle>(null)
 
   const run = async () => {
     setResults([])
@@ -61,15 +63,18 @@ function Checks() {
         </Text>
         <Button label="Run again" onPress={run} />
       </View>
-      <View style={{ flex: 1, minHeight: 0, gap: 3, overflow: 'scroll' }}>
-        {results.map(({ name, ok, detail }) => (
-          <View key={name}>
-            <Text style={{ color: ok ? colors.good : colors.bad }}>
-              {`${ok ? 'PASS' : 'FAIL'} ${name}`}
-            </Text>
-            <Text style={{ color: colors.muted }}>{detail}</Text>
-          </View>
-        ))}
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <View ref={list} style={{ flex: 1, gap: 3, overflow: 'scroll' }}>
+          {results.map(({ name, ok, detail }) => (
+            <View key={name}>
+              <Text style={{ color: ok ? colors.good : colors.bad }}>
+                {`${ok ? 'PASS' : 'FAIL'} ${name}`}
+              </Text>
+              <Text style={{ color: colors.muted }}>{detail}</Text>
+            </View>
+          ))}
+        </View>
+        <Bar target={list} />
       </View>
       {running}
     </View>

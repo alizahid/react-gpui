@@ -8,7 +8,7 @@ import { Board } from './board'
 import type { Checks, Probe } from './harness'
 import { colors, SERVER, sleep, stage } from './harness'
 import { Live } from './live'
-import { Button } from './ui'
+import { Button, Scroll } from './ui'
 import { urqlChecks } from './urql'
 
 const checks: Checks = { ...apolloChecks, ...urqlChecks }
@@ -98,7 +98,7 @@ function Home() {
         {tab === 'board' ? <Board /> : null}
         {tab === 'live' ? <Live /> : null}
         {tab === 'checks' ? (
-          <View style={{ flex: 1, gap: 2, overflow: 'scroll' }}>
+          <Scroll gap={2}>
             {/* Failures first, so that they are seen without scrolling. */}
             {all
               .sort(([, a], [, b]) => Number(a.ok) - Number(b.ok))
@@ -115,7 +115,7 @@ function Home() {
                   </Text>
                 </View>
               ))}
-          </View>
+          </Scroll>
         ) : null}
         {/* The components the hook checks render, which stay while another tab is shown. */}
         <View

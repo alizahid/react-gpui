@@ -825,8 +825,8 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         view = draggable(view, state, node, id);
     }
 
-    // GPUI scrolls a view along the axes its `overflow` says. What it does not do is
-    // draw a thumb or tell anyone, so a view that scrolls is given a handle to follow.
+    // GPUI scrolls a view along the axes its `overflow` says. What it does not do is tell anyone,
+    // so a view that scrolls is given a handle to follow.
     let overflow = view.style().overflow.clone();
     let axes = point(
         overflow.x == Some(Overflow::Scroll),
@@ -842,7 +842,6 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         scroll::Scroller {
             scroll,
             axes,
-            bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
             listens: node.hears("scroll"),
             rows: None,
         }

@@ -1,4 +1,9 @@
-import type { Application, FocusHandle, WindowHandle } from '@react-gpui/core'
+import type {
+  Application,
+  FocusHandle,
+  UniformListHandle,
+  WindowHandle,
+} from '@react-gpui/core'
 import {
   Alert,
   App,
@@ -19,7 +24,7 @@ import { Checks } from './checks'
 import { Preview } from './markdown'
 import type { Note } from './notes'
 import { blank, dirty, find, SEED, titleOf } from './notes'
-import { Button, styles } from './ui'
+import { Bar, Button, styles } from './ui'
 
 const SPACE = /\s+/u
 
@@ -70,6 +75,7 @@ function Notes() {
   const windows = useRef(new Map<string, WindowHandle>())
   const editor = useRef<FocusHandle>(null)
   const search = useRef<FocusHandle>(null)
+  const list = useRef<UniformListHandle>(null)
 
   const shown = find(notes, query)
   const selected = notes.find((note) => note.id === chosen) ?? notes[0]
@@ -314,29 +320,33 @@ function Notes() {
               />
             </View>
             {shown.length ? (
-              <UniformList
-                count={shown.length}
-                itemKey={(index) => shown[index].id}
-                renderItem={(index) => {
-                  const item = shown[index]
+              <View style={{ flex: 1, minHeight: 0 }}>
+                <UniformList
+                  count={shown.length}
+                  itemKey={(index) => shown[index].id}
+                  ref={list}
+                  renderItem={(index) => {
+                    const item = shown[index]
 
-                  return (
-                    <View
-                      onClick={() => setChosen(item.id)}
-                      style={styles.item(item.id === selected?.id)}
-                    >
-                      <Text style={styles.line}>
-                        {dirty(item) ? '• ' : ''}
-                        {titleOf(item.body)}
-                      </Text>
-                      <Text style={[styles.line, styles.muted]}>
-                        {item.path ?? item.body.split('\n')[2] ?? ''}
-                      </Text>
-                    </View>
-                  )
-                }}
-                style={styles.pane}
-              />
+                    return (
+                      <View
+                        onClick={() => setChosen(item.id)}
+                        style={styles.item(item.id === selected?.id)}
+                      >
+                        <Text style={styles.line}>
+                          {dirty(item) ? '• ' : ''}
+                          {titleOf(item.body)}
+                        </Text>
+                        <Text style={[styles.line, styles.muted]}>
+                          {item.path ?? item.body.split('\n')[2] ?? ''}
+                        </Text>
+                      </View>
+                    )
+                  }}
+                  style={styles.pane}
+                />
+                <Bar target={list} />
+              </View>
             ) : (
               <Text style={styles.editor}>No notes</Text>
             )}

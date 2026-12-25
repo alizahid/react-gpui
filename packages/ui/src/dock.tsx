@@ -94,7 +94,7 @@ export function DockPanel({
 }
 
 export interface DockProps
-  extends Omit<ViewProps, 'children' | 'disabled' | 'onScroll' | 'scrollbar'> {
+  extends Omit<ViewProps, 'children' | 'disabled' | 'onScroll'> {
   /** The `DockPanel`s, wherever in the dock they are. */
   children?: ReactNode
   /** Where they are to start with, when it has no `layout`. */
