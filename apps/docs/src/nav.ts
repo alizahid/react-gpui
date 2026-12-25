@@ -245,6 +245,14 @@ export const nav = [
         title: 'NavStack',
       },
       {
+        slug: 'ui/number-input',
+        title: 'NumberInput',
+      },
+      {
+        slug: 'ui/otp-input',
+        title: 'OtpInput',
+      },
+      {
         slug: 'ui/pagination',
         title: 'Pagination',
       },
@@ -303,6 +311,14 @@ export const nav = [
       {
         slug: 'ui/textarea',
         title: 'Textarea',
+      },
+      {
+        slug: 'ui/time-field',
+        title: 'TimeField',
+      },
+      {
+        slug: 'ui/toast',
+        title: 'Toast',
       },
       {
         slug: 'ui/toggle',

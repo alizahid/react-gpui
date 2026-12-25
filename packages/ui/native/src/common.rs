@@ -67,27 +67,29 @@ pub fn inside(node: Node, other: Node, cx: &App) -> bool {
     node == other || node.parent(cx).is_some_and(|node| inside(node, other, cx))
 }
 
+/// The nodes of a kind that are in a group, and in no other in that, in order.
+pub fn members(around: Node, kind: &str, group: &str, cx: &App) -> Vec<Node> {
+    let mut found = Vec::new();
+
+    for child in around.children(cx) {
+        if child.is(kind, cx) {
+            found.push(child);
+        } else if !child.is(group, cx) {
+            found.extend(members(child, kind, group, cx));
+        }
+    }
+
+    found
+}
+
 /// Where a node comes among those of its kind in the group it is in, from one, and how many of
 /// them there are.
 /// ponytail: it looks through all that is in the group for each, and a hundred of them in rows take
 /// 6 ms. Have the group count them once a frame if that is felt with a screen reader.
 pub fn place(node: Node, kind: &str, group: &str, cx: &App) -> (usize, usize) {
-    fn collect(around: Node, kind: &str, group: &str, found: &mut Vec<Node>, cx: &App) {
-        for child in around.children(cx) {
-            if child.is(kind, cx) {
-                found.push(child);
-            } else if !child.is(group, cx) {
-                collect(child, kind, group, found, cx);
-            }
-        }
-    }
-
-    let mut found = Vec::new();
-
-    if let Some(around) = around(node, group, cx) {
-        collect(around, kind, group, &mut found, cx);
-    }
-
+    let found = around(node, group, cx)
+        .map(|around| members(around, kind, group, cx))
+        .unwrap_or_default();
     let at = found.iter().position(|&other| other == node);
 
     at.map_or((1, 1), |at| (at + 1, found.len()))
@@ -260,6 +262,9 @@ pub mod tests {
             ("ui.button", "view"),
             ("ui.input", "view"),
             ("ui.textarea", "view"),
+            ("ui.number-input-field", "view"),
+            ("ui.otp-input", "view"),
+            ("ui.time-field", "view"),
             ("ui.slider-thumb", "ui.slider"),
         ]) {
             let props = |off: bool| json!({ "disabled": off, "events": ["focus"] });

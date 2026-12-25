@@ -15,6 +15,8 @@ mod layer;
 mod link;
 mod modal;
 mod nav_stack;
+mod number;
+mod otp;
 mod pie_chart;
 mod popup;
 mod radio;
@@ -23,6 +25,8 @@ mod sankey_chart;
 mod slider;
 mod switch;
 mod tabs;
+mod time;
+mod toast;
 mod toggle;
 mod toolbar;
 mod trigger;
@@ -68,6 +72,9 @@ impl Module for Ui {
             ("modal", modal::modal),
             ("nav-page", nav_stack::page),
             ("nav-stack", nav_stack::stack),
+            ("number-input-button", number::button),
+            ("number-input-field", number::number),
+            ("otp-input", otp::otp),
             ("pie-chart", pie_chart::pie_chart),
             ("popup", popup::popup),
             ("radio", radio::radio),
@@ -83,6 +90,10 @@ impl Module for Ui {
             ("tab", tabs::tab),
             ("tab-list", tabs::list),
             ("textarea", input::textarea),
+            ("time-field", time::time),
+            ("time-field-segment", time::segment),
+            ("toast", toast::toast),
+            ("toast-stack", toast::stack),
             ("toggle", toggle::toggle),
             ("toolbar", toolbar::toolbar),
             ("trigger", trigger::trigger),

@@ -1,0 +1,143 @@
+export const description = 'Something that has happened, said over the window for a while'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Button,
+  Toast,
+  ToastStack,
+} from '@react-gpui/ui'
+import { useRef, useState } from 'react'
+
+const styles = StyleSheet.create({
+  stack: {
+    width: 320,
+    gap: 8,
+  },
+  toast: {
+    top: 0,
+    opacity: 1,
+    padding: 16,
+    borderRadius: 8,
+    background: '#0f172a',
+    color: '#ffffff',
+  },
+})
+
+function useToasts() {
+  const last = useRef(0)
+  const [toasts, setToasts] = useState<
+    { id: number; text: string }[]
+  >([])
+
+  return {
+    toasts,
+    show(text: string) {
+      last.current += 1
+
+      const id = last.current
+
+      setToasts((all) => [
+        ...all,
+        { id, text },
+      ])
+    },
+    close(id: number) {
+      setToasts((all) =>
+        all.filter((toast) => toast.id !== id)
+      )
+    },
+  }
+}
+
+export function Save() {
+  const { toasts, show, close } = useToasts()
+
+  return (
+    <>
+      <Button onClick={() => show('Saved')}>
+        <Text>Save</Text>
+      </Button>
+      <ToastStack
+        offset={16}
+        style={styles.stack}
+      >
+        {toasts.map(({ id, text }) => (
+          <Toast
+            key={id}
+            onClose={() => close(id)}
+            spring={{
+              from: { opacity: 0, top: 48 },
+              stiffness: 300,
+              damping: 30,
+            }}
+            style={styles.toast}
+            timeout={4000}
+          >
+            <Text>{text}</Text>
+          </Toast>
+        ))}
+      </ToastStack>
+    </>
+  )
+}
+```
+
+The app keeps the list of toasts in its state, as `useToasts` does here, and renders a `Toast` for each. To show them from anywhere in the window, put the hook and the `ToastStack` around the rest of it, and give `show` to what is inside by a context.
+
+The `ToastStack` is over everything else in the window, wherever it is written. `side` and `align` say where in the window it is, and `offset` how far from the edges. Give it a `width`: the toasts are as wide as the stack.
+
+The newest toast is in front, and the ones before it show a little behind it, by `peek`, each a twentieth narrower than the one in front of it. While the pointer or the keyboard is in the stack they are apart, by the `gap` of its style. There is no scrolling: more of them than there is room for go past the edge of the window.
+
+What is directly in the stack are toasts, or components of your own that render one, and each needs a `key`.
+
+## Coming and going
+
+`onClose` is called when the `timeout` is up, and when Escape is pressed. The toast goes only when the app takes it out of its list, and a button in it that closes it does the same. The stack keeps it on screen for its `duration` after that, where it was and as it was last, so nothing in the app has to wait for its exit.
+
+`spring` is how it moves: from the styles in `from` to its own as it comes, and back as it goes. The toast sets the `phase` of the [spring](/docs/guides/animation) itself. Its style has to have what `from` changes, `opacity: 1` too. Without a `spring`, a toast is there at once, and stays for the `duration` once it is taken out, so give the stack a `duration` of 0.
+
+`:entering` is for the `duration` after a toast has appeared, and `:exiting` for the one before it is gone. Styles under these are put on at once and do not move by themselves.
+
+A toast with no `timeout` stays until it is closed. The time stops while the pointer or the keyboard is in the stack, and while the window is not the one in use, and then goes on from where it was.
+
+A toast cannot be dragged away.
+
+## Keys
+
+Tab comes to each toast, and to what is in it. Escape, with the keyboard in a toast, calls its `onClose`, and one that has none leaves the key to the views the stack is in. When a toast that has the keyboard goes, the keyboard goes back to where it was before it came to the stack.
+
+A toast does not take the keyboard as it appears, and a press on it does not either. A press on a button in it does.
+
+## Screen readers
+
+What a toast says is read out as it appears, without the keyboard going to it. With `role="Alert"` it is read at once, over what is being said, so keep that for what cannot wait. Only `<Text>` is read out. An icon needs a text beside it that says the same.
+
+Do not put what someone has to do only in a toast that goes by itself.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### ToastStack
+
+<Props of="ToastStackProps" without="Interactions AccessibilityProps Moves" />
+
+### Toast
+
+<Props of="ToastProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on a `Toast` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onClose` gets
+
+<Props of="ToastEvent" />

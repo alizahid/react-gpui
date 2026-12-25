@@ -32,7 +32,7 @@ pub const MANY: &str = "UiTextarea > Input";
 type Selections = Vec<(Range<usize>, bool)>;
 
 /// What a field keeps from frame to frame.
-struct Field<M: InputModeKind> {
+pub struct Field<M: InputModeKind> {
     state: Entity<InputBaseState<M>>,
     /// The `value` it was last given, and what it made of that.
     tried: RefCell<(String, SharedString)>,
@@ -53,7 +53,7 @@ struct Field<M: InputModeKind> {
 type Made<M> = fn(&mut Window, &mut Context<InputBaseState<M>>) -> InputBaseState<M>;
 
 /// The node's field, with what its props say.
-fn field<M: InputModeKind>(
+pub fn field<M: InputModeKind>(
     node: Node,
     make: Made<M>,
     window: &mut Window,
@@ -360,7 +360,7 @@ impl<M: InputModeKind> RenderOnce for Written<M> {
 }
 
 /// The box a field is in, which is what the app styles.
-fn frame<M: InputModeKind>(
+pub fn frame<M: InputModeKind>(
     node: Node,
     field: &Rc<Field<M>>,
     rows: Option<usize>,

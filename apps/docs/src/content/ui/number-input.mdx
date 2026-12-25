@@ -1,0 +1,121 @@
+export const description = 'A number, typed or changed a step at a time'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  NumberInput,
+  NumberInputDecrement,
+  NumberInputField,
+  NumberInputIncrement,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  input: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':focus-within': '#2563eb',
+    },
+  },
+  field: {
+    width: 48,
+    textAlign: 'center',
+  },
+  button: {
+    width: 32,
+    height: 32,
+    opacity: {
+      ':disabled': 0.4,
+    },
+  },
+})
+
+export function Copies() {
+  const [copies, setCopies] = useState<
+    number | null
+  >(1)
+
+  return (
+    <NumberInput
+      max={20}
+      min={1}
+      onChange={(event) =>
+        setCopies(event.value)
+      }
+      style={styles.input}
+      value={copies}
+    >
+      <NumberInputDecrement
+        aria-label="Fewer"
+        style={styles.button}
+      >
+        <Text>-</Text>
+      </NumberInputDecrement>
+      <NumberInputField
+        aria-label="Copies"
+        style={styles.field}
+      />
+      <NumberInputIncrement
+        aria-label="More"
+        style={styles.button}
+      >
+        <Text>+</Text>
+      </NumberInputIncrement>
+    </NumberInput>
+  )
+}
+```
+
+The parts go where you put them, and the buttons can be left out. A `NumberInputField` is an [`Input`](/docs/ui/input) that takes only what is the start of a number: digits, one point, and a sign before them. The point is always `.`, whatever the system's language has. It takes no thousands separator. The space around a number that is pasted is left out.
+
+The value is `null` while the field is empty, or has only a sign in it. Leave `value` out and the field keeps its own. With `value`, an edit or a step stays only if `onChange` stores it.
+
+`onChange` is called as the number is typed, so it can be under `min` or over `max` for a while: the 1 on the way to 15 where `min` is 10. When the keyboard leaves the field, or Return is pressed, the number is brought between them and `onChange` has that. A number that was given to it from outside, and not typed, is left as it is.
+
+A step goes from the number there is, and from 0 when there is none, and no further than `min` or `max`. From a number that is already past one of them, only a step back does anything. A number that is typed does not have to be on a step. The number has as many digits after its point as it or the step has.
+
+A button is `:disabled` where a step would go no further, and a press on it brings the keyboard to the field. One that is held down steps once. The wheel does nothing.
+
+## Keys
+
+Up and Down change the number by a `step`. With Shift, and by Page Up and Page Down, it is ten steps. The rest are those of an [`Input`](/docs/ui/input#keys): Return calls `onSubmit`, which gets the number and not the text.
+
+Tab stops at the field, and not at the buttons.
+
+## Screen readers
+
+The field is read as one whose number can be stepped, with its value, `min`, `max` and `step`, and a screen reader can step it. Its `aria-label` says what the number is of. A button with only a sign or an icon in it needs one too.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### NumberInput
+
+<Props of="NumberInputProps" without="Interactions AccessibilityProps Moves" />
+
+### NumberInputField
+
+It takes what an [`Input`](/docs/ui/input#props) does, but for `value`, `defaultValue`, `onChange`, `onSubmit`, `disabled` and `readOnly`, which go on the `NumberInput`, and `secure`.
+
+### NumberInputIncrement and NumberInputDecrement
+
+They take what a [`Button`](/docs/ui/button#props) does, but for `disabled` and what is for the keyboard. What is in one is in its middle.
+
+## Handle
+
+What a `ref` on a `NumberInputField` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` and `onSubmit` get
+
+<Props of="NumberInputEvent" />

@@ -82,6 +82,8 @@ import { Button, Card, Colors, spacing, themes } from './kit'
 import { LayoutCards } from './layout'
 import { Overlays } from './overlays'
 import { Pickers } from './pickers'
+import { Toasts } from './toasts'
+import { Typed } from './typed'
 
 // What a tooltip shows is any node. GPUI waits, puts it by the pointer and takes it away again;
 // how it looks is the app's, so an app has one of these.
@@ -2490,6 +2492,8 @@ function KitchenSink() {
             <Paged />
             <Pickers />
             <LayoutCards />
+            <Toasts />
+            <Typed />
             <Fonts />
             <Charts />
           </Home>

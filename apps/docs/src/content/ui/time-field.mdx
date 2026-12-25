@@ -1,0 +1,131 @@
+export const description = 'A time of the day, typed a part at a time'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  TimeField,
+  TimeFieldSegment,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  field: {
+    padding: 8,
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':focus': '#2563eb',
+    },
+  },
+  segment: {
+    paddingX: 3,
+    borderRadius: 4,
+    background: {
+      ':selected': '#bfdbfe',
+    },
+  },
+})
+
+export function Start() {
+  return (
+    <TimeField
+      aria-label="Start"
+      defaultValue="09:30"
+      onChange={(event) =>
+        console.log(event.value)
+      }
+      style={styles.field}
+    >
+      <TimeFieldSegment
+        part="hour"
+        style={styles.segment}
+      />
+      <Text>:</Text>
+      <TimeFieldSegment
+        part="minute"
+        style={styles.segment}
+      />
+      <TimeFieldSegment
+        part="period"
+        style={styles.segment}
+      />
+    </TimeField>
+  )
+}
+```
+
+The segments are in a row, in the order you put them, with what you put between them. `:selected` is for the one that keys are for, while the field has the keyboard.
+
+The `value` is `HH:MM`, of 24 hours whatever the field shows, and `null` while a part is empty. With `precision="second"` it is `HH:MM:SS`, and there is to be a segment for the `second`. Such a field shows a `value` of `HH:MM` with no seconds, as `00`.
+
+Leave `value` out and the field keeps the time, from `defaultValue`. With `value`, an edit stays only if `onChange` stores it. A `value` that is not a time shows as none.
+
+A field that is only partly filled in is `null` already, so giving it `null` does not empty it. Give it another `key` to start over.
+
+There is no earliest and no latest time. Check the time in `onChange`, and say what is wrong with it beside the field.
+
+## 12 or 24 hours
+
+The hours are counted as the system has them, or as is usual for the language of a polyfill where an app has one for `Intl.DateTimeFormat`. To have it one way for everyone, set `hourCycle` to `h12` or `h23`. With `h23` the segment for the `period` draws nothing, so one field does for both. What you put between the segments is drawn all the same.
+
+AM and PM are always in English, on the left or right of the time as you put them. To write them another way, or a letter for what is empty, give the segment a function:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { TimeFieldSegment } from '@react-gpui/ui'
+
+export function Period() {
+  return (
+    <TimeFieldSegment part="period">
+      {({ value }) => (
+        <Text>
+          {value === null
+            ? '-'
+            : ['a.m.', 'p.m.'][value]}
+        </Text>
+      )}
+    </TimeFieldSegment>
+  )
+}
+```
+
+## Keys
+
+Tab comes to the first segment, goes from each to the next, and leaves from the last. Shift-Tab goes the other way. Left and Right go between them too, and a press on a segment selects it.
+
+A digit is typed into the selected segment. Once no other digit can follow it, the next segment is selected, so `0930` types half past nine. In the `period`, A is for AM and P for PM.
+
+Up and Down go to the next and the one before, and round from the last to the first. An hour after 11 AM is 12 PM. In an empty segment they start at its first and its last. Backspace and Delete empty it.
+
+Keys it does nothing with go on to the views it is in, Return and Escape too. Nothing can be pasted into it.
+
+## Screen readers
+
+The field is announced with its `aria-label` and the time, as the `value` has it. Each segment is a spin button, named for its `part` in English unless you give it an `aria-label`, with a number that can be stepped. The one that is selected is the one a screen reader is at.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### TimeField
+
+<Props of="TimeFieldProps" without="Interactions AccessibilityProps Moves" />
+
+### TimeFieldSegment
+
+<Props of="TimeFieldSegmentProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on a `TimeField` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="TimeFieldEvent" />

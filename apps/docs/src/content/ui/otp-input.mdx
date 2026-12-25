@@ -1,0 +1,129 @@
+export const description = 'A code, typed or pasted into a cell for each character'
+
+```tsx
+import { StyleSheet } from '@react-gpui/core'
+import {
+  OtpCell,
+  OtpInput,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  code: {
+    gap: 8,
+  },
+  cell: {
+    width: 40,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':selected': '#2563eb',
+    },
+  },
+})
+
+export function Code() {
+  return (
+    <OtpInput
+      aria-label="Code"
+      length={4}
+      onComplete={(event) =>
+        console.log(event.value)
+      }
+      style={styles.code}
+    >
+      {[0, 1, 2, 3].map((index) => (
+        <OtpCell
+          index={index}
+          key={index}
+          style={styles.cell}
+        />
+      ))}
+    </OtpInput>
+  )
+}
+```
+
+The cells are in a row, and there can be a view of your own between them. Each shows the character at its `index`, and there is to be one for each character of the `length`. `:selected` is for the cell that takes what is typed next, while the input has the keyboard. Once the code has all its characters there is none, until one is chosen again.
+
+It takes digits. With `characters="alphanumeric"` it takes the letters from A to Z too, as they are typed. To have them all in capitals, store them that way in `onChange`.
+
+A paste goes in from the cell that is next, with spaces, dashes and anything else that cannot be typed left out. A paste of a whole code takes the place of what there is.
+
+Leave `value` out and the input keeps the code, from `defaultValue`. With `value`, an edit stays only if `onChange` stores it. To start over after a code that was wrong, make the `value` `''`.
+
+`onComplete` is called each time an edit leaves the code with all its characters. It is not called again for the same code pasted over itself.
+
+The system does not offer to fill in a code from a message, as it does in a browser. An input method cannot be used in it.
+
+## What a cell shows
+
+A cell shows its character, or a dot with `secure`. Give it a function to draw something else, such as a line that stands for a caret:
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import { OtpCell } from '@react-gpui/ui'
+
+export function Cell({
+  index,
+}: {
+  index: number
+}) {
+  return (
+    <OtpCell index={index}>
+      {({ character, selected }) =>
+        selected && !character ? (
+          <View
+            style={{
+              width: 1,
+              height: 20,
+              background: '#2563eb',
+            }}
+          />
+        ) : (
+          <Text>{character}</Text>
+        )
+      }
+    </OtpCell>
+  )
+}
+```
+
+## Keys
+
+Tab comes to the whole of it, and the next Tab goes on. Left and Right go from one cell to the next, as far as the code has been typed, and Home and End to its first cell and to its end. What is typed then takes the place of what is in the cell. A press on a cell goes to it too.
+
+Backspace takes out the character in the cell, or the one before it when the cell is empty. Delete takes out the one in the cell. The ones after it move up.
+
+Keys it does nothing with go on to the views it is in, Return and Escape too.
+
+## Screen readers
+
+The whole input is one text field to a screen reader, which reads the code in it, or not with `secure`. Its `aria-label` says what the code is. The cells are not read on their own.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### OtpInput
+
+<Props of="OtpInputProps" without="Interactions AccessibilityProps Moves" />
+
+### OtpCell
+
+<Props of="OtpCellProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on an `OtpInput` gives
+
+<Props of="FocusHandle" />
+
+## Event
+
+What `onChange` and `onComplete` get
+
+<Props of="OtpInputEvent" />
