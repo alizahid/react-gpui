@@ -106,9 +106,8 @@ export function Docks() {
                     },
                     borderBottomWidth: 1,
                     borderColor: {
-                      default: colors.border,
+                      default: '#0000',
                       ':focus-visible': colors.brand,
-                      ':selected': colors.background,
                     },
                     color: { default: colors.muted, ':selected': colors.text },
                     flexShrink: 0,

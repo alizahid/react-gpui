@@ -1,5 +1,5 @@
 import type { Color, FocusHandle, KeyEvent } from '@react-gpui/core'
-import { platform, Text, View } from '@react-gpui/core'
+import { platform, Text } from '@react-gpui/core'
 import type {
   EditorDiagnostic,
   EditorHandle,
@@ -7,7 +7,7 @@ import type {
   EditorMatches,
   EditorSelection,
 } from '@react-gpui/ui'
-import { Editor, Input } from '@react-gpui/ui'
+import { Editor, Input, Toolbar, ToolbarGroup } from '@react-gpui/ui'
 import { useContext, useMemo, useRef, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
 
@@ -97,10 +97,10 @@ export function CodeEditor() {
 
   return (
     <Card title="a code editor" wide>
-      <View
+      {/* The arrow keys go from the field to the buttons too, once the caret is at its end. */}
+      <Toolbar
+        aria-label="Find and go to"
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
           gap: spacing.sm,
         }}
       >
@@ -125,18 +125,25 @@ export function CodeEditor() {
             borderWidth: 1,
           }}
         />
-        <Button
-          disabled={!found?.count}
-          label="Next"
-          onPress={async () => setFound(await editor.current?.searchNext())}
-        />
-        <Button
-          label="Line 9"
-          onPress={() => {
-            editor.current?.goToLine(9)
-            editor.current?.focus()
+        <ToolbarGroup
+          aria-label="Go to"
+          style={{
+            gap: spacing.sm,
           }}
-        />
+        >
+          <Button
+            disabled={!found?.count}
+            label="Next"
+            onPress={async () => setFound(await editor.current?.searchNext())}
+          />
+          <Button
+            label="Line 9"
+            onPress={() => {
+              editor.current?.goToLine(9)
+              editor.current?.focus()
+            }}
+          />
+        </ToolbarGroup>
         <Text
           style={{
             color: colors.muted,
@@ -145,7 +152,7 @@ export function CodeEditor() {
           {found ? `${found.current} of ${found.count}. ` : ''}
           Line {caret?.line ?? 1}, column {caret?.column ?? 1}
         </Text>
-      </View>
+      </Toolbar>
       {/* Tab indents. Escape and then Tab goes on to what is next. */}
       <Editor
         activeLineColor={`${colors.border}80`}

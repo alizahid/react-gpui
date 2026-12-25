@@ -28,6 +28,7 @@ import {
   Sheet,
   SheetBackdrop,
   SheetClose,
+  SheetDescription,
   SheetPopup,
   SheetTitle,
   SheetTrigger,
@@ -390,6 +391,13 @@ function Dialogs() {
           >
             Settings
           </SheetTitle>
+          <SheetDescription
+            style={{
+              color: colors.muted,
+            }}
+          >
+            They are only for this window.
+          </SheetDescription>
           <Field label="Your name" />
           <SheetClose style={pressed}>
             <Text>Done</Text>

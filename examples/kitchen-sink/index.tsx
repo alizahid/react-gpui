@@ -44,6 +44,9 @@ import {
   AvatarImage,
   Checkbox,
   CheckboxIndicator,
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
   Input,
   Link,
   Pagination,
@@ -65,6 +68,7 @@ import {
   TabList,
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -204,6 +208,7 @@ const icons = {
   Done: 'M5 12l5 5L20 7',
   Close: 'M6 6l12 12M18 6L6 18',
   More: 'M6 9l6 6 6-6',
+  Less: 'M6 15l6-6 6 6',
   Some: 'M5 12h14',
 }
 
@@ -570,6 +575,8 @@ function DragAndDrop() {
         </View>
         <Text
           style={{
+            flexShrink: 1,
+            minWidth: 0,
             color: colors.muted,
           }}
         >
@@ -1686,6 +1693,7 @@ const answers = {
 function Sections() {
   const colors = useContext(Colors)
   const parts = useParts()
+  const [more, setMore] = useState(false)
 
   return (
     <Card title="sections">
@@ -1774,6 +1782,33 @@ function Sections() {
           </Link>
         </TabPanel>
       </Tabs>
+      {/* One thing that opens in place, with no others that close as it does. */}
+      <Collapsible
+        onChange={(event) => setMore(event.open)}
+        open={more}
+        style={{
+          gap: spacing.sm,
+        }}
+      >
+        <CollapsibleTrigger
+          style={{
+            ...parts.row,
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text>{more ? 'Less' : 'More'}</Text>
+          <Icon d={more ? icons.Less : icons.More} />
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <Text
+            style={{
+              color: colors.muted,
+            }}
+          >
+            The panel is only there while it is open.
+          </Text>
+        </CollapsiblePanel>
+      </Collapsible>
     </Card>
   )
 }
@@ -1811,6 +1846,14 @@ function Paged() {
   return (
     <Card title="a table, by the page">
       <Table aria-label="How far each planet is from the sun">
+        <TableCaption
+          style={{
+            paddingBottom: spacing.sm,
+            color: colors.muted,
+          }}
+        >
+          <Text>One au is as far as the earth is.</Text>
+        </TableCaption>
         <TableHeader>
           <TableRow style={row}>
             <TableHead style={wide}>
@@ -1941,6 +1984,8 @@ function Scrolling() {
         />
         <Text
           style={{
+            flexShrink: 1,
+            minWidth: 0,
             color: colors.muted,
           }}
         >
@@ -2293,7 +2338,7 @@ function Home({ children }: { children: ReactNode }) {
             macos: 'center',
           },
           gap: 12,
-          background: '#00000080',
+          background: colors.surface,
         }}
       >
         {/* An imported image is bundled with the app. `src` also takes a URL, or a path. */}
@@ -2330,7 +2375,7 @@ function Home({ children }: { children: ReactNode }) {
         {width} × {height} on {platform}. The cards sit side by side from the md
         breakpoint (768px) up.
       </Text>
-      {/* A grid of one column, or four once the window is at least 768px wide. */}
+      {/* A grid of one column, of two from 640px on, and of three from 768px on. */}
       <View
         style={{
           flex: 1,
