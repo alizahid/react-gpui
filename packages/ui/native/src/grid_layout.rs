@@ -540,7 +540,7 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     };
 
     // It is where the pointer is, and goes from there to its place once it is let go.
-    let long = layout.prop("transition", cx).as_u64().filter(|_| !moving);
+    let long = layout.prop("duration", cx).as_u64().filter(|_| !moving);
     let policy = Transition::new(Duration::from_millis(long.unwrap_or(0)));
     let mut go = |name, to| transition((node.id(), name), to, policy.clone(), window, cx);
 
@@ -1131,7 +1131,7 @@ mod tests {
 
     #[test]
     fn boxes_take_a_while_to_go_to_their_places() {
-        let mut window = window(&json!({ "transition": 200 }));
+        let mut window = window(&json!({ "duration": 200 }));
 
         window.key("tab");
         window.key("down");

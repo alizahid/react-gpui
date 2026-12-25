@@ -75,6 +75,11 @@ export interface GridLayoutProps<Area extends GridArea = GridArea>
   /** Where the boxes start, when it has no `areas`. */
   defaultAreas?: readonly Area[]
   /**
+   * How long the boxes take to go to their places, in milliseconds.
+   * @default 0
+   */
+  duration?: number
+  /**
    * Moves and resizes nothing, as for a dashboard that is not being edited.
    * @default false
    */
@@ -91,11 +96,6 @@ export interface GridLayoutProps<Area extends GridArea = GridArea>
    * @default 40
    */
   rowHeight?: number
-  /**
-   * How long the boxes take to go to their places, in milliseconds.
-   * @default 0
-   */
-  transition?: number
 }
 
 type Place = Required<

@@ -111,10 +111,10 @@ function Dashboard() {
       <GridLayout
         areas={areas}
         cols={6}
+        duration={150}
         locked={locked}
         onChange={(event) => setAreas(event.areas)}
         style={{ gap: spacing.sm }}
-        transition={150}
       >
         <GridPlaceholder
           style={{ borderRadius: 8, background: colors.border }}
