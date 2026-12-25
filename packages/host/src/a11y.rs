@@ -146,7 +146,7 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
 /// AccessKit names a button or a checkbox by the text in it, and not these. An `aria-label` still
 /// goes first.
 fn name(node: &mut accesskit::Node) {
-    if matches!(node.role(), Role::Switch | Role::Tab) {
+    if matches!(node.role(), Role::Switch | Role::Tab | Role::TreeItem) {
         node.set_labelled_by(node.children().to_vec());
     }
 }
@@ -280,8 +280,13 @@ mod tests {
     }
 
     #[test]
-    fn what_is_in_a_switch_or_a_tab_names_it() {
-        for (role, names) in [(Role::Switch, 1), (Role::Tab, 1), (Role::Group, 0)] {
+    fn what_is_in_a_switch_a_tab_or_a_tree_item_names_it() {
+        for (role, names) in [
+            (Role::Switch, 1),
+            (Role::Tab, 1),
+            (Role::TreeItem, 1),
+            (Role::Group, 0),
+        ] {
             let mut node = accesskit::Node::new(role);
 
             node.push_child(accesskit::NodeId(2));
