@@ -14,7 +14,8 @@ use react_gpui::{
         AnyElement, AnyWindowHandle, App, AsyncApp, Bounds, DispatchPhase, Element, ElementId,
         FocusHandle, Global, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
         IntoElement, KeyBinding, KeyDownEvent, Keystroke, LayoutId, MouseButton, MouseDownEvent,
-        MouseMoveEvent, NoAction, Pixels, Point, Styled, Subscription, Window, canvas,
+        MouseMoveEvent, NoAction, Pixels, Point, Styled, Subscription, WeakFocusHandle, Window,
+        canvas,
     },
     json,
 };
@@ -196,8 +197,11 @@ impl Layer {
                 depth,
                 turns: if within < DEEPEST { depth - within } else { 0 },
                 priority,
-                _held: modal
-                    .then(|| window.on_focus_out(&focus, cx, |_, window, cx| hold(window, cx))),
+                _held: modal.then(|| {
+                    window.on_focus_out(&focus, cx, |event, window, cx| {
+                        hold(&event.blurred, window, cx);
+                    })
+                }),
                 focus,
                 cx: cx.to_async(),
             });
@@ -398,16 +402,20 @@ fn enter(node: Node, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Keeps the keyboard in the dialog in front: what had it may have gone, or the app have given it
-/// to something behind.
-fn hold(window: &mut Window, cx: &mut App) {
+/// Keeps the keyboard in the dialog in front, where it was: a press may have taken it, or the app
+/// have given it to something behind. It is with the dialog itself if what had it has gone.
+fn hold(had: &WeakFocusHandle, window: &mut Window, cx: &mut App) {
     let open = open(window, cx);
 
     if let Some(layer) = open.iter().rev().find(|layer| layer.modal)
         && layer.frames.get() == 2
         && !layer.focus.contains_focused(window, cx)
     {
-        window.focus(&layer.focus, cx);
+        let had = had
+            .upgrade()
+            .filter(|had| layer.focus.contains(had, window));
+
+        window.focus(had.as_ref().unwrap_or(&layer.focus), cx);
         // A frame has just been drawn, and GPUI draws no other for it.
         window.defer(cx, |window, _| window.refresh());
     }

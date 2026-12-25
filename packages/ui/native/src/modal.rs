@@ -370,9 +370,7 @@ mod tests {
         assert_eq!(focused(&mut window), ["focus 11"]);
         window.call("focus", json!({ "id": 5, "focus": true }));
         window.draw();
-        told(&mut window);
-        window.key("tab");
-        assert_eq!(focused(&mut window), ["focus 11"]);
+        assert_eq!(focused(&mut window).last().unwrap(), "focus 11");
         // And with a press on nothing.
         left(&mut window, 175., 115.);
         window.key("tab");

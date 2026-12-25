@@ -112,6 +112,8 @@ Tab comes to each toast, and to what is in it. Escape, with the keyboard in a to
 
 A toast does not take the keyboard as it appears, and a press on it does not either. A press on a button in it does.
 
+While a [`Dialog`](/docs/ui/dialog) is open the keyboard stays in that. Tab does not come to a toast then, and a field in a toast cannot be typed in. A button in one can still be pressed.
+
 ## Screen readers
 
 What a toast says is read out as it appears, without the keyboard going to it. With `role="Alert"` it is read at once, over what is being said, so keep that for what cannot wait. Only `<Text>` is read out. An icon needs a text beside it that says the same.
