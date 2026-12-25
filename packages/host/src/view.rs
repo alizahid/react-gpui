@@ -309,8 +309,8 @@ impl Render for Ghost {
         for rule in around
             .iter()
             .rev()
-            .flat_map(|node| &node.rules)
-            .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
+            .flat_map(|node| node.rules(width))
+            .filter(|rule| rule.pseudo.is_none())
         {
             inherited.refine(&rule.style);
         }
@@ -862,8 +862,8 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         element = element.block_mouse_except_scroll();
     }
 
-    // Rules are ordered narrowest breakpoint first, so a wider one that matches overrides it.
-    for rule in node.rules.iter().filter(|rule| rule.min_width <= width) {
+    // `style.ts` puts them in the order they override each other in.
+    for rule in node.rules(width) {
         match rule.pseudo {
             Some(pseudo) => {
                 groups.insert(pseudo, rule.group.as_deref().unwrap_or(GROUP));

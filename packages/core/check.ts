@@ -66,6 +66,36 @@ assert.deepEqual(
   ]
 )
 
+// What a component is in goes over the breakpoints, whatever order a style has them in. Two of
+// those together are one rule, whichever is written inside the other, and go over either.
+assert.deepEqual(
+  normalizeStyle({
+    opacity: {
+      ':invalid': 6,
+      ':selected': {
+        default: 4,
+        ':checked': 5,
+      },
+      ':checked': {
+        default: 1,
+        ':hover': 2,
+        lg: 3,
+        ':selected': 5,
+      },
+      md: 0,
+    },
+  }).map((rule) => [rule.is, rule.s, rule.w, rule.d.opacity]),
+  [
+    [undefined, undefined, 768, 0],
+    [['checked'], undefined, undefined, 1],
+    [['checked'], 'hover', undefined, 2],
+    [['checked'], undefined, 1024, 3],
+    [['selected'], undefined, undefined, 4],
+    [['checked', 'selected'], undefined, undefined, 5],
+    [['invalid'], undefined, undefined, 6],
+  ]
+)
+
 const all = (value: unknown) => ({
   top: value,
   right: value,
@@ -131,6 +161,7 @@ assert.deepEqual(
   }),
   [
     {
+      is: undefined,
       s: undefined,
       w: undefined,
       d: {
@@ -206,6 +237,7 @@ assert.deepEqual(
       },
     },
     {
+      is: undefined,
       s: undefined,
       w: 768,
       d: {
@@ -1030,22 +1062,24 @@ assert.deepEqual(
       ),
     /`spring` has nothing to take flexGrow from/u
   )
-  assert.throws(
-    () =>
-      normalizeMotion(
-        'animation',
-        {
-          to: {
-            opacity: {
-              ':hover': 0,
+  for (const condition of [':hover', ':checked']) {
+    assert.throws(
+      () =>
+        normalizeMotion(
+          'animation',
+          {
+            to: {
+              opacity: {
+                [condition]: 0,
+              },
             },
-          },
-        },
-        own,
-        none
-      ),
-    /take no conditions/u
-  )
+          } as never,
+          own,
+          none
+        ),
+      /take no conditions/u
+    )
+  }
 
   // A list is a chain: a step starts where the one before went to, and keeps what it moved.
   assert.deepEqual(

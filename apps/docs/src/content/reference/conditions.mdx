@@ -36,6 +36,22 @@ The three about a group take its name: `:group-hover(card)` follows the nearest 
 
 The drag states do not change text.
 
+## States of a component
+
+A component from a package can be in a state of its own, such as a checkbox that is checked:
+
+| Condition | When |
+| --- | --- |
+| `:open` | it is `open` |
+| `:checked` | it is `checked` |
+| `:indeterminate` | it is `indeterminate` |
+| `:pressed` | it is `pressed` |
+| `:selected` | it is `selected` |
+| `:highlighted` | it is `highlighted` |
+| `:invalid` | it is `invalid` |
+
+When more than one matches, the lowest in this table wins. Each of them wins over a breakpoint, and the states in the table above win over all of these.
+
 ## Breakpoints
 
 | Condition | Window width, at least |

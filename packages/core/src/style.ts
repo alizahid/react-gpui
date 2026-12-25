@@ -52,7 +52,23 @@ const pseudo = {
   ':context-menu': 'contextMenu',
 } as const
 
-export type PseudoClass = keyof typeof pseudo
+/**
+ * What a component of a package is in, such as a checkbox that is checked: each is a prop of it
+ * that is `true`. More than one can hold, and then the one further down here wins.
+ */
+const flags = {
+  ':open': 'open',
+  ':checked': 'checked',
+  ':indeterminate': 'indeterminate',
+  ':pressed': 'pressed',
+  ':selected': 'selected',
+  ':highlighted': 'highlighted',
+  ':invalid': 'invalid',
+} as const
+
+const FLAGS: string[] = Object.values(flags)
+
+export type PseudoClass = keyof typeof flags | keyof typeof pseudo
 
 /** What the pointer does to the nearest `<View group="name">` around a view. */
 export type GroupState = `:group-${'hover' | 'active' | 'drag-over'}(${string})`
@@ -267,6 +283,8 @@ export function setBreakpoints(custom?: Partial<Breakpoints>) {
 /** A style, as GPUI reads one, and the condition it applies under. This is what the host reads. */
 interface Rule {
   d: Record<string, unknown>
+  /** The props that have to be `true`, by name and in order. */
+  is?: string[]
   s?: string
   w?: number
 }
@@ -544,27 +562,36 @@ const MEDIA = /^@media \(min-width: (?<width>[\d.]+)px\)$/u
 const GROUP =
   /^(?<state>:group-(?:hover|active|drag-over))\((?<name>[^()]+)\)$/u
 
-/** The state and minimum window width that a condition narrows a declaration to. */
-function narrow(
-  property: string,
-  condition: string,
-  state?: string,
-  width?: number
-): [state?: string, width?: number] {
+/** What a declaration is narrowed to: a state, a minimum window width and the props it needs. */
+type Under = [state?: string, width?: number, is?: string[]]
+
+const NOTHING: Under = []
+
+/** What a condition narrows a declaration to, inside what it is narrowed to already. */
+function narrow(property: string, condition: string, under: Under): Under {
+  const [state, width, is] = under
+
   if (condition === 'default') {
-    return [state, width]
+    return under
   }
   if (condition in pseudo) {
-    return [pseudo[condition as PseudoClass], width]
+    return [pseudo[condition as keyof typeof pseudo], width, is]
+  }
+  if (condition in flags) {
+    const names = new Set(is).add(flags[condition as keyof typeof flags])
+
+    return [state, width, [...names].sort()]
   }
   if (condition in breakpoints) {
-    return [state, breakpoints[condition]]
+    return [state, breakpoints[condition], is]
   }
 
   const group = GROUP.exec(condition)?.groups
 
   if (group) {
-    return [`${pseudo[group.state as PseudoClass]}:${group.name}`, width]
+    const kind = pseudo[group.state as keyof typeof pseudo]
+
+    return [`${kind}:${group.name}`, width, is]
   }
 
   const media = MEDIA.exec(condition)?.groups
@@ -575,7 +602,7 @@ function narrow(
     )
   }
 
-  return [state, Number(media.width)]
+  return [state, Number(media.width), is]
 }
 
 /**
@@ -620,70 +647,53 @@ function rulesOf(flat: Fields): Rule[] {
   let narrowed: Map<string, Rule> | undefined
 
   /** Each value of a value per condition, under what its condition narrows it to. */
-  const each = (
-    property: string,
-    input: Fields,
-    state?: string,
-    width?: number
-  ) => {
+  const each = (property: string, input: Fields, under: Under) => {
     let systems = false
 
     for (const condition of Object.keys(input)) {
       if (condition in PLATFORMS) {
         systems = true
       } else {
-        add(
-          property,
-          input[condition],
-          ...narrow(property, condition, state, width)
-        )
+        add(property, input[condition], narrow(property, condition, under))
       }
     }
 
     // The value for this system goes last, so that it is the one kept whatever order the
     // style names its conditions in. The values for the other systems are left out.
     if (systems) {
-      add(property, input[currentPlatform()], state, width)
+      add(property, input[currentPlatform()], under)
     }
   }
 
-  const add = (
-    property: string,
-    input: unknown,
-    state?: string,
-    width?: number
-  ) => {
+  const add = (property: string, input: unknown, under: Under) => {
     if (input === undefined || input === null) {
       return
     }
 
     if (typeof input === 'object' && isConditions(input)) {
-      each(property, input, state, width)
+      each(property, input, under)
 
       return
     }
 
-    let rule: Rule | undefined
-
-    if (state === undefined && !width) {
-      rule = base
-    } else {
-      narrowed ??= new Map()
-      rule = narrowed.get(`${state ?? ''}/${width}`)
-    }
+    const [state, width, is] = under
+    const key = state || width || is ? `${state}/${width}/${is}` : undefined
+    let rule = key ? narrowed?.get(key) : base
 
     if (!rule) {
       rule = {
+        is,
         s: state,
         w: width,
         d: {},
       }
       rules.push(rule)
 
-      if (state === undefined && !width) {
-        base = rule
+      if (key) {
+        narrowed ??= new Map()
+        narrowed.set(key, rule)
       } else {
-        narrowed?.set(`${state ?? ''}/${width}`, rule)
+        base = rule
       }
     }
 
@@ -691,7 +701,7 @@ function rulesOf(flat: Fields): Rule[] {
   }
 
   for (const property of Object.keys(flat)) {
-    add(property, flat[property])
+    add(property, flat[property], NOTHING)
   }
 
   for (const rule of rules) {
@@ -712,7 +722,7 @@ function rulesOf(flat: Fields): Rule[] {
     if (kind?.startsWith('group')) {
       if ((followed[kind] ?? name) !== name) {
         throw new Error(
-          `react-gpui: one style cannot follow two groups for ${Object.keys(pseudo).find((key) => pseudo[key as PseudoClass] === kind)}. Put a view inside it for the second.`
+          `react-gpui: one style cannot follow two groups for ${Object.keys(pseudo).find((key) => pseudo[key as keyof typeof pseudo] === kind)}. Put a view inside it for the second.`
         )
       }
 
@@ -720,9 +730,16 @@ function rulesOf(flat: Fields): Rule[] {
     }
   }
 
-  // The host applies rules in order, so narrower breakpoints go first and wider ones override them.
-  return rules.sort((a, b) => (a.w ?? 0) - (b.w ?? 0))
+  // The host applies rules in order, so narrower breakpoints go first and wider ones override
+  // them. What a component is in goes over both, and two things it is in over either.
+  return rules.sort((a, b) => weight(a) - weight(b) || (a.w ?? 0) - (b.w ?? 0))
 }
+
+/** Where a rule goes by what a component has to be in for it: each state is over all before it. */
+const weight = ({ is }: Rule) =>
+  is?.reduce((sum, name) => sum + 2 ** FLAGS.indexOf(name), 0) ?? 0
+
+const isPlain = (rule: Rule) => !(rule.s || rule.w || rule.is)
 
 /** The two ends of an `animation` or a `spring`. */
 export interface Motion {
@@ -778,7 +795,7 @@ const nameOf = (path: string) =>
 const plain = (rules: Rule[]) =>
   Object.assign(
     {},
-    ...rules.filter((rule) => !(rule.s || rule.w)).map((rule) => leaves(rule.d))
+    ...rules.filter(isPlain).map((rule) => leaves(rule.d))
   ) as Fields
 
 /**
@@ -800,7 +817,7 @@ export function normalizeMotion<M extends Motion>(
     const [start, end] = [from, to].map((side) => {
       const rules = normalizeStyle(side, runtime)
 
-      if (rules.some((rule) => rule.s || rule.w)) {
+      if (!rules.every(isPlain)) {
         throw new Error(
           `react-gpui: the styles of \`${name}\` take no conditions. Give each property one value.`
         )

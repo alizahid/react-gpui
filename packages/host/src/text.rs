@@ -56,11 +56,7 @@ impl Paragraph {
                 _ => {
                     let mut style = around.clone();
 
-                    for rule in child
-                        .rules
-                        .iter()
-                        .filter(|rule| rule.pseudo.is_none() && rule.min_width <= width)
-                    {
+                    for rule in child.rules(width).filter(|rule| rule.pseudo.is_none()) {
                         style.refine(&rule.style);
                     }
 

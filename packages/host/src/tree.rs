@@ -46,6 +46,8 @@ pub struct Rule {
     pub pseudo: Option<Pseudo>,
     /// The name of the group a `GroupHover` or `GroupActive` is about, if it has one.
     pub group: Option<String>,
+    /// What the node has to be in itself, as `checked`: each is a prop of it that is `true`.
+    pub held: Vec<String>,
     pub min_width: f32,
     /// Shared, because it is a large thing to copy for every frame the node is in.
     pub style: Rc<StyleRefinement>,
@@ -85,6 +87,14 @@ impl Node {
             .get(name)
             .and_then(Json::as_bool)
             .unwrap_or(false)
+    }
+
+    /// The rules that apply in a window this wide with the node as it is. Whether one for a
+    /// `pseudo` does is GPUI's to say, as it paints.
+    pub fn rules(&self, width: f32) -> impl Iterator<Item = &Rule> {
+        self.rules.iter().filter(move |rule| {
+            rule.min_width <= width && rule.held.iter().all(|state| self.flag(state))
+        })
     }
 
     /// An `<Image>`'s `maxPixelSize`. An SVG has none: it is drawn from shapes, and GPUI draws it
@@ -678,15 +688,16 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
 
     items
         .into_iter()
-        .map(|mut item| {
+        .filter_map(|mut item| {
             // `groupHover:card` is the hover of the group named `card`.
             let (state, group) = match item["s"].as_str().map(|state| state.split_once(':')) {
                 Some(Some((state, group))) => (Some(state.to_owned()), Some(group.to_owned())),
                 _ => (item["s"].as_str().map(str::to_owned), None),
             };
 
-            Rule {
+            Some(Rule {
                 group,
+                held: strings(Some(item["is"].take())),
                 pseudo: match state.as_deref() {
                     Some("hover") => Some(Pseudo::Hover),
                     Some("active") => Some(Pseudo::Active),
@@ -701,11 +712,13 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                     Some("dragOver") => Some(Pseudo::DragOver),
                     Some("dragAccept") => Some(Pseudo::DragAccept),
                     Some("dragReject") => Some(Pseudo::DragReject),
-                    _ => None,
+                    // One this host does not know is never so, and not always.
+                    Some(_) => return None,
+                    None => None,
                 },
                 min_width: item["w"].as_f64().unwrap_or(0.) as f32,
                 style: Rc::new(crate::style::parse(item["d"].take())),
-            }
+            })
         })
         .collect()
 }

@@ -341,6 +341,43 @@ fn an_animation_goes_from_one_style_to_the_next() {
 }
 
 #[test]
+fn a_style_can_follow_what_a_component_is_in() {
+    let mut window = Harness::new(100., 100.);
+    let props = |checked: bool| {
+        json!({
+            "checked": checked,
+            "style": [
+                { "d": {
+                    "size": { "width": "50px", "height": "50px" },
+                    "background": "#ff0000",
+                } },
+                { "is": ["checked"], "d": { "background": "#00ff00" } },
+                { "is": ["checked"], "s": "hover", "d": { "background": "#0000ff" } },
+                { "is": ["checked", "open"], "d": { "background": "#000000" } },
+                // From a newer JavaScript than this host.
+                { "s": "unheardOf", "d": { "background": "#000000" } },
+            ],
+        })
+    };
+
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, props(false)],
+        ["append", WINDOW, 2],
+    ]));
+
+    if let Some(color) = window.color(25., 25.) {
+        assert_eq!(color, [255, 0, 0]);
+        window.hover(25., 25.);
+        assert_eq!(window.color(25., 25.), Some([255, 0, 0]));
+        window.commit(json!([["props", 2, props(true)]]));
+        assert_eq!(window.color(25., 25.), Some([0, 0, 255]));
+        window.hover(75., 75.);
+        assert_eq!(window.color(25., 25.), Some([0, 255, 0]));
+    }
+}
+
+#[test]
 fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
     use gpui::{Action, KeyBinding, actions};
 
