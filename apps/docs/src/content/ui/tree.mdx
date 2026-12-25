@@ -1,0 +1,351 @@
+export const description = 'Items inside items that open and close, such as files in folders'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Tree,
+  TreeItem,
+  TreeItemTrigger,
+} from '@react-gpui/ui'
+
+interface File {
+  children?: File[]
+  id: string
+  name: string
+}
+
+const files: File[] = [
+  {
+    id: 'src',
+    name: 'src',
+    children: [
+      { id: 'src/app.tsx', name: 'app.tsx' },
+      { id: 'src/kit.tsx', name: 'kit.tsx' },
+    ],
+  },
+  { id: 'readme.md', name: 'readme.md' },
+]
+
+const styles = StyleSheet.create({
+  tree: {
+    flex: 1,
+  },
+  row: {
+    height: 28,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: {
+      default: '#0000',
+      ':highlighted': '#2563eb',
+    },
+    background: {
+      ':selected': '#bfdbfe',
+    },
+  },
+  arrow: {
+    width: 16,
+    opacity: {
+      default: 1,
+      ':disabled': 0,
+    },
+  },
+})
+
+export function Files() {
+  return (
+    <Tree
+      aria-label="Files"
+      defaultExpanded={['src']}
+      items={files}
+      itemText={(file) => file.name}
+      renderItem={({ depth, item, open }) => (
+        <TreeItem
+          style={[
+            styles.row,
+            { paddingLeft: 8 + depth * 16 },
+          ]}
+        >
+          <TreeItemTrigger style={styles.arrow}>
+            <Text>{open ? '▾' : '▸'}</Text>
+          </TreeItemTrigger>
+          <Text>{item.name}</Text>
+        </TreeItem>
+      )}
+      style={styles.tree}
+    />
+  )
+}
+```
+
+`items` is your own data. The tree reads the `id`, the `children` and the `disabled` of an item, and gives you all of it back in `renderItem`. Each `id` is there once in the whole tree. To change what is in it, give it another array: one that is changed in place is not read again.
+
+An item with `children` can be opened, if the list is empty too. One without can not.
+
+A press on an item selects it, and opens or closes it if it can be. With `openOnPress={false}` it only selects, and a `TreeItemTrigger` opens. A press on that never selects. In an item that cannot be opened it is `:disabled` and keeps its place, so that names stay in line.
+
+`:open` in the style of a `TreeItem` is for one that is open, `:selected` for one that is selected, and `:highlighted` for the one the keys are at, while the keyboard is used. What is inside a `TreeItem` is in a row. The tree gives it no padding: `depth` is how many items it is in, to make one from.
+
+Leave `expanded` and `selected` out and the tree keeps them. `defaultExpanded` and `defaultSelected` are what it starts with. With them, nothing opens or is selected unless `onExpandedChange` and `onSelect` store what they get. Both are lists of ids. What is open inside something that is closed is open again with it.
+
+`onSelect` is called for an item that is selected already too, so it is where to open a file.
+
+All rows are as high as the first, as in a [`<UniformList>`](/docs/components/uniform-list), which is what draws them. The tree needs a height from its style or from what is around it.
+
+## Load what is inside
+
+Give an item that has more to load an empty list of `children`. `opened` in what `onExpandedChange` gets is what has just been opened: load it then, and give the tree new `items` when it is there.
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Tree, TreeItem } from '@react-gpui/ui'
+import { useState } from 'react'
+
+interface Folder {
+  children?: Folder[]
+  id: string
+}
+
+declare function read(
+  id: string
+): Promise<Folder[]>
+
+/** The same folders, with these in one of them. */
+const put = (
+  folders: Folder[],
+  id: string,
+  children: Folder[]
+): Folder[] =>
+  folders.map((folder) =>
+    folder.id === id
+      ? { ...folder, children }
+      : {
+          ...folder,
+          children:
+            folder.children &&
+            put(folder.children, id, children),
+        }
+  )
+
+export function Remote({
+  roots,
+}: {
+  roots: Folder[]
+}) {
+  const [items, setItems] = useState(roots)
+
+  return (
+    <Tree
+      items={items}
+      onExpandedChange={({ opened }) => {
+        for (const id of opened) {
+          read(id).then((children) =>
+            setItems((last) =>
+              put(last, id, children)
+            )
+          )
+        }
+      }}
+      renderItem={({ item, open }) => (
+        <TreeItem>
+          <Text>{item.id}</Text>
+          {open &&
+            item.children?.length === 0 && (
+              <Text>Loading</Text>
+            )}
+        </TreeItem>
+      )}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+This one reads a folder again each time it is opened. Several can be in `opened`: `*` and `reveal` open more than one.
+
+## Several at once
+
+With `multiple`, a press with Command on macOS, or Control elsewhere, adds an item or takes it out, and one with Shift selects all from the last one pressed to this. Neither opens anything. Only what shows is selected this way, and not what is in an item that is closed.
+
+What is selected stays so when it is hidden, and when it is no longer in `items`. Take its `id` out yourself if you delete it.
+
+## Go to an item
+
+`reveal` of the `ref` opens all that an item is in and scrolls to it. It neither selects it nor moves the keys to it. It does nothing for one that is not in `items`, such as one that has not been loaded.
+
+```tsx
+import { Text, View } from '@react-gpui/core'
+import {
+  Tree,
+  type TreeHandle,
+  TreeItem,
+  type TreeNode,
+} from '@react-gpui/ui'
+import { useRef, useState } from 'react'
+
+export function Outline({
+  current,
+  items,
+}: {
+  current: string
+  items: TreeNode[]
+}) {
+  const tree = useRef<TreeHandle>(null)
+  const [selected, setSelected] = useState([
+    current,
+  ])
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View
+        onClick={() => {
+          setSelected([current])
+          tree.current?.reveal(current, 'center')
+        }}
+      >
+        <Text>Show where I am</Text>
+      </View>
+      <Tree
+        items={items}
+        onSelect={(event) =>
+          setSelected(event.selected)
+        }
+        ref={tree}
+        renderItem={({ item }) => (
+          <TreeItem>
+            <Text>{item.id}</Text>
+          </TreeItem>
+        )}
+        selected={selected}
+        style={{ flex: 1 }}
+      />
+    </View>
+  )
+}
+```
+
+The `ref` is also what a [`Scrollbar`](/docs/ui/scrollbar) takes as its `target`. Give the tree `scrollbar={false}` then, which hides its own.
+
+## Keys
+
+Tab comes to the tree once: at first to the item that is selected, if it shows, and later to the one the keys were at, or to one your app has selected since. The next Tab goes on to a button or a field inside an item, if there is one, or past the tree. Focus is on the tree itself, and the keys go from item to item in it:
+
+| Key | |
+| --- | --- |
+| Up, Down | to the item above or below, and round from one end to the other |
+| Home, End | to the first and the last |
+| Page Up, Page Down | as far as shows at once |
+| Right | opens the item, or goes to the first in it if it is open |
+| Left | closes the item, or goes to the one it is in |
+| Return | what a press does |
+| Space | the same, or with `multiple` adds the item or takes it out |
+| `*` | opens all that are in the same item as this one |
+| Letters | to the next item whose `itemText` begins with them |
+| Shift with Up, Down, Home, End, Page Up or Page Down | with `multiple`, selects from where it began to there |
+| Command A, or Control A | with `multiple`, selects all that show |
+
+Going to an item does not select it. A `disabled` one is passed over. Letters typed within a second of each other are one word, and the same letter again goes to the next with it. Without `itemText` they are left to what is around the tree.
+
+The keys stay at the same item when others open, close, come, go or are sorted. When it is closed into another they go to that one, and when it is gone to the next one that is still there.
+
+`onKeyDown` gets the keys the tree has no use for, with the `id` of the item they are at: Delete to delete it, or F2 to change its name. A field inside an item keeps its own keys, and a press on it or on a button is not a press on the item.
+
+## Screen readers
+
+It is told of a tree and of the items near the ones that show, each named by the text in it, with how deep it is, whether it is open, whether it is selected, and which one the keys are at. A press on an item from a screen reader does what one with the mouse does. A `TreeItemTrigger` and what is inside it are kept from it, since the item says whether it is open. Give the tree an `aria-label`.
+
+On macOS it does not hear how deep an item is, where it is among the others or whether it is open: AccessKit, which GPUI goes through, does not pass those on there yet. Put it in the `aria-description` of the `TreeItem` if it matters.
+
+## Drag an item
+
+A `TreeItem` takes what makes a `<View>` one that can be [dragged and dropped on](/docs/guides/drag-and-drop). What a drop does is up to you: give the tree the `items` as they are after it, and do not put one inside itself.
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Tree,
+  TreeItem,
+  type TreeNode,
+} from '@react-gpui/ui'
+
+export function Movable({
+  items,
+  onMove,
+}: {
+  items: TreeNode[]
+  onMove: (id: string, into: string) => void
+}) {
+  return (
+    <Tree
+      items={items}
+      renderItem={({ branch, item }) => (
+        <TreeItem
+          drag={item.id}
+          onDrop={
+            branch
+              ? ({ value }) =>
+                  onMove(value as string, item.id)
+              : undefined
+          }
+          style={{
+            background: {
+              ':drag-accept': '#bfdbfe',
+            },
+          }}
+        >
+          <Text>{item.id}</Text>
+        </TreeItem>
+      )}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+A drag does not open what it is held over, and does not scroll the tree.
+
+## How many
+
+Only the items near the ones that show are rendered, so a tree can have 100,000 of them. Opening or closing one goes through every row that can be scrolled to, so it takes longer the more there are. On an M5 Max it took 3 ms with a thousand rows, and 20 ms with 100,000 open at once. Going from one item to another took 1 to 4 ms with either, and going a page 8 ms.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Tree
+
+<Props of="TreeProps" without="Interactions AccessibilityProps Moves" />
+
+### TreeItem
+
+<Props of="TreeItemProps" without="Interactions AccessibilityProps Moves" />
+
+### TreeItemTrigger
+
+It takes the props of a [`<View>`](/docs/components/view). The keyboard does not stop at it, since Left and Right do what it does.
+
+## What an item is
+
+What the tree reads of each
+
+<Props of="TreeNode" />
+
+What `renderItem` gets
+
+<Props of="TreeItemInfo" />
+
+## Handle
+
+<Props of="TreeHandle" />
+
+## Events
+
+What `onSelect` gets
+
+<Props of="TreeSelectEvent" />
+
+What `onExpandedChange` gets
+
+<Props of="TreeExpandedEvent" />

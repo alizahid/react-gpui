@@ -89,6 +89,7 @@ import { Scrollbars } from './scrollbars'
 import { Selects } from './selects'
 import { Answers } from './text'
 import { Toasts } from './toasts'
+import { Trees } from './trees'
 import { Typed } from './typed'
 
 // What a tooltip shows is any node. GPUI waits, puts it by the pointer and takes it away again;
@@ -2451,6 +2452,7 @@ function KitchenSink() {
             <Questions />
             <LayoutCards />
             <Toasts />
+            <Trees />
             <Typed />
             <Answers />
             <Fonts />

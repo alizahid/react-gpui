@@ -441,6 +441,19 @@ export {
   type TooltipTriggerProps,
 } from './tooltip'
 export {
+  Tree,
+  type TreeExpandedEvent,
+  type TreeHandle,
+  TreeItem,
+  type TreeItemInfo,
+  type TreeItemProps,
+  TreeItemTrigger,
+  type TreeKeyEvent,
+  type TreeProps,
+  type TreeSelectEvent,
+} from './tree'
+export type { TreeNode } from './tree-rows'
+export {
   VirtualList,
   type VirtualListHandle,
   type VirtualListProps,

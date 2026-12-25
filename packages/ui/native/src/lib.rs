@@ -38,6 +38,7 @@ mod time;
 mod toast;
 mod toggle;
 mod toolbar;
+mod tree;
 mod trigger;
 
 use gpui_base::{LayoutDirection, Theme};
@@ -122,6 +123,8 @@ impl Module for Ui {
             ("toast-stack", toast::stack),
             ("toggle", toggle::toggle),
             ("toolbar", toolbar::toolbar),
+            ("tree", tree::tree),
+            ("tree-item", tree::item),
             ("trigger", trigger::trigger),
         ]
     }

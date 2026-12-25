@@ -373,6 +373,10 @@ export const nav = [
         title: 'Tooltip',
       },
       {
+        slug: 'ui/tree',
+        title: 'Tree',
+      },
+      {
         slug: 'ui/virtual-list',
         title: 'VirtualList',
       },

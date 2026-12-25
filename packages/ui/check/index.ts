@@ -16,6 +16,7 @@ await import('./scrolling')
 await import('./select')
 await import('./text')
 await import('./toast')
+await import('./tree')
 
 process.stdout.write('ui is right\n')
 process.exit(0)
