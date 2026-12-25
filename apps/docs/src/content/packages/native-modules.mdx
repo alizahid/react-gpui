@@ -534,6 +534,7 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `contents(window, cx)` | its children, drawn |
 | `children(cx)` | its children as nodes, to draw each with `draw(window, cx)` or tell apart with `is(kind, cx)` |
 | `parent(cx)` | the node it is in |
+| `pressed_inside(cx)` | whether the last press was on something inside it that has an `onClick` or `onMouseDown` of its own, such as a link in a label |
 | `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick`. It does nothing while the component is `disabled`. |
 | `view(element, window, cx)` | makes the element all that a `<View>` is, but for the keyboard |
 | `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |

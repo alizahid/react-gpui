@@ -127,10 +127,9 @@ impl Node {
             node.children
                 .iter()
                 .filter(|child| {
-                    state
-                        .nodes
-                        .get(child)
-                        .is_some_and(|child| !matches!(child.kind.as_str(), "tooltip" | "preview"))
+                    state.nodes.get(child).is_some_and(|child| {
+                        !child.hidden && !matches!(child.kind.as_str(), "tooltip" | "preview")
+                    })
                 })
                 .map(|&child| Self::new(state, child))
                 .collect()
@@ -253,6 +252,13 @@ impl Node {
 
         view::obey(&state, self.id, &handle, !node.flag("disabled"), window, cx);
         handle
+    }
+
+    /// Whether the last press was on something inside it that takes presses, such as a link in its
+    /// text. A checkbox is not to be ticked by one on a link in its label. What takes the keyboard
+    /// by a press and has no `onClick` or `onMouseDown`, as a field, is not known of here.
+    pub fn pressed_inside(self, cx: &App) -> bool {
+        self.read(cx, |state, _| view::pressed_inside(state, self.id)) == Some(true)
     }
 
     /// What the package keeps for the node from one frame to the next, such as the `Entity` a

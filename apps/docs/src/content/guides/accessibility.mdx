@@ -7,6 +7,7 @@ export const description = 'What VoiceOver and other screen readers are told.'
 - Text is read.
 - What has an `onClick` is a button, named by the text in it.
 - An `<Input>` or a `<Textarea>` is a field with its text and placeholder. A `secure` one does not give its text.
+- The other controls of [`@react-gpui/ui`](/docs/packages/ui) say what they are and how they are set. One with no text in it needs an `aria-label`.
 
 ## Your own controls
 
@@ -30,11 +31,11 @@ function Sounds() {
 }
 ```
 
-A screen reader presses what has an `onClick`. It cannot move a slider yet, only read it. VoiceOver on macOS reads an `aria-toggled` of `mixed` as on.
+A screen reader presses what has an `onClick`. It can only read a slider made this way, where it can move a [`<Slider>`](/docs/ui/slider). VoiceOver on macOS reads an `aria-toggled` of `mixed` as on.
 
 ## Names
 
-`aria-label` names what has no text of its own, such as a button that is only an icon, and `aria-description` says more after the name. An `<Image>` or `<Svg>` without a label is taken to be decoration.
+`aria-label` names what has no text of its own, such as a button that is only an icon, and `aria-description` says more after the name. A button, link, checkbox, radio button, switch, tab or menu item is named by the text in it. An `<Image>` or `<Svg>` without a label is taken to be decoration.
 
 ## Leaving things out
 

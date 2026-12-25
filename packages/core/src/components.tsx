@@ -308,8 +308,8 @@ export interface AccessibilityProps {
   /** Keeps it, and all that is in it, from a screen reader. */
   'aria-hidden'?: boolean
   /**
-   * Its name. Without one, a button, link or menu item is named by the text in it. An `<Image>`
-   * or `<Svg>` without one is taken to be decoration.
+   * Its name. Without one, a button, link, checkbox, radio button, switch, tab or menu item is
+   * named by the text in it. An `<Image>` or `<Svg>` without one is taken to be decoration.
    */
   'aria-label'?: string
   /** The level of a `Heading`, from 1. */

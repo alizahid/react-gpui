@@ -812,3 +812,73 @@ fn what_a_frame_costs() {
         );
     }
 }
+
+#[test]
+fn an_image_with_a_label_is_in_what_a_screen_reader_is_told() {
+    let image = |id: u32, props: Json| {
+        [
+            json!(["create", id, "image"]),
+            json!(["props", id, props]),
+            json!(["append", WINDOW, id]),
+        ]
+    };
+    let commit = [
+        image(2, json!({ "src": "a.png", "aria-label": "A cat" })),
+        image(
+            3,
+            json!({ "src": "a.png", "aria-label": "Open", "events": ["click"] }),
+        ),
+        image(4, json!({ "src": "a.png" })),
+    ];
+    let read = spoken(&[], commit.concat().into(), 1);
+    let mut told: Vec<_> = read["nodes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter_map(|node| {
+            Some(format!(
+                "{} {}",
+                node["aria"]["role"],
+                node["aria"].get("label")?
+            ))
+        })
+        .collect();
+
+    told.sort();
+    assert_eq!(told, [r#""Button" "Open""#, r#""Image" "A cat""#], "{read}");
+}
+
+#[test]
+fn an_image_in_its_src_is_told_of_once_it_is_loaded() {
+    let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    let props = |src: &str| json!(["props", 2, { "src": src, "events": ["load"] }]);
+    let mut window = Harness::new(100., 100.);
+
+    window.commit(json!([
+        ["create", 2, "image"],
+        props(gif),
+        ["append", WINDOW, 2]
+    ]));
+    window.draw();
+
+    let heard = window.heard();
+
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert_eq!(heard[0]["type"], "load");
+    assert_eq!(heard[0]["width"], 1);
+
+    // Once for each: not for the same one in new props, and again for one that is back.
+    window.commit(json!([props(gif)]));
+    window.draw();
+    assert_eq!(window.heard(), [Json::Null; 0]);
+    window.commit(json!([props("none.gif"), props(gif)]));
+    window.draw();
+    assert_eq!(window.heard().len(), 1);
+
+    // An SVG 4 by 2, which GPUI draws at 8 by 4.
+    window.commit(json!([props(
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjIiLz4="
+    )]));
+    window.draw();
+    assert_eq!(window.heard()[0]["width"], 4);
+}

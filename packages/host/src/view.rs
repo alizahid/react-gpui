@@ -9,18 +9,20 @@ use std::{
 };
 
 use gpui::{
-    Anchor, Animation, AnimationExt, AnyView, AppContext, DispatchPhase, DragMoveEvent, Edges,
-    ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle, ImageSource, KeyDownEvent,
-    KeyUpEvent, Keystroke, ObjectFit, ScrollEvent, SpringAnimation, SpringAnimationElement,
-    SpringConfig, StyledImage, WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint,
-    heartbeat, linear, pulsating_between, px, quadratic,
+    A11ySubtreeBuilder, AnyElement, App, Bounds, ClickEvent, Context, Div, Element, ElementId,
+    GlobalElementId, Hitbox, InspectorElementId, InteractiveElement, InteractiveText, IntoElement,
+    LayoutId, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow,
+    ParentElement, Pixels, Point, Refineable, Render, Role, SharedString, Size, Stateful,
+    StatefulInteractiveElement, StyleRefinement, Styled, StyledText, WeakFocusHandle, Window,
+    WindowAppearance, accesskit, canvas, deferred, div, img, point,
 };
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, InteractiveElement, InteractiveText, IntoElement,
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
-    Pixels, Point, Refineable, Render, Role, SharedString, Size, StatefulInteractiveElement,
-    StyleRefinement, Styled, StyledText, WeakFocusHandle, Window, WindowAppearance, canvas,
-    deferred, div, img, point,
+    Anchor, Animation, AnimationExt, AnyView, AppContext, DevicePixels, DispatchPhase,
+    DragMoveEvent, Edges, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
+    ImageCacheError, ImageSource, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, ScrollEvent,
+    SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage, WindowControlArea,
+    anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px,
+    quadratic,
 };
 use serde_json::{Value as Json, json};
 
@@ -385,6 +387,14 @@ thread_local! {
     static PRESSED: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
+/// Whether the last press belongs to something inside a node, and so is not one on the node.
+pub fn pressed_inside(state: &State, id: u32) -> bool {
+    PRESSED.get().is_some_and(|by| {
+        // One that is gone was taken away by its own `onClick`, which is called first.
+        by != id && (inside(state, by, id) || !state.nodes.contains_key(&by))
+    })
+}
+
 /// One of the eight points on the edge of a box, as `anchor` and `attach` name them.
 fn edge_point(name: &Json) -> Option<Anchor> {
     Some(match name.as_str()? {
@@ -616,16 +626,25 @@ pub fn build(
                 _ => ObjectFit::Contain,
             };
 
-            // ponytail: an image in a `data:` URI has no `onLoad` or `onError`: it is read when
-            // it is painted. Read it here and say how that went, if something needs to know.
             let image = match node.embedded() {
-                Some(image) => img(ImageSource::Image(image)),
+                Some(image) => {
+                    // ponytail: one that cannot be read has no `onError`: GPUI does not say so
+                    // apart from its not being there yet. Decode it in `images.rs` for that.
+                    loaded(node, id, window, cx, |window, cx| {
+                        let shown = image.clone().use_render_image(window, cx)?;
+
+                        Some(Ok(shown.size(0)))
+                    });
+                    img(ImageSource::Image(image))
+                }
                 None => {
                     let source = state.image(node);
 
                     let key = (source, node.max_pixels());
 
-                    loaded(state, node, id, &key, window, cx);
+                    loaded(node, id, window, cx, |window, cx| {
+                        Some(images::load(&key, window, cx)?.map(|(_, size)| size))
+                    });
                     img(move |window: &mut Window, cx: &mut App| {
                         let decoded = images::load(&key, window, cx)?;
 
@@ -635,7 +654,12 @@ pub fn build(
             }
             .object_fit(fit);
 
-            let image = decorate(image.id(id as usize), state, node, id, window);
+            let image = Told {
+                element: decorate(image.id(id as usize), state, node, id, window),
+                said: a11y::role(node)
+                    .filter(|_| window.is_a11y_active())
+                    .map(|_| decorate(div().id(id as usize), state, node, id, window)),
+            };
 
             animated(image, state, node, id)
         }
@@ -717,6 +741,89 @@ pub fn build(
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
+}
+
+/// GPUI's `img` takes a role and a label and gives neither to a screen reader. This says what a
+/// `div` made for the same node does, if a screen reader is to find it at all.
+struct Told<E> {
+    element: E,
+    said: Option<Stateful<Div>>,
+}
+
+impl<E: Styled> Styled for Told<E> {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.element.style()
+    }
+}
+
+impl<E: Element<PrepaintState = Option<Hitbox>>> Element for Told<E> {
+    type RequestLayoutState = E::RequestLayoutState;
+    type PrepaintState = E::PrepaintState;
+
+    fn id(&self) -> Option<ElementId> {
+        self.element.id()
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        self.element.source_location()
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        self.element.request_layout(id, inspector, window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.element
+            .prepaint(id, inspector, bounds, layout, window, cx)
+    }
+
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.element
+            .paint(id, inspector, bounds, layout, prepaint, window, cx);
+    }
+
+    fn a11y_role(&self) -> Option<Role> {
+        self.said.as_ref()?.a11y_role()
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        if let Some(said) = &self.said {
+            said.write_a11y_info(node);
+        }
+    }
+
+    fn a11y_synthetic_children(
+        &mut self,
+        prepaint: &mut Self::PrepaintState,
+        builder: &mut A11ySubtreeBuilder,
+    ) {
+        if let Some(said) = &mut self.said {
+            Element::a11y_synthetic_children(said, prepaint, builder);
+        }
+    }
 }
 
 /// The size JavaScript was last told a node has, if it listens for that.
@@ -1452,36 +1559,38 @@ fn draggable<E: StatefulInteractiveElement>(
     })
 }
 
-/// Tells JavaScript how loading an image went, once for each thing the image shows.
+/// Tells JavaScript how loading an image went, once for each thing the image shows. `load` gives
+/// the size the file has, whatever size it is decoded at.
 fn loaded(
-    state: &State,
     node: &Node,
     id: u32,
-    key: &images::Key,
     window: &mut Window,
     cx: &mut App,
+    load: impl FnOnce(&mut Window, &mut App) -> Option<Result<Size<DevicePixels>, ImageCacheError>>,
 ) {
-    let source = &key.0;
     let listens = node.hears("load") || node.hears("error");
 
-    if !listens || state.loaded.borrow().get(&id) == Some(source) {
+    if !listens || node.loaded.get() {
         return;
     }
 
     // Nothing yet while it loads. The image asks for another frame when that is over.
-    let Some(result) = images::load(key, window, cx) else {
+    let Some(result) = load(window, cx) else {
         return;
     };
+    let src = node.props.get("src").and_then(Json::as_str).unwrap_or("");
+    // GPUI draws an SVG at twice its own size. One is told by its name, as in `max_pixels`.
+    let svg = src.ends_with(".svg") || src.starts_with("data:image/svg");
+    let scale = if svg { 2 } else { 1 };
     let (kind, mut event) = match result {
-        // The file's size, whatever size it was decoded at.
-        Ok((_, size)) => (
+        Ok(size) => (
             "load",
-            json!({ "width": size.width.0, "height": size.height.0 }),
+            json!({ "width": size.width.0 / scale, "height": size.height.0 / scale }),
         ),
         Err(error) => ("error", json!({ "message": error.to_string() })),
     };
 
-    state.loaded.borrow_mut().insert(id, source.clone());
+    node.loaded.set(true);
 
     if node.hears(kind) {
         event["id"] = id.into();

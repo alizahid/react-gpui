@@ -77,6 +77,8 @@ pub struct Node {
     pub props: Map<String, Json>,
     /// The image its `src` holds, if that is a `data:` URI: read once for each `src`.
     pub(crate) embedded: OnceCell<Option<Arc<Image>>>,
+    /// Whether JavaScript has been told how loading its `src` went, which it is once for each.
+    pub(crate) loaded: Cell<bool>,
     /// The document an `<Svg>` makes, until a commit touches it or what is inside it.
     pub(crate) document: OnceCell<Rc<str>>,
     /// What an `<Svg>` was last drawn as.
@@ -140,6 +142,7 @@ impl Node {
 
         if self.props.get("src") != props.get("src") {
             self.embedded = OnceCell::new();
+            self.loaded = Cell::new(false);
         }
 
         self.props = props;
@@ -244,9 +247,6 @@ pub struct State {
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
     pub laid: RefCell<HashMap<u32, Laid>>,
-    /// What each `<Image>` with an `onLoad` or `onError` showed when JavaScript was last told
-    /// how loading it went, so that it is told once for each thing the image shows.
-    pub loaded: RefCell<HashMap<u32, Resource>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -288,7 +288,6 @@ impl Default for State {
             copying: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
-            loaded: RefCell::default(),
             theme: "light",
             forced: false,
             offline: Cell::new(false),
@@ -668,7 +667,6 @@ impl State {
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);
             self.laid.get_mut().remove(&id);
-            self.loaded.get_mut().remove(&id);
 
             self.wanted.get_mut().retain(|&(wanted, _)| wanted != id);
             // The menu closed, or the view it was for went.

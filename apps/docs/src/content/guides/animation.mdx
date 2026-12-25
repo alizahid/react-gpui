@@ -4,7 +4,7 @@ export const description = 'Run styles over a time, or spring between two of the
 
 ## Animation
 
-An animation runs when the view is first drawn. What `from` or `to` leaves out is the view's own style:
+An animation runs when the view is first drawn. What `from` or `to` leaves out is taken from the view's own `style`, which has to give it, even an `opacity` of 1:
 
 ```tsx
 <View
@@ -13,7 +13,7 @@ An animation runs when the view is first drawn. What `from` or `to` leaves out i
     easing: 'ease-out-quint',
     from: { opacity: 0 },
   }}
-  style={{ padding: 16 }}
+  style={{ opacity: 1, padding: 16 }}
 >
   <Text>Fades in</Text>
 </View>
@@ -36,6 +36,7 @@ To run it again, give the view a new `key`.
     width: 200,
     height: 16,
     background: '#e2e8f0',
+    opacity: 1,
   }}
 />
 ```

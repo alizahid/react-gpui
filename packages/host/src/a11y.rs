@@ -3,7 +3,7 @@
 
 use std::any::Any;
 
-use gpui::{Div, Element, Role, Stateful, StatefulInteractiveElement, Toggled};
+use gpui::{Div, Element, Role, Stateful, StatefulInteractiveElement, Toggled, accesskit};
 use serde_json::Value as Json;
 
 use crate::tree::Node;
@@ -127,6 +127,7 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
             if let Some(role) = own {
                 node.set_role(role);
             }
+            name(node);
             if disabled {
                 node.set_disabled();
             }
@@ -140,6 +141,14 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
     }
 
     element
+}
+
+/// AccessKit names a button or a checkbox by the text in it, and not these. An `aria-label` still
+/// goes first.
+fn name(node: &mut accesskit::Node) {
+    if matches!(node.role(), Role::Switch | Role::Tab) {
+        node.set_labelled_by(node.children().to_vec());
+    }
 }
 
 /// A flag, which HTML also writes as a string: icon libraries made for the web give
@@ -268,6 +277,17 @@ mod tests {
             std::fs::read_to_string(path).unwrap() == typed,
             "GPUI's roles have changed: run `bun run generate` in packages/core"
         );
+    }
+
+    #[test]
+    fn what_is_in_a_switch_or_a_tab_names_it() {
+        for (role, names) in [(Role::Switch, 1), (Role::Tab, 1), (Role::Group, 0)] {
+            let mut node = accesskit::Node::new(role);
+
+            node.push_child(accesskit::NodeId(2));
+            name(&mut node);
+            assert_eq!(node.labelled_by().len(), names, "{role:?}");
+        }
     }
 
     #[test]
