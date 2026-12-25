@@ -994,7 +994,8 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
 
     let read = window.is_a11y_active();
 
-    if read {
+    // An `<Anchored>` is over the window, and in no view that scrolls.
+    if read && node.kind != "anchored" {
         element = element.on_a11y_action(AccessibleAction::ScrollIntoView, move |_, _, cx| {
             ask(cx, id, Ask::Show);
         });
