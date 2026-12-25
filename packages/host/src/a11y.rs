@@ -99,7 +99,8 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(
         element = element.aria_max_numeric_value(value);
     }
     if let Some(level) = number("aria-level") {
-        element = element.aria_level(level.max(1.) as usize);
+        // AccessKit counts from none.
+        element = element.aria_level(level.max(1.) as usize - 1);
     }
     if let Some(selected) = flag(node, "aria-selected") {
         element = element.aria_selected(selected);

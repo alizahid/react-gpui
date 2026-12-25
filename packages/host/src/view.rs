@@ -459,6 +459,10 @@ pub fn build(
                 .flex_col()
                 .id(id as usize)
                 .when_some(focus, |view, focus| view.track_focus(&focus))
+                .when_some(
+                    rows::items(node),
+                    StatefulInteractiveElement::aria_size_of_set,
+                )
                 .children(grips.iter().map(|grip| grip()))
                 .children(children);
 

@@ -532,6 +532,7 @@ pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         return Empty.into_any_element();
     }
 
+    let count = list.shown.borrow().len();
     let width = place.bounds.get().size.width;
     let offset = px(node.prop("offset", cx).as_f64().unwrap_or(0.) as f32);
     let beside = matches!(node.prop("side", cx).as_str(), Some("left" | "right"));
@@ -542,6 +543,7 @@ pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 .min_w(width)
                 .overflow_y_scroll()
                 .role(Role::ListBox)
+                .aria_size_of_set(count)
                 // The keyboard stays where it is.
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         },
@@ -586,7 +588,6 @@ pub fn option(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let Some(at) = at else {
         return Empty.into_any_element();
     };
-    let count = list.shown.borrow().len();
     let disabled = node.flag("disabled", cx);
     let told = window.is_a11y_active() && list.on.get() == Some(node);
     let option = div()
@@ -596,8 +597,8 @@ pub fn option(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .items_center()
         .role(Role::ListBoxOption)
         .aria_selected(node.flag("selected", cx))
-        .aria_position_in_set(at + 1)
-        .aria_size_of_set(count)
+        // AccessKit counts from none, and has the size of the set on the list.
+        .aria_position_in_set(at)
         .children(node.contents(window, cx))
         .when(told, |option| {
             let list = list.clone();
@@ -1617,7 +1618,11 @@ pub mod tests {
             }
 
             assert_eq!(on["expanded"], true, "{on}");
-            assert_eq!(having(&read, "ListBox")[0]["aria"]["label"], "Cities");
+
+            let list = having(&read, "ListBox")[0];
+
+            assert_eq!(list["aria"]["label"], "Cities");
+            assert_eq!(list["aria"]["size_of_set"], 3);
 
             let options = having(&read, "ListBoxOption");
             let said = |name: &str| -> Vec<Json> {
@@ -1626,8 +1631,7 @@ pub mod tests {
 
             // The one in the group is after the others now.
             assert_eq!(said("label"), ["A", "C", "B"]);
-            assert_eq!(said("position_in_set"), [1, 2, 3]);
-            assert_eq!(said("size_of_set"), [3, 3, 3]);
+            assert_eq!(said("position_in_set"), [0, 1, 2]);
             assert_eq!(said("selected"), [false, false, true]);
             // It is by this that it is found, and GPUI has no other way to it.
             assert_eq!(

@@ -64,6 +64,12 @@ fn number(node: &Node, name: &str) -> f64 {
     node.props.get(name).and_then(Json::as_f64).unwrap_or(0.)
 }
 
+/// How many rows a list has, if it is one to a screen reader. Each of them is an item then.
+pub fn items(node: &Node) -> Option<usize> {
+    (node.kind != "view" && a11y::role(node) == Some(Role::List))
+        .then(|| number(node, "count") as usize)
+}
+
 /// How high a row of a `<List>` is taken to be until it is measured.
 fn estimate(node: &Node) -> Pixels {
     px(number(node, "estimatedItemHeight") as f32)
@@ -421,8 +427,8 @@ pub struct Drawn {
     made: Rc<HashMap<usize, u32>>,
     /// How high to draw a row that has not been made.
     estimate: Pixels,
-    /// How many rows there are, for a screen reader, if this is a list to it.
-    count: Option<usize>,
+    /// Whether a screen reader is told of each as an item of the list.
+    items: bool,
     width: f32,
 }
 
@@ -456,10 +462,9 @@ impl Drawn {
             // Of equal rows that have no height, as they show nothing yet, GPUI would take all to
             // show at once.
             .when(self.rows.list().is_none(), |row| row.min_h(px(1.)))
-            .when_some(self.count, |row, count| {
-                row.role(Role::ListItem)
-                    .aria_position_in_set(index + 1)
-                    .aria_size_of_set(count)
+            // AccessKit counts from none, and has the size of the set on the list.
+            .when(self.items, |row| {
+                row.role(Role::ListItem).aria_position_in_set(index)
             })
             .children(children)
             .children(note)
@@ -532,7 +537,7 @@ pub fn draw(
         rows: rows.clone(),
         made: made.clone(),
         estimate: estimate(node),
-        count: (a11y::role(node) == Some(Role::List)).then(|| number(node, "count") as usize),
+        items: items(node).is_some(),
         width,
     };
 
@@ -1009,15 +1014,15 @@ mod tests {
             let nodes = read["nodes"].as_object().unwrap();
             let row = nodes
                 .values()
-                .find(|node| node["aria"]["position_in_set"] == 4)
+                .find(|node| node["aria"]["position_in_set"] == 3)
                 .unwrap_or_else(|| panic!("{read}"));
 
             assert_eq!(row["aria"]["role"], "ListItem", "{read}");
-            assert_eq!(row["aria"]["size_of_set"], 1000, "{read}");
-            assert!(
-                nodes.values().any(|node| node["aria"]["role"] == "List"),
-                "{read}"
-            );
+            assert_eq!(row["aria"].get("size_of_set"), None, "{read}");
+
+            let list = nodes.values().find(|node| node["aria"]["role"] == "List");
+
+            assert_eq!(list.unwrap()["aria"]["size_of_set"], 1000, "{read}");
         }
     }
 

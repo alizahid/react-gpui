@@ -110,7 +110,8 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .id(node.id())
         .flex()
         .items_center()
-        .aria_position_in_set(position)
+        // AccessKit counts from none.
+        .aria_position_in_set(position.saturating_sub(1))
         .aria_size_of_set(count)
         .when(node.flag("active", cx), |item| {
             item.aria_active_descendant()
@@ -308,11 +309,11 @@ mod tests {
             .collect();
         let (active, row) = rows
             .iter()
-            .find(|(_, node)| node["aria"]["position_in_set"] == 2)
+            .find(|(_, node)| node["aria"]["position_in_set"] == 1)
             .unwrap();
 
         assert_eq!(rows.len(), 2, "{read}");
-        assert_eq!(row["aria"]["level"], 3, "{read}");
+        assert_eq!(row["aria"]["level"], 2, "{read}");
         assert_eq!(row["aria"]["selected"], true, "{read}");
         assert_eq!(row["aria"]["size_of_set"], 2, "{read}");
         assert_eq!(read["active_descendant_focus"], active.as_str(), "{read}");
