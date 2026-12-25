@@ -63,6 +63,17 @@ There is no origin, so there is no CORS. Use full URLs.
 
 As on the web, a request that fails on the network throws a `TypeError`, which some libraries look for. `response.formData()` reads URL-encoded bodies only, not multipart ones.
 
+## Proxies
+
+Requests and images go through the HTTP proxy the computer is set to use, if it has one. That is the one in the network settings of macOS or Windows, or in the `HTTP_PROXY` and `HTTPS_PROXY` variables, which come first and are the only way on Linux.
+
+These are reached without it:
+
+- everything on the computer itself, such as `localhost`
+- the hosts that the network settings or `NO_PROXY` leave out
+
+A `WebSocket` never uses it. Proxies set by a configuration file (PAC) and SOCKS proxies are not supported.
+
 ## WebSocket
 
 ```ts

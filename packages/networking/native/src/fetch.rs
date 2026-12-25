@@ -15,12 +15,13 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use hyper_util::client::proxy::matcher::Matcher;
 use react_gpui::gpui::{
     self,
     http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue},
 };
 use reqwest::{
-    Method,
+    Method, Proxy,
     cookie::Jar,
     header::{CONTENT_LENGTH, CONTENT_TYPE},
     multipart::{Form, Part},
@@ -47,6 +48,88 @@ pub(crate) static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| {
 /// The cookies servers have set, which are kept until the app quits and never written down.
 static JAR: LazyLock<Arc<Jar>> = LazyLock::new(Arc::default);
 
+/// The hosts that macOS's settings say to reach without the proxy, which hyper-util leaves out.
+/// It reads Windows's itself, and Linux has them in the environment.
+#[cfg(target_os = "macos")]
+fn exceptions() -> Vec<String> {
+    use system_configuration::{
+        core_foundation::{
+            array::CFArray,
+            base::{CFType, TCFType},
+            string::CFString,
+        },
+        dynamic_store::SCDynamicStoreBuilder,
+        sys::schema_definitions::kSCPropNetProxiesExceptionsList,
+    };
+
+    SCDynamicStoreBuilder::new("react-gpui")
+        .build()
+        .and_then(|store| store.get_proxies())
+        .and_then(|set| {
+            // SAFETY: a constant of the system's.
+            set.find(unsafe { kSCPropNetProxiesExceptionsList })?
+                .downcast::<CFArray>()
+        })
+        .into_iter()
+        .flat_map(|hosts| {
+            hosts
+                .iter()
+                // SAFETY: what an array holds is an object, which this keeps for itself.
+                .filter_map(|host| unsafe { CFType::wrap_under_get_rule(*host) }.downcast())
+                .map(|host: CFString| host.to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn exceptions() -> Vec<String> {
+    Vec::new()
+}
+
+/// What `url` is reached through, if it is one that `set` has a proxy for and `except` does not
+/// name. Nothing on this computer is reached through one, as in browsers.
+fn proxy(url: &Url, set: &Matcher, except: &[String]) -> Option<Url> {
+    let to = url.as_str().parse().ok()?;
+    // hyper-util has `local` for `*.local`, and `169.254.0.0/16` for macOS's `169.254/16`.
+    let except = except.iter().map(|host| match host.split_once('/') {
+        Some((ip, bits)) if !ip.contains(':') => {
+            let missing = 3_usize.saturating_sub(ip.matches('.').count());
+
+            format!("{ip}{}/{bits}", ".0".repeat(missing))
+        }
+        _ => host.replace("*.", ""),
+    });
+    let direct = ["localhost", "127.0.0.0/8", "::1"]
+        .map(String::from)
+        .into_iter()
+        .chain(except)
+        .collect::<Vec<_>>()
+        .join(",");
+
+    Matcher::builder()
+        .all("http://any")
+        .no(direct)
+        .build()
+        .intercept(&to)?;
+
+    let found = set.intercept(&to)?;
+    let mut proxy = Url::parse(&found.uri().to_string()).ok()?;
+
+    // One from the environment can have a name and a password, which reqwest looks for here.
+    if let Some(auth) = found.basic_auth() {
+        let auth = STANDARD
+            .decode(auth.as_bytes().strip_prefix(b"Basic ")?)
+            .ok()?;
+        let (name, password) = std::str::from_utf8(&auth).ok()?.split_once(':')?;
+
+        proxy.set_username(name).ok()?;
+        proxy.set_password(Some(password)).ok()?;
+    }
+
+    Some(proxy)
+}
+
 /// A client for each way a request can ask to be made: with the cookies or without, and
 /// following redirects or not, neither of which reqwest lets one request say for itself.
 /// Each names itself, as a browser does and as some servers insist on. A request's own
@@ -56,7 +139,11 @@ static JAR: LazyLock<Arc<Jar>> = LazyLock::new(Arc::default);
 static CLIENTS: LazyLock<[reqwest::Client; 4]> = LazyLock::new(|| {
     [(false, false), (false, true), (true, false), (true, true)].map(|(cookies, follow)| {
         let mut builder = reqwest::Client::builder()
-            .user_agent(concat!("react-gpui/", env!("CARGO_PKG_VERSION")));
+            .user_agent(concat!("react-gpui/", env!("CARGO_PKG_VERSION")))
+            // Asked for each connection, since a laptop changes networks while an app is open.
+            .proxy(Proxy::custom(|url| {
+                proxy(url, &Matcher::from_system(), &exceptions())
+            }));
 
         if cookies {
             builder = builder.cookie_provider(JAR.clone());
@@ -477,6 +564,38 @@ mod tests {
         }
 
         assert_eq!(pieces, [b"one".to_vec(), b"\xff\x00".to_vec()]);
+    }
+
+    #[test]
+    fn a_proxy_is_for_what_is_not_on_this_computer_and_not_excepted() {
+        let set = Matcher::builder()
+            .all("http://me:p%40ss@proxy.test:3128")
+            .build();
+        // The first two are what every Mac starts with.
+        let except = ["*.local", "169.254/16", "10.0.0.0/8", "intranet"].map(String::from);
+        let through =
+            |url: &str| proxy(&url.parse().unwrap(), &set, &except).map(|proxy| proxy.to_string());
+
+        for url in ["https://example.com", "http://11.0.0.1", "http://mylocal"] {
+            assert_eq!(
+                through(url).as_deref(),
+                Some("http://me:p%40ss@proxy.test:3128/"),
+                "{url}"
+            );
+        }
+
+        for url in [
+            "http://localhost:3000",
+            "http://app.localhost",
+            "http://127.0.0.1:8080",
+            "http://[::1]:8080",
+            "http://printer.local",
+            "http://169.254.1.2",
+            "https://10.1.2.3",
+            "http://intranet",
+        ] {
+            assert_eq!(through(url), None, "{url}");
+        }
     }
 
     /// Asks for `path` and gives the answer's status, what it said, and why it failed.
