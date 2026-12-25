@@ -33,7 +33,49 @@ import {
   Window,
 } from '@react-gpui/core'
 import { storage, useStorage } from '@react-gpui/storage'
-import { Input, Button as Pressable, Textarea } from '@react-gpui/ui'
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  AccordionTrigger,
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Checkbox,
+  CheckboxIndicator,
+  Input,
+  Link,
+  Pagination,
+  Button as Pressable,
+  Progress,
+  ProgressIndicator,
+  ProgressTrack,
+  paginate,
+  Radio,
+  RadioGroup,
+  RadioIndicator,
+  Slider,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+  Switch,
+  SwitchThumb,
+  SwitchTrack,
+  Tab,
+  TabList,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TabPanel,
+  Tabs,
+  Textarea,
+  Toggle,
+  ToggleGroup,
+} from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import logo from '~/assets/logo.svg'
@@ -289,6 +331,8 @@ const icons = {
   Add: 'M12 5v14M5 12h14',
   Done: 'M5 12l5 5L20 7',
   Close: 'M6 6l12 12M18 6L6 18',
+  More: 'M6 9l6 6 6-6',
+  Some: 'M5 12h14',
 }
 
 // An icon is an `<Svg>` with SVG's own elements inside it, as they are in an `.svg` file.
@@ -1440,6 +1484,499 @@ function Fields() {
   )
 }
 
+// The components of @react-gpui/ui have no look of their own. Each part takes a style, and
+// `:checked`, `:selected`, `:open` and the like say what it is in.
+function useParts() {
+  const colors = useContext(Colors)
+  const ring: Style = {
+    borderWidth: 1,
+    borderColor: {
+      default: colors.border,
+      ':checked': colors.brand,
+      ':indeterminate': colors.brand,
+      ':focus-visible': colors.text,
+    },
+  }
+
+  return {
+    // A press on the label counts, and so does one between it and the box.
+    row: {
+      gap: spacing.sm,
+      borderRadius: 4,
+      opacity: {
+        ':disabled': 0.5,
+      },
+      background: {
+        ':focus-visible': colors.border,
+      },
+    },
+    box: {
+      ...ring,
+      width: 16,
+      height: 16,
+      borderRadius: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: {
+        default: colors.background,
+        ':checked': colors.brand,
+        ':indeterminate': colors.brand,
+      },
+      color: '#ffffff',
+    },
+    button: {
+      paddingX: 12,
+      paddingY: 6,
+      borderRadius: 6,
+      background: {
+        default: '#0000',
+        ':hover': colors.border,
+        ':pressed': colors.brand,
+      },
+      color: {
+        default: colors.text,
+        ':pressed': '#ffffff',
+      },
+      borderWidth: 1,
+      borderColor: {
+        default: colors.border,
+        ':focus-visible': colors.text,
+      },
+    },
+  } satisfies Record<string, Style>
+}
+
+const toppings = ['Olives', 'Basil', 'Chilli']
+
+function Choices() {
+  const parts = useParts()
+  const colors = useContext(Colors)
+  const [chosen, setChosen] = useState(['Basil'])
+  const [door, setDoor] = useState(true)
+
+  return (
+    <Card title="choices">
+      {/* Neither on nor off while some are chosen and some are not. A press chooses all. */}
+      <Checkbox
+        checked={chosen.length === toppings.length}
+        indeterminate={chosen.length > 0 && chosen.length < toppings.length}
+        onChange={(event) => setChosen(event.checked ? toppings : [])}
+        style={parts.row}
+      >
+        <CheckboxIndicator style={parts.box}>
+          {chosen.length > 0 ? (
+            <Icon
+              d={chosen.length === toppings.length ? icons.Done : icons.Some}
+              size={12}
+            />
+          ) : null}
+        </CheckboxIndicator>
+        <Text>Everything</Text>
+      </Checkbox>
+      <View
+        style={{
+          gap: spacing.sm,
+          paddingLeft: spacing.lg,
+        }}
+      >
+        {toppings.map((topping) => (
+          <Checkbox
+            checked={chosen.includes(topping)}
+            key={topping}
+            onChange={(event) =>
+              setChosen(
+                event.checked
+                  ? [...chosen, topping]
+                  : chosen.filter((other) => other !== topping)
+              )
+            }
+            style={parts.row}
+          >
+            <CheckboxIndicator style={parts.box}>
+              {chosen.includes(topping) ? (
+                <Icon d={icons.Done} size={12} />
+              ) : null}
+            </CheckboxIndicator>
+            <Text>{topping}</Text>
+          </Checkbox>
+        ))}
+      </View>
+      {/* Without a value each keeps its own. The arrow keys choose the next. */}
+      <RadioGroup
+        defaultValue="card"
+        orientation="horizontal"
+        style={{
+          gap: spacing.md,
+        }}
+      >
+        {['Card', 'Cash', 'Cheque'].map((way) => (
+          <Radio
+            disabled={way === 'Cheque'}
+            key={way}
+            style={parts.row}
+            value={way.toLowerCase()}
+          >
+            <RadioIndicator
+              style={{
+                ...parts.box,
+                borderRadius: 8,
+                background: colors.background,
+                borderWidth: {
+                  default: 1,
+                  ':checked': 5,
+                },
+              }}
+            />
+            <Text>{way}</Text>
+          </Radio>
+        ))}
+      </RadioGroup>
+      <Switch
+        checked={door}
+        onChange={(event) => setDoor(event.checked)}
+        style={parts.row}
+      >
+        <SwitchTrack
+          style={{
+            width: 36,
+            height: 20,
+            padding: 2,
+            borderRadius: 10,
+            background: {
+              default: colors.border,
+              ':checked': colors.brand,
+            },
+          }}
+        >
+          <SwitchThumb
+            // The app keeps `checked` here, so the thumb can be pulled across by it.
+            spring={{
+              damping: 40,
+              phase: door,
+              stiffness: 500,
+              to: {
+                left: 16,
+              },
+            }}
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: 8,
+              background: '#ffffff',
+              left: 0,
+            }}
+          />
+        </SwitchTrack>
+        <Text>Leave it at the door</Text>
+      </Switch>
+      <ToggleGroup
+        defaultValue={['M']}
+        style={{
+          gap: 4,
+        }}
+      >
+        {['S', 'M', 'L'].map((size) => (
+          <Toggle key={size} style={parts.button} value={size}>
+            <Text>{size}</Text>
+          </Toggle>
+        ))}
+      </ToggleGroup>
+    </Card>
+  )
+}
+
+function Amounts() {
+  const colors = useContext(Colors)
+  const [volume, setVolume] = useState(40)
+  const [price, setPrice] = useState<[number, number]>([20, 60])
+  const track: Style = {
+    height: 4,
+    borderRadius: 2,
+    background: colors.border,
+  }
+  const filled: Style = {
+    borderRadius: 2,
+    background: colors.brand,
+  }
+  const thumb: Style = {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    background: '#ffffff',
+    borderWidth: 2,
+    borderColor: {
+      default: colors.brand,
+      ':focus-visible': colors.text,
+    },
+    cursor: 'open-hand',
+  }
+
+  return (
+    <Card title="amounts">
+      <Text>Volume {volume}</Text>
+      {/* All of the slider takes a press, so it is taller than its track. */}
+      <Slider
+        aria-label="Volume"
+        onChange={(event) => setVolume(event.value)}
+        style={{
+          height: 24,
+        }}
+        value={volume}
+      >
+        <SliderTrack style={track}>
+          <SliderIndicator style={filled} />
+        </SliderTrack>
+        <SliderThumb style={thumb} />
+      </Slider>
+      <Text>
+        From £{price[0]} to £{price[1]}
+      </Text>
+      {/* Two values are a range, and it has a thumb for each. */}
+      <Slider
+        onChange={(event) => setPrice(event.value)}
+        step={5}
+        style={{
+          height: 24,
+        }}
+        value={price}
+      >
+        <SliderTrack style={track}>
+          <SliderIndicator style={filled} />
+        </SliderTrack>
+        <SliderThumb aria-label="Lowest price" style={thumb} />
+        <SliderThumb aria-label="Highest price" style={thumb} />
+      </Slider>
+      <Progress aria-label="As far as the volume" value={volume}>
+        <ProgressTrack
+          style={{
+            ...track,
+            height: 8,
+            borderRadius: 4,
+          }}
+        >
+          <ProgressIndicator
+            style={{
+              ...filled,
+              borderRadius: 4,
+            }}
+          />
+        </ProgressTrack>
+      </Progress>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.sm,
+        }}
+      >
+        {/* The second picture cannot be loaded, so its initials stay. */}
+        {[logo, 'https://example.invalid/ada.png'].map((src) => (
+          <Avatar
+            aria-label="Ada Lovelace"
+            key={src}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              background: colors.border,
+            }}
+          >
+            <AvatarImage
+              src={src}
+              style={{
+                borderRadius: 20,
+              }}
+            />
+            <AvatarFallback>
+              <Text>AL</Text>
+            </AvatarFallback>
+          </Avatar>
+        ))}
+      </View>
+    </Card>
+  )
+}
+
+const answers = {
+  'How is it drawn?': 'By GPUI, on the graphics card.',
+  'What runs the JavaScript?': 'Hermes, on the same thread.',
+}
+
+function Sections() {
+  const colors = useContext(Colors)
+  const parts = useParts()
+
+  return (
+    <Card title="sections">
+      <Tabs
+        defaultValue="about"
+        style={{
+          gap: spacing.md,
+        }}
+      >
+        <TabList
+          aria-label="Sections"
+          style={{
+            gap: spacing.md,
+          }}
+        >
+          {['about', 'source'].map((name) => (
+            <Tab
+              key={name}
+              style={{
+                paddingY: spacing.sm,
+                borderBottomWidth: 2,
+                borderColor: {
+                  default: '#0000',
+                  ':selected': colors.brand,
+                  ':focus-visible': colors.text,
+                },
+              }}
+              value={name}
+            >
+              <Text>{name}</Text>
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel value="about">
+          {/* One item is open at a time, unless the accordion is `multiple`. */}
+          <Accordion
+            style={{
+              gap: spacing.sm,
+            }}
+          >
+            {Object.entries(answers).map(([question, answer]) => (
+              <AccordionItem
+                key={question}
+                style={{
+                  gap: spacing.sm,
+                }}
+                value={question}
+              >
+                <AccordionHeader>
+                  <AccordionTrigger
+                    style={{
+                      ...parts.row,
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text>{question}</Text>
+                    <Icon d={icons.More} />
+                  </AccordionTrigger>
+                </AccordionHeader>
+                <AccordionPanel>
+                  <Text
+                    style={{
+                      color: colors.muted,
+                    }}
+                  >
+                    {answer}
+                  </Text>
+                </AccordionPanel>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </TabPanel>
+        <TabPanel value="source">
+          <Link href="https://react-gpui.dev">
+            <Text
+              style={{
+                color: colors.brand,
+                underline: {
+                  thickness: 1,
+                  wavy: false,
+                },
+              }}
+            >
+              react-gpui.dev
+            </Text>
+          </Link>
+        </TabPanel>
+      </Tabs>
+    </Card>
+  )
+}
+
+const planets = [
+  ['Mercury', 0.39],
+  ['Venus', 0.72],
+  ['Earth', 1],
+  ['Mars', 1.52],
+  ['Jupiter', 5.2],
+  ['Saturn', 9.54],
+  ['Uranus', 19.2],
+  ['Neptune', 30.1],
+] as const
+
+function Paged() {
+  const colors = useContext(Colors)
+  const parts = useParts()
+  const [page, setPage] = useState(1)
+  const size = 3
+  const pages = paginate({
+    page,
+    total: Math.ceil(planets.length / size),
+  })
+  const row: Style = {
+    paddingY: 6,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  }
+  // The names take the room that the distances leave, so those end at the right.
+  const wide: Style = {
+    flex: 1,
+  }
+
+  return (
+    <Card title="a table, by the page">
+      <Table aria-label="How far each planet is from the sun">
+        <TableHeader>
+          <TableRow style={row}>
+            <TableHead style={wide}>
+              <Text>Planet</Text>
+            </TableHead>
+            <TableHead>
+              <Text>Distance</Text>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {planets.slice((page - 1) * size, page * size).map(([name, far]) => (
+            <TableRow key={name} style={row}>
+              <TableCell style={wide}>
+                <Text>{name}</Text>
+              </TableCell>
+              <TableCell>
+                <Text>{far} au</Text>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Pagination
+        style={{
+          flexDirection: 'row',
+          gap: 4,
+        }}
+      >
+        {pages.items.map((item) =>
+          item.type === 'page' ? (
+            <Toggle
+              key={item.page}
+              onChange={() => setPage(item.page)}
+              pressed={item.page === page}
+              style={parts.button}
+            >
+              <Text>{item.page}</Text>
+            </Toggle>
+          ) : (
+            <Text key={item.from}>…</Text>
+          )
+        )}
+      </Pagination>
+    </Card>
+  )
+}
+
 const rows = Array.from(
   {
     length: 30,
@@ -2083,6 +2620,10 @@ function KitchenSink() {
             <Lists />
             <Styles />
             <Fields />
+            <Choices />
+            <Amounts />
+            <Sections />
+            <Paged />
             <Fonts />
           </Home>
         </Window>
