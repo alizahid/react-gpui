@@ -31,6 +31,11 @@ pub use gpui;
 use gpui::{App, Global};
 pub use serde_json::{Value as Json, json};
 
+/// What the Edit menu and its shortcuts send to whatever has the keyboard. An item is greyed out
+/// while nothing there takes its action.
+pub mod edit {
+    pub use crate::menu::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+}
 pub use crate::host::{Events, Reply};
 use crate::host::{Host, HostHandle};
 
@@ -64,7 +69,9 @@ pub trait Module {
     }
 
     /// Called once, when the module is made and before the app runs, with GPUI's context: to
-    /// give GPUI something for as long as the app is there. Left alone, it does nothing.
+    /// give GPUI something for as long as the app is there, such as key bindings. A reload makes
+    /// the module again, and calls this again, in the same process: the bindings have gone by
+    /// then, and anything else is still there. Left alone, it does nothing.
     fn start(&mut self, _cx: &mut App) {}
 }
 
@@ -384,6 +391,8 @@ fn load(cx: &mut App, path: &str) -> Result<(), String> {
     // `src` is a URL is loaded with that. GPUI has the same one before and after if none did.
     let before = cx.http_client();
 
+    // Every module binds its keys as it starts, so those of the app this replaces go first.
+    cx.clear_key_bindings();
     host.start(cx);
 
     let offline = std::sync::Arc::ptr_eq(&before, &cx.http_client());

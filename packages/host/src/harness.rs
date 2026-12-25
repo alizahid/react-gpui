@@ -10,14 +10,21 @@ use gpui::{
 use serde_json::{Value as Json, json};
 
 use crate::{
-    Context,
+    Context, Factory, Modules,
     host::{Host, HostHandle},
+    menu,
     tree::ROOT,
     view::RootView,
 };
 
 /// The id of the `<Window>`, which what is drawn is put in.
 pub const WINDOW: u32 = 1;
+
+/// Has JavaScript keep the events it hears.
+const HEARD: &str = "globalThis.heard = [];
+    globalThis.__dispatch = (kind, payload) => {
+        if (kind === 'event') heard.push(...[JSON.parse(payload)].flat())
+    }; ''";
 
 pub struct Harness {
     cx: HeadlessAppContext,
@@ -28,19 +35,24 @@ pub struct Harness {
 impl Harness {
     /// A window this big, in pixels, with nothing in it.
     pub fn new(width: f32, height: f32) -> Self {
+        Self::with(width, height, &[])
+    }
+
+    /// The same, with these packages built into its host.
+    pub fn with(width: f32, height: f32, modules: &[Factory]) -> Self {
         let mut cx = HeadlessAppContext::with_platform(
             text_system(),
             std::sync::Arc::new(()),
             gpui_platform::current_headless_renderer,
         );
-        let host = Host::new(&Context::new("check"), &[]).unwrap();
+        let context = Context::new("check");
+        let host = Host::new(&context, modules).unwrap();
 
-        host.run(
-            "globalThis.heard = [];
-             globalThis.__dispatch = (kind, payload) => {
-                 if (kind === 'event') heard.push(...[JSON.parse(payload)].flat())
-             }; ''",
-        );
+        cx.update(|cx| {
+            cx.set_global(Modules(context, modules.to_vec()));
+            host.start(cx);
+        });
+        host.run(HEARD);
         // Not by its effect: the window is opened here, where it can be on no screen.
         host.state.borrow_mut().commit(json!([
             ["create", WINDOW, "window"],
@@ -48,11 +60,15 @@ impl Harness {
             ["append", ROOT, WINDOW],
         ]));
         host.state.borrow_mut().effects.clear();
-        cx.update(|cx| cx.set_global(HostHandle(host.clone())));
+        cx.update(|cx| {
+            cx.set_global(HostHandle(host.clone()));
+            menu::init(cx);
+        });
 
         let window = cx
             .open_window(size(px(width), px(height)), |window, cx| {
-                cx.new(|cx| RootView::new(WINDOW, Json::Null, window, cx))
+                // As `opened_with` has a `<Window>` with no props, for a reload to know it by.
+                cx.new(|cx| RootView::new(WINDOW, json!({}), window, cx))
             })
             .unwrap()
             .into();
@@ -71,6 +87,28 @@ impl Harness {
     /// Applies a commit, as the reconciler sends one, and draws what it makes.
     pub fn commit(&mut self, commands: Json) {
         self.host.state.borrow_mut().commit(commands);
+        self.draw();
+    }
+
+    /// Loads the app again as a save does, with a bundle that makes this commit. The window goes
+    /// to the first `<Window>` in it.
+    pub fn reload(&mut self, commands: Json) {
+        let folder = std::env::temp_dir().join(format!(
+            "react-gpui-reload-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let bundle = folder.join("index.js");
+        let commands = Json::String(commands.to_string());
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&bundle, format!("{HEARD}; __host('commit', {commands})")).unwrap();
+        self.cx
+            .update(|cx| crate::load(cx, bundle.to_str().unwrap()))
+            .unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        self.host = self.cx.update(|cx| cx.global::<HostHandle>().0.clone());
+        self.cx.run_until_parked();
         self.draw();
     }
 
@@ -300,6 +338,63 @@ fn an_animation_goes_from_one_style_to_the_next() {
         window.wait(1000);
         assert_eq!(window.color(25., 25.), Some([0, 255, 0]));
     }
+}
+
+#[test]
+fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
+    use gpui::{Action, KeyBinding, actions};
+
+    actions!(check, [Ping]);
+
+    struct Keys;
+
+    impl crate::Module for Keys {
+        fn name(&self) -> &'static str {
+            "keys"
+        }
+
+        fn start(&mut self, cx: &mut gpui::App) {
+            cx.bind_keys([KeyBinding::new("cmd-j", Ping, None)]);
+        }
+    }
+
+    /// How many keys the package has bound, and how many the menus have.
+    fn bound(window: &mut Harness) -> (usize, usize) {
+        window.update(|_, cx| {
+            let keys = cx.key_bindings();
+            let keys = keys.borrow();
+            let (theirs, ours): (Vec<_>, Vec<_>) = keys
+                .bindings()
+                .partition(|binding| binding.action().name() == Ping.name());
+
+            (theirs.len(), ours.len())
+        })
+    }
+
+    let mut window = Harness::with(100., 100., &[|_| Box::new(Keys)]);
+    let (theirs, ours) = bound(&mut window);
+
+    assert_eq!(theirs, 1);
+    window.commit(json!([
+        ["create", 2, "menubar"],
+        ["create", 3, "menu"],
+        ["props", 3, { "label": "Go" }],
+        ["create", 4, "menuitem"],
+        ["props", 4, { "label": "Back", "shortcut": "cmd-b" }],
+        ["append", 3, 4],
+        ["append", 2, 3],
+        ["append", ROOT, 2],
+    ]));
+    window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+    assert_eq!(bound(&mut window), (1, ours + 1));
+
+    // The app that is loaded has no menu.
+    window.reload(json!([
+        ["create", 7, "window"],
+        ["props", 7, {}],
+        ["append", ROOT, 7]
+    ]));
+    assert_eq!(bound(&mut window), (1, ours));
 }
 
 /// What a frame and a commit cost, for a window with a lot in it. It checks nothing:

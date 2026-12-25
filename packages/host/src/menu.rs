@@ -6,7 +6,6 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     host::{self, HostHandle, emit},
-    textbox::{Copy, Cut, Paste, Redo, SelectAll, Undo},
     tree::{Node, ROOT, State},
 };
 
@@ -14,6 +13,9 @@ actions!(
     react_gpui,
     [Hide, HideOthers, ShowAll, Quit, Minimize, Zoom, CloseWindow]
 );
+
+// What the Edit menu and its shortcuts ask of the field that has the keyboard.
+actions!(react_gpui, [Undo, Redo, Cut, Copy, Paste, SelectAll]);
 
 /// A click on a menu item, or its shortcut. `id` is the item's node.
 #[derive(Clone, PartialEq, Action)]
@@ -115,8 +117,18 @@ pub fn update(cx: &mut App) {
         menus
     };
 
-    // The menus own every key binding, and are set after them so the items show their shortcuts.
+    // The menus own every binding of an action of ours. Any other is a package's, which bound it
+    // as it started. The menus are set after them all so the items show their shortcuts.
+    let theirs: Vec<_> = cx
+        .key_bindings()
+        .borrow()
+        .bindings()
+        .filter(|binding| !binding.action().name().starts_with("react_gpui::"))
+        .cloned()
+        .collect();
+
     cx.clear_key_bindings();
+    cx.bind_keys(theirs);
     cx.bind_keys(bindings);
     cx.set_menus(menus);
 }

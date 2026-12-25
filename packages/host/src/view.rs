@@ -27,10 +27,10 @@ use serde_json::{Value as Json, json};
 use crate::{
     a11y,
     host::{HostHandle, emit},
-    images, scroll, stats,
+    images, menu, scroll, stats,
     style::{self, Motion},
     text::{self, Paragraph},
-    textbox::{self, TextBox, TextBoxElement},
+    textbox::{TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
 };
 
@@ -789,12 +789,12 @@ fn build(
                             out.update(cx, |input, _| input.mouse_up());
                         })
                         // What the Edit menu and its shortcuts do, while this field has the keyboard.
-                        .on_action(edit::<textbox::Undo>(&edits, TextBox::undo))
-                        .on_action(edit::<textbox::Redo>(&edits, TextBox::redo))
-                        .on_action(edit::<textbox::Cut>(&edits, TextBox::cut))
-                        .on_action(edit::<textbox::Copy>(&edits, TextBox::copy))
-                        .on_action(edit::<textbox::Paste>(&edits, TextBox::paste))
-                        .on_action(edit::<textbox::SelectAll>(&edits, TextBox::select_all))
+                        .on_action(edit::<menu::Undo>(&edits, TextBox::undo))
+                        .on_action(edit::<menu::Redo>(&edits, TextBox::redo))
+                        .on_action(edit::<menu::Cut>(&edits, TextBox::cut))
+                        .on_action(edit::<menu::Copy>(&edits, TextBox::copy))
+                        .on_action(edit::<menu::Paste>(&edits, TextBox::paste))
+                        .on_action(edit::<menu::SelectAll>(&edits, TextBox::select_all))
                 })
                 // A gesture belongs to the first thing it scrolls, as it does among views: the
                 // field keeps its own from the views around it, and leaves theirs alone.

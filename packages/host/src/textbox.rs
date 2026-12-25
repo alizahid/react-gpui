@@ -13,7 +13,7 @@ use gpui::{
     ElementInputHandler, Entity, EntityInputHandler, FocusHandle, GlobalElementId,
     InspectorElementId, KeyDownEvent, LayoutId, MouseDownEvent, Pixels, Point, ScrollEvent,
     SharedString, Style, Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle,
-    Window, WrappedLine, actions, fill, point, px, relative, rgba, size,
+    Window, WrappedLine, fill, point, px, relative, rgba, size,
 };
 use serde_json::{Value as Json, json};
 use unicode_segmentation::UnicodeSegmentation;
@@ -29,9 +29,6 @@ const BREAK: Pixels = px(4.);
 const BLINK: Duration = Duration::from_millis(500);
 /// How many edits a field can undo.
 const HISTORY: usize = 100;
-
-// What the Edit menu and its shortcuts ask of the field that has the keyboard.
-actions!(react_gpui, [Undo, Redo, Cut, Copy, Paste, SelectAll]);
 
 /// A field's text and selection at a moment an edit can go back to.
 // ponytail: a whole copy of the text for each step; store the edits themselves if fields get long.
