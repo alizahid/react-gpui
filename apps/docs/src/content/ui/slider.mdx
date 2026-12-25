@@ -78,7 +78,7 @@ A `vertical` slider needs a `height`, and its track a `width`.
 
 Tab reaches the thumb, and so does a press on the slider. The arrow keys move it by one `step`, Page Up and Page Down by ten steps, and Home and End as far as it goes. With a `step` of 0 it stops anywhere, and an arrow key moves it by a hundredth of what is from `min` to `max`.
 
-The thumb is what has the keyboard, so `:focus` and `:focus-visible` are for its style. When the slider is `disabled`, `:disabled` works in the styles of all its parts.
+The thumb is what has the keyboard, so `onKeyDown` goes on it and not on the slider, and `:focus` and `:focus-visible` are for its style. When the slider is `disabled`, `:disabled` works in the styles of all its parts.
 
 To a screen reader the thumb is a slider, with its value, `min`, `max` and `step`, which the screen reader can move it by. Its name is the `aria-label` of the slider, unless it has one of its own. Where the number alone does not say it, give the thumb an `aria-value`, such as ``aria-value={`${volume}%`}``. The other accessibility props go on the thumb too, and not on the slider.
 

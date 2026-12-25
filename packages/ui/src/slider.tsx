@@ -18,21 +18,23 @@ type Moved<Value extends SliderValue> = Value extends number
   ? number
   : [start: number, end: number]
 
+// A thumb keeps the keys that move it, so `onKeyDown` is for the thumb.
 export interface SliderProps<Value extends SliderValue = number>
   extends Omit<
     GroupProps,
-    | 'aria-description'
-    | 'aria-label'
-    | 'aria-value'
     | 'drag'
     | 'dragFiles'
     | 'dragPreview'
     | 'dragType'
     | 'onDragStart'
+    | 'onKeyDown'
     | 'role'
   > {
+  // What is `never` here goes on the thumb. TypeScript lets any `aria-*` by unless it is declared.
+  'aria-description'?: never
   /** What its thumb is called, unless that has a label of its own. */
   'aria-label'?: string
+  'aria-value'?: never
   /** Where it starts, when it has no `value`: a number, or two for a range. */
   defaultValue?: Value
   /** Takes no press and no key. */

@@ -1618,9 +1618,9 @@ fn focus(
 
     let mut focuses = state.focuses.borrow_mut();
 
-    // One that could take it before still has to give it up. Any other is done here, and asking
-    // it for the keyboard changes nothing.
-    if !enabled && !focuses.contains_key(&id) {
+    // Asking it for the keyboard changes nothing. One that has it no longer tracks it, by which
+    // GPUI has the window take it.
+    if !enabled {
         let show = asked(state, id, Ask::Show);
         state
             .wanted
@@ -1639,7 +1639,7 @@ fn focus(
 
     let reveal = revealed(state, id, Some(&handle), window);
 
-    (enabled.then_some(handle), reveal)
+    (Some(handle), reveal)
 }
 
 /// Tells JavaScript what in this window the keyboard has gone from and come to, once a frame is
@@ -1652,7 +1652,7 @@ fn tell(window_node: u32, window: &Window, cx: &mut App) {
     let mut changes = Vec::new();
 
     for (&id, (handle, had)) in state.focuses.borrow_mut().iter_mut() {
-        // A component may take it by a press though it is disabled, until it is taken from it.
+        // A component that is disabled may still have it, and is not said to.
         let has = active
             && handle.is_focused(window)
             && state
@@ -1696,8 +1696,8 @@ pub fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
         .tab_index(if index > 0 { isize::MIN + index } else { 0 })
 }
 
-/// Gives this node the keyboard or takes it, if JavaScript asked that with its ref, and takes it
-/// from one that may no longer have it.
+/// Gives this node the keyboard or takes it, if JavaScript asked that with its ref. One that is
+/// disabled is not given it, and is left it if it has it, for Tab to go on from there.
 ///
 /// That is done once the frame is: what was built before this node was told where the keyboard
 /// is, and GPUI takes two that say they have it in one frame for a mistake.
@@ -1710,7 +1710,7 @@ pub fn obey(
     cx: &mut App,
 ) {
     let focus = asked(state, id, Ask::Focus) && enabled;
-    let blur = asked(state, id, Ask::Blur) || !enabled;
+    let blur = asked(state, id, Ask::Blur);
     let handle = handle.clone();
 
     if focus {

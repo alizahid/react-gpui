@@ -574,6 +574,8 @@ fn field(
 
 Ask for it each time the function runs. A component that has a handle of its own gives it: `node.focus(Some(handle), window, cx)`.
 
+One that is `disabled` while it has the keyboard keeps it, so that Tab goes on from there. Have it do nothing with a key until it is enabled.
+
 ### What is the app's
 
 Some things GPUI takes once for an element, and on the one you give `view` or `decorate` they are the app's to set: `hover`, `on_hover` and `tooltip`, and for `view` also `on_drag` and `track_scroll`. Put your own on an element inside or around it. In development GPUI stops the app when one is set twice, except `track_scroll`: the app's replaces yours without a word.

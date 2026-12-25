@@ -248,6 +248,39 @@ pub mod tests {
     }
 
     #[test]
+    fn one_that_is_off_for_a_while_keeps_its_place() {
+        let controls = PRESSED[..6].iter().map(|&(kind, group, ..)| (kind, group));
+
+        for (kind, group) in controls.chain([
+            ("ui.button", "view"),
+            ("ui.input", "view"),
+            ("ui.textarea", "view"),
+            ("ui.slider-thumb", "ui.slider"),
+        ]) {
+            let props = |off: bool| json!({ "disabled": off, "events": ["focus"] });
+            let off = |off: bool| json!([["props", 3, props(off)], ["props", 4, props(off)]]);
+            let mut window = window(vec![
+                node(2, "ui.button", WINDOW, &props(false)),
+                node(3, group, WINDOW, &props(false)),
+                node(4, kind, 3, &props(false)),
+                node(5, "ui.button", WINDOW, &props(false)),
+            ]);
+
+            for (key, next) in [("tab", "focus 5"), ("shift-tab", "focus 2")] {
+                window.call("focus", json!({ "id": 4, "focus": true }));
+                window.commit(off(true));
+                told(&mut window);
+                window.commit(off(false));
+                assert_eq!(told(&mut window), ["focus 4"], "{kind}");
+                window.commit(off(true));
+                window.key(key);
+                assert_eq!(told(&mut window), [next], "{kind} {key}");
+                window.commit(off(false));
+            }
+        }
+    }
+
+    #[test]
     fn a_press_on_a_link_in_a_control_is_not_on_the_control() {
         for (kind, group, sent, _) in [PRESSED[0], PRESSED[1], PRESSED[4]] {
             // One is known by its `onClick`, as a link in a text is, and one by the keyboard.

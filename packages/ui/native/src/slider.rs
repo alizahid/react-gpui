@@ -52,6 +52,11 @@ struct Held {
 impl Slide {
     /// Has a thumb go where the pointer does, until it is let go, and gives it the keyboard.
     fn hold(&self, start: bool, from: Option<Point<Pixels>>, window: &mut Window, cx: &mut App) {
+        // Of two thumbs over each other the one in front hears of a press first, and has it.
+        if self.held.get().is_some_and(|held| held.from == from) {
+            return;
+        }
+
         self.held.set(Some(Held { start, from }));
         self.last.set(None);
 
@@ -441,7 +446,10 @@ pub fn thumb(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex()
         .flex_col()
         .flex_none()
-        .track_focus(&focus)
+        // Or a press on one that is off would take the keyboard from what has it.
+        .when(!disabled || focus.is_focused(window), |thumb| {
+            thumb.track_focus(&focus)
+        })
         .aria_numeric_value(value)
         .aria_min_numeric_value(scale.min)
         .aria_max_numeric_value(scale.max)
@@ -721,6 +729,16 @@ mod tests {
                 .unwrap(),
             r#"change 2 {"value":[60]}"#
         );
+    }
+
+    #[test]
+    fn a_press_on_the_thumb_of_a_disabled_one_does_not_take_the_keyboard() {
+        let mut window = window(&json!({ "value": 50, "disabled": true }));
+
+        window.commit(node(9, "ui.button", WINDOW, &json!({ "events": ["blur"] })).into());
+        window.call("focus", json!({ "id": 9, "focus": true }));
+        window.press(100., 10., MouseButton::Left);
+        assert_eq!(told(&mut window), [""; 0]);
     }
 
     #[test]
@@ -1148,5 +1166,20 @@ mod tests {
         }
 
         assert_eq!(changes(&mut window), [r#"{"value":[80]}"#]);
+    }
+
+    #[test]
+    fn of_two_thumbs_over_each_other_the_one_in_front_is_pressed() {
+        let mut window = window(&json!({ "value": [48, 52] }));
+
+        // The first is from 91 to 101, and the other from 99 to 109.
+        down(&mut window, 100., 10.);
+        drag(&mut window, 150., 10.);
+        up(&mut window, 150., 10.);
+        window.key("right");
+        assert_eq!(
+            changes(&mut window),
+            [r#"{"value":[48,75]}"#, r#"{"value":[48,76]}"#]
+        );
     }
 }

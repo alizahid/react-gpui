@@ -142,7 +142,7 @@ fn field<M: InputModeKind>(
 
         let scroll = state.scroll_offset();
 
-        // One that is disabled takes no edit, and may have the keyboard until the frame is done.
+        // One that is disabled takes no edit, and may have the keyboard.
         if !disabled && state.focus_handle(cx).is_focused(window) {
             revise(state, value, window, cx);
         } else {
@@ -1115,11 +1115,7 @@ mod tests {
             field.draw();
             field.commit(json!([["props", 2, props(json!({ "value": "" }))]]));
             field.draw();
-            assert_eq!(
-                typed(&mut field, &["tab", "x"])[1..],
-                ["change x"],
-                "{kind}"
-            );
+            assert_eq!(typed(&mut field, &["x"]), ["change x"], "{kind}");
         }
     }
 

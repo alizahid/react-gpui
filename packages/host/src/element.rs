@@ -636,7 +636,7 @@ mod tests {
         window.call("focus", json!({ "id": 3, "focus": false }));
         assert_eq!(types(&mut window), ["3 blur", "2 focus"]);
 
-        // One that is disabled gives it up, and Tab goes to what is left.
+        // One that is disabled is not said to have it.
         window.call("focus", json!({ "id": 2, "focus": true }));
         window.commit(json!([
             ["props", 2, { "events": ["focus", "blur"], "disabled": true, "style": states() }],
