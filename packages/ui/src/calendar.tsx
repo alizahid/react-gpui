@@ -563,15 +563,12 @@ export interface CalendarHeadingProps extends TextProps {
    * Which of the `months` it is for, from 0.
    * @default 0
    */
-  offset?: number
+  index?: number
 }
 
 /** The month and the year that are shown, such as `December 2026`. */
-export function CalendarHeading({
-  offset = 0,
-  ...props
-}: CalendarHeadingProps) {
-  const text = words().heading(monthOf(useCalendar().shown, offset))
+export function CalendarHeading({ index = 0, ...props }: CalendarHeadingProps) {
+  const text = words().heading(monthOf(useCalendar().shown, index))
 
   return (
     <Text aria-label={text} role="Heading" {...props}>
@@ -663,7 +660,7 @@ export interface CalendarDaysProps extends KeysProps {
    * Which of the `months` it is, from 0.
    * @default 0
    */
-  offset?: number
+  index?: number
 }
 
 /**
@@ -677,11 +674,11 @@ export function CalendarDays({
       <CalendarWeek />
     </>
   ),
-  offset = 0,
+  index = 0,
   ...props
 }: CalendarDaysProps) {
   const { disabled, move, shown, view } = useCalendar()
-  const month = monthOf(shown, offset)
+  const month = monthOf(shown, index)
 
   return view === 'days' ? (
     <Native

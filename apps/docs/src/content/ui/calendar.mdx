@@ -204,10 +204,10 @@ export function Trip() {
       range
       style={{ flexDirection: 'row', gap: 24 }}
     >
-      {[0, 1].map((offset) => (
+      {[0, 1].map((index) => (
         <CalendarDays
-          key={offset}
-          offset={offset}
+          key={index}
+          index={index}
         >
           <CalendarWeekdays>
             <CalendarWeekday
@@ -236,7 +236,7 @@ export function Trip() {
 
 ## More than one month
 
-`months` is how many are shown. Give each a `CalendarDays`, and a `CalendarHeading` if you like, with an `offset` that counts from 0. `CalendarPrevious` and `CalendarNext` go by one month, however many there are.
+`months` is how many are shown. Give each a `CalendarDays`, and a `CalendarHeading` if you like, with an `index` that counts from 0. `CalendarPrevious` and `CalendarNext` go by one month, however many there are.
 
 ## Months and years
 

@@ -196,9 +196,9 @@ function Range() {
           gap: spacing.lg,
         }}
       >
-        {[0, 1].map((offset) => (
+        {[0, 1].map((index) => (
           <View
-            key={offset}
+            key={index}
             style={{
               flex: 1,
               gap: spacing.sm,
@@ -212,20 +212,20 @@ function Range() {
               }}
             >
               <View style={side}>
-                {offset === 0 ? (
+                {index === 0 ? (
                   <CalendarPrevious aria-label="The month before" style={cell}>
                     <Text>‹</Text>
                   </CalendarPrevious>
                 ) : null}
               </View>
               <CalendarHeading
-                offset={offset}
+                index={index}
                 style={{
                   fontWeight: 600,
                 }}
               />
               <View style={side}>
-                {offset === 1 ? (
+                {index === 1 ? (
                   <CalendarNext aria-label="The month after" style={cell}>
                     <Text>›</Text>
                   </CalendarNext>
@@ -233,7 +233,7 @@ function Range() {
               </View>
             </View>
             <CalendarDays
-              offset={offset}
+              index={index}
               style={{
                 rowGap: 4,
               }}

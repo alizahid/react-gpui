@@ -303,12 +303,8 @@ render(
       range
     >
       <ui.CalendarNext aria-label="two on" />
-      {[0, 1].map((offset) => (
-        <ui.CalendarDays
-          aria-label={`two ${offset}`}
-          key={offset}
-          offset={offset}
-        >
+      {[0, 1].map((index) => (
+        <ui.CalendarDays aria-label={`two ${index}`} index={index} key={index}>
           <ui.CalendarWeek>
             {(info) => (
               <ui.CalendarDay
