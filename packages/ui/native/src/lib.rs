@@ -24,6 +24,7 @@ mod number;
 mod otp;
 mod pie_chart;
 mod popup;
+mod questionnaire;
 mod radio;
 mod resizable;
 mod sankey_chart;
@@ -96,6 +97,7 @@ impl Module for Ui {
             ("otp-input", otp::otp),
             ("pie-chart", pie_chart::pie_chart),
             ("popup", popup::popup),
+            ("questionnaire", questionnaire::questionnaire),
             ("radio", radio::radio),
             ("radio-group", radio::group),
             ("resizable", resizable::resizable),

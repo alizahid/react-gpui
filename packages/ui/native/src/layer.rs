@@ -20,7 +20,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::inside;
+use crate::common::{in_field, inside};
 
 /// The key context of what is in one.
 pub const CONTEXT: &str = "UiLayer";
@@ -552,10 +552,7 @@ pub fn key(node: Node, event: &KeyDownEvent, window: &mut Window, cx: &mut App) 
         let types = key_char
             .as_ref()
             .is_some_and(|text| !text.chars().any(char::is_control))
-            && window
-                .context_stack()
-                .iter()
-                .any(|context| context.contains("Input"));
+            && in_field(window);
         // Nor does the system go to the next window or close this one if something has.
         let systems = modifiers.platform && key == "`" || modifiers.alt && key == "f4";
 

@@ -164,6 +164,7 @@ assert.deepEqual(said('de-DE'), [
   '1',
   'August 2026',
   'August',
+  '1. Aug. 2026',
   'Aug',
   'Sa',
   'S',

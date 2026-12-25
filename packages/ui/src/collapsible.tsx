@@ -15,7 +15,14 @@ export interface OpenEvent {
  * window, which has the same `anchor` to be placed at it.
  */
 export const Trigger = requireNativeComponent<
-  ControlProps & States & { anchor?: string; onChange: Handler<OpenEvent> }
+  ControlProps &
+    States & {
+      anchor?: string
+      /** Whether there is a date to clear, in that of a `DatePicker`, which has keys of its own. */
+      clears?: boolean
+      onChange: Handler<OpenEvent>
+      onClear?: Handler<unknown>
+    }
 >('ui.trigger')
 
 export interface CollapsibleProps extends ViewProps {

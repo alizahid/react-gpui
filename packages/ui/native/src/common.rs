@@ -60,6 +60,14 @@ pub fn taken(
     matches!(event, ClickEvent::Mouse(_)) && (within || node.pressed_inside(cx))
 }
 
+/// Whether a field has the keyboard, and so the letters that are typed.
+pub fn in_field(window: &Window) -> bool {
+    window
+        .context_stack()
+        .iter()
+        .any(|context| context.contains("Input"))
+}
+
 /// Which way the things in a node go, by its `orientation`.
 pub fn axis(node: Node, default: Axis, cx: &App) -> Axis {
     match node.prop("orientation", cx).as_str() {

@@ -7,6 +7,7 @@ interface Node {
   kind: string
   parent?: number
   props: Record<string, unknown>
+  text?: string
 }
 
 export const nodes = new Map<number, Node>()
@@ -46,6 +47,8 @@ const change = ([command, id, given, before]: [
     nodes.set(id, { children: [], kind: given, props: {} })
   } else if (command === 'props') {
     Object.assign(nodes.get(id) as Node, { props: given })
+  } else if (command === 'text') {
+    Object.assign(nodes.get(id) as Node, { text: given })
   } else if (command === 'append' || command === 'insert') {
     put(id, given, before)
   } else if (command === 'remove') {
@@ -110,7 +113,7 @@ export const find = (label: string) => {
   const there = (id: number, node: Node): boolean =>
     node.parent === undefined ||
     ((nodes.get(node.parent)?.children.includes(id) ?? false) &&
-      (node.parent === 1 || there(node.parent, nodes.get(node.parent) as Node)))
+      there(node.parent, nodes.get(node.parent) as Node))
 
   for (const [id, node] of nodes) {
     if (node.props['aria-label'] === label && there(id, node)) {
@@ -120,6 +123,17 @@ export const find = (label: string) => {
 }
 
 export const props = (label: string) => find(label)?.props
+
+/** The text there is in a node. */
+export const text = (label: string) => {
+  const written = (id: number): string => {
+    const { children = [], text: own } = nodes.get(id) ?? {}
+
+    return [own, ...children.map(written)].join('')
+  }
+
+  return written(find(label)?.id as number)
+}
 
 /** What Rust sends when something is done to a control. */
 export const send = async (label: string, type: string, sent?: object) => {

@@ -1,0 +1,378 @@
+export const description = 'Questions that are asked one after another, with choices or a field to type in'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+  View,
+} from '@react-gpui/core'
+import {
+  Questionnaire,
+  QuestionnaireChoice,
+  QuestionnaireChoiceIndicator,
+  QuestionnaireChoices,
+  QuestionnaireError,
+  QuestionnaireInput,
+  QuestionnaireItem,
+  type QuestionnaireItemDefinition,
+  QuestionnaireNext,
+  QuestionnairePrevious,
+  QuestionnaireSkip,
+  QuestionnaireSubmit,
+} from '@react-gpui/ui'
+
+const items: QuestionnaireItemDefinition[] = [
+  {
+    name: 'work',
+    label: 'What do you make?',
+    required: true,
+    choices: [
+      { value: 'apps', label: 'Apps' },
+      { value: 'sites', label: 'Web sites' },
+    ],
+    input: 'Something else',
+  },
+  {
+    name: 'systems',
+    label: 'Which systems are they for?',
+    multiple: true,
+    choices: [
+      { value: 'macos', label: 'macOS' },
+      { value: 'windows', label: 'Windows' },
+      { value: 'linux', label: 'Linux' },
+    ],
+  },
+]
+
+const styles = StyleSheet.create({
+  item: {
+    gap: 8,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: 600,
+  },
+  choice: {
+    gap: 8,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: {
+      default: '#cbd5e1',
+      ':checked': '#2563eb',
+      ':focus-visible': '#0f172a',
+    },
+    borderRadius: 6,
+  },
+  indicator: {
+    width: 16,
+    height: 16,
+    borderWidth: {
+      default: 1,
+      ':checked': 5,
+    },
+    borderColor: {
+      default: '#cbd5e1',
+      ':checked': '#2563eb',
+    },
+    borderRadius: 8,
+  },
+  field: {
+    padding: 8,
+    borderWidth: 1,
+    borderColor: {
+      default: '#cbd5e1',
+      ':invalid': '#dc2626',
+      ':focus': '#2563eb',
+    },
+    borderRadius: 6,
+  },
+  error: {
+    color: '#dc2626',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+})
+
+export function Survey() {
+  return (
+    <Questionnaire
+      items={items}
+      onSubmit={(event) =>
+        console.log(event.value)
+      }
+    >
+      <QuestionnaireItem style={styles.item}>
+        {(item) => (
+          <>
+            <Text style={styles.title}>
+              {item.label}
+            </Text>
+            <QuestionnaireChoices>
+              {(choice) => (
+                <QuestionnaireChoice
+                  style={styles.choice}
+                >
+                  <QuestionnaireChoiceIndicator
+                    style={styles.indicator}
+                  />
+                  <Text>{choice.label}</Text>
+                </QuestionnaireChoice>
+              )}
+            </QuestionnaireChoices>
+            <QuestionnaireInput
+              placeholder={item.input}
+              style={styles.field}
+            />
+            <QuestionnaireError
+              style={styles.error}
+            />
+          </>
+        )}
+      </QuestionnaireItem>
+      <View style={styles.actions}>
+        <QuestionnairePrevious>
+          <Text>Back</Text>
+        </QuestionnairePrevious>
+        <QuestionnaireSkip>
+          <Text>Skip</Text>
+        </QuestionnaireSkip>
+        <QuestionnaireNext>
+          <Text>Next</Text>
+        </QuestionnaireNext>
+        <QuestionnaireSubmit>
+          <Text>Send</Text>
+        </QuestionnaireSubmit>
+      </View>
+    </Questionnaire>
+  )
+}
+```
+
+The questions are the `items`, in the order they are asked. One is shown at a time, in the `QuestionnaireItem`, which is drawn again for each. Put a function in it to draw what the question says. The buttons go anywhere in the `Questionnaire`, and each is there only while it does something: `QuestionnaireNext` until the last question, `QuestionnaireSubmit` at the last, and `QuestionnaireSkip` for a question that is not `required`.
+
+## Choices and a field
+
+A question has `choices`, an `input` to type in, or both. The `input` is the name of the field for a screen reader. Without it the `QuestionnaireInput` is not there for that question.
+
+The `QuestionnaireChoices` draws what is in it for each choice. Put a function in it to be told of the choice. A `QuestionnaireChoice` is a [`Radio`](/docs/ui/radio-group), or a [`Checkbox`](/docs/ui/checkbox) in a question that is `multiple`, and it has the `label` in it if you put nothing there.
+
+- Where one can be chosen, a choice is shown for a moment, and then the next question comes by itself. A press on the choice that is chosen already goes on at once. What is typed takes the place of the choice.
+- With `multiple`, a press chooses or lets go and stays. What is typed is there as well as the choices.
+
+Nothing goes on by itself while somebody types, or as the arrow keys go from choice to choice.
+
+## What is wrong with an answer
+
+A question that is not `required` is to be answered or skipped. For more than that, give it a `validate`, which returns what is wrong. It gets the answer to each question that is asked too, for one that depends on another:
+
+```tsx
+import type { QuestionnaireItemDefinition } from '@react-gpui/ui'
+
+export const items: QuestionnaireItemDefinition[] =
+  [
+    {
+      name: 'size',
+      label: 'How big is the team?',
+      required: true,
+      choices: [
+        { value: 'one', label: 'One' },
+        { value: 'more', label: 'More' },
+      ],
+    },
+    {
+      name: 'names',
+      label: 'Who is in it?',
+      input: 'Names',
+      required: true,
+      validate: (answer, answers) =>
+        answers.size.choices[0] ===
+          'more' &&
+        !answer.text.includes(',')
+          ? 'Name everybody, with commas'
+          : undefined,
+    },
+  ]
+```
+
+The `QuestionnaireError` says it once somebody has tried to go on, and then for as long as it is so. The keyboard goes to the answer. At the end every question is looked at again, and the first that has something wrong is shown.
+
+`validate` is called as the questionnaire is drawn, and cannot wait for anything. For what a server says, put it in `errors` by the `name` of the question. It is shown at once, and the question is not done until you take it out, so clear it as the answer changes.
+
+The two messages for a question without an answer are in English. Give `messages` to say them another way.
+
+## The answers
+
+`onSubmit` gets the answer to each question by its `name`: the `choices` that are chosen, the `text` that was typed, and whether it was `skipped`. What comes after the last question is yours to show. To start again, give the `Questionnaire` another `key`.
+
+Leave `value` out and it keeps the answers itself, starting from `defaultValue`. With `value`, an answer changes only if `onChange` stores what it gets. The question that is shown is the same with `current`, `defaultCurrent` and `onCurrentChange`.
+
+A question that is `disabled` is not asked, and has no answer. Neither does a choice that is. What was answered is kept, and counts again once it is not `disabled`. So a question can depend on an answer:
+
+```tsx
+import {
+  Questionnaire,
+  type QuestionnaireValue,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function Asked() {
+  const [value, setValue] =
+    useState<QuestionnaireValue>({})
+  const pets =
+    value.pets?.choices?.includes('yes')
+
+  return (
+    <Questionnaire
+      items={[
+        {
+          name: 'pets',
+          label: 'Do you have a pet?',
+          required: true,
+          choices: [
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+          ],
+        },
+        {
+          name: 'called',
+          label: 'What is it called?',
+          input: 'Its name',
+          disabled: !pets,
+        },
+        {
+          name: 'more',
+          label: 'Anything else?',
+          input: 'What else',
+        },
+      ]}
+      onChange={(event) =>
+        setValue(event.value)
+      }
+      value={value}
+    />
+  )
+}
+```
+
+## Where one is
+
+The `QuestionnaireProgress` is a [`Progress`](/docs/ui/progress), which takes a `ProgressTrack`. Put a function in it to write it instead:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { QuestionnaireProgress } from '@react-gpui/ui'
+
+export function Place() {
+  return (
+    <QuestionnaireProgress>
+      {({ current, total }) => (
+        <Text>
+          {`${current} of ${total}`}
+        </Text>
+      )}
+    </QuestionnaireProgress>
+  )
+}
+```
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Down, Up | goes to the next choice or the one before, or to the field, and round again |
+| Right, Left | the same on a choice where one can be chosen, without the field |
+| Right, Left | otherwise the next question, if this one is answered or skipped, and the one before |
+| Space | chooses, or lets go with `multiple` |
+| Return | goes on from a choice that is chosen, or from what is typed |
+| Command with Return, Control with Return on Windows and Linux | goes on from anywhere in it |
+| A letter or a number | chooses, with `shortcuts` |
+
+Where one can be chosen, the arrow keys choose as they go. In the field, Up and Down go on only while it is empty, and all else is typed.
+
+With `shortcuts` as `letters`, A is for the first choice that is not `disabled`, and with `numbers` it is 1. There are 26 of one and 9 of the other. The function in the `QuestionnaireChoices` gets the `shortcut` of each choice, to draw it.
+
+Something else in the question, such as a `Slider`, has its own keys first.
+
+## Screen readers
+
+The `Questionnaire` has the role `Form`. Each question is a `Group` with its `label` for a name, and has what is wrong, its `description` and which it is of how many, such as `2 / 5`, for a description. The keyboard goes to it as it comes, unless it is somewhere else in the window, so it is read out then. The `QuestionnaireError` has the role `Alert`.
+
+A choice is called by its `label`, whatever is drawn in it.
+
+## What it does not do
+
+The moment that a choice is shown for is 150 milliseconds, and there is no prop to change it. It is the same for somebody who has turned motion down.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Questionnaire
+
+<Props of="QuestionnaireProps" without="Interactions AccessibilityProps Moves" />
+
+### QuestionnaireItem
+
+<Props of="QuestionnaireItemProps" without="Interactions AccessibilityProps Moves" />
+
+### QuestionnaireChoices
+
+<Props of="QuestionnaireChoicesProps" without="Interactions AccessibilityProps Moves" />
+
+### QuestionnaireChoice
+
+<Props of="QuestionnaireChoiceProps" without="Interactions AccessibilityProps Moves" />
+
+### QuestionnaireInput
+
+<Props of="QuestionnaireInputProps" without="Interactions AccessibilityProps Moves" />
+
+### QuestionnaireProgress
+
+<Props of="QuestionnaireProgressProps" without="Interactions AccessibilityProps Moves" />
+
+`QuestionnaireChoiceIndicator` takes the props of a [`View`](/docs/components/view), and `QuestionnaireError` those of a [`Text`](/docs/components/text). The four buttons take those of a [`Button`](/docs/ui/button).
+
+## A question
+
+What there is in `items`
+
+<Props of="QuestionnaireItemDefinition" />
+
+What there is in its `choices`
+
+<Props of="QuestionnaireChoiceDefinition" />
+
+## What a function is told
+
+In a `QuestionnaireItem`, all that the question has and
+
+<Props of="QuestionnaireItemInfo" without="QuestionnaireItemDefinition" />
+
+In the `QuestionnaireChoices`, all that the choice has and
+
+<Props of="QuestionnaireChoiceInfo" without="QuestionnaireChoiceDefinition" />
+
+In a `QuestionnaireProgress`
+
+<Props of="QuestionnairePlace" />
+
+## Events
+
+What `onSubmit` gets
+
+<Props of="QuestionnaireSubmitEvent" />
+
+What `onChange` gets
+
+<Props of="QuestionnaireChangeEvent" />
+
+What `onCurrentChange` gets
+
+<Props of="QuestionnaireCurrentEvent" />
+
+Each answer in the `value` of the first two
+
+<Props of="QuestionnaireAnswer" />

@@ -87,6 +87,8 @@ export interface Words {
   firstDayOfWeek: number
   heading: (day: number) => string
   month: (day: number) => string
+  /** A date in little room: `Dec 26, 2026`. */
+  shortDate: (day: number) => string
   shortMonth: (day: number) => string
   shortWeekday: (day: number) => string
   tinyWeekday: (day: number) => string
@@ -103,6 +105,7 @@ const WEEKDAYS =
 
 function english(): Omit<Words, 'firstDayOfWeek'> {
   const month = (day: number) => MONTHS[partsOf(day).month]
+  const shortMonth = (day: number) => month(day).slice(0, 3)
   const weekday = (day: number) => WEEKDAYS[partsOf(day).weekday]
   const year = (day: number) => String(partsOf(day).year)
 
@@ -112,7 +115,8 @@ function english(): Omit<Words, 'firstDayOfWeek'> {
     digits: (day) => String(partsOf(day).date),
     heading: (day) => `${month(day)} ${year(day)}`,
     month,
-    shortMonth: (day) => month(day).slice(0, 3),
+    shortDate: (day) => `${shortMonth(day)} ${partsOf(day).date}, ${year(day)}`,
+    shortMonth,
     shortWeekday: (day) => weekday(day).slice(0, 3),
     tinyWeekday: (day) => weekday(day).slice(0, 1),
     weekday,
@@ -148,6 +152,7 @@ function formatted(): Omit<Words, 'firstDayOfWeek'> {
         ?.value ?? '',
     heading: by({ month: 'long', year: 'numeric' }),
     month: by({ month: 'long' }),
+    shortDate: by({ day: 'numeric', month: 'short', year: 'numeric' }),
     shortMonth: by({ month: 'short' }),
     shortWeekday: by({ weekday: 'short' }),
     tinyWeekday: by({ weekday: 'narrow' }),

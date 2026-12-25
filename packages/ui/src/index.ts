@@ -121,6 +121,17 @@ export {
 } from './combobox'
 export type { ControlProps } from './control'
 export {
+  DatePicker,
+  type DatePickerEvent,
+  DatePickerPopup,
+  type DatePickerPopupProps,
+  type DatePickerProps,
+  DatePickerTrigger,
+  type DatePickerTriggerProps,
+  DatePickerValue,
+  type DatePickerValueProps,
+} from './date-picker'
+export {
   Dialog,
   DialogBackdrop,
   type DialogBackdropProps,
@@ -269,6 +280,37 @@ export {
   type ProgressProps,
   ProgressTrack,
 } from './progress'
+export {
+  Questionnaire,
+  type QuestionnaireAnswer,
+  type QuestionnaireAnswers,
+  type QuestionnaireChangeEvent,
+  QuestionnaireChoice,
+  type QuestionnaireChoiceDefinition,
+  QuestionnaireChoiceIndicator,
+  type QuestionnaireChoiceInfo,
+  type QuestionnaireChoiceProps,
+  QuestionnaireChoices,
+  type QuestionnaireChoicesProps,
+  type QuestionnaireCurrentEvent,
+  QuestionnaireError,
+  QuestionnaireInput,
+  type QuestionnaireInputProps,
+  QuestionnaireItem,
+  type QuestionnaireItemDefinition,
+  type QuestionnaireItemInfo,
+  type QuestionnaireItemProps,
+  QuestionnaireNext,
+  type QuestionnairePlace,
+  QuestionnairePrevious,
+  QuestionnaireProgress,
+  type QuestionnaireProgressProps,
+  type QuestionnaireProps,
+  QuestionnaireSkip,
+  QuestionnaireSubmit,
+  type QuestionnaireSubmitEvent,
+  type QuestionnaireValue,
+} from './questionnaire'
 export {
   Radio,
   RadioGroup,

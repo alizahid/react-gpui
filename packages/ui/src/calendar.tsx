@@ -18,7 +18,7 @@ import {
 import { Button } from './button'
 import { Trigger } from './collapsible'
 import type { ControlProps, GroupProps, Handler, States } from './control'
-import { useControlled } from './control'
+import { each, useControlled } from './control'
 import {
   addMonths,
   dayOf,
@@ -318,8 +318,21 @@ function useToday() {
  * A month of days, or more than one side by side, of which a date or a `range` is chosen. In it go
  * a `CalendarDays` for each month, and what goes from one month to another.
  */
-export function Calendar<Range extends boolean = false>({
+export function Calendar<Range extends boolean = false>(
+  props: CalendarProps<Range>
+) {
+  return <CalendarIn {...props} />
+}
+
+interface CalendarInProps<Range extends boolean> extends CalendarProps<Range> {
+  /** Draws what it is in, which is a `<View>` without this. */
+  box?: (parts: ReactNode) => ReactNode
+}
+
+/** A calendar that can be in something of another kind, as that of a `DatePicker` is in a popup. */
+export function CalendarIn<Range extends boolean = false>({
   autoFocus = false,
+  box,
   children,
   defaultMonth,
   defaultValue = null,
@@ -335,7 +348,7 @@ export function Calendar<Range extends boolean = false>({
   range,
   value: given,
   ...props
-}: CalendarProps<Range>) {
+}: CalendarInProps<Range>) {
   const [value, setValue] = useControlled<CalendarValue | null>(
     given,
     defaultValue
@@ -531,9 +544,13 @@ export function Calendar<Range extends boolean = false>({
     view,
   }
 
-  return (
+  const parts = <InCalendar value={state}>{children}</InCalendar>
+
+  return box ? (
+    box(parts)
+  ) : (
     <View {...props} disabled={disabled}>
-      <InCalendar value={state}>{children}</InCalendar>
+      {parts}
     </View>
   )
 }
@@ -631,12 +648,6 @@ export function CalendarViewTrigger({
     </Trigger>
   )
 }
-
-/** What a part that has many of another in it was given for one of them. */
-const each = <Info,>(
-  children: ReactNode | ((info: Info) => ReactNode),
-  info: Info
-) => (typeof children === 'function' ? children(info) : children)
 
 // It keeps the keys that move in it, so `onKeyDown` is for what is in it.
 type KeysProps = Omit<GroupProps, 'disabled' | 'onKeyDown'>

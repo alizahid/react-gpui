@@ -46,6 +46,7 @@ export interface States {
   entering?: boolean
   exiting?: boolean
   indeterminate?: boolean
+  invalid?: boolean
   open?: boolean
   pressed?: boolean
   selected?: boolean
@@ -53,6 +54,12 @@ export interface States {
 
 /** A `<View>` that is a part of a control, told what the control is in for its style. */
 export const Part = View as (props: ViewProps & States) => ReactNode
+
+/** What a part that has many of another in it was given for one of them. */
+export const each = <Info,>(
+  children: ReactNode | ((info: Info) => ReactNode),
+  info: Info
+) => (typeof children === 'function' ? children(info) : children)
 
 /** A value that is the app's while it gives one, and the control's own while it does not. */
 export function useControlled<Value>(value: Value | undefined, initial: Value) {

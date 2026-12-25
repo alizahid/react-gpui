@@ -225,6 +225,10 @@ export const nav = [
         title: 'Combobox',
       },
       {
+        slug: 'ui/date-picker',
+        title: 'DatePicker',
+      },
+      {
         slug: 'ui/dialog',
         title: 'Dialog',
       },
@@ -287,6 +291,10 @@ export const nav = [
       {
         slug: 'ui/progress',
         title: 'Progress',
+      },
+      {
+        slug: 'ui/questionnaire',
+        title: 'Questionnaire',
       },
       {
         slug: 'ui/radar-chart',
