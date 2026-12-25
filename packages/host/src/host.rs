@@ -445,7 +445,7 @@ impl Host {
             self.perform(cx, effect);
         }
 
-        if dirty {
+        if !dirty.is_empty() {
             // After a reload, the new app's first commit has taken the old windows it has a
             // `<Window>` for. The rest are closed.
             let spare = std::mem::take(&mut self.state.borrow_mut().spare);
@@ -462,7 +462,15 @@ impl Host {
             };
 
             crate::images::trim(&shown, &embeds, cx);
-            cx.refresh_windows();
+
+            // A window nothing changed in is left as it is.
+            for node in dirty {
+                let window = self.state.borrow().windows.get(&node).copied();
+
+                if let Some(window) = window {
+                    with_window(cx, window, |window| window.refresh());
+                }
+            }
         }
     }
 
@@ -1045,7 +1053,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 wanted.retain(|&(_, asked)| asked != ask);
             }
             wanted.push((id, ask));
-            state.dirty = true;
+            state.touch(id);
         }
         // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
         // and `ref.scrollBy()`, done or begun here: GPUI keeps the offset inside the content.
@@ -1071,7 +1079,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 }
             }
 
-            state.dirty = true;
+            state.touch(id);
         }
         "native" => state.effects.push(Effect::Native {
             id: payload["id"].as_u64().unwrap_or(0) as u32,

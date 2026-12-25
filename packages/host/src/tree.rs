@@ -187,8 +187,8 @@ pub struct State {
     /// What a ref asked of a window that was not open yet, to do once it is.
     pub early: Vec<Json>,
     pub effects: Vec<Effect>,
-    /// Set when the tree changed and the windows need another frame.
-    pub dirty: bool,
+    /// The `<Window>`s the tree has changed in, each of which needs another frame.
+    pub dirty: HashSet<u32>,
     /// The folder the bundle is in. Relative paths, such as an image's, start here.
     pub root: PathBuf,
     /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
@@ -248,7 +248,7 @@ impl Default for State {
             closing: Vec::new(),
             early: Vec::new(),
             effects: Vec::new(),
-            dirty: false,
+            dirty: HashSet::new(),
             root: PathBuf::new(),
             inputs: RefCell::default(),
             focuses: RefCell::default(),
@@ -544,8 +544,6 @@ impl State {
         if menus {
             self.effects.push(Effect::Menus);
         }
-
-        self.dirty = true;
     }
 
     /// Every change to a node is made here.
@@ -554,15 +552,22 @@ impl State {
             change(node);
         }
 
-        // It may be part of a drawing, which is then another. No drawing has a view around it.
-        let mut within = Some(id);
+        self.touch(id);
+    }
 
-        while let Some(node) = within.and_then(|id| self.nodes.get_mut(&id))
-            && !matches!(node.kind.as_str(), "view" | "paragraph")
-        {
+    /// Something about a node is to show: its window is drawn again, and the drawing it is part
+    /// of, if it is part of one, is written out again.
+    pub fn touch(&mut self, mut id: u32) {
+        while let Some(node) = self.nodes.get_mut(&id) {
             node.document.take();
-            within = node.parent;
+
+            match node.parent {
+                Some(parent) if parent != ROOT => id = parent,
+                _ => break,
+            }
         }
+
+        self.dirty.insert(id);
     }
 
     fn set_props(&mut self, id: u32, props: Json) {
@@ -781,6 +786,30 @@ mod tests {
                 "</g></svg>"
             )
         );
+    }
+
+    #[test]
+    fn a_change_is_in_the_window_it_is_made_in() {
+        let mut state = State::default();
+
+        state.commit(json!([
+            ["create", 1, "window"],
+            ["create", 2, "window"],
+            ["create", 3, "view"],
+            ["create", 4, "view"],
+            ["append", 3, 4],
+            ["append", 1, 3],
+            ["append", ROOT, 1],
+            ["append", ROOT, 2],
+        ]));
+        state.dirty.clear();
+
+        state.commit(json!([["props", 4, { "id": "changed" }]]));
+        assert_eq!(state.dirty, HashSet::from([1]));
+        state.dirty.clear();
+
+        state.commit(json!([["remove", 3, 4]]));
+        assert!(state.dirty.contains(&1) && !state.dirty.contains(&2));
     }
 
     #[test]

@@ -57,6 +57,8 @@ impl Harness {
             .unwrap()
             .into();
 
+        host.state.borrow_mut().windows.insert(WINDOW, window);
+
         let mut harness = Self { cx, host, window };
 
         // The mouse is over the window's corner until it is said to be anywhere else.
@@ -333,7 +335,7 @@ fn what_a_frame_costs() {
             })
         });
         let changed = took(|| {
-            window.host.state.borrow_mut().dirty = true;
+            window.host.state.borrow_mut().touch(WINDOW);
             window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
         });
 
