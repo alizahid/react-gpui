@@ -4,13 +4,13 @@ import type { ReactNode } from 'react'
 import type { Handler } from './control'
 import type { SelectableProps } from './selectable-text'
 
-export interface LinkClickEvent {
+export interface MarkdownLinkEvent {
   /** Where the link goes, as the text has it. */
   href: string
   type: 'linkClick'
 }
 
-export interface TaskToggleEvent {
+export interface MarkdownTaskEvent {
   /** Whether the task is to be done now. */
   checked: boolean
   type: 'taskToggle'
@@ -39,7 +39,7 @@ export interface HtmlProps extends SelectableProps {
    * When a link is pressed. With it the link opens only if this opens it. Without it a link to the
    * web opens in the browser and one to an address in the mail app, and any other does nothing.
    */
-  onLinkClick?: (event: LinkClickEvent, app: Application) => void
+  onLinkClick?: (event: MarkdownLinkEvent, app: Application) => void
   /**
    * The box, and the text in it. A paragraph has no style of its own: it looks as this says, and
    * `gap` is the room between one block and the next.
@@ -62,7 +62,7 @@ export interface MarkdownProps extends HtmlProps {
    * When the box of a task is pressed. The text is the app's: the box changes once this stores the
    * new one.
    */
-  onTaskToggle?: (event: TaskToggleEvent, app: Application) => void
+  onTaskToggle?: (event: MarkdownTaskEvent, app: Application) => void
   /** The line between two parts of the text, whose `background` and `height` it takes. */
   ruleStyle?: StyleProp
   /** The text. When more is added to its end, what was there is not read again. */
@@ -71,8 +71,8 @@ export interface MarkdownProps extends HtmlProps {
 
 type NativeProps = SelectableProps & {
   children: ReactNode
-  onLinkClick: Handler<LinkClickEvent>
-  onTaskToggle?: Handler<TaskToggleEvent>
+  onLinkClick: Handler<MarkdownLinkEvent>
+  onTaskToggle?: Handler<MarkdownTaskEvent>
 }
 
 const NativeHtml = requireNativeComponent<NativeProps>('ui.html')
@@ -102,7 +102,7 @@ function document({ onLinkClick, value, ...props }: MarkdownProps) {
   return {
     ...(rest as SelectableProps),
     children: [value, ...parts],
-    onLinkClick: (event: LinkClickEvent, app: Application) => {
+    onLinkClick: (event: MarkdownLinkEvent, app: Application) => {
       if (onLinkClick) {
         onLinkClick(event, app)
       } else if (OPENS.test(event.href)) {

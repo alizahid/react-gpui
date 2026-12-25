@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { createRef } from 'react'
-import type { SelectionHandle } from '../src/index'
+import type { SelectionAreaHandle } from '../src/index'
 import {
   find,
   heard,
@@ -18,7 +18,7 @@ import {
 } from './host'
 
 let grow: (value: string) => void = () => undefined
-const area = createRef<SelectionHandle>()
+const area = createRef<SelectionAreaHandle>()
 
 function Answer() {
   const [value, setValue] = useState('One')

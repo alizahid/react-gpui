@@ -7,6 +7,7 @@ export {
   DialogBackdrop as SheetBackdrop,
   DialogClose as SheetClose,
   DialogDescription as SheetDescription,
+  type DialogProps as SheetProps,
   DialogTitle as SheetTitle,
   DialogTrigger as SheetTrigger,
 } from './dialog'

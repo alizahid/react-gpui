@@ -10,9 +10,9 @@ import type {
 import { useDragging } from './control'
 
 /** How long a panel is along the way they go: in pixels, or as a share of the whole. */
-export type PanelSize = number | `${number}%`
+export type ResizablePanelSize = number | `${number}%`
 
-export interface PanelEvent {
+export interface ResizablePanelEvent {
   /** The same as a share of the whole, to be a `defaultSize` in a window of another size. */
   share: `${number}%`
   /** How long it is now, in pixels. */
@@ -46,7 +46,7 @@ export interface ResizablePanelProps
    * What it starts with. Those without it share what is left, evenly. It is not read again: a
    * handle has the size from then on.
    */
-  defaultSize?: PanelSize
+  defaultSize?: ResizablePanelSize
   /**
    * Stays as long as it is when the window changes its size, as a sidebar does. The others keep
    * their part of what is left, so leave one without it.
@@ -54,19 +54,19 @@ export interface ResizablePanelProps
    */
   fixed?: boolean
   /** The longest a handle makes it. */
-  maxSize?: PanelSize
+  maxSize?: ResizablePanelSize
   /**
    * The shortest a handle makes it.
    * @default 100
    */
-  minSize?: PanelSize
+  minSize?: ResizablePanelSize
   /**
    * When a handle that made it longer or shorter is let go, and after each key that did. It is
    * for what is slow to do, such as to store its size.
    */
-  onRelease?: Handler<PanelEvent>
+  onRelease?: Handler<ResizablePanelEvent>
   /** Each time a handle makes it longer or shorter, while it is dragged too. */
-  onResize?: Handler<PanelEvent>
+  onResize?: Handler<ResizablePanelEvent>
   /**
    * Whether it is there. One that is not takes no room, and nor does the handle beside it. What
    * is in it keeps its state, and it has the size it had once it is there again.

@@ -7,7 +7,7 @@ import {
   Markdown,
   SelectableText,
   SelectionArea,
-  type SelectionHandle,
+  type SelectionAreaHandle,
 } from '@react-gpui/ui'
 import { useRef } from 'react'
 
@@ -20,7 +20,7 @@ export function Chat({
   answer: string
   onQuote: (text: string) => void
 }) {
-  const area = useRef<SelectionHandle>(null)
+  const area = useRef<SelectionAreaHandle>(null)
 
   return (
     <>
@@ -70,4 +70,4 @@ As well as the [events and tooltip](/docs/components/shared-props#events-and-too
 
 ## Handle
 
-<Props of="SelectionHandle" />
+<Props of="SelectionAreaHandle" />

@@ -1,5 +1,5 @@
 import { Text, View } from '@react-gpui/core'
-import type { SelectionHandle } from '@react-gpui/ui'
+import type { SelectionAreaHandle } from '@react-gpui/ui'
 import { Html, Markdown, SelectableText, SelectionArea } from '@react-gpui/ui'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
@@ -34,7 +34,7 @@ const boils = (metres: number) => 100 - metres / 300
 /** An answer that comes a word at a time, and what is said around it, selected as one. */
 export function Answers() {
   const colors = useContext(Colors)
-  const area = useRef<SelectionHandle>(null)
+  const area = useRef<SelectionAreaHandle>(null)
   const [text, setText] = useState(answer)
   const [length, setLength] = useState(answer.length)
   const [copied, setCopied] = useState('')

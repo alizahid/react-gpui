@@ -7,13 +7,13 @@ export function Pagination(props: ViewProps) {
 }
 
 /** A page, or the pages between two others that are not shown. */
-export type PageItem =
+export type PaginationItem =
   | { page: number; type: 'page' }
   | { from: number; to: number; type: 'ellipsis' }
 
-export interface Pages {
+export interface PaginationPages {
   /** What to show, in order. There is none if there is only one page. */
-  items: PageItem[]
+  items: PaginationItem[]
   /** The page after this one, unless this is the last. */
   next?: number
   /** The page it is on, which is one there is. */
@@ -42,10 +42,10 @@ export function paginate({
   page: wanted,
   total: pages,
   visible = 7,
-}: PaginateOptions): Pages {
+}: PaginateOptions): PaginationPages {
   const total = Math.max(1, Math.floor(pages) || 1)
   const page = Math.min(Math.max(1, Math.floor(wanted) || 1), total)
-  const range = (first: number, last: number): PageItem[] =>
+  const range = (first: number, last: number): PaginationItem[] =>
     Array.from({ length: last - first + 1 }, (_, index) => ({
       page: first + index,
       type: 'page',
@@ -67,7 +67,7 @@ export function paginate({
   const from = Math.max(2, Math.min(page - beside, total - most + 3))
   const to = Math.min(total - 1, Math.max(page + beside, most - 2))
   // One page takes no more room than saying that it is missing.
-  const gap = (first: number, last: number): PageItem[] =>
+  const gap = (first: number, last: number): PaginationItem[] =>
     first < last
       ? [{ from: first, to: last, type: 'ellipsis' }]
       : range(first, last)

@@ -5,12 +5,12 @@ import { createContext, useState } from 'react'
 import type { ControlProps, Handler, States } from './control'
 import { useControlled, useFrom } from './control'
 
-export type TimePart = 'hour' | 'minute' | 'second' | 'period'
+export type TimeFieldPart = 'hour' | 'minute' | 'second' | 'period'
 
 type Cycle = 'h12' | 'h23'
 
 /** What each part shows, as a number. The `period` is 0 for AM and 1 for PM. */
-type Parts = Partial<Record<TimePart, number>>
+type Parts = Partial<Record<TimeFieldPart, number>>
 
 export interface TimeFieldEvent {
   type: 'change'
@@ -53,7 +53,10 @@ export interface TimeFieldProps extends Omit<ControlProps, 'role'> {
 const TIME = /^(?<hour>\d\d?):(?<minute>\d\d)(?::(?<second>\d\d))?/u
 
 /** The least and the most a part can be. */
-function bounds(part: TimePart, cycle: Cycle): [least: number, most: number] {
+function bounds(
+  part: TimeFieldPart,
+  cycle: Cycle
+): [least: number, most: number] {
   if (part === 'period') {
     return [0, 1]
   }
@@ -118,7 +121,7 @@ function join(
 /** The parts with one of them a step on, round from its most to its least. */
 function stepped(
   parts: Parts,
-  part: TimePart,
+  part: TimeFieldPart,
   by: number,
   cycle: Cycle
 ): Parts {
@@ -163,10 +166,10 @@ interface Time {
   disabled?: boolean
   parts: Parts
   precision: 'minute' | 'second'
-  select: (part: TimePart) => void
+  select: (part: TimeFieldPart) => void
   /** The part that keys are for, while the keyboard is here. */
-  selected?: TimePart
-  step: (part: TimePart, by: number, app: Application) => void
+  selected?: TimeFieldPart
+  step: (part: TimeFieldPart, by: number, app: Application) => void
 }
 
 const InTime = createContext<Time | null>(null)
@@ -176,9 +179,9 @@ const Native = requireNativeComponent<
     TimeFieldProps,
     'defaultValue' | 'hourCycle' | 'onChange' | 'precision' | 'value'
   > & {
-    onEdit: Handler<{ key: string; next: TimePart | null }>
-    onSelect: Handler<{ part: TimePart }>
-    part: TimePart
+    onEdit: Handler<{ key: string; next: TimeFieldPart | null }>
+    onSelect: Handler<{ part: TimeFieldPart }>
+    part: TimeFieldPart
     value?: string
   }
 >('ui.time-field')
@@ -203,7 +206,7 @@ export function TimeField({
   const [value, setValue] = useControlled<string | null>(given, defaultValue)
   // What has been put in so far, which can be less than a time.
   const [draft, setDraft] = useState<{ cycle: Cycle; parts: Parts }>()
-  const [part, setPart] = useState<TimePart>('hour')
+  const [part, setPart] = useState<TimeFieldPart>('hour')
   // The first of two digits.
   const [begun, setBegun] = useState<number>()
   const [focused, setFocused] = useState(false)
@@ -216,7 +219,7 @@ export function TimeField({
     setDraft(undefined)
   }
 
-  const select = (next: TimePart) => {
+  const select = (next: TimeFieldPart) => {
     setPart(next)
     setBegun(undefined)
   }
@@ -230,11 +233,15 @@ export function TimeField({
       onChange?.({ type: 'change', value: time }, app)
     }
   }
-  const step = (which: TimePart, by: number, app: Application) => {
+  const step = (which: TimeFieldPart, by: number, app: Application) => {
     setBegun(undefined)
     change(stepped(parts, which, by, cycle), app)
   }
-  const type = (digit: number, next: TimePart | null, app: Application) => {
+  const type = (
+    digit: number,
+    next: TimeFieldPart | null,
+    app: Application
+  ) => {
     const [least, most] = bounds(part, cycle)
     const both = (begun ?? 0) * 10 + digit
     // Two that make no hour are the start of another.
@@ -303,7 +310,7 @@ export interface TimeFieldSegmentProps
    */
   children?: (segment: { text: string; value: number | null }) => ReactNode
   /** Which part of the time it is for. */
-  part: TimePart
+  part: TimeFieldPart
 }
 
 const NativeSegment = requireNativeComponent<
@@ -314,7 +321,7 @@ const NativeSegment = requireNativeComponent<
     }
 >('ui.time-field-segment')
 
-function written(part: TimePart, value: number | undefined) {
+function written(part: TimeFieldPart, value: number | undefined) {
   if (value === undefined) {
     return '--'
   }

@@ -4,7 +4,7 @@ import type { Ref } from 'react'
 import { useImperativeHandle, useRef } from 'react'
 
 /** What a `ref` on a `<SelectionArea>` gives you. */
-export interface SelectionHandle extends ViewHandle {
+export interface SelectionAreaHandle extends ViewHandle {
   /** Selects nothing. */
   clear: () => void
   /** Puts what is selected on the clipboard, if anything is, and resolves to it. */
@@ -15,7 +15,7 @@ export interface SelectionHandle extends ViewHandle {
 
 export interface SelectionAreaProps
   extends Omit<ViewProps, 'dragWindow' | 'ref'> {
-  ref?: Ref<SelectionHandle>
+  ref?: Ref<SelectionAreaHandle>
 }
 
 const ui = native('ui')

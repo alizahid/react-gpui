@@ -224,10 +224,10 @@ export { Link, type LinkProps } from './link'
 export {
   Html,
   type HtmlProps,
-  type LinkClickEvent,
   Markdown,
+  type MarkdownLinkEvent,
   type MarkdownProps,
-  type TaskToggleEvent,
+  type MarkdownTaskEvent,
 } from './markdown'
 export {
   NavPage,
@@ -253,10 +253,10 @@ export {
   type OtpInputProps,
 } from './otp-input'
 export {
-  type PageItem,
-  type Pages,
   type PaginateOptions,
   Pagination,
+  type PaginationItem,
+  type PaginationPages,
   paginate,
 } from './pagination'
 export {
@@ -321,13 +321,13 @@ export {
   type RadioProps,
 } from './radio'
 export {
-  type PanelEvent,
-  type PanelSize,
   Resizable,
   ResizableHandle,
   type ResizableHandleProps,
   ResizablePanel,
+  type ResizablePanelEvent,
   type ResizablePanelProps,
+  type ResizablePanelSize,
   type ResizableProps,
 } from './resizable'
 export {
@@ -359,8 +359,8 @@ export {
 export { SelectableText, type SelectableTextProps } from './selectable-text'
 export {
   SelectionArea,
+  type SelectionAreaHandle,
   type SelectionAreaProps,
-  type SelectionHandle,
 } from './selection-area'
 export {
   Sheet,
@@ -369,6 +369,7 @@ export {
   SheetDescription,
   SheetPopup,
   type SheetPopupProps,
+  type SheetProps,
   SheetTitle,
   SheetTrigger,
 } from './sheet'
@@ -412,10 +413,10 @@ export {
 export {
   TimeField,
   type TimeFieldEvent,
+  type TimeFieldPart,
   type TimeFieldProps,
   TimeFieldSegment,
   type TimeFieldSegmentProps,
-  type TimePart,
 } from './time-field'
 export {
   Toast,
