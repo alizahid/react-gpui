@@ -5,6 +5,7 @@
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
+    rc::Rc,
     sync::{Arc, Weak},
 };
 
@@ -172,7 +173,7 @@ fn over<T>(mut images: Vec<(u64, usize, T)>, room: usize) -> Vec<T> {
 }
 
 /// A document, the size it is drawn at and the colour it is drawn in.
-type Drawn = (String, Size<DevicePixels>, [u8; 4]);
+type Drawn = (Rc<str>, Size<DevicePixels>, [u8; 4]);
 
 /// An `<Svg>` as it was last drawn.
 pub type Drawing = (Drawn, Arc<RenderImage>);
@@ -188,7 +189,7 @@ impl Global for Drawings {}
 /// does let go of an image, once nothing has it: here that is `last`, which the node keeps.
 pub fn draw(
     last: &RefCell<Option<Drawing>>,
-    document: String,
+    document: Rc<str>,
     bounds: Bounds<Pixels>,
     window: &mut Window,
     cx: &mut App,

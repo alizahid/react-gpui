@@ -62,6 +62,8 @@ pub struct Node {
     pub props: Map<String, Json>,
     /// The image its `src` holds, if that is a `data:` URI: read once for each `src`.
     pub(crate) embedded: OnceCell<Option<Arc<Image>>>,
+    /// The document an `<Svg>` makes, until a commit touches it or what is inside it.
+    pub(crate) document: OnceCell<Rc<str>>,
     /// What an `<Svg>` was last drawn as.
     pub(crate) drawing: Rc<RefCell<Option<Drawing>>>,
 }
@@ -405,13 +407,17 @@ impl State {
 
     /// The SVG document an `<svg>` node and what is inside it make: each node an element named
     /// for its kind, its props the attributes, its text the text.
-    /// ponytail: written out again for every frame the node is in. Keep it beside the node,
-    /// and drop it when a commit touches the node or what is inside it, if that ever shows.
-    pub fn svg(&self, id: u32) -> String {
-        let mut document = String::new();
+    pub fn svg(&self, id: u32) -> Rc<str> {
+        let write = || {
+            let mut document = String::new();
 
-        self.write_svg(id, true, &mut document);
-        document
+            self.write_svg(id, true, &mut document);
+            document.into()
+        };
+
+        self.nodes
+            .get(&id)
+            .map_or_else(write, |node| node.document.get_or_init(write).clone())
     }
 
     fn write_svg(&self, id: u32, root: bool, out: &mut String) {
@@ -522,9 +528,20 @@ impl State {
         self.dirty = true;
     }
 
+    /// Every change to a node is made here.
     fn update(&mut self, id: u32, change: impl FnOnce(&mut Node)) {
         if let Some(node) = self.nodes.get_mut(&id) {
             change(node);
+        }
+
+        // It may be part of a drawing, which is then another. No drawing has a view around it.
+        let mut within = Some(id);
+
+        while let Some(node) = within.and_then(|id| self.nodes.get_mut(&id))
+            && !matches!(node.kind.as_str(), "view" | "paragraph")
+        {
+            node.document.take();
+            within = node.parent;
         }
     }
 
@@ -735,7 +752,7 @@ mod tests {
         ]));
 
         assert_eq!(
-            state.svg(1),
+            &*state.svg(1),
             concat!(
                 r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">"#,
                 r##"<g fill="none" stroke-width="1.5" href="#a" class="b">"##,
@@ -744,6 +761,33 @@ mod tests {
                 "</g></svg>"
             )
         );
+    }
+
+    #[test]
+    fn an_svg_is_written_out_again_only_when_something_in_it_changes() {
+        let mut state = State::default();
+
+        state.commit(json!([
+            ["create", 9, "view"],
+            ["create", 1, "svg"],
+            ["create", 2, "g"],
+            ["create", 3, "path"],
+            ["append", 2, 3],
+            ["append", 1, 2],
+            ["append", 9, 1],
+        ]));
+
+        let first = state.svg(1);
+
+        // Something else changed.
+        state.commit(json!([["props", 9, { "id": "other" }]]));
+        assert!(Rc::ptr_eq(&first, &state.svg(1)));
+
+        // Something far inside it did, and then went.
+        state.commit(json!([["props", 3, { "d": "M0 0" }]]));
+        assert!(state.svg(1).contains("M0 0"));
+        state.commit(json!([["remove", 2, 3]]));
+        assert!(!state.svg(1).contains("path"));
     }
 
     #[test]
