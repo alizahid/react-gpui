@@ -99,6 +99,17 @@ export {
   type DialogTriggerProps,
 } from './dialog'
 export {
+  type GridArea,
+  GridDragHandle,
+  GridItem,
+  type GridItemProps,
+  GridLayout,
+  type GridLayoutEvent,
+  type GridLayoutProps,
+  GridPlaceholder,
+  GridResizeHandle,
+} from './grid-layout'
+export {
   HoverCard,
   HoverCardPopup,
   type HoverCardPopupProps,
@@ -115,6 +126,12 @@ export {
 } from './input'
 export { Link, type LinkProps } from './link'
 export {
+  NavPage,
+  type NavPageProps,
+  NavStack,
+  type NavStackProps,
+} from './nav-stack'
+export {
   type PageItem,
   type Pages,
   type PaginateOptions,
@@ -129,6 +146,7 @@ export {
   PopoverTrigger,
   type PopoverTriggerProps,
 } from './popover'
+export { Presence, type PresenceProps } from './presence'
 export {
   Progress,
   ProgressIndicator,
@@ -143,6 +161,16 @@ export {
   RadioIndicator,
   type RadioProps,
 } from './radio'
+export {
+  type PanelEvent,
+  type PanelSize,
+  Resizable,
+  ResizableHandle,
+  type ResizableHandleProps,
+  ResizablePanel,
+  type ResizablePanelProps,
+  type ResizableProps,
+} from './resizable'
 export {
   Sheet,
   SheetBackdrop,

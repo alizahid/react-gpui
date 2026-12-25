@@ -1,0 +1,185 @@
+export const description = 'Boxes on a grid that are moved and resized, as on a dashboard'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import type { GridArea } from '@react-gpui/ui'
+import {
+  GridDragHandle,
+  GridItem,
+  GridLayout,
+  GridPlaceholder,
+  GridResizeHandle,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  grid: {
+    gap: 12,
+  },
+  box: {
+    borderWidth: 2,
+    borderRadius: 8,
+    borderColor: {
+      default: '#e2e8f0',
+      ':focus-visible': '#2563eb',
+    },
+    background: '#ffffff',
+    opacity: {
+      default: 1,
+      ':dragging': 0.8,
+    },
+  },
+  title: {
+    padding: 8,
+    cursor: 'open-hand',
+  },
+  corner: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    background: '#cbd5e1',
+  },
+  placeholder: {
+    borderRadius: 8,
+    background: '#e2e8f0',
+  },
+})
+
+const start: GridArea[] = [
+  {
+    id: 'Orders',
+    col: 0,
+    row: 0,
+    colSpan: 6,
+    rowSpan: 3,
+  },
+  {
+    id: 'Visitors',
+    col: 6,
+    row: 0,
+    colSpan: 6,
+    rowSpan: 3,
+  },
+]
+
+export function Dashboard() {
+  const [areas, setAreas] = useState(start)
+
+  return (
+    <GridLayout
+      areas={areas}
+      onChange={(event) =>
+        setAreas(event.areas)
+      }
+      style={styles.grid}
+      transition={150}
+    >
+      <GridPlaceholder
+        style={styles.placeholder}
+      />
+      {areas.map(({ id }) => (
+        <GridItem
+          aria-label={id}
+          id={id}
+          key={id}
+          style={styles.box}
+        >
+          <GridDragHandle
+            style={styles.title}
+          >
+            <Text>{id}</Text>
+          </GridDragHandle>
+          <GridResizeHandle
+            style={styles.corner}
+          />
+        </GridItem>
+      ))}
+    </GridLayout>
+  )
+}
+```
+
+Each `GridItem` is where the area with its `id` says, and one without an area does not show. The items go right in the `GridLayout`, and not in a `<View>` in it. An area without an item keeps its place empty, so take the area away with the item.
+
+The columns are as wide as each other, and the grid is as wide as what it is in. A row is `rowHeight` tall, and the grid is as tall as its rows. Put it in a `<View>` that scrolls when there can be more of them than fit. Dragging a box to the edge does not scroll it.
+
+The `gap` in the style of the grid is what is between the boxes. A `gap` in percent is none.
+
+## Moving
+
+A box is dragged by any part of it that does not take a press itself, as a button or a field does. With a `GridDragHandle` in it, it is dragged only by that. While it is dragged it is `:dragging`, and it follows the pointer. The `GridPlaceholder` shows where it would go.
+
+The others make room for it, and go up to fill what is empty. With `compaction="horizontal"` they go to the left instead, and with `none` they stay where they are put. With `preventCollision` a box pushes no other away, and goes only where there is room.
+
+`onChange` is called once a box is let go, and after each key that moved or resized one. It gets all the areas, with whatever else you keep in them. Leave `areas` out and the grid keeps its own, from `defaultAreas`. A box that was dragged is not clicked: it gets no `onClick` for that, and no `onMouseUp`.
+
+The areas come back as they fit: boxes that lie over each other are pushed apart, and one that is too wide is made narrower. What the grid shows is that too.
+
+A `locked` area stays where it is, and the others go around it. `locked` on the grid is for a dashboard that is not being edited.
+
+## Resizing
+
+A box with a `GridResizeHandle` in it is resized by that, and one without keeps its size. The handle is in the lower right corner, unless its style puts it somewhere else. Without a size and a colour it does not show, and takes no press. `minColSpan`, `minRowSpan`, `maxColSpan` and `maxRowSpan` in the area say how far it goes.
+
+## Keys
+
+Tab reaches a box, and then what is in it. So does a press on the box, or on its handles. Tab goes from box to box as they are on the grid, row by row, whatever their order in the app.
+
+| Key | What it does |
+| --- | --- |
+| arrow keys | move the box by a column or a row |
+| Shift and an arrow key | make it wider, narrower, taller or shorter |
+| Escape | puts back a box that is being dragged |
+
+A key that changes nothing goes on to what is around the grid. With `locked`, on the grid or in its area, a box has no keyboard.
+
+To a screen reader a box is a group, named by its `aria-label`. It is not told where the box is. If that matters, say it in the `aria-description`.
+
+## In a narrow window
+
+There is no layout for a narrow window made from the one for a wide window. Keep one for each, and give the grid other `areas` and `cols` by [`useWindowSize`](/docs/hooks/use-window-size).
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### GridLayout
+
+`Area` is a `GridArea`, with whatever else you keep in it.
+
+<Props of="GridLayoutProps" without="Interactions AccessibilityProps Moves" />
+
+### GridItem
+
+<Props of="GridItemProps" without="Interactions AccessibilityProps Moves" />
+
+### GridDragHandle
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+### GridResizeHandle
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+### GridPlaceholder
+
+It takes what a [`<View>`](/docs/components/view) does. It is there only while a box is dragged.
+
+## Area
+
+<Props of="GridArea" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="GridLayoutEvent" />
+
+## Handle
+
+What a `ref` on a `GridItem` gives
+
+<Props of="FocusHandle" />

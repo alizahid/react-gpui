@@ -120,6 +120,12 @@ export const send = async (label: string, type: string, sent?: object) => {
   await settle()
 }
 
+/** Draws a frame, as JavaScript hears of it: just before. */
+export const frame = async () => {
+  dispatch('frame', null)
+  await settle()
+}
+
 export const told: unknown[] = []
 export const tell = (event: object, app: { openUrl?: unknown }) => {
   assert.equal(typeof app.openUrl, 'function')

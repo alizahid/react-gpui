@@ -42,6 +42,9 @@ export type Handler<Event> = (event: Event, app: Application) => void
 export interface States {
   checked?: boolean
   disabled?: boolean
+  dragging?: boolean
+  entering?: boolean
+  exiting?: boolean
   indeterminate?: boolean
   open?: boolean
   pressed?: boolean
@@ -56,4 +59,19 @@ export function useControlled<Value>(value: Value | undefined, initial: Value) {
   const [own, setOwn] = useState(initial)
 
   return [value === undefined ? own : value, setOwn] as const
+}
+
+/** What the Rust half says of whether the pointer has hold of it, and `:dragging` by that. */
+export function useDragging(disabled: boolean | undefined) {
+  const [dragging, setDragging] = useState(false)
+
+  // One that is turned off is let go, and tells of nothing then.
+  if (disabled && dragging) {
+    setDragging(false)
+  }
+
+  return {
+    dragging,
+    onDrag: (event: { dragging: boolean }) => setDragging(event.dragging),
+  }
 }

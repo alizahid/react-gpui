@@ -4,6 +4,7 @@
 await import('./calendar')
 await import('./color-picker')
 await import('./controls')
+await import('./layout')
 await import('./overlays')
 
 process.stdout.write('ui is right\n')

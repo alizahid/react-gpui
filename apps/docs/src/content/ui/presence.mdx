@@ -1,0 +1,100 @@
+export const description = 'Something that is seen to come and go'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+  View,
+} from '@react-gpui/core'
+import {
+  Button,
+  Presence,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  note: {
+    padding: 16,
+    borderRadius: 8,
+    background: '#f1f5f9',
+  },
+})
+
+export function Saved() {
+  const [shown, setShown] =
+    useState(false)
+
+  return (
+    <View>
+      <Button
+        onClick={() => setShown(!shown)}
+      >
+        <Text>Save</Text>
+      </Button>
+      <Presence
+        duration={300}
+        present={shown}
+        spring={{
+          damping: 30,
+          stiffness: 300,
+          from: { opacity: 0 },
+          to: { opacity: 1 },
+        }}
+        style={styles.note}
+      >
+        <Text>Saved</Text>
+      </Presence>
+    </View>
+  )
+}
+```
+
+A view that React takes away is gone at once. A `Presence` is a `<View>` that stays for its `duration` once `present` is `false`, fades out in that time, and is then gone. Render it all the time, and say with `present` whether it is there.
+
+What is in it stays as it was when it was last `present`. So it can show something the app has none of any more:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Presence,
+} from '@react-gpui/ui'
+
+export function Problem(props: {
+  error?: string
+}) {
+  return (
+    <Presence
+      duration={300}
+      present={
+        props.error !== undefined
+      }
+    >
+      <Text>{props.error}</Text>
+    </Presence>
+  )
+}
+```
+
+## Coming and going
+
+The [`spring`](/docs/guides/animation#spring) has no `phase`, as `present` is that. It goes from `from` to `to` as the view comes, and back as it goes. Change `present` before it is done, and it turns round where it is.
+
+Give it as long a `duration` as the spring takes. The host does not tell when a spring is done, so a longer one is cut off.
+
+Without a `spring`, use the conditions in its `style`. `:entering` is for the first frame it is drawn in, and `:exiting` for all of its `duration`. An `animation` runs as it comes, but there is none for when it goes.
+
+Two things that move in their own way, such as a box and what dims the window behind it, are two of them with the same `present`.
+
+One that is `present` from the start comes in too, as it is first rendered.
+
+## While it goes
+
+It takes the room it took, and what is in it can still be pressed. Turn off a button that is not to be pressed again. If it has the keyboard, it keeps that until it is gone, and the window has it then.
+
+Where the system asks for reduced motion and GPUI knows of it, the spring goes to its end at once. The view is still there for its `duration`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and an [`animation`](/docs/components/shared-props#animation):
+
+<Props of="PresenceProps" without="Interactions AccessibilityProps Moves" />

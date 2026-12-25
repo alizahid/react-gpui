@@ -509,7 +509,7 @@ pub fn thumb(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use react_gpui::{
         gpui::{Modifiers, MouseDownEvent, MouseMoveEvent, MouseUpEvent},
         harness::{Harness, WINDOW, at, spoken},
@@ -604,7 +604,7 @@ mod tests {
         window
     }
 
-    fn down(window: &mut Harness, x: f32, y: f32) {
+    pub fn down(window: &mut Harness, x: f32, y: f32) {
         window.input(MouseDownEvent {
             button: MouseButton::Left,
             position: at(x, y),
@@ -614,7 +614,7 @@ mod tests {
         });
     }
 
-    fn drag(window: &mut Harness, x: f32, y: f32) {
+    pub fn drag(window: &mut Harness, x: f32, y: f32) {
         window.input(MouseMoveEvent {
             position: at(x, y),
             pressed_button: Some(MouseButton::Left),
@@ -622,7 +622,7 @@ mod tests {
         });
     }
 
-    fn up(window: &mut Harness, x: f32, y: f32) {
+    pub fn up(window: &mut Harness, x: f32, y: f32) {
         window.input(MouseUpEvent {
             button: MouseButton::Left,
             position: at(x, y),
@@ -631,9 +631,9 @@ mod tests {
         });
     }
 
-    const RED: Option<[u8; 3]> = Some([255, 0, 0]);
-    const GREEN: Option<[u8; 3]> = Some([0, 255, 0]);
-    const BLUE: Option<[u8; 3]> = Some([0, 0, 255]);
+    pub const RED: Option<[u8; 3]> = Some([255, 0, 0]);
+    pub const GREEN: Option<[u8; 3]> = Some([0, 255, 0]);
+    pub const BLUE: Option<[u8; 3]> = Some([0, 0, 255]);
 
     #[test]
     fn the_thumb_is_where_the_value_is_and_goes_where_it_is_pressed() {

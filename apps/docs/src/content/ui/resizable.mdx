@@ -1,0 +1,111 @@
+export const description = 'Panels whose sizes are changed by the handles between them'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Resizable,
+  ResizableHandle,
+  ResizablePanel,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  panel: {
+    padding: 16,
+  },
+  handle: {
+    width: 5,
+    background: {
+      default: '#e2e8f0',
+      ':hover': '#94a3b8',
+      ':dragging': '#2563eb',
+      ':focus-visible': '#2563eb',
+    },
+  },
+})
+
+export function Editor() {
+  return (
+    <Resizable>
+      <ResizablePanel
+        defaultSize={240}
+        fixed
+        maxSize="50%"
+        minSize={160}
+        style={styles.panel}
+      >
+        <Text>Files</Text>
+      </ResizablePanel>
+      <ResizableHandle
+        aria-label="Width of the files"
+        style={styles.handle}
+      />
+      <ResizablePanel style={styles.panel}>
+        <Text>Text</Text>
+      </ResizablePanel>
+    </Resizable>
+  )
+}
+```
+
+The panels and the handles go right in the `Resizable`, and not in a `<View>` in it. A component that renders one of them is fine. The `Resizable` fills what it is in, which has to have a size.
+
+With `orientation="vertical"` the panels are in a column, and a handle has a `height` in place of a `width`.
+
+A handle is as thick as its style makes it, and all of it takes a press. For a thin line that is easy to hit, make the handle wide and put the line in it as a `<View>`.
+
+## Sizes
+
+A size is a number of pixels, or a share of the whole such as `"30%"`. `defaultSize` is what a panel starts with. Those without one share what is left, evenly.
+
+When the window grows or shrinks, a `fixed` panel stays as it is. The others share what is left as they shared it before. So a sidebar is `fixed`, and what is beside it is not.
+
+A panel is at least 100 pixels unless `minSize` says otherwise, so a narrower one needs a `minSize` too. When the panel beside a handle can give no more, the handle pushes on to the next one. A `fixed` panel is only pushed by the handle beside it. Drag the handle back before letting go, and all of them are as they were.
+
+A `defaultSize` is not read again, and there is no prop that sets a size later.
+
+`onResize` of a panel is called each time a handle makes it longer or shorter, and `onRelease` once the handle is let go. Both are for a panel the handle changed, and not for a new size of the window. To have the same sizes the next time the app starts, store the `share` in `onRelease` and give it as the `defaultSize`. For a `fixed` panel store the `size`. A handle that was dragged is not clicked: it gets no `onClick` for that, and no `onMouseUp`.
+
+The host moves the panels, and React renders nothing again while a handle is dragged. An `onResize` that sets a state does render what has that state, for each move.
+
+## Panels that come and go
+
+With `open={false}` a panel takes no room, and the handle beside it goes too. What is in it keeps its state and is not drawn. Once it is open again, it has the size it had. A handle does not close a panel: it stops at the `minSize`.
+
+A panel can also be rendered or not. React tells them apart by their `key`, so give each its own when one can come or go in the middle, and its handle too. The others keep their sizes, and make room for the new one or take what the old one had.
+
+## Keys
+
+Tab reaches a handle. A press on it does not, so the keyboard stays with what is being written. In a row the left and right arrow keys move a handle by 10 pixels, and in a column the up and down arrow keys. Home and End move it as far as it goes. A `disabled` handle is not moved by the pointer or by a key.
+
+To a screen reader a handle is a splitter. Its value is how much of the whole the panel before it has, in percent, and the screen reader can change that. Give each an `aria-label` that says what it changes.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Resizable
+
+<Props of="ResizableProps" without="Interactions AccessibilityProps Moves" />
+
+### ResizablePanel
+
+<Props of="ResizablePanelProps" without="Interactions AccessibilityProps Moves" />
+
+### ResizableHandle
+
+<Props of="ResizableHandleProps" without="Interactions AccessibilityProps Moves" />
+
+## Event
+
+What `onResize` and `onRelease` of a panel get
+
+<Props of="PanelEvent" />
+
+## Handle
+
+What a `ref` on a `ResizableHandle` gives
+
+<Props of="FocusHandle" />

@@ -217,6 +217,10 @@ export const nav = [
         title: 'Dialog',
       },
       {
+        slug: 'ui/grid-layout',
+        title: 'GridLayout',
+      },
+      {
         slug: 'ui/hover-card',
         title: 'HoverCard',
       },
@@ -229,6 +233,10 @@ export const nav = [
         title: 'Link',
       },
       {
+        slug: 'ui/nav-stack',
+        title: 'NavStack',
+      },
+      {
         slug: 'ui/pagination',
         title: 'Pagination',
       },
@@ -237,12 +245,20 @@ export const nav = [
         title: 'Popover',
       },
       {
+        slug: 'ui/presence',
+        title: 'Presence',
+      },
+      {
         slug: 'ui/progress',
         title: 'Progress',
       },
       {
         slug: 'ui/radio-group',
         title: 'RadioGroup',
+      },
+      {
+        slug: 'ui/resizable',
+        title: 'Resizable',
       },
       {
         slug: 'ui/sheet',

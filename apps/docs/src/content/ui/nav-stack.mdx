@@ -1,0 +1,135 @@
+export const description = 'Pages on top of each other, of which the last is shown'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Button,
+  NavPage,
+  NavStack,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  stack: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  page: {
+    padding: 16,
+    gap: 8,
+    background: '#ffffff',
+  },
+})
+
+export function Folders() {
+  const [path, setPath] =
+    useState(['Home'])
+
+  return (
+    <NavStack
+      duration={350}
+      style={styles.stack}
+    >
+      {path.map((name, at) => (
+        <NavPage
+          aria-label={name}
+          key={at}
+          spring={{
+            damping: 35,
+            stiffness: 300,
+            from: { left: '100%' },
+            to: { left: '0%' },
+            under: { left: '-30%' },
+          }}
+          style={styles.page}
+        >
+          <Text>{name}</Text>
+          <Button
+            onClick={() =>
+              setPath([
+                ...path,
+                `Folder ${at + 1}`,
+              ])
+            }
+          >
+            <Text>Open</Text>
+          </Button>
+          {at > 0 && (
+            <Button
+              onClick={() =>
+                setPath(
+                  path.slice(0, -1)
+                )
+              }
+            >
+              <Text>Back</Text>
+            </Button>
+          )}
+        </NavPage>
+      ))}
+    </NavStack>
+  )
+}
+```
+
+The children of the `NavStack` are the pages, from the first to the one on top. Which there are is the app's state, and there is nothing to call. Render one more and it is pushed. Stop rendering the last and it is popped. Render another in its place and it is replaced.
+
+Each child needs a `key`, which is what tells one page from another. It is a `NavPage`, or a component that renders one. They go right in the `NavStack`, and not in a fragment or a `<View>`.
+
+The stack fills what it is in, and a page fills the stack. Nothing has a background of its own, so give the pages one if they are to move over each other, and the stack `overflow: 'hidden'`.
+
+## Pages that are not on top
+
+A page with another on it is still mounted. Its state, its effects and where it is scrolled to stay as they were, and it is not drawn. A page that is popped is unmounted, so one that is pushed again starts anew.
+
+## Coming and going
+
+With a `duration`, one page goes while the other comes. Each moves by its [`spring`](/docs/guides/animation#spring), which has no `phase`, as the stack knows that:
+
+| | The page that comes | The page that goes |
+| --- | --- | --- |
+| pushed or replaced | from `from`, on top | to `under` |
+| popped | from `under` | to `from`, on top |
+
+A page that is shown has the styles in `to`. Leave out `under` and it is `from` both ways, as for pages that fade.
+
+Give the stack as long a `duration` as the springs take. What goes is gone after it, and until then no page takes a press. A second change in that time starts at once, and the page that was still on its way out is gone.
+
+`:entering` is for the first frame a page is drawn in, and `:exiting` for as long as it goes. The first page of a stack does not come in, and without a `duration` none does.
+
+Where the system asks for reduced motion and GPUI knows of it, the springs go to their ends at once. The page that goes is still there for the `duration`.
+
+## Keys
+
+The page that comes has the keyboard, for Tab to go to the first thing in it. Something in it with `autoFocus` has it instead. The page that is shown again has it where it was when it was left.
+
+If the keyboard is somewhere else in the window, such as in a list beside the stack, it stays there.
+
+There is no key and no swipe that goes back. Use a button, or `onKeyDown` on the stack for one such as Escape. To a screen reader a page is a group, named by its `aria-label`.
+
+## With the router
+
+[`@react-gpui/router`](/docs/packages/router) keeps a history of its own, and renders the one screen that is on. A screen that is gone back to is made anew.
+
+Use the router for where the app is, and a `NavStack` for steps in one screen, such as the pages of a settings window. The router does not know of those: its `back` leaves the screen, whatever page is on top. Its screens cannot be the pages of a stack.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### NavStack
+
+<Props of="NavStackProps" without="Interactions AccessibilityProps Moves" />
+
+### NavPage
+
+<Props of="NavPageProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` on a `NavPage` gives
+
+<Props of="FocusHandle" />

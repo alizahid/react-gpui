@@ -5,13 +5,16 @@ mod button;
 mod calendar;
 mod checkbox;
 mod common;
+mod grid_layout;
 mod hover;
 mod input;
 mod layer;
 mod link;
 mod modal;
+mod nav_stack;
 mod popup;
 mod radio;
+mod resizable;
 mod slider;
 mod switch;
 mod tabs;
@@ -38,13 +41,23 @@ impl Module for Ui {
             ("button", button::button),
             ("calendar", calendar::calendar),
             ("checkbox", checkbox::checkbox),
+            ("grid-drag-handle", grid_layout::drag_handle),
+            ("grid-item", grid_layout::item),
+            ("grid-layout", grid_layout::grid),
+            ("grid-placeholder", grid_layout::placeholder),
+            ("grid-resize-handle", grid_layout::resize_handle),
             ("hover-trigger", hover::trigger),
             ("input", input::input),
             ("link", link::link),
             ("modal", modal::modal),
+            ("nav-page", nav_stack::page),
+            ("nav-stack", nav_stack::stack),
             ("popup", popup::popup),
             ("radio", radio::radio),
             ("radio-group", radio::group),
+            ("resizable", resizable::resizable),
+            ("resizable-handle", resizable::handle),
+            ("resizable-panel", resizable::panel),
             ("slider", slider::slider),
             ("slider-indicator", slider::indicator),
             ("slider-thumb", slider::thumb),
