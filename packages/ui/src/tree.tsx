@@ -119,10 +119,10 @@ export interface TreeProps<Item extends TreeNode>
 /** What a `ref` on a `<Tree>` gives you. As the `target` of a `Scrollbar` it is its list. */
 export interface TreeHandle extends FocusHandle {
   /**
-   * Opens all that the item is in, and scrolls to it: to the `top`, the `center` or the `bottom`, or
-   * as little as shows it, which is `nearest`.
+   * Opens all that the item is in, and scrolls to it: to the `start`, the `center` or the `end` of
+   * the tree, or as little as shows it, which is `nearest`.
    */
-  reveal: (id: string, place?: 'top' | 'center' | 'bottom' | 'nearest') => void
+  reveal: (id: string, place?: 'start' | 'center' | 'end' | 'nearest') => void
 }
 
 /** What was held down with a press. */

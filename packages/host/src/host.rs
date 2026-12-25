@@ -1203,8 +1203,8 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             let index = payload["index"].as_f64().unwrap_or(0.) as usize;
 
             match payload["to"].as_str() {
-                Some("start") => state.move_rows(id, |rows| rows.go(index, pixels("offset"))),
-                Some("end") => state.move_rows(id, Rows::end),
+                Some("row") => state.move_rows(id, |rows| rows.go(index, pixels("offset"))),
+                Some("tail") => state.move_rows(id, Rows::end),
                 Some("by") => {
                     let scroll = state.scroll(id);
 

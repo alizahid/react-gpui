@@ -206,7 +206,7 @@ impl Rows {
         self.sought.set(None);
     }
 
-    /// Brings a row into view: `top`, `center` and `bottom` say where, and anything else is the
+    /// Brings a row into view: `start`, `center` and `end` say where, and anything else is the
     /// least that shows it. Only a list of equal rows is asked where.
     pub fn show(&self, index: usize, place: &str) {
         let Some(last) = self.count.get().checked_sub(1) else {
@@ -223,9 +223,9 @@ impl Rows {
                 }
             }
             Kind::Uniform(handle) => match place {
-                "top" => handle.scroll_to_item_strict(index, ScrollStrategy::Top),
+                "start" => handle.scroll_to_item_strict(index, ScrollStrategy::Top),
                 "center" => handle.scroll_to_item_strict(index, ScrollStrategy::Center),
-                "bottom" => handle.scroll_to_item_strict(index, ScrollStrategy::Bottom),
+                "end" => handle.scroll_to_item_strict(index, ScrollStrategy::Bottom),
                 _ => handle.scroll_to_item(index, ScrollStrategy::Nearest),
             },
         }
@@ -813,7 +813,7 @@ mod tests {
 
         window.call(
             "rows",
-            json!({ "id": LIST, "to": "start", "index": 30, "offset": 5 }),
+            json!({ "id": LIST, "to": "row", "index": 30, "offset": 5 }),
         );
         assert_eq!(told(&mut window), ["0..5", "30", "30..36"]);
         window.call("rows", json!({ "id": LIST, "to": "by", "offset": -45 }));
@@ -821,9 +821,11 @@ mod tests {
         // Half of an odd count, and above the row, where there is nothing.
         window.call(
             "rows",
-            json!({ "id": LIST, "to": "start", "index": 30.5, "offset": -45 }),
+            json!({ "id": LIST, "to": "row", "index": 30.5, "offset": -45 }),
         );
         assert_eq!(told(&mut window), ["30", "30..35"]);
+        window.call("rows", json!({ "id": LIST, "to": "tail" }));
+        assert_eq!(told(&mut window).last().unwrap(), "995..1000");
     }
 
     #[test]
@@ -882,8 +884,8 @@ mod tests {
         let mut window = window("uniform-list", &json!({}), 0..60, 20.);
 
         for (place, shown) in [
-            ("top", "30..35"),
-            ("bottom", "26..31"),
+            ("start", "30..35"),
+            ("end", "26..31"),
             ("center", "28..33"),
             // It shows already.
             ("nearest", "28..33"),

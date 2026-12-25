@@ -92,12 +92,12 @@ export interface UniformListProps extends RowsProps {
 /** What a `ref` on a `<UniformList>` gives you. */
 export interface UniformListHandle extends FocusHandle {
   /**
-   * Scrolls the row to the `top`, the `center` or the `bottom` of the list, or as little as shows
+   * Scrolls the row to the `start`, the `center` or the `end` of the list, or as little as shows
    * it, which is `nearest` and not at all if it shows.
    */
   scrollToItem: (
     index: number,
-    place?: 'top' | 'center' | 'bottom' | 'nearest'
+    place?: 'start' | 'center' | 'end' | 'nearest'
   ) => void
 }
 
@@ -213,8 +213,8 @@ export function List({
         go('by', {
           offset,
         }),
-      scrollTo: (to) => go('start', to),
-      scrollToEnd: () => go('end'),
+      scrollTo: (to) => go('row', to),
+      scrollToEnd: () => go('tail'),
       scrollToItem: (index) =>
         go('nearest', {
           index,
