@@ -54,16 +54,10 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex_col()
         .when(hint, |trigger| {
             trigger
-                .capture_any_mouse_down(move |_, _, cx| {
-                    let hover = hover(node, cx);
-
-                    // It is not back until the pointer or the keyboard is.
-                    hover.coming.take();
-                    hover.keyboard.set(false);
-                    hover.trigger.set(false);
-
-                    if node.flag("open", cx) {
-                        close(node, cx);
+                .capture_any_mouse_down(move |_, _, cx| pressed(node, cx))
+                .capture_key_down(move |event, _, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        pressed(node, cx);
                     }
                 })
                 .on_key_down(|event, window, cx| {
@@ -96,6 +90,19 @@ pub fn card(popup: Node) -> Hovered {
             changed(trigger, on, window, cx);
         }
     })
+}
+
+/// Closes a tooltip. It is not back until the pointer or the keyboard is.
+fn pressed(node: Node, cx: &mut App) {
+    let hover = hover(node, cx);
+
+    hover.coming.take();
+    hover.keyboard.set(false);
+    hover.trigger.set(false);
+
+    if node.flag("open", cx) {
+        close(node, cx);
+    }
 }
 
 fn keyboard(node: Node, window: &mut Window, cx: &mut App) -> Rc<Keyboard> {
@@ -392,6 +399,21 @@ mod tests {
             window.wait(1000);
             assert_eq!(changes(&mut window), NOTHING);
         }
+    }
+
+    #[test]
+    fn a_key_that_presses_what_a_tooltip_is_about_closes_it() {
+        let opens = [tooltip(3, WINDOW, [100., 20.])];
+        let mut window = answers([triggers(&opens), vec![stop(10, 3)]].concat(), &opens);
+
+        window.key("tab");
+        assert_eq!(changes(&mut window), opened(3, true));
+        window.key("enter");
+
+        let heard = changes(&mut window);
+
+        assert_eq!(heard[..1], opened(3, false));
+        assert!(heard[1].starts_with("click 10"), "{heard:?}");
     }
 
     #[test]
