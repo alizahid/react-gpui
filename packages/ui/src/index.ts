@@ -116,6 +116,36 @@ export {
   type DialogTriggerProps,
 } from './dialog'
 export {
+  Dock,
+  type DockCloseEvent,
+  DockContent,
+  DockDropIndicator,
+  type DockEvent,
+  type DockGroup,
+  DockHandle,
+  type DockHandleProps,
+  DockPanel,
+  type DockPanelInfo,
+  type DockPanelProps,
+  type DockProps,
+  DockTab,
+  DockTabClose,
+  DockTabList,
+  type DockTabListProps,
+  type DockTabProps,
+} from './dock'
+export {
+  type DockEdge,
+  type DockLayout,
+  type DockNode,
+  type DockPlace,
+  type DockSide,
+  type DockSplit,
+  type DockTabs,
+  moveDockPanel,
+  selectDockPanel,
+} from './dock-layout'
+export {
   type ChartHover,
   type ChartHoverEvent,
   ChartTooltip,

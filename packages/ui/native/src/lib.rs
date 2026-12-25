@@ -6,6 +6,7 @@ mod calendar;
 mod chart;
 mod checkbox;
 mod common;
+mod dock;
 mod figure;
 mod grid_layout;
 mod hover;
@@ -49,6 +50,13 @@ impl Module for Ui {
             ("chart-part", figure::part),
             ("chart-tooltip", figure::tooltip),
             ("checkbox", checkbox::checkbox),
+            ("dock", dock::dock),
+            ("dock-content", dock::content),
+            ("dock-drop-indicator", dock::indicator),
+            ("dock-handle", dock::handle),
+            ("dock-split", dock::split),
+            ("dock-tab", dock::tab),
+            ("dock-tab-list", dock::list),
             ("grid-drag-handle", grid_layout::drag_handle),
             ("grid-item", grid_layout::item),
             ("grid-layout", grid_layout::grid),

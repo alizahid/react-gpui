@@ -5,6 +5,7 @@ await import('./calendar')
 await import('./charts')
 await import('./color-picker')
 await import('./controls')
+await import('./dock')
 await import('./layout')
 await import('./overlays')
 

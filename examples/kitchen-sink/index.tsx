@@ -77,6 +77,7 @@ import type { ReactNode } from 'react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import logo from '~/assets/logo.svg'
 import { Charts } from './charts'
+import { Docks } from './dock'
 import { Button, Card, Colors, spacing, themes } from './kit'
 import { LayoutCards } from './layout'
 import { Overlays } from './overlays'
@@ -2485,6 +2486,7 @@ function KitchenSink() {
             <Choices />
             <Amounts />
             <Sections />
+            <Docks />
             <Paged />
             <Pickers />
             <LayoutCards />
