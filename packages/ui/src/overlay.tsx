@@ -124,12 +124,18 @@ export function useOverlay({
   closeOnEscape = true,
   closeOnPressOutside = true,
   defaultOpen = false,
+  disabled = false,
   onChange,
   open: given,
-}: OverlayProps): Overlay {
+}: OverlayProps & { disabled?: boolean }): Overlay {
   const anchor = useId()
   const [open, setOpen] = useControlled(given, defaultOpen)
   const [told, setTold] = useState<Pick<Overlay, 'description' | 'title'>>({})
+
+  // One that is turned off closes, and is not open again as it is turned on. It tells of nothing.
+  if (disabled && open && given === undefined) {
+    setOpen(false)
+  }
 
   return {
     ...told,
@@ -140,7 +146,7 @@ export function useOverlay({
     },
     closeOnEscape,
     closeOnPressOutside,
-    open,
+    open: open && !disabled,
     tell: (part, text) => setTold((all) => ({ ...all, [part]: text })),
   }
 }
@@ -166,18 +172,29 @@ export function useTold(
 }
 
 /**
- * The text React has been given.
+ * The text React has been given, but for that in a part that has none of its own to say.
  * ponytail: not what a component in there makes, which is known only once it has rendered. The host
  * could tell the text of a node if that is ever wanted.
  */
-function textOf(children: ReactNode, between: string): string {
+export function textOf(
+  children: ReactNode,
+  between: string,
+  without?: unknown
+): string {
   return Children.toArray(children)
     .map((child) => {
       if (isValidElement<{ children?: ReactNode }>(child)) {
-        return textOf(child.props.children, child.type === Text ? '' : between)
+        return child.type === without
+          ? ''
+          : textOf(
+              child.props.children,
+              child.type === Text ? '' : between,
+              without
+            )
       }
 
       return typeof child === 'object' ? '' : child
     })
+    .filter((text) => text !== '')
     .join(between)
 }

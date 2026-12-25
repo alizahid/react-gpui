@@ -320,6 +320,7 @@ pub mod tests {
             ("ui.number-input-field", "view"),
             ("ui.otp-input", "view"),
             ("ui.time-field", "view"),
+            ("ui.select-trigger", "view"),
             ("ui.slider-thumb", "ui.slider"),
         ]) {
             let props = |off: bool| json!({ "disabled": off, "events": ["focus"] });

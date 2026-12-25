@@ -221,6 +221,10 @@ export const nav = [
         title: 'ColorPicker',
       },
       {
+        slug: 'ui/combobox',
+        title: 'Combobox',
+      },
+      {
         slug: 'ui/dialog',
         title: 'Dialog',
       },
@@ -303,6 +307,10 @@ export const nav = [
       {
         slug: 'ui/scrollbar',
         title: 'Scrollbar',
+      },
+      {
+        slug: 'ui/select',
+        title: 'Select',
       },
       {
         slug: 'ui/selectable-text',

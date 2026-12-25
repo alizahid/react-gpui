@@ -1,0 +1,366 @@
+export const description = 'A text field that finds what is typed in a list'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPopup,
+  ComboboxTrigger,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  box: {
+    width: 200,
+    padding: 8,
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':focus-within': '#2563eb',
+    },
+  },
+  input: {
+    flex: 1,
+  },
+  popup: {
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 6,
+    background: '#ffffff',
+  },
+  item: {
+    padding: 6,
+    borderRadius: 4,
+    background: {
+      ':highlighted': '#e2e8f0',
+    },
+  },
+})
+
+const cities = [
+  { id: 'ams', name: 'Amsterdam' },
+  { id: 'ber', name: 'Berlin' },
+  { id: 'dub', name: 'Dublin' },
+]
+
+export function City() {
+  return (
+    <Combobox style={styles.box}>
+      <ComboboxInput
+        aria-label="City"
+        placeholder="Type a city"
+        style={styles.input}
+      />
+      <ComboboxTrigger aria-label="Cities">
+        <Text>▾</Text>
+      </ComboboxTrigger>
+      <ComboboxPopup
+        aria-label="Cities"
+        offset={4}
+        style={styles.popup}
+      >
+        {cities.map(({ id, name }) => (
+          <ComboboxItem
+            key={id}
+            style={styles.item}
+            value={id}
+          >
+            <Text>{name}</Text>
+          </ComboboxItem>
+        ))}
+        <ComboboxEmpty>
+          <Text>No such city</Text>
+        </ComboboxEmpty>
+      </ComboboxPopup>
+    </Combobox>
+  )
+}
+```
+
+`Combobox` is the box around the field, and the list opens under all of it. What is inside it is in a row. A press beside the field is one on the field. The `ComboboxTrigger` is for the pointer, and can be left out.
+
+`:highlighted` in the style of a `ComboboxItem` is for the one that the keys or the pointer are on, and `:selected` for the one that is chosen, as it is in a `ComboboxItemIndicator`.
+
+## What is chosen and what is typed
+
+They are two things. `value`, `defaultValue` and `onChange` are what is chosen, by its `value`, or `null` for nothing. `text`, `defaultText` and `onTextChange` are what is typed. Leave `value` or `text` out and the `Combobox` keeps that itself.
+
+While nothing is typed the field shows the text of the item that is chosen. Typing opens the list and chooses nothing yet. Once an item is chosen or the list closes, what was typed is gone and `text` is empty again. To empty the field is to choose nothing.
+
+`open`, `defaultOpen` and `onOpenChange` are for the list, as in a [`Select`](/docs/ui/select).
+
+The text of an item is that in it, or its `text`. [Select](/docs/ui/select#what-it-is-called) says what an item is called while the list is closed.
+
+## Any text
+
+With `freeText` what is typed can be something else than an item. It stays in the field and in `text` as the list closes, and to choose an item is to have its text typed. Nothing is highlighted until an arrow key is pressed, so Return leaves the text as it is:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPopup,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const fonts = ['Georgia', 'Menlo']
+
+export function Font() {
+  const [font, setFont] = useState('Menlo')
+
+  return (
+    <Combobox
+      freeText
+      onTextChange={(event) =>
+        setFont(event.text)
+      }
+      text={font}
+    >
+      <ComboboxInput aria-label="Font" />
+      <ComboboxPopup aria-label="Fonts">
+        {fonts.map((name) => (
+          <ComboboxItem
+            key={name}
+            value={name}
+          >
+            <Text>{name}</Text>
+          </ComboboxItem>
+        ))}
+      </ComboboxPopup>
+    </Combobox>
+  )
+}
+```
+
+`value` is that of the item if one was chosen and its text has not been edited since, and `null` otherwise.
+
+## Several
+
+With `multiple`, `value` is a list, in the order they were chosen, and the list stays open. The field shows only what is typed. What has been chosen is for you to show, in the box or anywhere else:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Button,
+  Combobox,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPopup,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const people = ['Ada', 'Grace', 'Linus']
+
+export function Guests() {
+  const [guests, setGuests] = useState([
+    'Ada',
+  ])
+
+  return (
+    <Combobox
+      multiple
+      onChange={(event) =>
+        setGuests(event.value)
+      }
+      style={{
+        flexWrap: 'wrap',
+        gap: 4,
+      }}
+      value={guests}
+    >
+      {guests.map((guest) => (
+        <Button
+          aria-label={`Not ${guest}`}
+          key={guest}
+          onClick={() =>
+            setGuests(
+              guests.filter(
+                (other) => other !== guest
+              )
+            )
+          }
+        >
+          <Text>{guest}</Text>
+        </Button>
+      ))}
+      <ComboboxInput
+        aria-label="Guests"
+        style={{ flex: 1, minWidth: 80 }}
+      />
+      <ComboboxPopup aria-label="People">
+        {people.map((name) => (
+          <ComboboxItem
+            key={name}
+            value={name}
+          >
+            <Text>{name}</Text>
+          </ComboboxItem>
+        ))}
+      </ComboboxPopup>
+    </Combobox>
+  )
+}
+```
+
+Backspace in an empty field takes the last one off.
+
+## Which items show
+
+The items that have what is typed somewhere in their text show, in capitals or not, and the first of them is highlighted. A list that opens by a press or an arrow key shows them all.
+
+Turn `filter` off to choose them yourself, as when they come from a server. `onTextChange` says what to look for, and the items inside the `ComboboxPopup` are the ones that show:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPopup,
+} from '@react-gpui/ui'
+import { useEffect, useState } from 'react'
+
+export function Packages() {
+  const [text, setText] = useState('')
+  const [found, setFound] = useState<
+    string[]
+  >([])
+
+  useEffect(() => {
+    let wanted = true
+
+    fetch(
+      `https://example.com/?q=${encodeURIComponent(text)}`
+    )
+      .then((response) => response.json())
+      .then((names: string[]) => {
+        if (wanted) {
+          setFound(names)
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      wanted = false
+    }
+  }, [text])
+
+  return (
+    <Combobox
+      filter={false}
+      onTextChange={(event) =>
+        setText(event.text)
+      }
+      text={text}
+    >
+      <ComboboxInput aria-label="Package" />
+      <ComboboxPopup aria-label="Packages">
+        {found.map((name) => (
+          <ComboboxItem
+            key={name}
+            value={name}
+          >
+            <Text>{name}</Text>
+          </ComboboxItem>
+        ))}
+      </ComboboxPopup>
+    </Combobox>
+  )
+}
+```
+
+When items come, go or change places while the list is open, the same one stays highlighted for as long as it is there, by its `value`. While something is typed and no arrow key or pointer has gone to one, it is the first.
+
+`ComboboxEmpty` shows while no item does. Without it the list is not there then.
+
+A thousand items are quick. Each of them is drawn in each frame, seen or not, and React makes them all as the list opens, so with ten thousand turn `filter` off and render the first hundred that match.
+
+## Keys
+
+The keyboard stays in the field, and Left, Right, Home and End move the caret.
+
+- Down and Up open the list, with the one that is chosen highlighted, or the first. So do Option and Down, or Alt and Down.
+- While it is open they go to the next and the one before, and stop at the ends. A `disabled` one is passed over. Page Up and Page Down go ten.
+- Return chooses the one that is highlighted and closes the list. With none highlighted it only closes it. While the list is closed or not there it calls the `onSubmit` of the `ComboboxInput`.
+- Escape closes the list and chooses nothing. So do Tab, which goes on, and Option and Up, or Alt and Up.
+
+In a vertical [`Toolbar`](/docs/ui/toolbar) Up and Down go to the next thing in that, unless the list is open. Typing opens it there, and so do Option and Down, or Alt and Down.
+
+## The pointer
+
+A press on the field opens the list, and one on the `ComboboxTrigger` opens and closes it. A press on an item chooses that and leaves the keyboard in the field. A press anywhere else closes the list, and is heard by what it is on too.
+
+## Where it is
+
+It goes where the list of a [`Select`](/docs/ui/select#where-it-is) does, by the `Combobox` in place of the trigger.
+
+## Groups
+
+A `ComboboxGroup` is around items that go together, and the text of the `ComboboxGroupLabel` in it is what they are called. It is gone while none of its items shows. For a line between two of them, give the group a border.
+
+## Screen readers
+
+The field is read as a combo box that can be typed in, with its text and whether the list is open. Give it an `aria-label`, or it has no name, and the `ComboboxTrigger` one too. The list is read as a list box, which an `aria-label` on the `ComboboxPopup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on.
+
+How many items were found is not said by itself.
+
+A `role` on the field is not taken: it would hide the list from a screen reader.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+### Combobox
+
+<Props of="ComboboxProps" without="Interactions AccessibilityProps Moves" />
+
+### ComboboxInput
+
+It takes the props of an [`Input`](/docs/ui/input), but for those that say what is in it and whether it can be edited.
+
+<Props of="ComboboxInputProps" without="Interactions AccessibilityProps Moves" />
+
+### ComboboxTrigger
+
+<Props of="ComboboxTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### ComboboxPopup
+
+<Props of="ComboboxPopupProps" without="Interactions AccessibilityProps Moves" />
+
+### ComboboxItem
+
+<Props of="ComboboxItemProps" without="Interactions AccessibilityProps Moves" />
+
+### ComboboxEmpty, ComboboxItemIndicator, ComboboxGroup and ComboboxGroupLabel
+
+They take the props of a [`<View>`](/docs/components/view).
+
+## Handle
+
+What a `ref` on the `ComboboxInput` gives
+
+<Props of="FocusHandle" />
+
+## Events
+
+What `onChange` gets. With `multiple` its `value` is a list
+
+<Props of="ComboboxEvent" />
+
+What `onTextChange` gets
+
+<Props of="ComboboxTextEvent" />
+
+What `onOpenChange` gets
+
+<Props of="OpenEvent" />

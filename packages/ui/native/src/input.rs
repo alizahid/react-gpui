@@ -17,10 +17,10 @@ use react_gpui::{
     Node, edit,
     gpui::{
         AnyElement, App, AppContext, Bounds, ContentMask, Context, CursorStyle, Div, Entity,
-        EntityInputHandler, Focusable, Hsla, InteractiveElement, IntoElement, MouseButton,
-        MouseMoveEvent, ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString,
-        Stateful, StatefulInteractiveElement, Styled, Subscription, ViewElement, Window, canvas,
-        div, fill, point, prelude::FluentBuilder, px, size,
+        EntityInputHandler, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement,
+        MouseButton, MouseMoveEvent, ParentElement, PathBuilder, Pixels, RenderOnce, Role,
+        SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, ViewElement,
+        Window, canvas, div, fill, point, prelude::FluentBuilder, px, size,
     },
     json,
 };
@@ -54,6 +54,17 @@ pub struct Field<M: InputModeKind> {
     /// Where in the text a press on the padding was, while the button is held.
     from: Rc<Cell<Option<usize>>>,
     _heard: [Subscription; 2],
+}
+
+impl<M: InputModeKind> Field<M> {
+    /// What it has the keyboard by.
+    pub fn focus(&self, cx: &App) -> FocusHandle {
+        self.state.focus_handle(cx)
+    }
+
+    pub fn is_empty(&self, cx: &App) -> bool {
+        self.state.read(cx).value().is_empty()
+    }
 }
 
 pub type Made<M> = fn(&mut Window, &mut Context<InputBaseState<M>>) -> InputBaseState<M>;

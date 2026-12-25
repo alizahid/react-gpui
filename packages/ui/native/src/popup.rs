@@ -2,8 +2,8 @@ use gpui_base::{Align, Placement, Positioner};
 use react_gpui::{
     Node,
     gpui::{
-        AnyElement, App, Empty, InteractiveElement, IntoElement, ParentElement, Styled, Window,
-        div, prelude::FluentBuilder, px,
+        AnyElement, App, Bounds, Div, Empty, InteractiveElement, IntoElement, ParentElement,
+        Pixels, Stateful, Styled, Window, div, prelude::FluentBuilder, px,
     },
 };
 
@@ -13,11 +13,24 @@ use crate::{
 };
 
 /// How near a popup comes to the edge of the window.
-const MARGIN: f32 = 4.;
+pub const MARGIN: f32 = 4.;
 
 /// What floats at a side of the thing with its `anchor`, or of the box it is in without one: a
-/// popover, a tooltip, the list of a select.
+/// popover, a tooltip.
 pub fn popup(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+    float(node, |popup| popup, |around, _, _| around, window, cx)
+}
+
+/// The same with more on it, for the list of a select. `more` is given it before the app's own
+/// style is on it. `around` is given what is around that, and where the thing is that it is
+/// placed at.
+pub fn float(
+    node: Node,
+    more: impl FnOnce(Stateful<Div>) -> Stateful<Div>,
+    around: impl FnOnce(Div, Bounds<Pixels>, &mut Window) -> Div + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     // What floats over a view is not the view.
     if node.copied(cx) {
         return Empty.into_any_element();
@@ -41,7 +54,7 @@ pub fn popup(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .children(node.contents(window, cx));
     let hint = node.flag("hint", cx);
     let popup = Placed {
-        element: node.view(popup, window, cx),
+        element: node.view(more(popup), window, cx),
         place: layer.place.clone(),
         focus: (!takes).then(|| layer.focus.clone()),
         hovered: (!hint).then(|| hover::card(node)),
@@ -60,11 +73,11 @@ pub fn popup(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     };
     let offset = node.prop("offset", cx).as_f64().unwrap_or(0.) as f32;
 
-    layer.over(move |around, _, cx| {
+    layer.over(move |at, window, cx| {
         // By now whatever it is placed at is where it is in this frame.
-        let around = Place::named(&anchor, cx).map_or(around, |place| place.bounds.get());
+        let at = Place::named(&anchor, cx).map_or(at, |place| place.bounds.get());
 
-        Positioner::side(around)
+        Positioner::side(at)
             .placement(side)
             .align(align)
             .offset(px(offset))
@@ -73,7 +86,7 @@ pub fn popup(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             .when(!hint, Positioner::occlude)
             .child(
                 // Around it, so that the app's own `onKeyDown` on the popup is asked first.
-                div()
+                around(div(), at, window)
                     .key_context(CONTEXT)
                     .on_key_down(move |event, window, cx| key(node, event, window, cx))
                     .child(popup),

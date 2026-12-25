@@ -101,6 +101,24 @@ export {
   ColorSwatch,
   type ColorSwatchProps,
 } from './color-picker'
+export {
+  Combobox,
+  ComboboxEmpty,
+  type ComboboxEvent,
+  ComboboxGroup,
+  ComboboxGroupLabel,
+  ComboboxInput,
+  type ComboboxInputProps,
+  ComboboxItem,
+  ComboboxItemIndicator,
+  type ComboboxItemProps,
+  ComboboxPopup,
+  type ComboboxPopupProps,
+  type ComboboxProps,
+  type ComboboxTextEvent,
+  ComboboxTrigger,
+  type ComboboxTriggerProps,
+} from './combobox'
 export type { ControlProps } from './control'
 export {
   Dialog,
@@ -278,6 +296,23 @@ export {
   type SankeyNodeProps,
 } from './sankey-chart'
 export { Scrollbar, type ScrollbarProps, ScrollbarThumb } from './scrollbar'
+export {
+  Select,
+  type SelectEvent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectItemIndicator,
+  type SelectItemProps,
+  SelectPopup,
+  type SelectPopupProps,
+  type SelectProps,
+  SelectSeparator,
+  SelectTrigger,
+  type SelectTriggerProps,
+  SelectValue,
+  type SelectValueProps,
+} from './select'
 export { SelectableText, type SelectableTextProps } from './selectable-text'
 export {
   SelectionArea,

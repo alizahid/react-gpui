@@ -1,0 +1,292 @@
+export const description = 'One of several things, chosen from a list that opens'
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+} from '@react-gpui/core'
+import {
+  Select,
+  SelectItem,
+  SelectItemIndicator,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@react-gpui/ui'
+
+const styles = StyleSheet.create({
+  trigger: {
+    width: 200,
+    padding: 8,
+    borderWidth: 1,
+    borderRadius: 6,
+    borderColor: {
+      default: '#cbd5e1',
+      ':open': '#2563eb',
+      ':focus-visible': '#2563eb',
+    },
+  },
+  popup: {
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 6,
+    background: '#ffffff',
+  },
+  item: {
+    padding: 6,
+    borderRadius: 4,
+    background: {
+      ':highlighted': '#e2e8f0',
+    },
+  },
+  mark: {
+    marginLeft: 'auto',
+    opacity: {
+      default: 0,
+      ':selected': 1,
+    },
+  },
+})
+
+const cities = [
+  { id: 'ams', name: 'Amsterdam' },
+  { id: 'ber', name: 'Berlin' },
+  { id: 'dub', name: 'Dublin' },
+]
+
+export function City() {
+  return (
+    <Select defaultValue="ber">
+      <SelectTrigger
+        aria-label="City"
+        style={styles.trigger}
+      >
+        <SelectValue placeholder="A city" />
+      </SelectTrigger>
+      <SelectPopup
+        aria-label="Cities"
+        offset={4}
+        style={styles.popup}
+      >
+        {cities.map(({ id, name }) => (
+          <SelectItem
+            key={id}
+            style={styles.item}
+            value={id}
+          >
+            <Text>{name}</Text>
+            <SelectItemIndicator
+              style={styles.mark}
+            >
+              <Text>✓</Text>
+            </SelectItemIndicator>
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  )
+}
+```
+
+`Select` draws nothing itself. `:highlighted` in the style of a `SelectItem` is for the one that the keys or the pointer are on, and `:selected` for the one that is chosen. Without a style for `:highlighted` nobody can see where the arrow keys are.
+
+Leave `value` out and it keeps what is chosen. `defaultValue` is what it starts with, and without it nothing is chosen. With `value`, a press chooses nothing unless `onChange` stores what it gets.
+
+`onChange` is told of what is chosen, so what opens and closes is `open`, `defaultOpen` and `onOpenChange` here.
+
+To choose from what is typed in a field, use a [`Combobox`](/docs/ui/combobox).
+
+## What it is called
+
+The text in a `SelectItem` is what `SelectValue` shows once it is chosen, what is typed to go to it and what a screen reader says. The text in a `SelectItemIndicator` is no part of it. Give the item a `text` if it is to be called something else, as when there is only an icon in it, or more than its name:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { SelectItem } from '@react-gpui/ui'
+
+export function Dublin() {
+  return (
+    <SelectItem text="Dublin" value="dub">
+      <Text>Dublin</Text>
+      <Text>Ireland</Text>
+    </SelectItem>
+  )
+}
+```
+
+The list is not there while it is closed, so the text is looked for in the elements inside the `Select`. One that a component of your own returns is not found there until it has been chosen. Put each `SelectItem` in the `Select` itself, or give `SelectValue` what it is to show as its children. Typing with the list closed finds only those in the `Select` itself.
+
+## More than one
+
+With `multiple`, `value` is a list, in the order they were chosen. The list stays open as one is chosen, and choosing that again takes it off:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const days = ['Monday', 'Tuesday', 'Friday']
+
+export function Days() {
+  const [chosen, setChosen] = useState([
+    'Monday',
+  ])
+
+  return (
+    <Select
+      multiple
+      onChange={(event) =>
+        setChosen(event.value)
+      }
+      value={chosen}
+    >
+      <SelectTrigger aria-label="Days">
+        <SelectValue placeholder="No day">
+          {`${chosen.length} of the days`}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectPopup aria-label="Days">
+        {days.map((day) => (
+          <SelectItem key={day} value={day}>
+            <Text>{day}</Text>
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  )
+}
+```
+
+Without children, `SelectValue` shows the text of each with commas between them.
+
+## Groups
+
+A `SelectGroup` is around items that go together, and the text of the `SelectGroupLabel` in it is what they are called. A `SelectSeparator` is a line between items, and has no height or colour of its own:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectPopup,
+  SelectSeparator,
+} from '@react-gpui/ui'
+
+export function Zones() {
+  return (
+    <SelectPopup>
+      <SelectItem value="utc">
+        <Text>UTC</Text>
+      </SelectItem>
+      <SelectSeparator
+        style={{
+          height: 1,
+          background: '#cbd5e1',
+        }}
+      />
+      <SelectGroup>
+        <SelectGroupLabel>
+          <Text>Europe</Text>
+        </SelectGroupLabel>
+        <SelectItem value="ber">
+          <Text>Berlin</Text>
+        </SelectItem>
+      </SelectGroup>
+    </SelectPopup>
+  )
+}
+```
+
+## Where it is
+
+The list is at one `side` of the trigger, `offset` pixels from it, and at the other when there is no room for it and more there. It is drawn over the rest of the window and is as wide as the trigger, or wider if what is in it is. A `minWidth` in its style takes the place of that, and `minWidth: 0` with a `width` makes it narrower.
+
+It is never higher than there is room for beside the trigger, and scrolls. A `maxHeight` in its style makes it lower than that. It opens with the one that is chosen in sight.
+
+Any number of a thousand items or so is quick. Each item is drawn in each frame, though, seen or not, so with many thousands use a [`Combobox`](/docs/ui/combobox) that shows some of them.
+
+## Keys
+
+The keyboard stays on the trigger while the list is open.
+
+While it is closed:
+
+- Return, Space, Up and Down open it, with the one that is chosen highlighted, or the first.
+- Home and End open it at the first and at the last.
+- Letters choose the next item that starts with them, without opening it. With `multiple` they do nothing.
+
+While it is open:
+
+- Up and Down go to the one before and the next, and stop at the ends. A `disabled` one is passed over. Page Up and Page Down go ten, and Home and End to the first and the last.
+- Letters go to the next item that starts with them. The same letter again goes on to the next one with it. A second without one starts a new word.
+- Return and Space choose the one that is highlighted, and close it. With `multiple` it stays open.
+- Tab chooses the one that is highlighted and goes on. With `multiple` it only goes on. Option and Up, or Alt and Up, do the same without going on.
+- Escape closes it and chooses nothing.
+
+In a vertical [`Toolbar`](/docs/ui/toolbar) Up and Down go to the next thing in that, unless the list is open. Return and Space open it there.
+
+## The pointer
+
+A press on the trigger opens the list, and closes it. A press on an item chooses that, and one anywhere else closes it and is heard by what it is on too. The item under the pointer is highlighted as the pointer moves, and not when the list scrolls under it.
+
+macOS opens its own lists on the press of the button and chooses where it is let go. This one opens as the button is let go, and takes a second press to choose.
+
+## Screen readers
+
+The trigger is read as a combo box, with the text of what is chosen for its value and whether it is open. Give it an `aria-label`, or it has no name. The list is read as a list box, which an `aria-label` on the `SelectPopup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on. The items of a group are read with its label.
+
+A `role` on the trigger takes the place of its own, and the list may not be read then.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation), for all but `Select`:
+
+### Select
+
+<Props of="SelectProps" />
+
+### SelectTrigger
+
+<Props of="SelectTriggerProps" without="Interactions AccessibilityProps Moves" />
+
+### SelectValue
+
+It takes the props of a [`<Text>`](/docs/components/text).
+
+<Props of="SelectValueProps" without="TextProps Interactions AccessibilityProps Moves" />
+
+### SelectPopup
+
+<Props of="SelectPopupProps" without="Interactions AccessibilityProps Moves" />
+
+### SelectItem
+
+<Props of="SelectItemProps" without="Interactions AccessibilityProps Moves" />
+
+### SelectItemIndicator, SelectGroup, SelectGroupLabel and SelectSeparator
+
+They take the props of a [`<View>`](/docs/components/view).
+
+## Handle
+
+What a `ref` on the `SelectTrigger` gives
+
+<Props of="FocusHandle" />
+
+## Events
+
+What `onChange` gets. With `multiple` its `value` is a list
+
+<Props of="SelectEvent" />
+
+What `onOpenChange` gets
+
+<Props of="OpenEvent" />

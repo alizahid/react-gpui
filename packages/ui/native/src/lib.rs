@@ -5,6 +5,7 @@ mod button;
 mod calendar;
 mod chart;
 mod checkbox;
+mod combobox;
 mod common;
 mod dock;
 mod editor;
@@ -14,6 +15,7 @@ mod hover;
 mod input;
 mod layer;
 mod link;
+mod list;
 mod markdown;
 mod modal;
 mod nav_stack;
@@ -26,6 +28,7 @@ mod radio;
 mod resizable;
 mod sankey_chart;
 mod scrollbar;
+mod select;
 mod selection;
 mod slider;
 mod switch;
@@ -59,6 +62,9 @@ impl Module for Ui {
             ("chart-part", figure::part),
             ("chart-tooltip", figure::tooltip),
             ("checkbox", checkbox::checkbox),
+            ("combobox", combobox::combobox),
+            ("combobox-input", combobox::text),
+            ("combobox-trigger", combobox::trigger),
             ("dock", dock::dock),
             ("dock-content", dock::content),
             ("dock-drop-indicator", dock::indicator),
@@ -77,6 +83,10 @@ impl Module for Ui {
             ("html", markdown::html),
             ("input", input::input),
             ("link", link::link),
+            ("list", list::list),
+            ("list-empty", list::empty),
+            ("list-group", list::group),
+            ("list-option", list::option),
             ("markdown", markdown::markdown),
             ("modal", modal::modal),
             ("nav-page", nav_stack::page),
@@ -94,6 +104,7 @@ impl Module for Ui {
             ("sankey-chart", sankey_chart::sankey_chart),
             ("scrollbar", scrollbar::scrollbar),
             ("scrollbar-thumb", scrollbar::thumb),
+            ("select-trigger", select::trigger),
             ("selectable-text", selection::text),
             ("selection-area", selection::area),
             ("slider", slider::slider),
