@@ -6,7 +6,8 @@ use std::{rc::Rc, time::Duration};
 
 use gpui::{
     AnyWindowHandle, App, AppContext, HeadlessAppContext, InputEvent, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, TestAppContext, point, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, TestAppContext, VisualTestContext,
+    point, px, size,
 };
 use serde_json::{Value as Json, json};
 
@@ -239,6 +240,17 @@ impl Harness {
 /// What a screen reader is told of a window with this commit in it, once the keyboard is in the
 /// node `focus`: GPUI's own account of it, for a person to read.
 pub fn spoken(modules: &[Factory], commit: Json, focus: u32) -> Json {
+    spoken_after(modules, commit, |host, _| {
+        (host.state.borrow().wanted.borrow_mut()).push((focus, Ask::Focus));
+    })
+}
+
+/// The same, once this has been done in the window, with a screen reader on.
+pub(crate) fn spoken_after(
+    modules: &[Factory],
+    commit: Json,
+    act: impl FnOnce(&Host, &mut VisualTestContext),
+) -> Json {
     let mut cx = TestAppContext::single();
     let host = cx.update(|cx| host(modules, cx));
 
@@ -248,24 +260,26 @@ pub fn spoken(modules: &[Factory], commit: Json, focus: u32) -> Json {
     let window = cx.update(|window, _| window.window_handle());
 
     host.state.borrow_mut().windows.insert(WINDOW, window);
-    host.state
-        .borrow_mut()
-        .wanted
-        .borrow_mut()
-        .push((focus, Ask::Focus));
     cx.simulate_accessibility_activation();
+    act(&host, cx);
 
     for _ in 0..2 {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear(cx);
-        });
-        cx.run_until_parked();
+        frame(cx);
     }
 
     let tree = cx.update(|window, _| window.debug_a11y_tree_json());
 
     serde_json::from_str(&tree.unwrap()).unwrap()
+}
+
+/// Draws a frame, after what was to be done before it.
+pub(crate) fn frame(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.simulate_next_frame(cx);
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
 }
 
 #[cfg(target_os = "macos")]

@@ -157,9 +157,9 @@ pub struct Scroller {
 /// The size JavaScript was last told a view has, kept from frame to frame.
 pub type Laid = Rc<Cell<Option<Size<Pixels>>>>;
 
-/// A scrolling view as what is inside it sees it: its handle, the axes it scrolls along and
-/// where it is in the window. A `<List>` has no handle, and is asked in GPUI's own way.
-type Around = (Option<ScrollHandle>, Point<bool>, Bounds<Pixels>);
+/// A scrolling view as what is inside it sees it, the axes it scrolls along and where it is in
+/// the window.
+type Around = (Scroll, Point<bool>, Bounds<Pixels>);
 
 thread_local! {
     /// The scrolling views around the element being laid out, outermost first.
@@ -410,9 +410,7 @@ impl Element for Scrolled {
             rows.begin();
         }
 
-        let handle = scroll.list().is_none().then(|| scroll.handle.clone());
-
-        AROUND.with_borrow_mut(|around| around.push((handle, *axes, bounds)));
+        AROUND.with_borrow_mut(|around| around.push((scroll.clone(), *axes, bounds)));
         self.inner.prepaint(window, cx);
         AROUND.with_borrow_mut(Vec::pop);
 
@@ -534,15 +532,20 @@ fn toward(target: Bounds<Pixels>, axes: Point<bool>, view: Bounds<Pixels>) -> Po
 /// Moves the scrolling views around what is at `target` so that it shows, the nearest first.
 fn reveal(mut target: Bounds<Pixels>, window: &mut Window) {
     AROUND.with_borrow(|around| {
-        for (handle, axes, view) in around.iter().rev() {
+        for (scroll, axes, view) in around.iter().rev() {
             let by = toward(target, *axes, *view);
 
             // ponytail: a view that cannot go this far stops short when it is next laid out, and
-            // the views around it are not told. They move as if it had. And of a list inside a row
-            // of another, only the inner one moves: GPUI's lists hear one request at a time.
-            match handle {
-                Some(handle) => handle.set_offset(handle.offset() + by),
-                None => window.request_autoscroll(target),
+            // the views around it are not told. They move as if it had.
+            if scroll.list().is_some() {
+                let scroll = scroll.clone();
+
+                // GPUI has a list to itself while it lays out its rows. Asked for its own way to
+                // do this, it lays them out again in the same frame, and panics at the second
+                // node of a row that a screen reader is told of.
+                window.on_next_frame(move |_, _| scroll.go(scroll.offset() + by));
+            } else {
+                scroll.handle.set_offset(scroll.handle.offset() + by);
             }
 
             target.origin += by;

@@ -589,7 +589,7 @@ mod tests {
     use gpui::{MouseButton, ScrollDelta, ScrollEvent};
 
     use super::*;
-    use crate::harness::{Harness, WINDOW, at, spoken};
+    use crate::harness::{Harness, WINDOW, at, frame, spoken, spoken_after};
 
     const LIST: u32 = 2;
 
@@ -610,6 +610,7 @@ mod tests {
                     json!(["props", row, { "index": index }]),
                     json!(["create", view, "view"]),
                     json!(["props", view, {
+                        "aria-label": index.to_string(),
                         "events": ["click", "focus"],
                         "focusable": true,
                         "style": [{ "d": {
@@ -1058,6 +1059,43 @@ mod tests {
             if drawn(&mut window) {
                 assert_eq!(seen(&mut window, 5.), Some(1), "{kind}");
             }
+        }
+    }
+
+    #[test]
+    fn tab_shows_all_of_a_row_that_shows_in_part() {
+        for kind in ["list", "uniform-list"] {
+            let mut window = window(kind, &json!({}), 0..40, 30.);
+
+            window.activate();
+
+            for _ in 0..4 {
+                window.key("tab");
+            }
+
+            window.update(|window, cx| window.simulate_next_frame(cx));
+            window.draw();
+
+            if drawn(&mut window) {
+                assert_eq!(seen(&mut window, 5.), Some(0), "{kind}");
+                assert_eq!(seen(&mut window, 15.), Some(1), "{kind}");
+            }
+        }
+    }
+
+    #[test]
+    fn tab_goes_on_past_the_last_row_with_a_screen_reader_on() {
+        for kind in ["list", "uniform-list"] {
+            let commit = [list(kind, &json!({})), rows(0..40, 30.)].concat();
+            let read = spoken_after(&[], commit.into(), |_, cx| {
+                for _ in 0..12 {
+                    cx.simulate_keystrokes("tab");
+                    frame(cx);
+                }
+            });
+            let focus = read["gpui_focus"].as_str().unwrap();
+
+            assert_eq!(read["nodes"][focus]["aria"]["label"], "11", "{read}");
         }
     }
 
