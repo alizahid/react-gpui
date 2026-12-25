@@ -51,7 +51,7 @@ export function Save() {
 }
 ```
 
-A `TooltipTrigger` goes around one control. It is a view of its own, in a column, and takes a `style`. The control can be `disabled`, and the tooltip can say why.
+A `TooltipTrigger` goes around one control. It is a view of its own, in a column, and takes a `style`, where `:open` is for while the tooltip is open. The control can be `disabled`, and the tooltip can say why.
 
 It opens once the pointer has been on the control for `openDelay`, and closes as the pointer leaves. If another tooltip is open, or closed less than 300 milliseconds ago, it opens at once. It also opens at once when the keyboard comes to the control by a key, and closes when the keyboard leaves. A press on the control closes it, with the pointer, Return or Space, and so does Escape.
 

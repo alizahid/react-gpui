@@ -37,23 +37,23 @@ The drag states do not change text.
 
 ## States of a component
 
-A component from a package can be in a state of its own, such as a checkbox that is checked:
+The components of [`@react-gpui/ui`](/docs/packages/ui) have states of their own. A component from [a package of yours](/docs/packages/native-modules) has one of them while the prop of that name is `true`, such as `checked` for `:checked` and `inRange` for `:in-range`.
 
 | Condition | When |
 | --- | --- |
-| `:open` | it is `open` |
-| `:outside` | it is `outside`, as a day of another month |
-| `:today` | it is `today` |
-| `:in-range` | it is `inRange` |
-| `:checked` | it is `checked` |
-| `:indeterminate` | it is `indeterminate` |
-| `:pressed` | it is `pressed` |
-| `:selected` | it is `selected` |
-| `:highlighted` | it is `highlighted` |
-| `:dragging` | it is `dragging` |
-| `:entering` | it is `entering` |
-| `:exiting` | it is `exiting` |
-| `:invalid` | it is `invalid` |
+| `:open` | the [`AccordionItem`](/docs/ui/accordion) is open, for its header and trigger too, or the [`Collapsible`](/docs/ui/collapsible). For a trigger, what it opens is: a [`Popover`](/docs/ui/popover), a [`Dialog`](/docs/ui/dialog), an [`AlertDialog`](/docs/ui/alert-dialog), a [`Sheet`](/docs/ui/sheet), a [`HoverCard`](/docs/ui/hover-card), a [`Tooltip`](/docs/ui/tooltip), a [`Select`](/docs/ui/select), a [`Combobox`](/docs/ui/combobox), a [`DatePicker`](/docs/ui/date-picker), or the months or years of a [`Calendar`](/docs/ui/calendar). For a [`TreeItem`](/docs/ui/tree) and its trigger, the item is |
+| `:outside` | the [`CalendarDay`](/docs/ui/calendar) is of another month |
+| `:today` | the [`CalendarDay`](/docs/ui/calendar) is today |
+| `:in-range` | the [`CalendarDay`](/docs/ui/calendar) is in the range, the ends too |
+| `:checked` | the [`Checkbox`](/docs/ui/checkbox) or the [`Switch`](/docs/ui/switch) is on, or the [`Radio`](/docs/ui/radio-group) or the [`QuestionnaireChoice`](/docs/ui/questionnaire) is chosen |
+| `:indeterminate` | the [`Checkbox`](/docs/ui/checkbox) is neither on nor off, or the [`Progress`](/docs/ui/progress) has no `value` |
+| `:pressed` | the [`Toggle`](/docs/ui/toggle) is in |
+| `:selected` | it is the one chosen: a [`Tab`](/docs/ui/tabs), a [`DockTab`](/docs/ui/dock), a day, a month or a year of a [`Calendar`](/docs/ui/calendar), a [`ColorSwatch`](/docs/ui/color-picker), a [`SelectItem`](/docs/ui/select), a [`ComboboxItem`](/docs/ui/combobox) or a [`TreeItem`](/docs/ui/tree). For an [`OtpCell`](/docs/ui/otp-input) or a [`TimeFieldSegment`](/docs/ui/time-field), it is the one that keys are for |
+| `:highlighted` | the arrow keys or the pointer are on the [`SelectItem`](/docs/ui/select) or the [`ComboboxItem`](/docs/ui/combobox), or the keys are at the [`TreeItem`](/docs/ui/tree) |
+| `:dragging` | the pointer has hold of it: a [`DockTab`](/docs/ui/dock), a [`DockHandle`](/docs/ui/dock), a [`ResizableHandle`](/docs/ui/resizable), a [`GridItem`](/docs/ui/grid-layout), or a [`Scrollbar`](/docs/ui/scrollbar) and its thumb |
+| `:entering` | for the first frame of a [`Presence`](/docs/ui/presence), a [`Toast`](/docs/ui/toast) or a [`NavPage`](/docs/ui/nav-stack) |
+| `:exiting` | for as long as one of those three stays once it is taken away |
+| `:invalid` | what is in it is wrong: an [`Input`](/docs/ui/input), a [`Textarea`](/docs/ui/textarea), a [`NumberInput`](/docs/ui/number-input), an [`OtpInput`](/docs/ui/otp-input), a [`TimeField`](/docs/ui/time-field), a [`Select`](/docs/ui/select), a [`Combobox`](/docs/ui/combobox) or a [`DatePicker`](/docs/ui/date-picker) that is `invalid`, a [`ColorInput`](/docs/ui/color-picker) with no colour in it, or a [`QuestionnaireItem`](/docs/ui/questionnaire) with an error |
 
 When more than one matches, the lowest in this table wins. Each of them wins over a breakpoint, and the states in the table above win over all of these.
 
