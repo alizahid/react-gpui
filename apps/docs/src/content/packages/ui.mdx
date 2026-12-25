@@ -1,4 +1,4 @@
-export const description = 'Controls and text fields with behaviour, and no look of their own.'
+export const description = 'Controls, text fields, dialogs, trees and charts with behaviour, and no look of their own.'
 
 ```bash
 bun add @react-gpui/ui
@@ -8,25 +8,93 @@ If the app is not a new one, update `@react-gpui/core` and `@react-gpui/host` wi
 
 The package has the parts of an interface that are hard to get right: the keyboard, dragging, selecting and editing text, undo, input methods and what a screen reader is told. How they look is up to you. It is made from [gpui-base](https://crates.io/crates/gpui-base), GPUI's own set of components without a style.
 
+## What is in it
+
+### To press and to choose
+
 | Component | What it is |
 | --- | --- |
-| [`Accordion`](/docs/ui/accordion) | Items that open and close, one under the other |
-| [`Avatar`](/docs/ui/avatar) | A picture of someone, or their initials until it is there |
 | [`Button`](/docs/ui/button) | Something to press |
 | [`Checkbox`](/docs/ui/checkbox) | Something that is on, off or partly on |
-| [`Collapsible`](/docs/ui/collapsible) | One thing that opens and closes |
-| [`Input`](/docs/ui/input) | A text field of one line |
 | [`Link`](/docs/ui/link) | Something to press that goes somewhere |
-| [`Pagination`](/docs/ui/pagination) | Which pages to show when there are many |
-| [`Progress`](/docs/ui/progress) | How far something has come |
 | [`RadioGroup`](/docs/ui/radio-group) | Several things of which one is chosen |
+| [`Select`](/docs/ui/select) | One thing, or several, chosen from a list that opens |
 | [`Slider`](/docs/ui/slider) | A value, or a range, chosen along a line |
 | [`Switch`](/docs/ui/switch) | A setting that is on or off |
-| [`Table`](/docs/ui/table) | Rows and cells that a screen reader knows for a table |
-| [`Tabs`](/docs/ui/tabs) | Panels of which one is shown |
-| [`Textarea`](/docs/ui/textarea) | A text field of many lines |
 | [`Toggle`](/docs/ui/toggle) | A button that stays pressed in, alone or in a group |
 | [`Toolbar`](/docs/ui/toolbar) | Controls that the arrow keys go between |
+
+### To type and to pick
+
+| Component | What it is |
+| --- | --- |
+| [`Calendar`](/docs/ui/calendar) | A month of days, to choose one of or a range |
+| [`ColorPicker`](/docs/ui/color-picker) | A colour, by sliders, from a few or typed |
+| [`Combobox`](/docs/ui/combobox) | A field whose list narrows as you type |
+| [`DatePicker`](/docs/ui/date-picker) | A button with a date on it, which opens a calendar |
+| [`Editor`](/docs/ui/editor) | A text field for code |
+| [`Input`](/docs/ui/input) | A text field of one line |
+| [`NumberInput`](/docs/ui/number-input) | A number, typed or changed a step at a time |
+| [`OtpInput`](/docs/ui/otp-input) | A code, with a cell for each character |
+| [`Questionnaire`](/docs/ui/questionnaire) | Questions that are answered one after the other |
+| [`Textarea`](/docs/ui/textarea) | A text field of many lines |
+| [`TimeField`](/docs/ui/time-field) | A time of the day, typed a part at a time |
+
+### Over the window
+
+| Component | What it is |
+| --- | --- |
+| [`AlertDialog`](/docs/ui/alert-dialog) | A question that has to be answered before anything else |
+| [`Dialog`](/docs/ui/dialog) | Something that has to be done or closed first |
+| [`HoverCard`](/docs/ui/hover-card) | More about something, while the pointer is on it |
+| [`Popover`](/docs/ui/popover) | Something that opens beside what is pressed |
+| [`Sheet`](/docs/ui/sheet) | A dialog at a side of the window |
+| [`ToastStack`](/docs/ui/toast) | What has happened, said for a while |
+| [`Tooltip`](/docs/ui/tooltip) | What a control is for, in a few words |
+
+### To arrange
+
+| Component | What it is |
+| --- | --- |
+| [`Accordion`](/docs/ui/accordion) | Headings that each open and close what is under them |
+| [`Collapsible`](/docs/ui/collapsible) | One thing that opens and closes |
+| [`Dock`](/docs/ui/dock) | Panels in tabs and splits that are dragged about |
+| [`GridLayout`](/docs/ui/grid-layout) | Boxes on a grid that are moved and resized |
+| [`NavStack`](/docs/ui/nav-stack) | Pages on top of each other |
+| [`Presence`](/docs/ui/presence) | Something that is seen to come and go |
+| [`Resizable`](/docs/ui/resizable) | Panels with handles between them |
+| [`Tabs`](/docs/ui/tabs) | Panels of which one is shown |
+
+### Rows and scrolling
+
+| Component | What it is |
+| --- | --- |
+| [`Pagination`](/docs/ui/pagination) | Which pages to show when there are many |
+| [`Scrollbar`](/docs/ui/scrollbar) | Where a view or a list is, and something to drag it by |
+| [`Table`](/docs/ui/table) | Rows and cells that a screen reader knows for a table |
+| [`Tree`](/docs/ui/tree) | Rows that open to show the rows in them |
+| [`VirtualList`](/docs/ui/virtual-list) | Many things whose sizes you know before they are drawn |
+
+### To read
+
+| Component | What it is |
+| --- | --- |
+| [`Avatar`](/docs/ui/avatar) | A picture of someone, or their initials until it is there |
+| [`Markdown`, `Html`](/docs/ui/markdown) | Text with headings, lists, tables and links in it |
+| [`Progress`](/docs/ui/progress) | How far something has come |
+| [`SelectableText`](/docs/ui/selectable-text) | Text that can be selected and copied |
+| [`SelectionArea`](/docs/ui/selection-area) | Several texts that are selected as one |
+
+### Charts
+
+| Component | What it is |
+| --- | --- |
+| [`Chart`](/docs/ui/chart) | Lines, areas and bars on two axes |
+| [`PieChart`](/docs/ui/pie-chart) | The parts of a whole, as a pie or a ring |
+| [`RadarChart`](/docs/ui/radar-chart) | Lines and areas around a middle |
+| [`SankeyChart`](/docs/ui/sankey-chart) | What flows from where to where, and how much |
+
+There is no menu in it. [Context menus](/docs/guides/overlays#context-menus) says how to make one, and an app's own menus are a [`<MenuBar>`](/docs/components/menu-bar).
 
 ## Styles
 
@@ -70,7 +138,7 @@ export function Save() {
 
 Give what has the keyboard a style too, under `:focus` or `:focus-visible`. There is none unless you do.
 
-What a control is in is a condition as well, and it is one for its own parts too, such as a `CheckboxIndicator`, but not for a `<View>` or a `<Text>` in it: `:checked`, `:indeterminate`, `:open`, `:pressed`, `:selected` and `:disabled`. So the box of a checkbox can fill as the checkbox is turned on, though the press was on its label:
+What a component is in is a condition as well, such as `:checked`, `:open`, `:selected` or `:dragging`. Its page says which it has, and [Conditions](/docs/reference/conditions#states-of-a-component) lists them all. It is one for its own parts too, such as a `CheckboxIndicator`, but not for a `<View>` or a `<Text>` in it. So the box of a checkbox can fill as the checkbox is turned on, though the press was on its label:
 
 ```tsx
 import { Text } from '@react-gpui/core'
