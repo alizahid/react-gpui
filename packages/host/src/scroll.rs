@@ -37,6 +37,8 @@ pub struct Scroll {
     pub handle: ScrollHandle,
     /// The rows of a list.
     pub rows: Option<Rc<Rows>>,
+    /// The axes it scrolls along, as it was last built.
+    pub axes: Rc<Cell<Point<bool>>>,
     /// Where the view was when JavaScript was last told.
     told: Rc<Cell<Point<Pixels>>>,
     /// The thumb being dragged: its axis, then where the pointer and the view were on that axis
@@ -61,9 +63,11 @@ impl Scroll {
     /// What to keep for a node.
     pub fn of(node: Option<&Node>) -> Self {
         let handle = ScrollHandle::new();
+        let rows = node.and_then(|node| Rows::of(node, &handle));
 
         Self {
-            rows: node.and_then(|node| Rows::of(node, &handle)),
+            axes: Rc::new(Cell::new(point(false, rows.is_some()))),
+            rows,
             handle,
             ..Self::default()
         }
@@ -89,12 +93,10 @@ impl Scroll {
         )
     }
 
-    /// The size of what shows of it.
-    pub fn view(&self) -> Size<Pixels> {
-        self.list().map_or_else(
-            || self.handle.bounds().size,
-            |list| list.viewport_bounds().size,
-        )
+    /// Where in the window what shows of it is.
+    pub fn view(&self) -> Bounds<Pixels> {
+        self.list()
+            .map_or_else(|| self.handle.bounds(), ListState::viewport_bounds)
     }
 
     fn set(&self, to: Point<Pixels>) {
@@ -144,6 +146,15 @@ impl Scroll {
         if let Some((from, to, began)) = self.glide.get() {
             self.glide.set(Some((from + by, to + by, began)));
         }
+    }
+
+    /// Moves the view so that what is at `target` shows in it, and gives where that is then.
+    pub fn reveal(&self, mut target: Bounds<Pixels>) -> Bounds<Pixels> {
+        let before = self.at();
+
+        self.go(before + toward(target, self.axes.get(), self.view()), false);
+        target.origin += self.at() - before;
+        target
     }
 
     /// Takes a move under way as far as it has got by now. It says when the move began if that
@@ -785,19 +796,26 @@ impl Element for Scrolled {
     }
 }
 
+/// How far a view that scrolls is to move for what is at `target` to show in it.
+fn toward(target: Bounds<Pixels>, axes: Point<bool>, view: Bounds<Pixels>) -> Point<Pixels> {
+    let mut by = Point::default();
+
+    if axes.x {
+        by.x = shift(target.left(), target.right(), view.left(), view.right());
+    }
+
+    if axes.y {
+        by.y = shift(target.top(), target.bottom(), view.top(), view.bottom());
+    }
+
+    by
+}
+
 /// Moves the scrolling views around what is at `target` so that it shows, the nearest first.
 fn reveal(mut target: Bounds<Pixels>, window: &mut Window) {
     AROUND.with_borrow(|around| {
         for (handle, axes, view) in around.iter().rev() {
-            let mut by = Point::default();
-
-            if axes.x {
-                by.x = shift(target.left(), target.right(), view.left(), view.right());
-            }
-
-            if axes.y {
-                by.y = shift(target.top(), target.bottom(), view.top(), view.bottom());
-            }
+            let by = toward(target, *axes, *view);
 
             // ponytail: a view that cannot go this far stops short when it is next laid out, and
             // the views around it are not told. They move as if it had. And of a list inside a row

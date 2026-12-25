@@ -312,6 +312,8 @@ impl Host {
             .collect();
         let state = Rc::new(RefCell::new(State {
             draws,
+            roots: modules.values().filter_map(|it| it.root()).collect(),
+            grips: modules.values().filter_map(|it| it.grip()).collect(),
             ..State::default()
         }));
         let modules = Rc::new(RefCell::new(modules));

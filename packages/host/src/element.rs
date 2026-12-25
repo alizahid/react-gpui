@@ -1,18 +1,21 @@
 //! What a package draws with: a node of React's tree to read, and all the host does for a node
 //! of its own, done for an element the package makes.
 
-use std::{any::TypeId, cell::RefCell, rc::Rc};
+use std::{any::TypeId, cell::RefCell, iter::successors, ops::Range, rc::Rc, sync::Arc};
 
 use gpui::{
-    AnyElement, AnyWindowHandle, App, Axis, ElementId, FocusHandle, Hsla, IntoElement, Pixels,
-    Point, Size, StatefulInteractiveElement, Styled, Window, point, px,
+    AnyElement, AnyWindowHandle, App, Axis, Bounds, ElementId, FocusHandle, HighlightStyle, Hsla,
+    ImageCacheError, IntoElement, Pixels, Point, RenderImage, Size, StatefulInteractiveElement,
+    Styled, Window, point, px,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
     host::{HostHandle, emit},
+    images,
     scroll::Scroll,
     style,
+    text::Paragraph,
     tree::{self, Ask, State},
     view,
 };
@@ -123,6 +126,47 @@ impl Node {
     /// A prop that is a colour, written as one in a style is: `#rrggbb`.
     pub fn color(self, name: &str, cx: &App) -> Option<Hsla> {
         self.read(cx, |_, node| node.props.get(name).and_then(style::color))?
+    }
+
+    /// The text in it as the one string it is, as a `<Text>` has it, and the style of each part of
+    /// that which a `<Text>` nested in it gives one. A nested one's `onClick` is not known of here.
+    pub fn text(self, window: &Window, cx: &App) -> (String, Vec<(Range<usize>, HighlightStyle)>) {
+        let width = f32::from(window.viewport_size().width);
+        let said = self.read(cx, |state, node| Paragraph::of(state, node, width));
+
+        said.map(|said| (said.text, said.highlights))
+            .unwrap_or_default()
+    }
+
+    /// The image a `src` names, once it is there, for GPUI's `ImageSource::Custom`. It is found,
+    /// fetched, kept and let go of as that of an `<Image>` with this `src` is, and the view that
+    /// asks is drawn again when it is there.
+    pub fn image(
+        self,
+        src: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+        // ponytail: read again in each frame, and GPUI keeps what it decodes for as long as the
+        // app runs. Keep it on the node if an app has large ones in what a package draws.
+        if let Some(image) = tree::embedded(src) {
+            return Arc::new(image).use_render_image(window, cx).map(Ok);
+        }
+
+        let source = self.read(cx, |state, _| state.resource(src))?;
+
+        images::load(&(source, None), window, cx).map(|image| image.map(|(image, _)| image))
+    }
+
+    /// Scrolls to what is at these bounds of the window, such as a line of the text in it. The node
+    /// moves, if it scrolls, and the views and lists around it. As `scroll`, it is for an event.
+    pub fn reveal(self, mut bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        for node in successors(Some(self), |node| node.parent(cx)).collect::<Vec<_>>() {
+            if let Some(scroll) = node.scroller(cx) {
+                bounds = scroll.reveal(bounds);
+                node.scrolled_to(&scroll, window, cx);
+            }
+        }
     }
 
     /// The node it is in, for a part to find what it is a part of.
@@ -333,7 +377,7 @@ impl Node {
         Some(Scrolled {
             at: -scroll.at(),
             max: scroll.max(),
-            view: scroll.view(),
+            view: scroll.view().size,
         })
     }
 
@@ -344,12 +388,18 @@ impl Node {
         if let Some(scroll) = self.scroller(cx) {
             let max = scroll.max();
             let to = point(to.x.clamp(px(0.), max.x), to.y.clamp(px(0.), max.y));
-            let listens = self.read(cx, |_, node| node.hears("scroll")) == Some(true);
 
             scroll.go(-to, false);
-            scroll.tell(self.id, listens, cx);
-            window.refresh();
+            self.scrolled_to(&scroll, window, cx);
         }
+    }
+
+    /// Has JavaScript hear of a move, and the window drawn again.
+    fn scrolled_to(self, scroll: &Scroll, window: &mut Window, cx: &mut App) {
+        let listens = self.read(cx, |_, node| node.hears("scroll")) == Some(true);
+
+        scroll.tell(self.id, listens, cx);
+        window.refresh();
     }
 
     /// Says that a scrollbar of the node is being dragged, or has been let go. Until then the
@@ -404,7 +454,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        Context, Module, Reply,
+        Context, Grip, Module, Reply, Root,
         harness::{Harness, WINDOW},
     };
 
@@ -1020,6 +1070,19 @@ mod tests {
             assert_eq!(window.color(25., 25.), GREEN);
         }
 
+        // And back to a part of the other, by where that is now.
+        window.update(|window, cx| {
+            let part = Bounds::new(crate::harness::at(0., -50.), gpui::size(px(50.), px(20.)));
+
+            Node::find(&json!(3), cx).unwrap().reveal(part, window, cx);
+        });
+        window.draw();
+        assert!(types(&mut window).contains(&"2 scroll".to_owned()));
+
+        if drawn {
+            assert_eq!(window.color(25., 25.), BLUE);
+        }
+
         window.input(gpui::MouseDownEvent {
             position: crate::harness::at(40., 40.),
             modifiers: gpui::Modifiers::default(),
@@ -1425,9 +1488,139 @@ mod tests {
             assert_eq!(scrolled(&mut window, 11), None, "{kind}");
             assert!(scroll(&mut window, 50.), "{kind}");
             assert_eq!(scrolled(&mut window, 2), Some([50., 200., 100.]), "{kind}");
+
+            // What is at a place in the window, asked for by something in a row.
+            window.update(|window, cx| {
+                let below = Bounds::new(point(px(0.), px(100.)), gpui::size(px(10.), px(50.)));
+
+                Node::find(&json!(11), cx)
+                    .unwrap()
+                    .reveal(below, window, cx);
+            });
+            window.draw();
+            assert_eq!(scrolled(&mut window, 2), Some([100., 200., 100.]), "{kind}");
+
             // No further than its end.
             assert!(scroll(&mut window, 900.), "{kind}");
             assert_eq!(scrolled(&mut window, 2), Some([200., 200., 100.]), "{kind}");
+        }
+    }
+
+    /// Draws nothing itself, and adds to every window.
+    struct Under;
+
+    impl Module for Under {
+        fn name(&self) -> &'static str {
+            "under"
+        }
+
+        fn elements(&self) -> &'static [(&'static str, Draw)] {
+            &[("text", |node, window, cx| {
+                let (text, highlights) = node.text(window, cx);
+
+                // As long as the text, and as tall as it has parts of another style.
+                node.decorate(column(node), window, cx)
+                    .w(px(text.len() as f32))
+                    .h(px(highlights.len() as f32 * 10.))
+                    .into_any_element()
+            })]
+        }
+
+        fn root(&self) -> Option<Root> {
+            Some(|root, _, _| {
+                root.child(div().absolute().size_full().bg(gpui::red()))
+                    .on_action(|_: &crate::edit::Copy, _, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string("under".to_owned()));
+                    })
+            })
+        }
+
+        fn grip(&self) -> Option<Grip> {
+            Some(|| {
+                div()
+                    .absolute()
+                    .size_full()
+                    .bg(gpui::blue())
+                    .into_any_element()
+            })
+        }
+    }
+
+    #[test]
+    fn what_a_package_adds_to_a_window_is_under_what_the_app_draws() {
+        let mut window = Harness::with(100., 100., &[module, |_| Box::new(Under)]);
+        let bar = |drags: bool| json!({ "dragWindow": drags, "style": [square(40., "#00ff00")] });
+
+        window.activate();
+        window.commit(Json::Array(
+            [
+                node(2, "view", WINDOW, bar(false)),
+                node(3, "view", 2, json!({ "style": [square(10., "#ffffff")] })),
+            ]
+            .concat(),
+        ));
+
+        let colors = |window: &mut Harness| {
+            [(5., 5.), (30., 30.), (80., 80.)].map(|(x, y)| window.color(x, y))
+        };
+        let white = Some([255, 255, 255]);
+        let drawn = window.color(5., 5.).is_some();
+
+        if drawn {
+            assert_eq!(colors(&mut window), [white, GREEN, RED]);
+        }
+
+        // A view that drags the window has the grip, under what is in it, which stays in place.
+        window.commit(json!([["props", 2, bar(true)]]));
+
+        if drawn {
+            assert_eq!(colors(&mut window), [white, BLUE, RED]);
+        }
+
+        // It hears what nothing else in the window does.
+        window.update(|window, cx| window.dispatch_action(Box::new(crate::edit::Copy), cx));
+        assert_eq!(
+            window.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text())),
+            Some("under".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_package_has_the_text_in_it_as_one() {
+        let mut window = Harness::with(100., 100., &[|_| Box::new(Under)]);
+
+        window.commit(Json::Array(
+            [
+                node(
+                    2,
+                    "under.text",
+                    WINDOW,
+                    json!({ "style": [{ "d": { "background": "#00ff00" } }] }),
+                ),
+                vec![
+                    json!(["create", 3, "raw"]),
+                    json!(["text", 3, "x".repeat(20)]),
+                ],
+                node(
+                    4,
+                    "paragraph",
+                    2,
+                    json!({ "style": [{ "d": { "text": { "font_weight": 700 } } }] }),
+                ),
+                vec![
+                    json!(["create", 5, "raw"]),
+                    json!(["text", 5, "y".repeat(30)]),
+                    json!(["append", 4, 5]),
+                    json!(["insert", 2, 3, 4]),
+                ],
+            ]
+            .concat(),
+        ));
+
+        if window.color(5., 5.).is_some() {
+            assert_eq!(window.color(48., 8.), GREEN);
+            assert_eq!(window.color(52., 8.), RED);
+            assert_eq!(window.color(48., 12.), RED);
         }
     }
 }

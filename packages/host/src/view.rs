@@ -27,7 +27,7 @@ use gpui::{
 use serde_json::{Value as Json, json};
 
 use crate::{
-    a11y,
+    Grip, a11y,
     host::{HostHandle, emit},
     images, rows, scroll, stats,
     style::{self, Motion},
@@ -212,6 +212,11 @@ impl Render for RootView {
         // Parsed by `components.tsx`, like every colour in a style.
         let background = node.props.get("backgroundColor").and_then(style::color);
 
+        // Before what the app draws is made, as a package may find something out here for that.
+        let root = state
+            .roots
+            .iter()
+            .fold(root, |root, add| add(root, window, cx));
         let started = Instant::now();
         let children: Vec<_> = node
             .children
@@ -478,12 +483,18 @@ pub fn build(
             };
             let enabled = node.flag("focusable") && !node.flag("disabled");
             let (focus, reveal) = focus(state, node, id, enabled, window, cx);
+            let grips: &[Grip] = if node.flag("dragWindow") && !copying {
+                &state.grips
+            } else {
+                &[]
+            };
             // A View lays its children out in a column, as in React Native. GPUI's div is a block.
             let view = div()
                 .flex()
                 .flex_col()
                 .id(id as usize)
                 .when_some(focus, |view, focus| view.track_focus(&focus))
+                .children(grips.iter().map(|grip| grip()))
                 .children(children);
 
             viewed(
@@ -896,6 +907,7 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
     let scroll = (!copying && !list && (axes.x || axes.y)).then(|| {
         let scroll = state.scroll(id);
 
+        scroll.axes.set(axes);
         *scroll.snaps.borrow_mut() = node
             .props
             .get("snapToOffsets")

@@ -80,12 +80,32 @@ pub trait Module {
         &[]
     }
 
+    /// What it does to the element every window has all that the app draws in, in each frame. What
+    /// it gives a child is painted before anything of the app's, so it hears of an event first
+    /// as it goes in, and last as it comes out. An action it listens to is heard wherever in the
+    /// window the keyboard is, once nothing nearer has heard it. Left alone, it does nothing.
+    fn root(&self) -> Option<Root> {
+        None
+    }
+
+    /// What it puts in each view that drags the window by `dragWindow`, under what the app has
+    /// there. It is to be `absolute`, so that it takes no room. Left alone, it puts nothing there.
+    fn grip(&self) -> Option<Grip> {
+        None
+    }
+
     /// Called once, when the module is made and before the app runs, with GPUI's context: to
     /// give GPUI something for as long as the app is there, such as key bindings. A reload makes
     /// the module again, and calls this again, in the same process: the bindings have gone by
     /// then, and anything else is still there. Left alone, it does nothing.
     fn start(&mut self, _cx: &mut App) {}
 }
+
+/// Adds to the root of a window: see [`Module::root`]. No JavaScript runs during it.
+pub type Root = fn(gpui::Div, &mut gpui::Window, &mut App) -> gpui::Div;
+
+/// Makes what goes in a view that drags the window: see [`Module::grip`].
+pub type Grip = fn() -> gpui::AnyElement;
 
 /// The app a module is made for.
 #[derive(Clone)]

@@ -17,6 +17,7 @@ use gpui::{AnyWindowHandle, FocusHandle, Image, ImageFormat, Resource, StyleRefi
 use serde_json::{Map, Value as Json};
 
 use crate::{
+    Grip, Root,
     element::Draw,
     images::{Drawing, Key},
     rows::Rows,
@@ -207,6 +208,9 @@ pub struct State {
     pub load: u32,
     /// What packages draw, by the kinds of node they draw it for: `ui.button`.
     pub draws: HashMap<String, Draw>,
+    /// What packages do to the root of every window, and put in every view that drags one.
+    pub roots: Vec<Root>,
+    pub grips: Vec<Grip>,
     /// What packages keep for their nodes from frame to frame. It is behind a `RefCell` because
     /// that is made while the tree is borrowed for a frame.
     pub kept: RefCell<HashMap<u32, Kept>>,
@@ -277,6 +281,8 @@ impl Default for State {
         Self {
             load: LOADS.fetch_add(1, Ordering::Relaxed),
             draws: HashMap::new(),
+            roots: Vec::new(),
+            grips: Vec::new(),
             kept: RefCell::default(),
             nodes: HashMap::from([(ROOT, Node::default())]),
             windows: HashMap::new(),
@@ -460,17 +466,21 @@ impl State {
 
     /// What an `<Image>` shows.
     pub fn image(&self, node: &Node) -> Resource {
-        let src = node
-            .props
-            .get("src")
-            .and_then(Json::as_str)
-            .unwrap_or_default();
+        self.resource(
+            node.props
+                .get("src")
+                .and_then(Json::as_str)
+                .unwrap_or_default(),
+        )
+    }
 
+    /// What a `src` names, for something that is about to show it.
+    pub fn resource(&self, src: &str) -> Resource {
         let source = source(&self.root, src);
 
         if matches!(source, Resource::Uri(_)) && self.offline.replace(false) {
             eprintln!(
-                "react-gpui: an <Image> has a URL for its src ({src}), and this app has nothing \
+                "react-gpui: an image has a URL for its src ({src}), and this app has nothing \
                  to fetch it with. Add @react-gpui/networking to the app's dependencies."
             );
         }
