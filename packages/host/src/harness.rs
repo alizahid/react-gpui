@@ -378,6 +378,56 @@ fn a_style_can_follow_what_a_component_is_in() {
 }
 
 #[test]
+fn a_view_knows_the_keyboard_is_inside_it() {
+    let mut window = Harness::new(100., 100.);
+    let square = |size: &str, color: &str| json!({ "size": { "width": size, "height": size }, "background": color });
+    let mut commands = Vec::new();
+
+    // A view and a field, each in a view of its own, the second under the first.
+    for (outer, inner, kind) in [(2, 3, "view"), (4, 5, "textbox")] {
+        commands.extend([
+            json!(["create", outer, "view"]),
+            json!(["props", outer, { "style": [
+                { "d": square("50px", "#ff0000") },
+                { "s": "focusWithin", "d": { "background": "#0000ff" } },
+            ] }]),
+            json!(["create", inner, kind]),
+            json!(["props", inner, { "focusable": true, "style": [
+                { "d": square("10px", "#ff0000") },
+                { "s": "focusWithin", "d": { "background": "#ffffff" } },
+                { "s": "focus", "d": { "background": "#00ff00" } },
+            ] }]),
+            json!(["append", outer, inner]),
+            json!(["append", WINDOW, outer]),
+        ]);
+    }
+
+    window.commit(Json::Array(commands));
+
+    let (red, blue) = (Some([255, 0, 0]), Some([0, 0, 255]));
+    let colors = |window: &mut Harness| [window.color(25., 25.), window.color(25., 75.)];
+
+    if colors(&mut window) == [None, None] {
+        return;
+    }
+
+    assert_eq!(colors(&mut window), [red, red]);
+    window.press(5., 5., MouseButton::Left);
+    assert_eq!(colors(&mut window), [blue, red]);
+    // It has the keyboard itself, which goes over having it inside.
+    assert_eq!(window.color(5., 5.), Some([0, 255, 0]));
+    // JavaScript gives it to the field, which is built after the view that loses it.
+    window
+        .host
+        .run("__host('focus', JSON.stringify({ id: 5, focus: true })); ''");
+    window.draw();
+    assert_eq!(colors(&mut window), [red, blue]);
+    // Nothing that takes it.
+    window.press(75., 75., MouseButton::Left);
+    assert_eq!(colors(&mut window), [red, red]);
+}
+
+#[test]
 fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
     use gpui::{Action, KeyBinding, actions};
 

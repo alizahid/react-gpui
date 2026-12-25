@@ -426,7 +426,7 @@ fn build(
                 view = view.track_focus(&focus);
             }
 
-            let mut view = decorate(view, state, node, id, width);
+            let mut view = decorate(view, state, node, id, width, window);
             let drags = node.flag("drag") || node.props.contains_key("dragFiles");
             let sized = (drags && !copying).then(scroll::Laid::default);
 
@@ -494,6 +494,7 @@ fn build(
                 node,
                 id,
                 width,
+                window,
             )
             .block_mouse_except_scroll()
             .children(children);
@@ -566,7 +567,7 @@ fn build(
                 Some(Role::Label) => div().id(id as usize).aria_value(text.clone()),
                 _ => div().id(id as usize).aria_label(text.clone()),
             };
-            let paragraph = decorate(element, state, node, id, width);
+            let paragraph = decorate(element, state, node, id, width, window);
             let styled = StyledText::new(text).with_highlights(said.highlights);
 
             // Something to click in it makes it GPUI's `InteractiveText`, for the hand over what
@@ -652,7 +653,7 @@ fn build(
             }
             .object_fit(fit);
 
-            let image = decorate(image.id(id as usize), state, node, id, width);
+            let image = decorate(image.id(id as usize), state, node, id, width, window);
 
             animated(image, state, node, id)
         }
@@ -697,7 +698,7 @@ fn build(
             )
             .size_full();
 
-            decorate(element, state, node, id, width)
+            decorate(element, state, node, id, width, window)
                 .child(drawn)
                 .into_any_element()
         }
@@ -714,7 +715,7 @@ fn build(
                 .when(!node.flag("multiline"), Styled::justify_center)
                 .id(id as usize);
 
-            decorate(field, state, node, id, width)
+            decorate(field, state, node, id, width, window)
                 .children(text)
                 .into_any_element()
         }
@@ -729,6 +730,14 @@ fn build(
             input.update(cx, |input, _| input.sync(node));
 
             let focus = ordered(input.read(cx).focus.clone(), node);
+
+            // The field says itself when the keyboard comes and goes. This is for what it is in.
+            state
+                .focuses
+                .borrow_mut()
+                .entry(id)
+                .or_insert_with(|| (focus.clone(), false));
+
             let multiline = node.flag("multiline");
 
             // A disabled field is not in the window's focus order and listens to nothing but the
@@ -767,7 +776,7 @@ fn build(
                     |field, placeholder| field.aria_placeholder(placeholder.to_owned()),
                 );
 
-            let field = decorate(field, state, node, id, width)
+            let field = decorate(field, state, node, id, width, window)
                 .when(enabled, move |field| {
                     field
                         .on_key_down(move |event, window, cx| {
@@ -846,6 +855,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     node: &Node,
     id: u32,
     width: f32,
+    window: &Window,
 ) -> E {
     // In the order of `Pseudo`, which the styles of a drag go on in.
     let mut conditional: BTreeMap<Pseudo, Rc<StyleRefinement>> = BTreeMap::new();
@@ -971,6 +981,12 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     let files = node.hears("dropFiles");
 
     for (pseudo, refinement) in conditional {
+        // GPUI has a style for what is inside of what has the keyboard, and none for what has it
+        // inside. Only a state of the pointer's goes over this one, so it is as good as its own.
+        if pseudo == Pseudo::FocusWithin && !within(state, id, window) {
+            continue;
+        }
+
         let menu = menu.clone();
         let refine = move |mut style: StyleRefinement| {
             style.refine(&refinement);
@@ -987,7 +1003,12 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
             Pseudo::Active => element.active(refine),
             Pseudo::Focus => element.focus(refine),
             Pseudo::FocusVisible => element.focus_visible(refine),
-            Pseudo::FocusWithin => element.in_focus(refine),
+            Pseudo::FocusWithin => {
+                let style = refine(StyleRefinement::default());
+
+                element.style().refine(&style);
+                element
+            }
             Pseudo::GroupHover => element.group_hover(groups[&pseudo].to_owned(), refine),
             Pseudo::GroupActive => element.group_active(groups[&pseudo].to_owned(), refine),
             // While anything is dragged over its group. GPUI styles nothing on an element
@@ -1241,6 +1262,27 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     }
 
     element
+}
+
+/// Whether this or something inside it has the keyboard.
+/// ponytail: it looks through all that has had the keyboard, for each view that asks. Look once
+/// a frame if a window is ever full of `:focus-within`.
+fn within(state: &State, id: u32, window: &Window) -> bool {
+    let focuses = state.focuses.borrow();
+    let mut at = focuses
+        .iter()
+        .find(|(_, (handle, _))| handle.is_focused(window))
+        .map(|(&focused, _)| focused);
+
+    while let Some(node) = at {
+        if node == id {
+            return true;
+        }
+
+        at = state.nodes.get(&node).and_then(|node| node.parent);
+    }
+
+    false
 }
 
 /// Sets what an `animation` or a `spring` has for `phase`.
@@ -1530,11 +1572,17 @@ fn obey(
     let focus = asked(state, id, Ask::Focus);
     let blur = asked(state, id, Ask::Blur);
     let show = asked(state, id, Ask::Show);
+    let has = handle.is_focused(window);
 
     if enabled && focus {
         window.focus(handle, cx);
     } else if handle.is_focused(window) && (!enabled || blur) {
         window.blur(cx);
+    }
+
+    // What was built before this one had it otherwise, and GPUI draws no other frame for it.
+    if has != handle.is_focused(window) {
+        window.defer(cx, |window, _| window.refresh());
     }
 
     show || handle.is_focused(window) && (focus || scroll::following(window))
