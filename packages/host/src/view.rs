@@ -264,6 +264,7 @@ impl Render for RootView {
                 window.on_mouse_event(|_: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture {
                         PRESSED.set(None);
+                        OVER.set(None);
 
                         let state = cx.global::<HostHandle>().0.state.clone();
                         let state = state.borrow();
@@ -385,11 +386,13 @@ thread_local! {
     /// The view the press under way belongs to: the innermost one under the pointer that takes
     /// presses. A view that drags the window does so only for a press of its own.
     static PRESSED: Cell<Option<u32>> = const { Cell::new(None) };
+    /// The `<Anchored>` it is in, which has the pointer even where nothing in it takes presses.
+    static OVER: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
 /// Whether the last press belongs to something inside a node, and so is not one on the node.
 pub fn pressed_inside(state: &State, id: u32) -> bool {
-    PRESSED.get().is_some_and(|by| {
+    [PRESSED.get(), OVER.get()].into_iter().flatten().any(|by| {
         // One that is gone was taken away by its own `onClick`, which is called first.
         by != id && (inside(state, by, id) || !state.nodes.contains_key(&by))
     })
@@ -418,11 +421,27 @@ fn pixels(value: &Json) -> Point<Pixels> {
 }
 
 /// A node's `deferred`: its priority among what GPUI paints after the rest of the window.
-fn deferred_priority(node: &Node) -> Option<usize> {
-    node.props
-        .get("deferred")?
-        .as_u64()
-        .map(|priority| priority as usize)
+fn deferred_priority(state: &State, node: &Node) -> Option<usize> {
+    let priority = node.props.get("deferred")?.as_u64()? as usize;
+
+    Some(raised(state, node).saturating_add(priority))
+}
+
+/// How far over the window what this node is in is painted. GPUI has one order for all of a window,
+/// so what is `deferred` in a dialog is to come after the dialog, and not only after the window.
+fn raised(state: &State, node: &Node) -> usize {
+    let raised = state.raised.borrow();
+    let mut around = node.parent.filter(|_| !raised.is_empty());
+
+    while let Some(id) = around {
+        if let Some(&by) = raised.get(&id) {
+            return by;
+        }
+
+        around = state.nodes.get(&id).and_then(|node| node.parent);
+    }
+
+    0
 }
 
 /// The element of a node, or nothing for one that does not show.
@@ -489,6 +508,7 @@ pub fn build(
                 window,
             )
             .block_mouse_except_scroll()
+            .capture_any_mouse_down(move |_, _, _| OVER.set(Some(id)))
             .children(children);
             let prop = |name: &str| node.props.get(name);
             let mut placed = anchored().child(content);
@@ -511,7 +531,7 @@ pub fn build(
 
             let attach = prop("attach").and_then(edge_point);
             let position = prop("position").map(pixels);
-            let priority = deferred_priority(node).unwrap_or(0);
+            let priority = deferred_priority(state, node).unwrap_or_else(|| raised(state, node));
 
             // GPUI wants the box to attach to before anything is laid out. So this sits over the
             // view it is in, taking no room, and lays the content out once it has been told
@@ -731,13 +751,16 @@ pub fn build(
                 .borrow_mut()
                 .retain(|&(wanted, _)| wanted != id);
 
-            scroll::wrap(element, id, None, reveal, listened(state, node, id), None)
+            // `Node::view` sees to one that is painted over the window. This is not that.
+            let laid = listened(state, node, id).filter(|_| !lifted(state, id));
+
+            scroll::wrap(element, id, None, reveal, laid, None)
         }
     };
 
     // GPUI paints in tree order. What it also has is a way to paint an element after the rest
     // of the window, in order of a priority, which is what `deferred` sets.
-    Some(match deferred_priority(node).filter(|_| !copying) {
+    Some(match deferred_priority(state, node).filter(|_| !copying) {
         Some(index) => deferred(element).with_priority(index).into_any_element(),
         None => element,
     })
@@ -826,8 +849,13 @@ impl<E: Element<PrepaintState = Option<Hitbox>>> Element for Told<E> {
     }
 }
 
+/// Whether a package paints what is inside a node over the window: see `Node::raise`.
+pub fn lifted(state: &State, id: u32) -> bool {
+    state.raised.borrow().contains_key(&id)
+}
+
 /// The size JavaScript was last told a node has, if it listens for that.
-fn listened(state: &State, node: &Node, id: u32) -> Option<scroll::Laid> {
+pub fn listened(state: &State, node: &Node, id: u32) -> Option<scroll::Laid> {
     (state.copying.get().is_none() && node.hears("layout"))
         .then(|| state.laid.borrow_mut().entry(id).or_default().clone())
 }
@@ -964,7 +992,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     // takes those. The wheel still goes through, to the list under a row that sticks.
     let copying = state.copying.get();
 
-    if deferred_priority(node).is_some() && copying.is_none() {
+    if deferred_priority(state, node).is_some() && copying.is_none() {
         element = element.block_mouse_except_scroll();
     }
 

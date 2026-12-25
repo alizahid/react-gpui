@@ -247,6 +247,8 @@ pub struct State {
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
     /// The size JavaScript was last told each `<View>` with an `onLayout` has.
     pub laid: RefCell<HashMap<u32, Laid>>,
+    /// What a package paints over the window, and how far: see `Node::raise`.
+    pub raised: RefCell<HashMap<u32, usize>>,
     /// The system's appearance, `dark` or `light`, for a window that has not reported its own yet.
     pub theme: &'static str,
     /// Whether the app has chosen a theme of its own with `setTheme`.
@@ -288,6 +290,7 @@ impl Default for State {
             copying: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
+            raised: RefCell::default(),
             theme: "light",
             forced: false,
             offline: Cell::new(false),
@@ -667,6 +670,7 @@ impl State {
             self.focuses.get_mut().remove(&id);
             self.scrolls.get_mut().remove(&id);
             self.laid.get_mut().remove(&id);
+            self.raised.get_mut().remove(&id);
 
             self.wanted.get_mut().retain(|&(wanted, _)| wanted != id);
             // The menu closed, or the view it was for went.

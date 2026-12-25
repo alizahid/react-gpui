@@ -534,13 +534,14 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `contents(window, cx)` | its children, drawn |
 | `children(cx)` | its children as nodes, to draw each with `draw(window, cx)` or tell apart with `is(kind, cx)` |
 | `parent(cx)` | the node it is in |
-| `pressed_inside(cx)` | whether the last press was on something inside it that has an `onClick` or `onMouseDown` of its own, such as a link in a label |
+| `pressed_inside(cx)` | whether the last press was on something inside it that has an `onClick` or `onMouseDown` of its own, such as a link in a label, or anywhere in an [Anchored](/docs/components/anchored) inside it |
 | `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick`. It does nothing while the component is `disabled`. |
 | `view(element, window, cx)` | makes the element all that a `<View>` is, but for the keyboard |
 | `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |
 | `styled(element, window, cx)` | the styles alone, for an element that takes no events |
 | `focus(None, window, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
 | `copied(cx)` | whether this is the copy that follows the pointer in a drag. Leave out of it an `Entity`, a focus handle of your own and what floats over the element: each can be in one place only. |
+| `raise(priority, cx)` | says that what is inside it is painted over the window, by a `deferred` of this priority. An [Anchored](/docs/components/anchored) in there, or what has a `deferred` of its own, is then painted over it and not under it. |
 | `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. There is one of each type, and it is dropped with the element. |
 
 A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.
@@ -586,7 +587,7 @@ In a [title bar](/docs/guides/title-bar) that moves the window, a press on an el
 
 ### Refs
 
-A `ref` on one has the methods it has on a `<View>`, and an `id`. `scrollIntoView()` and `onLayout` are for an element its own function draws, not for one you make for a child inside its parent's. For a method of your own, call the module with that `id`. `Node::find(&payload["id"], cx)` is the node, and `node.window(cx)` is the window it is in.
+A `ref` on one has the methods it has on a `<View>`, and an `id`. `scrollIntoView()` and `onLayout` are for an element its own function draws, not for one you make for a child inside its parent's. After `node.raise`, `onLayout` is for the element you give `node.view`. For a method of your own, call the module with that `id`. `Node::find(&payload["id"], cx)` is the node, and `node.window(cx)` is the window it is in.
 
 ## The app and GPUI
 

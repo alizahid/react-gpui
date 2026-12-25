@@ -28,7 +28,7 @@ const HEARD: &str = "globalThis.heard = [];
     }; ''";
 
 pub struct Harness {
-    pub(crate) cx: HeadlessAppContext,
+    pub cx: HeadlessAppContext,
     pub(crate) host: Rc<Host>,
     window: AnyWindowHandle,
 }

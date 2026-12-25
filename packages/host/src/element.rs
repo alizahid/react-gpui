@@ -162,7 +162,8 @@ impl Node {
     /// replaced without a word.
     ///
     /// `onLayout` and `ref.scrollIntoView()` are of what the node's own [`Draw`] makes, and not
-    /// of an element something around it makes for it.
+    /// of an element something around it makes for it. After [`Node::raise`], `onLayout` is of the
+    /// element given to this.
     pub fn view<E>(self, element: E, window: &Window, cx: &App) -> AnyElement
     where
         E: Styled + StatefulInteractiveElement + IntoElement + 'static,
@@ -171,7 +172,13 @@ impl Node {
         let state = state.borrow();
 
         match self.of(&state) {
-            Some(node) => view::viewed(element, &state, node, self.id, window, false, None),
+            Some(node) => {
+                let laid = view::lifted(&state, self.id)
+                    .then(|| view::listened(&state, node, self.id))
+                    .flatten();
+
+                view::viewed(element, &state, node, self.id, window, false, laid)
+            }
             None => element.into_any_element(),
         }
     }
@@ -254,9 +261,19 @@ impl Node {
         handle
     }
 
+    /// Says that the package paints what is inside the node over the window, in a GPUI `deferred`
+    /// of this priority. An `<Anchored>` and what has a `deferred` of its own in there are then
+    /// painted over it, and not under it. It holds until it is said again or the node is gone.
+    pub fn raise(self, priority: usize, cx: &App) {
+        self.read(cx, |state, _| {
+            state.raised.borrow_mut().insert(self.id, priority)
+        });
+    }
+
     /// Whether the last press was on something inside it that takes presses, such as a link in its
-    /// text. A checkbox is not to be ticked by one on a link in its label. What takes the keyboard
-    /// by a press and has no `onClick` or `onMouseDown`, as a field, is not known of here.
+    /// text, or anywhere in an `<Anchored>` inside it. A checkbox is not to be ticked by one on a
+    /// link in its label. What takes the keyboard by a press and has no `onClick` or `onMouseDown`,
+    /// as a field, is not known of here.
     pub fn pressed_inside(self, cx: &App) -> bool {
         self.read(cx, |state, _| view::pressed_inside(state, self.id)) == Some(true)
     }
@@ -434,6 +451,10 @@ mod tests {
             return node.view(column(node), window, cx);
         }
 
+        let priority = node.prop("over", cx).as_u64().unwrap_or(0) as usize;
+
+        node.raise(priority, cx);
+
         let content = canvas(
             move |bounds, window, cx| {
                 let mut content = deferred(
@@ -443,6 +464,7 @@ mod tests {
                         .top(bounds.top())
                         .children(node.contents(window, cx)),
                 )
+                .with_priority(priority)
                 .into_any_element();
 
                 content.prepaint_as_root(bounds.origin, window.viewport_size().into(), window, cx);
@@ -456,6 +478,18 @@ mod tests {
             .into_any_element()
     }
 
+    /// Is itself over the window, with a box of another size where it is in that.
+    fn over(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+        node.raise(1, cx);
+
+        let element = column(node).children(node.contents(window, cx));
+
+        div()
+            .size(px(50.))
+            .child(deferred(node.view(element, window, cx)))
+            .into_any_element()
+    }
+
     impl Module for Test {
         fn name(&self) -> &'static str {
             "test"
@@ -466,6 +500,7 @@ mod tests {
                 ("box", whole),
                 ("field", field),
                 ("late", late),
+                ("over", over),
                 ("fold", fold),
                 ("parts", parts),
                 ("alone", alone),
@@ -976,6 +1011,75 @@ mod tests {
             assert_eq!(window.color(5., 30.), GREEN);
             window.key("tab");
             assert_eq!(window.color(5., 5.), BLUE);
+        }
+    }
+
+    #[test]
+    fn what_floats_in_what_a_package_puts_over_the_window_is_over_that() {
+        let mut window = window();
+        let boxed = |size: f32, color: &str| json!({ "style": [square(size, color)] });
+        let mut floats = boxed(10., "#00ff00");
+
+        floats["deferred"] = json!(1);
+        window.commit(Json::Array(
+            [
+                node(2, "test.late", WINDOW, json!({ "over": 100 })),
+                node(3, "view", 2, boxed(40., "#ff0000")),
+                node(4, "anchored", 3, boxed(20., "#0000ff")),
+                node(5, "view", 4, floats),
+                // This is over the window too, and not as far.
+                node(
+                    6,
+                    "view",
+                    WINDOW,
+                    json!({ "deferred": 9, "style": [square(50., "#00ff00")] }),
+                ),
+            ]
+            .concat(),
+        ));
+
+        if window.color(5., 5.).is_some() {
+            let at = [5., 15., 30., 45.].map(|at| window.color(at, at));
+
+            assert_eq!(at, [GREEN, BLUE, RED, GREEN]);
+        }
+    }
+
+    #[test]
+    fn what_a_package_puts_over_the_window_tells_its_own_size() {
+        let mut window = window();
+        let props = json!({ "events": ["layout"], "style": [square(20., "#ff0000")] });
+
+        window.commit(node(2, "test.over", WINDOW, props).into());
+
+        let heard = window.heard();
+
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        assert_eq!(heard[0]["width"], 20.);
+    }
+
+    #[test]
+    fn a_press_anywhere_in_an_anchored_is_inside_what_that_is_in() {
+        let mut window = window();
+        let floats = json!({ "position": { "x": 50, "y": 50 }, "style": [square(20., "#ff0000")] });
+
+        window.commit(Json::Array(
+            [
+                node(2, "test.box", WINDOW, json!({})),
+                node(3, "anchored", 2, floats),
+            ]
+            .concat(),
+        ));
+
+        for (at, inside) in [(60., true), (90., false)] {
+            window.press(at, at, MouseButton::Left);
+            window.update(|_, cx| {
+                for (id, inside) in [(2, inside), (3, false)] {
+                    let node = Node::find(&json!(id), cx).unwrap();
+
+                    assert_eq!(node.pressed_inside(cx), inside, "{id} at {at}");
+                }
+            });
         }
     }
 
