@@ -548,11 +548,13 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `scrolled(cx)` | of a view or a list that scrolls, how far it is, how far it can be and the size of what shows of it. `None` for the rest. |
 | `scroll(to, window, cx)` | scrolls one to a place, and calls its `onScroll`. It is for an event, not for while a frame is made. |
 | `hold(held, window, cx)` | says that a scrollbar of yours for it is being dragged, or has been let go |
+| `set_state(name, on, cx)` | says that it is in a state, such as `highlighted`, that you know of before JavaScript could |
+| `show(cx)` | has the views around it scroll until it shows, as `ref.scrollIntoView()` does |
 | `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. There is one of each type, and it is dropped with the element. |
 
 A prop that is a colour is `node.color(name, cx)`. One that can be a gradient too, as a `background` can, is `react_gpui::background(&node.prop(name, cx))`, which gives what GPUI fills with.
 
-A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.
+A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them. `set_state` turns one on without a prop.
 
 ### The keyboard
 

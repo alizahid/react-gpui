@@ -53,7 +53,8 @@ pub struct Rule {
     pub pseudo: Option<Pseudo>,
     /// The name of the group a `GroupHover` or `GroupActive` is about, if it has one.
     pub group: Option<String>,
-    /// What the node has to be in itself, as `checked`: each is a prop of it that is `true`.
+    /// What the node has to be in itself, as `checked`: each is a prop of it that is `true`, or
+    /// what a package says of it.
     pub held: Vec<String>,
     pub min_width: f32,
     /// Shared, because it is a large thing to copy for every frame the node is in.
@@ -85,6 +86,8 @@ pub struct Node {
     pub(crate) document: OnceCell<Rc<str>>,
     /// What an `<Svg>` was last drawn as.
     pub(crate) drawing: Rc<RefCell<Option<Drawing>>>,
+    /// What a package says it is in, besides what its props do: see `Node::set_state`.
+    pub(crate) states: RefCell<Vec<&'static str>>,
 }
 
 impl Node {
@@ -103,9 +106,13 @@ impl Node {
     /// The rules that apply in a window this wide with the node as it is. Whether one for a
     /// `pseudo` does is GPUI's to say, as it paints.
     pub fn rules(&self, width: f32) -> impl Iterator<Item = &Rule> {
-        self.rules.iter().filter(move |rule| {
-            rule.min_width <= width && rule.held.iter().all(|state| self.flag(state))
-        })
+        let is = |state: &String| {
+            self.flag(state) || self.states.borrow().iter().any(|held| held == state)
+        };
+
+        self.rules
+            .iter()
+            .filter(move |rule| rule.min_width <= width && rule.held.iter().all(is))
     }
 
     /// An `<Image>`'s `maxPixelSize`. An SVG has none: it is drawn from shapes, and GPUI draws it

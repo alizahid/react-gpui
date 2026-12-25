@@ -325,6 +325,30 @@ impl Node {
         });
     }
 
+    /// Says that the node is in a state, or no longer: `highlighted` turns on `:highlighted` in its
+    /// style, as a prop of that name does. It is for what a package knows before JavaScript could
+    /// say it, as which row the arrow keys are on. It holds until it is said again or the node is
+    /// gone. A node drawn after this in a frame has it in that frame.
+    pub fn set_state(self, state: &'static str, on: bool, cx: &App) {
+        self.read(cx, |_, node| {
+            let mut states = node.states.borrow_mut();
+
+            states.retain(|&other| other != state);
+
+            if on {
+                states.push(state);
+            }
+        });
+    }
+
+    /// Has the views around it scroll until it shows, as `ref.scrollIntoView()` does, the next
+    /// time it is drawn.
+    pub fn show(self, cx: &App) {
+        self.read(cx, |state, _| {
+            state.wanted.borrow_mut().push((self.id, Ask::Show));
+        });
+    }
+
     /// Whether the last press was on something inside it that takes presses, such as a link in its
     /// text, or anywhere in an `<Anchored>` inside it. A checkbox is not to be ticked by one on a
     /// link in its label. What takes the keyboard by a press and has no `onClick` or `onMouseDown`,
@@ -715,6 +739,60 @@ mod tests {
             change,
             Some(&json!({ "id": 2, "type": "change", "sent": { "value": 5 } }))
         );
+    }
+
+    #[test]
+    fn a_package_says_what_a_node_is_in_and_has_it_show() {
+        let mut window = window();
+        let props = || {
+            json!({ "style": [
+                { "d": {
+                    "size": { "width": "100px", "height": "100px" },
+                    "flex_shrink": 0.0,
+                    "background": "#ff0000",
+                } },
+                { "is": ["highlighted"], "d": { "background": "#00ff00" } },
+            ] })
+        };
+        let shows = |window: &mut Harness, wanted: Option<[u8; 3]>| {
+            if let Some(shown) = window.color(50., 50.) {
+                assert_eq!(Some(shown), wanted);
+            }
+        };
+
+        window.commit(Json::Array(
+            [
+                node(
+                    2,
+                    "view",
+                    WINDOW,
+                    json!({ "style": [{ "d": {
+                        "size": { "width": "100px", "height": "100px" },
+                        "overflow": { "x": "Hidden", "y": "Scroll" },
+                    } }] }),
+                ),
+                node(3, "test.box", 2, props()),
+                node(4, "test.box", 2, props()),
+            ]
+            .concat(),
+        ));
+        shows(&mut window, RED);
+
+        let last = LAST.get().unwrap();
+
+        window.update(|_, cx| last.set_state("highlighted", true, cx));
+        window.draw();
+        shows(&mut window, RED);
+        window.update(|_, cx| last.show(cx));
+        window.draw();
+        window.draw();
+        shows(&mut window, GREEN);
+        // React says nothing of it.
+        window.commit(json!([["props", 4, props()]]));
+        shows(&mut window, GREEN);
+        window.update(|_, cx| last.set_state("highlighted", false, cx));
+        window.draw();
+        shows(&mut window, RED);
     }
 
     #[test]
