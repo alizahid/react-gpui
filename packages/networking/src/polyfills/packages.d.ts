@@ -4,10 +4,3 @@
 declare module 'whatwg-fetch/fetch.js' {
   export const fetch: unknown
 }
-
-declare module 'abortcontroller-polyfill/dist/abortcontroller' {
-  const controller: typeof AbortController
-  const signal: typeof AbortSignal
-
-  export { controller as AbortController, signal as AbortSignal }
-}

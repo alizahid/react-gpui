@@ -37,8 +37,10 @@ declare class EventTarget {
 }
 
 declare class AbortSignal extends EventTarget {
+  /** A signal that is aborted already. */
+  static abort(reason?: unknown): AbortSignal
   /** A signal that aborts when the first of these does. */
-  static any(signals: Iterable<AbortSignal>): AbortSignal
+  static any(signals: AbortSignal[]): AbortSignal
   /** A signal that aborts after this many milliseconds. */
   static timeout(ms: number): AbortSignal
   readonly aborted: boolean

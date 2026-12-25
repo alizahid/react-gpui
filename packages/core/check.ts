@@ -251,6 +251,7 @@ assert.throws(
 // The polyfills only fill gaps, so take Bun's own away before loading them.
 Reflect.deleteProperty(globalThis, 'DOMException')
 Reflect.deleteProperty(globalThis, 'crypto')
+Reflect.deleteProperty(globalThis, 'structuredClone')
 
 // The host, which gives the same random bytes every time.
 Object.assign(globalThis, {
@@ -310,6 +311,41 @@ assert.throws(() => crypto.getRandomValues(new Float32Array(1)), {
   name: 'TypeMismatchError',
 })
 assert.equal(crypto.randomUUID(), '07070707-0707-4707-8707-070707070707')
+
+// A copy has all that it is a copy of, sharing what that shares, and what the web does not copy
+// is refused by the web's name for it.
+{
+  const bytes = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8)
+  const given = {
+    bytes,
+    error: new TypeError('no', {
+      cause: new DOMException('stopped', 'AbortError'),
+    }),
+    map: new Map([['at', new Set([new Date(0)])]]),
+    part: new DataView(bytes.buffer, 2, 4),
+  }
+  const copy = structuredClone(given)
+
+  assert.deepEqual(copy.map, given.map)
+  assert.deepEqual([...copy.bytes], [...bytes])
+  assert.notEqual(copy.bytes.buffer, bytes.buffer)
+  assert.equal(copy.part.buffer, copy.bytes.buffer)
+  assert.equal(copy.part.byteLength, 4)
+  assert(copy.error instanceof TypeError)
+  assert(copy.error.cause instanceof DOMException)
+  assert.equal(copy.error.cause.code, 20)
+
+  for (const refused of [
+    () => 1,
+    Symbol('no'),
+    Promise.resolve(),
+    new WeakMap(),
+  ]) {
+    assert.throws(() => structuredClone(refused), {
+      name: 'DataCloneError',
+    })
+  }
+}
 
 // A StyleSheet's styles are worked out for the runtime they are used in, once per runtime.
 const dark: Runtime = {

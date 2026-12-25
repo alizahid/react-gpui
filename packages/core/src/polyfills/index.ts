@@ -5,14 +5,11 @@
 // Hermes has its own queueMicrotask, atob, btoa, TextEncoder and TextDecoder.
 
 import './crypto'
-import './structured-clone'
 import { globals } from '../host'
+import DOMException from '../vendor/react-native/src/private/webapis/errors/DOMException'
+import structuredClone from '../vendor/react-native/src/private/webapis/structuredClone/structuredClone'
 
-// What the web refuses things with: `crypto.getRandomValues` here, and `AbortSignal.timeout`
-// in `@react-gpui/networking`.
-globals.DOMException ??= class DOMException extends Error {
-  constructor(message = '', name = 'Error') {
-    super(message)
-    this.name = name
-  }
-}
+// React Native's. `structuredClone` refuses the web's own objects, such as an `Event`, by a mark
+// each class has from `@react-gpui/core/platform-objects`.
+globals.DOMException ??= DOMException
+globals.structuredClone ??= structuredClone

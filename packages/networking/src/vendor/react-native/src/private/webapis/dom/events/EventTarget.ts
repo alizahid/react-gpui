@@ -16,7 +16,7 @@
 import type {EventPhase} from './Event';
 
 import * as ReactNativeFeatureFlags from '../../../featureflags/ReactNativeFeatureFlags';
-import {setPlatformObject} from '../../webidl/PlatformObjects';
+import {setPlatformObject} from '@react-gpui/core/platform-objects';
 import Event from './Event';
 import {
   getStopImmediatePropagationFlag,

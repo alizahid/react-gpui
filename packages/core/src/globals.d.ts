@@ -92,6 +92,8 @@ interface Uint8ArrayConstructor {
 /** What the web refuses things with, by name: a `QuotaExceededError`, an `AbortError`. */
 declare class DOMException extends Error {
   constructor(message?: string, name?: string)
+  /** The number the web once had for the name, such as 20 for an `AbortError`, or 0. */
+  readonly code: number
 }
 
 // `@react-gpui/crypto` adds `subtle` to this.

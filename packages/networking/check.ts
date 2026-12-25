@@ -1,6 +1,7 @@
 // `bun check.ts` checks the JavaScript half against a stand-in for the Rust one.
 
 import assert from 'node:assert/strict'
+import { isPlatformObject } from '@react-gpui/core/platform-objects'
 
 // The polyfills only fill gaps, so take Bun's own away before loading them.
 for (const name of [
@@ -505,6 +506,26 @@ assert.equal(
   assert.equal((plain.signal.reason as Error).name, 'AbortError')
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal((timed.reason as Error).name, 'TimeoutError')
+
+  // The event says which signal it was, where Redux Toolkit's timeout reads the reason from.
+  const first = new AbortController()
+  const either = AbortSignal.any([first.signal, new AbortController().signal])
+  const heard: unknown[] = []
+
+  either.addEventListener('abort', (event) => {
+    heard.push((event.target as AbortSignal).reason)
+  })
+  first.abort('gone')
+  assert.deepEqual(heard, ['gone'])
+  // Core's `structuredClone` refuses it, by a mark that core and these classes share.
+  assert(isPlatformObject(either))
+
+  // What a FileReader refuses with is the app's own DOMException.
+  const reader = new FileReader()
+  const read = new Blob(['hi'])
+
+  reader.readAsText(read)
+  assert.throws(() => reader.readAsText(read), DOMException)
 }
 
 // An EventSource asks with fetch, says what it hears as it comes, and stops the request as

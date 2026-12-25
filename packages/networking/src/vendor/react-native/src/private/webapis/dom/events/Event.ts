@@ -16,7 +16,7 @@
 
 import type EventTarget from './EventTarget';
 
-import {setPlatformObject} from '../../webidl/PlatformObjects';
+import {setPlatformObject} from '@react-gpui/core/platform-objects';
 import {
   COMPOSED_PATH_KEY,
   CURRENT_TARGET_KEY,
