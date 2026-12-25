@@ -15,7 +15,7 @@ use react_gpui::{
     },
 };
 
-use crate::common::around;
+use crate::{common::around, layer::behind};
 
 /// What a stack keeps from frame to frame.
 #[derive(Clone)]
@@ -100,7 +100,8 @@ fn keyboard(
     if has {
         *had.borrow_mut() = window.focused(cx).map(|focused| focused.downgrade());
     }
-    if !top {
+    // A dialog keeps it until it is gone, one in the page that goes too.
+    if !top || behind(node, window, cx) {
         return;
     }
 
@@ -260,6 +261,36 @@ mod tests {
         window.key("shift-tab");
         window.draw();
         assert_eq!(told(&mut window), ["focus 12", "focus 20"]);
+    }
+
+    /// Without that the two of them give it to each other for as long as both are there.
+    #[test]
+    fn a_dialog_in_a_page_on_its_way_out_has_the_keyboard_until_it_is_gone() {
+        let mut window = stack();
+
+        window.commit(
+            [
+                node(15, "ui.modal", 10, &json!({ "takesKeyboard": true })),
+                node(16, "ui.button", 15, &json!({ "events": ["focus"] })),
+            ]
+            .concat()
+            .into(),
+        );
+        window.draw();
+        assert_eq!(told(&mut window), ["focus 16"]);
+        window.commit(
+            [
+                vec![json!(["props", 2, stacked(true)]), green("exiting", true)],
+                page(20, "#0000ff"),
+            ]
+            .concat()
+            .into(),
+        );
+        window.draw();
+        assert_eq!(told(&mut window), [""; 0]);
+        window.commit(json!([["remove", 2, 10], ["props", 2, stacked(false)]]));
+        window.draw();
+        assert_eq!(told(&mut window), ["focus 20"]);
     }
 
     #[test]
