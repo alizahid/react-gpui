@@ -21,6 +21,11 @@ export interface OtpInputProps extends Omit<ControlProps, 'role'> {
   defaultValue?: string
   /** Takes no typing and no press. */
   disabled?: boolean
+  /**
+   * Whether the code is wrong, which `:invalid` in its style and in that of its cells is for.
+   * @default false
+   */
+  invalid?: boolean
   /** How many characters the code has. */
   length: number
   /** After every edit. */
@@ -42,6 +47,7 @@ export interface OtpInputProps extends Omit<ControlProps, 'role'> {
 interface Code {
   characters: string[]
   disabled?: boolean
+  invalid?: boolean
   /** The cell that takes what is typed next, while there is one and the keyboard is here. */
   next?: number
   secure?: boolean
@@ -74,7 +80,7 @@ export function OtpInput({
   value: given,
   ...props
 }: OtpInputProps) {
-  const { disabled, secure } = props
+  const { disabled, invalid, secure } = props
   const [value, setValue] = useControlled(given, defaultValue)
   const characters = [...value].slice(0, length)
   const last = characters.length
@@ -114,6 +120,7 @@ export function OtpInput({
   const code: Code = {
     characters,
     disabled,
+    invalid,
     next: focused && !disabled && at < length ? at : undefined,
     secure,
     select: (index) => setCursor({ at: Math.min(index, last), last }),
@@ -184,6 +191,7 @@ export function OtpCell({
       aria-hidden
       {...props}
       disabled={code?.disabled}
+      invalid={code?.invalid}
       onMouseDown={(event, app) => {
         code?.select(index)
         onMouseDown?.(event, app)

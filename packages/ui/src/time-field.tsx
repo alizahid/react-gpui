@@ -30,7 +30,12 @@ export interface TimeFieldProps extends Omit<ControlProps, 'role'> {
    * `h12` counts the hours to 12, with AM and PM, and `h23` to 24. Without one it is as the system
    * has it.
    */
-  hourCycle?: Cycle
+  hourCycle?: 'h12' | 'h23'
+  /**
+   * Whether the time is wrong, which `:invalid` in its style is for.
+   * @default false
+   */
+  invalid?: boolean
   /** After every edit that makes it another time, or none. */
   onChange?: (event: TimeFieldEvent, app: Application) => void
   /**

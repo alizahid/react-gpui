@@ -214,10 +214,8 @@ export function ColorSlider({
   )
 }
 
-const Field = Input as (props: InputProps & { invalid: boolean }) => ReactNode
-
 export interface ColorInputProps
-  extends Omit<InputProps, 'defaultValue' | 'secure' | 'value'> {}
+  extends Omit<InputProps, 'defaultValue' | 'invalid' | 'secure' | 'value'> {}
 
 /**
  * A field with the colour as it is written, to type another in: 3, 4, 6 or 8 digits, with `#` or
@@ -246,7 +244,7 @@ export function ColorInput({
   }
 
   return (
-    <Field
+    <Input
       aria-label="Hex"
       {...props}
       disabled={props.disabled || disabled}

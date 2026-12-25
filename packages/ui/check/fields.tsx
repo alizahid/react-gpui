@@ -38,7 +38,7 @@ render(
     <ui.NumberInput onChange={tell} step={0.1}>
       <ui.NumberInputField aria-label="part" />
     </ui.NumberInput>
-    <ui.NumberInput disabled>
+    <ui.NumberInput disabled invalid>
       <ui.NumberInputField aria-label="off" />
       <ui.NumberInputIncrement aria-label="more of it" />
     </ui.NumberInput>
@@ -119,6 +119,7 @@ assert.deepEqual(
   [props('off')?.disabled, props('more of it')?.disabled],
   [true, true]
 )
+assert.equal(props('off')?.invalid, true)
 
 heard()
 
@@ -130,6 +131,7 @@ function Capitals() {
     <ui.OtpInput
       aria-label="capitals"
       characters="alphanumeric"
+      invalid
       length={3}
       onChange={(event) => setValue(event.value.toUpperCase())}
       onComplete={(event) => setValue(event.value === 'abc' ? '' : 'YES')}
@@ -227,6 +229,7 @@ assert.deepEqual([props('capitals')?.value, props('capitals')?.at], ['XY', 2])
 await write('capitals', 'abc', true)
 assert.deepEqual([props('capitals')?.value, props('capitals')?.at], ['', 0])
 assert.equal(props('capital')?.selected, true)
+assert.equal(props('capital')?.invalid, true)
 heard()
 
 let give: (value: string | null) => void = () => undefined

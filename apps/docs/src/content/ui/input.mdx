@@ -34,6 +34,8 @@ Leave `value` out and the field keeps its own text. Use `defaultValue` to start 
 
 A line break that is pasted in does not start a line. For text that has more than one, use a [`Textarea`](/docs/ui/textarea).
 
+`invalid` says that what is in the field is wrong. All it does is turn on `:invalid` in the style. A screen reader is not told of it, so say what is wrong in a text beside the field.
+
 ## A field that corrects what is typed
 
 What `value` says is what the field shows, so `onChange` can store something other than what was typed. The caret stays where it is in the text:

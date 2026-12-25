@@ -23,6 +23,11 @@ export interface NumberInputProps extends GroupProps {
   defaultValue?: number | null
   /** Turns off the field and the buttons. */
   disabled?: boolean
+  /**
+   * Whether the number is wrong, which `:invalid` in its style and in that of the field is for.
+   * @default false
+   */
+  invalid?: boolean
   /** The most it can be. */
   max?: number
   /** The least it can be. */
@@ -55,6 +60,7 @@ interface Shared {
   disabled?: boolean
   edit: (text: string, app: Application) => void
   field: RefObject<FocusHandle | null>
+  invalid?: boolean
   max?: number
   min?: number
   move: (by: number, app: Application) => void
@@ -101,6 +107,7 @@ export function NumberInput({
   children,
   defaultValue = null,
   disabled,
+  invalid,
   max,
   min,
   onChange,
@@ -142,6 +149,7 @@ export function NumberInput({
       }
     },
     field,
+    invalid,
     max,
     min,
     move: (by, app) => {
@@ -167,7 +175,7 @@ export function NumberInput({
   }
 
   return (
-    <Part {...props} disabled={disabled}>
+    <Part {...props} disabled={disabled} invalid={invalid}>
       <InNumber value={shared}>{children}</InNumber>
     </Part>
   )
@@ -177,6 +185,7 @@ export type NumberInputFieldProps = Omit<
   InputProps,
   | 'defaultValue'
   | 'disabled'
+  | 'invalid'
   | 'onChange'
   | 'onSubmit'
   | 'readOnly'
@@ -216,6 +225,7 @@ export function NumberInputField({
       aria-min-numeric-value={number?.min}
       aria-numeric-value={number?.value ?? undefined}
       disabled={number?.disabled}
+      invalid={number?.invalid}
       onBlur={(event, app) => {
         number?.settle(app)
         onBlur?.(event, app)

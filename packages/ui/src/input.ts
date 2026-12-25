@@ -44,6 +44,11 @@ export interface FieldProps
    * @default false
    */
   disabled?: boolean
+  /**
+   * Whether what is in it is wrong, which `:invalid` in its style is for.
+   * @default false
+   */
+  invalid?: boolean
   /** After every edit, with the new text as `event.value`. */
   onChange?: (event: InputEvent, app: Application) => void
   /**

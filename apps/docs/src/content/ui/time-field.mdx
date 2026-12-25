@@ -65,7 +65,7 @@ Leave `value` out and the field keeps the time, from `defaultValue`. With `value
 
 A field that is only partly filled in is `null` already, so giving it `null` does not empty it. Give it another `key` to start over.
 
-There is no earliest and no latest time. Check the time in `onChange`, and say what is wrong with it beside the field.
+There is no earliest and no latest time. Check the time in `onChange`, give the field `invalid` for the `:invalid` of its style, and say what is wrong in a text beside it, as a screen reader is not told of `invalid`.
 
 ## 12 or 24 hours
 

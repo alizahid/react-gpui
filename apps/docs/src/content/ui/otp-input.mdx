@@ -53,7 +53,7 @@ It takes digits. With `characters="alphanumeric"` it takes the letters from A to
 
 A paste goes in from the cell that is next, with spaces, dashes and anything else that cannot be typed left out. A paste of a whole code takes the place of what there is.
 
-Leave `value` out and the input keeps the code, from `defaultValue`. With `value`, an edit stays only if `onChange` stores it. To start over after a code that was wrong, make the `value` `''`.
+Leave `value` out and the input keeps the code, from `defaultValue`. With `value`, an edit stays only if `onChange` stores it. To start over after a code that was wrong, make the `value` `''`. `invalid` says that it is wrong, and `:invalid` is for that, in the style of the input and of its cells.
 
 `onComplete` is called each time an edit leaves the code with all its characters. It is not called again for the same code pasted over itself.
 
