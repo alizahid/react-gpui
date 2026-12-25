@@ -15,6 +15,7 @@ use serde_json::{Map, Value as Json};
 use crate::{
     images::{Drawing, Key},
     scroll::{Laid, Scroll},
+    style::Motion,
     textbox::TextBox,
 };
 
@@ -58,6 +59,9 @@ pub struct Node {
     pub hidden: bool,
     pub rules: Vec<Rule>,
     pub events: HashSet<String>,
+    /// The runs of its `animation`, one after another.
+    pub animation: Rc<[Motion]>,
+    pub spring: Option<Rc<Motion>>,
     /// Every other prop, as sent.
     pub props: Map<String, Json>,
     /// The image its `src` holds, if that is a `data:` URI: read once for each `src`.
@@ -100,6 +104,15 @@ impl Node {
     fn set_props(&mut self, mut props: Map<String, Json>) {
         self.events = strings(props.remove("events"));
         self.rules = rules(props.remove("style"));
+        self.animation = match props.remove("animation") {
+            Some(Json::Array(steps)) => steps.into_iter().map(Motion::from).collect(),
+            Some(step @ Json::Object(_)) => Rc::new([step.into()]),
+            _ => Rc::default(),
+        };
+        self.spring = props
+            .remove("spring")
+            .filter(Json::is_object)
+            .map(|spring| Rc::new(spring.into()));
 
         if self.props.get("src") != props.get("src") {
             self.embedded = OnceCell::new();

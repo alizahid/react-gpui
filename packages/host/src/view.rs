@@ -27,7 +27,8 @@ use serde_json::{Value as Json, json};
 use crate::{
     a11y,
     host::{HostHandle, emit},
-    images, scroll, stats, style,
+    images, scroll, stats,
+    style::{self, Motion},
     text::{self, Paragraph},
     textbox::{self, TextBox, TextBoxElement},
     tree::{Ask, Node, Pseudo, State},
@@ -1232,17 +1233,9 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     element
 }
 
-/// Sets what an `animation` or a `spring` has for `phase`: the style between its two ends.
-/// `reconciler.ts` sees to it that both ends name the same properties.
-fn tween<E: Styled>(mut element: E, motion: &Json, phase: f32) -> E {
-    let (from, to) = (&motion["from"], &motion["to"]);
-
-    // ponytail: a field that is a whole number, a line clamp or a grid's tracks, has nothing
-    // between two values that GPUI can read, so a style with one goes from end to end whole.
-    let style = style::read(style::mix(from, to, phase))
-        .unwrap_or_else(|_| style::parse(if phase < 0.5 { from } else { to }.clone()));
-
-    element.style().refine(&style);
+/// Sets what an `animation` or a `spring` has for `phase`.
+fn tween<E: Styled>(mut element: E, motion: &Motion, phase: f32) -> E {
+    element.style().refine(&motion.at(phase));
 
     element
 }
@@ -1288,10 +1281,10 @@ fn timed(motion: &Json) -> Animation {
 fn sprung<E: Styled + IntoElement + 'static>(
     element: E,
     id: u32,
-    spring: Json,
+    spring: Rc<Motion>,
 ) -> SpringAnimationElement<E> {
     let number = |name: &str, least: f32, unsaid: f32| {
-        spring[name]
+        spring.how[name]
             .as_f64()
             .map_or(unsaid, |number| (number as f32).max(least))
     };
@@ -1320,22 +1313,14 @@ fn animated<E: Styled + IntoElement + 'static>(
     node: &Node,
     id: u32,
 ) -> AnyElement {
-    let motion = |name: &str| {
-        node.props
-            .get(name)
-            .filter(|_| state.copying.get().is_none())
-    };
-    let spring = motion("spring")
-        .filter(|spring| spring.is_object())
-        .cloned();
-    let steps = match motion("animation") {
-        Some(Json::Array(steps)) => steps.clone(),
-        Some(step @ Json::Object(_)) => vec![step.clone()],
-        _ => Vec::new(),
-    };
-    let chain: Vec<_> = steps.iter().map(timed).collect();
+    if state.copying.get().is_some() {
+        return element.into_any_element();
+    }
 
-    match (spring, chain.is_empty()) {
+    let steps = node.animation.clone();
+    let chain: Vec<_> = steps.iter().map(|step| timed(&step.how)).collect();
+
+    match (node.spring.clone(), chain.is_empty()) {
         (None, true) => element.into_any_element(),
         (Some(spring), true) => sprung(element, id, spring).into_any_element(),
         (None, false) => element

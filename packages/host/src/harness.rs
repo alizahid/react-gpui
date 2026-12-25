@@ -1,7 +1,7 @@
 //! A window that is on no screen, for tests: what a commit draws in it, pixel by pixel where the
 //! system can say, and what JavaScript hears of what is done to it.
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
     AnyWindowHandle, AppContext, HeadlessAppContext, InputEvent, Modifiers, MouseButton,
@@ -79,6 +79,12 @@ impl Harness {
             window.draw(cx).clear(cx);
         });
         self.cx.run_until_parked();
+    }
+
+    /// Lets this long go by, in milliseconds, and draws a frame.
+    pub fn wait(&mut self, ms: u64) {
+        self.cx.advance_clock(Duration::from_millis(ms));
+        self.draw();
     }
 
     pub fn update<R>(&mut self, act: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> R {
@@ -187,6 +193,40 @@ fn a_view_is_drawn_and_hears_a_click() {
     assert_eq!(heard[0]["type"], "click");
 }
 
+#[test]
+fn an_animation_goes_from_one_style_to_the_next() {
+    let mut window = Harness::new(100., 100.);
+    let run = |from: &str, to: &str| {
+        json!({
+            "duration": 1000,
+            "from": { "background": from },
+            "to": { "background": to },
+        })
+    };
+
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, {
+            "style": [{ "d": { "size": { "width": "50px", "height": "50px" } } }],
+            "animation": [run("#ff0000", "#0000ff"), run("#0000ff", "#00ff00")],
+        }],
+        ["append", WINDOW, 2],
+    ]));
+
+    if let Some(color) = window.color(25., 25.) {
+        assert_eq!(color, [255, 0, 0]);
+        window.wait(500);
+        assert_eq!(window.color(25., 25.), Some([128, 0, 128]));
+        // The next run starts with the first frame that is past this one's end.
+        window.wait(501);
+        assert_eq!(window.color(25., 25.), Some([0, 0, 255]));
+        window.wait(500);
+        assert_eq!(window.color(25., 25.), Some([0, 128, 128]));
+        window.wait(1000);
+        assert_eq!(window.color(25., 25.), Some([0, 255, 0]));
+    }
+}
+
 /// What a frame and a commit cost, for a window with a lot in it. It checks nothing:
 ///
 /// ```sh
@@ -197,21 +237,19 @@ fn a_view_is_drawn_and_hears_a_click() {
 fn what_a_frame_costs() {
     use std::time::Instant;
 
-    const TIMES: u32 = 50;
+    const TIMES: u32 = 100;
 
-    /// The middle of this many goes, in milliseconds.
+    /// The quickest of this many goes, in milliseconds: the others had more of what else the
+    /// computer was doing in them.
     fn took(mut act: impl FnMut()) -> f64 {
-        let mut times: Vec<_> = (0..TIMES)
+        (0..TIMES)
             .map(|_| {
                 let started = Instant::now();
 
                 act();
                 started.elapsed().as_secs_f64() * 1000.
             })
-            .collect();
-
-        times.sort_by(f64::total_cmp);
-        times[times.len() / 2]
+            .fold(f64::INFINITY, f64::min)
     }
 
     /// Commands for `count` of what `each` makes, given an id with room for ten after it.

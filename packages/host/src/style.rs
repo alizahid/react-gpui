@@ -83,43 +83,99 @@ fn measure(text: &str) -> Option<(f32, &str)> {
     Some((text[..unit].trim().parse().ok()?, &text[unit..]))
 }
 
-/// What a style is at `phase` on its way from one to another, by GPUI's `Interpolate`: a colour
-/// by its channels, a number or a length by itself, and what holds those field by field. A
-/// spring goes past its ends, and so does a number; a colour stops at them. What cannot be
-/// between two values, a keyword or lengths in two units, is the one until halfway and then
-/// the other. A field only one of them has is left out.
-pub fn mix(from: &Json, to: &Json, phase: f32) -> Json {
-    match (from, to) {
-        (Json::Object(from), Json::Object(to)) => Json::Object(
-            from.iter()
-                .filter_map(|(name, start)| Some((name.clone(), mix(start, to.get(name)?, phase))))
-                .collect(),
-        ),
-        (Json::Number(start), Json::Number(end)) => json!(f32::interpolate(
-            start.as_f64().unwrap_or(0.) as f32,
-            end.as_f64().unwrap_or(0.) as f32,
-            phase
-        )),
-        (Json::String(start), Json::String(end)) => {
-            let colors = (
-                serde_json::from_value::<Rgba>(from.clone()),
-                serde_json::from_value::<Rgba>(to.clone()),
-            );
+/// The way from one style to another: a colour by its channels, a number or a length by itself,
+/// and what holds those field by field. It is worked out once, so that a frame of an animation
+/// has only its numbers to find. A field only one of them has is left out.
+pub enum Between {
+    Fields(Vec<(String, Between)>),
+    Number(f32, f32),
+    Color(Rgba, Rgba),
+    /// Two lengths in the one unit.
+    Length(f32, f32, String),
+    /// What cannot be between two values, a keyword or lengths in two units.
+    Either(Json, Json),
+}
 
-            if let (Ok(start), Ok(end)) = colors {
-                return json!(Rgba::interpolate(start, end, phase.clamp(0., 1.)));
-            }
-
-            match (measure(start), measure(end)) {
-                (Some((start, unit)), Some((end, other))) if unit == other => {
-                    json!(format!("{}{unit}", f32::interpolate(start, end, phase)))
+impl Between {
+    pub fn new(from: &Json, to: &Json) -> Self {
+        match (from, to) {
+            (Json::Object(from), Json::Object(to)) => Self::Fields(
+                from.iter()
+                    .filter_map(|(name, start)| {
+                        Some((name.clone(), Self::new(start, to.get(name)?)))
+                    })
+                    .collect(),
+            ),
+            (Json::Number(start), Json::Number(end)) => Self::Number(
+                start.as_f64().unwrap_or(0.) as f32,
+                end.as_f64().unwrap_or(0.) as f32,
+            ),
+            (Json::String(start), Json::String(end)) => {
+                if let (Ok(start), Ok(end)) =
+                    (Rgba::try_from(start.as_str()), Rgba::try_from(end.as_str()))
+                {
+                    return Self::Color(start, end);
                 }
-                _ if phase < 0.5 => from.clone(),
-                _ => to.clone(),
+
+                match (measure(start), measure(end)) {
+                    (Some((start, unit)), Some((end, other))) if unit == other => {
+                        Self::Length(start, end, unit.to_owned())
+                    }
+                    _ => Self::Either(from.clone(), to.clone()),
+                }
             }
+            _ => Self::Either(from.clone(), to.clone()),
         }
-        _ if phase < 0.5 => from.clone(),
-        _ => to.clone(),
+    }
+
+    /// What is at `phase` on the way, by GPUI's `Interpolate`. A spring goes past its ends, and
+    /// so does a number; a colour stops at them. Where nothing is between, it is the one until
+    /// halfway and then the other.
+    pub fn at(&self, phase: f32) -> Json {
+        match self {
+            Self::Fields(fields) => Json::Object(
+                fields
+                    .iter()
+                    .map(|(name, between)| (name.clone(), between.at(phase)))
+                    .collect(),
+            ),
+            Self::Number(start, end) => json!(f32::interpolate(*start, *end, phase)),
+            Self::Color(start, end) => {
+                json!(Rgba::interpolate(*start, *end, phase.clamp(0., 1.)))
+            }
+            Self::Length(start, end, unit) => {
+                json!(format!("{}{unit}", f32::interpolate(*start, *end, phase)))
+            }
+            Self::Either(start, _) if phase < 0.5 => start.clone(),
+            Self::Either(_, end) => end.clone(),
+        }
+    }
+}
+
+/// One of an `animation`'s runs, or a `spring`, as `reconciler.ts` sends it, which sees to it
+/// that both its ends name the same properties.
+pub struct Motion {
+    /// How it goes: how long it takes, or how stiff it is.
+    pub how: Json,
+    between: Between,
+}
+
+impl From<Json> for Motion {
+    fn from(how: Json) -> Self {
+        Self {
+            between: Between::new(&how["from"], &how["to"]),
+            how,
+        }
+    }
+}
+
+impl Motion {
+    /// The style at `phase` on the way between its two ends.
+    pub fn at(&self, phase: f32) -> StyleRefinement {
+        // ponytail: a field that is a whole number, a line clamp or a grid's tracks, has nothing
+        // between two values that GPUI can read, so a style with one goes from end to end whole.
+        read(self.between.at(phase))
+            .unwrap_or_else(|_| parse(self.how[if phase < 0.5 { "from" } else { "to" }].clone()))
     }
 }
 
@@ -200,6 +256,8 @@ mod tests {
 
     #[test]
     fn a_style_between_two_is_mixed_field_by_field() {
+        let mix = |from: &Json, to: &Json, phase| Between::new(from, to).at(phase);
+
         assert_eq!(
             mix(
                 &json!({ "opacity": 0, "size": { "width": "10%", "height": "4px" } }),
