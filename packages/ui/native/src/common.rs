@@ -6,9 +6,10 @@ use gpui_base::{ElementExt, GlobalState};
 use react_gpui::{
     Node,
     gpui::{
-        App, Axis, ClickEvent, ElementId, FocusHandle, InteractiveElement, Interactivity,
-        IntoElement, MouseButton, ParentElement, RenderOnce, StatefulInteractiveElement,
-        StyleRefinement, Styled, ViewElement, Window, prelude::FluentBuilder,
+        AccessibleAction, App, Axis, ClickEvent, ElementId, FocusHandle, InteractiveElement,
+        Interactivity, IntoElement, MouseButton, ParentElement, RenderOnce,
+        StatefulInteractiveElement, StyleRefinement, Styled, ViewElement, Window,
+        prelude::FluentBuilder,
     },
 };
 
@@ -36,6 +37,18 @@ where
         .when(selection::any(), |control| {
             control.keep_text_selection("kept")
         })
+}
+
+/// A screen reader presses it as Return does, wherever it is and whatever is in the middle of it.
+pub fn pressable<E>(control: E, node: Node, cx: &App) -> E
+where
+    E: StatefulInteractiveElement + FluentBuilder,
+{
+    control.when(!node.flag("disabled", cx), |control| {
+        control.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            node.press(window, cx);
+        })
+    })
 }
 
 /// Whether a press was on something in a control that takes presses itself, such as a link in its
@@ -179,7 +192,7 @@ impl<E: IntoElement> RenderOnce for Focused<E> {
 #[cfg(test)]
 pub mod tests {
     use react_gpui::{
-        Json,
+        Json, Node,
         gpui::MouseButton,
         harness::{Harness, WINDOW, spoken},
         json,
@@ -401,6 +414,29 @@ pub mod tests {
 
             assert_eq!(aria["role"], role, "{kind} {aria}");
             assert_eq!(aria["label"], "It", "{kind} {aria}");
+        }
+    }
+
+    #[test]
+    fn a_screen_reader_presses_a_control_and_not_what_is_in_the_middle_of_it() {
+        for (kind, group, sent, _) in PRESSED {
+            let props = |event: &str| json!({ "events": [event], "style": [{ "d": sized("50px", "50px") }] });
+            let event = if sent.is_empty() { "click" } else { "change" };
+            let mut window = window(vec![
+                node(2, group, WINDOW, &json!({})),
+                node(3, kind, 2, &props(event)),
+                node(4, "view", 3, &props("click")),
+            ]);
+
+            window.update(|window, cx| Node::find(&json!(3), cx).unwrap().press(window, cx));
+
+            let heard = told(&mut window);
+
+            assert_eq!(heard.len(), 1, "{kind} {heard:?}");
+            assert!(
+                heard[0].starts_with(&format!("{event} 3{sent}")),
+                "{heard:?}"
+            );
         }
     }
 }

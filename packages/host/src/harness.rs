@@ -997,6 +997,72 @@ fn what_a_style_hides_is_not_come_to_by_tab_or_a_screen_reader() {
     );
 }
 
+/// GPUI has no way for a test to be the screen reader, so this does what its listeners do.
+#[test]
+fn a_screen_reader_brings_what_it_is_at_into_view_and_presses_it_there() {
+    let place = |kind: &str, focusable: bool| {
+        let mut window = Harness::new(100., 100.);
+        let of = |height: &str, color: &str| json!({ "flex_shrink": 0, "size": { "height": height }, "background": color });
+
+        window.commit(json!([
+            ["create", 2, "view"],
+            ["props", 2, { "style": [{ "d": {
+                "size": { "height": "100px" },
+                "overflow": { "y": "Scroll" },
+            } }] }],
+            ["append", WINDOW, 2],
+            ["create", 3, "view"],
+            ["props", 3, { "events": ["click"], "style": [{ "d": of("500px", "#ff0000") }] }],
+            ["append", 2, 3],
+            ["create", 4, kind],
+            ["props", 4, {
+                "events": ["click", "focus"],
+                "focusable": focusable,
+                "style": [{ "d": of("20px", "#0000ff") }],
+            }],
+            ["append", 2, 4],
+        ]));
+        window.activate();
+        window
+    };
+    let types = |window: &mut Harness| {
+        window.draw();
+        window.draw();
+
+        let heard = window.heard();
+        let types = (heard.iter()).map(|event| format!("{} {}", event["type"], event["id"]));
+
+        types.collect::<Vec<_>>()
+    };
+    let blue = Some([0, 0, 255]);
+
+    for kind in ["view", "paragraph", "image", "svg"] {
+        let mut window = place(kind, false);
+
+        window.update(|_, cx| crate::host::ask(cx, 4, Ask::Show));
+        assert_eq!(types(&mut window), [""; 0], "{kind}");
+        assert!([None, blue].contains(&window.color(50., 90.)), "{kind}");
+    }
+
+    let mut window = place("view", true);
+
+    window.update(|_, cx| crate::host::ask(cx, 4, Ask::Focus));
+    assert_eq!(types(&mut window), [r#""focus" 4"#]);
+    assert!([None, blue].contains(&window.color(50., 90.)));
+
+    let mut window = place("view", true);
+
+    window.update(|window, cx| crate::view::press(4, window, cx));
+    assert_eq!(types(&mut window), [r#""click" 4"#, r#""focus" 4"#]);
+    assert!([None, blue].contains(&window.color(50., 90.)));
+
+    // One that does not take the keyboard is pressed as well.
+    let mut window = place("view", false);
+
+    window.update(|window, cx| crate::view::press(4, window, cx));
+    assert_eq!(types(&mut window), [r#""click" 4"#]);
+}
+
 #[test]
 fn an_image_in_its_src_is_told_of_once_it_is_loaded() {
     let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";

@@ -457,6 +457,22 @@ impl State {
             .clone()
     }
 
+    /// Asks this of a node for its ref. Its window is painted again, and the node does it then.
+    pub fn ask(&mut self, id: u32, ask: Ask) {
+        let wanted = self.wanted.get_mut();
+
+        // One thing has the keyboard, so only the last to be asked to take it is heard.
+        if ask == Ask::Focus {
+            wanted.retain(|&(_, asked)| asked != ask);
+        }
+        wanted.push((id, ask));
+
+        if ask != Ask::Blur {
+            self.uncover(id);
+        }
+        self.touch(id);
+    }
+
     /// Brings the row a node is in into view, in each list around it. GPUI draws no other, and
     /// what is not drawn cannot take the keyboard or say where it is.
     pub fn uncover(&mut self, id: u32) {

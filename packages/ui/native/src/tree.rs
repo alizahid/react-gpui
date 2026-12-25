@@ -7,8 +7,8 @@ use std::{cell::Cell, rc::Rc};
 use react_gpui::{
     Node,
     gpui::{
-        AnyElement, App, FocusHandle, InteractiveElement, Keystroke, Modifiers, ParentElement,
-        StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
+        AccessibleAction, AnyElement, App, FocusHandle, InteractiveElement, Keystroke, Modifiers,
+        ParentElement, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
     },
     json,
 };
@@ -128,6 +128,14 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 
                 node.send("press", held, cx);
             }
+        })
+        // By itself GPUI would press the middle of it, which may be out of sight.
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            if let Some(tree) = around(node, "ui.tree", cx) {
+                window.focus(&keyboard(tree, cx), cx);
+            }
+
+            node.send("press", json!({ "secondary": false, "shift": false }), cx);
         })
         .children(node.contents(window, cx));
 

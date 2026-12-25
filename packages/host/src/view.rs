@@ -9,26 +9,27 @@ use std::{
 };
 
 use gpui::{
-    A11ySubtreeBuilder, AnyElement, App, Bounds, ClickEvent, Context, Div, Element, ElementId,
-    GlobalElementId, Hitbox, InspectorElementId, InteractiveElement, InteractiveText, IntoElement,
-    LayoutId, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent,
-    Overflow, ParentElement, Pixels, PlatformInput, Point, Refineable, Render, Role, SharedString,
-    Size, Stateful, StatefulInteractiveElement, StyleRefinement, Styled, StyledText,
-    WeakFocusHandle, Window, WindowAppearance, accesskit, canvas, deferred, div, img, point,
+    A11ySubtreeBuilder, AccessibleAction, AnyElement, App, Bounds, ClickEvent, Context, Div,
+    Element, ElementId, GlobalElementId, Hitbox, InspectorElementId, InteractiveElement,
+    InteractiveText, IntoElement, LayoutId, Modifiers, MouseButton, MouseDownEvent, MouseExitEvent,
+    MouseMoveEvent, MouseUpEvent, Overflow, ParentElement, Pixels, PlatformInput, Point,
+    Refineable, Render, Role, SharedString, Size, Stateful, StatefulInteractiveElement,
+    StyleRefinement, Styled, StyledText, WeakFocusHandle, Window, WindowAppearance, accesskit,
+    canvas, deferred, div, img, point,
 };
 use gpui::{
     Anchor, Animation, AnimationExt, AnyView, AppContext, DevicePixels, DispatchPhase,
     DragMoveEvent, Edges, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
-    ImageCacheError, ImageSource, KeyDownEvent, KeyUpEvent, Keystroke, ObjectFit, ScrollEvent,
-    SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage, WindowControlArea,
-    anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, px,
-    quadratic,
+    ImageCacheError, ImageSource, KeyDownEvent, KeyUpEvent, KeyboardClickEvent, Keystroke,
+    ObjectFit, ScrollEvent, SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage,
+    WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear,
+    pulsating_between, px, quadratic,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
     Grip, a11y,
-    host::{HostHandle, emit},
+    host::{HostHandle, ask, emit},
     images, rows, scroll,
     style::{self, Motion},
     text::{self, Paragraph},
@@ -735,6 +736,14 @@ pub fn build(
             scroll::wrap(element, id, None, reveal, laid)
         }
     };
+    // The ref of a text or an image has no `scrollIntoView`, and a screen reader comes to it too.
+    let element = if matches!(node.kind.as_str(), "paragraph" | "image" | "svg")
+        && revealed(state, id, None, window)
+    {
+        scroll::wrap(element, id, None, true, None)
+    } else {
+        element
+    };
 
     // GPUI paints in tree order. What it also has is a way to paint an element after the rest
     // of the window, in order of a priority, which is what `deferred` sets.
@@ -983,6 +992,14 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         element = a11y::describe(element, node, unseen);
     }
 
+    let read = window.is_a11y_active();
+
+    if read {
+        element = element.on_a11y_action(AccessibleAction::ScrollIntoView, move |_, _, cx| {
+            ask(cx, id, Ask::Show);
+        });
+    }
+
     // Before a disabled element is done with: its tooltip is often why it is disabled.
     let tip = node.children.iter().copied().find(|child| {
         state
@@ -1017,6 +1034,19 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         }
 
         return element;
+    }
+
+    // GPUI's own way gives it the keyboard where it is, which may be out of sight.
+    if read && taken_by(state, id).is_some() {
+        element = element.on_a11y_action(AccessibleAction::Focus, move |_, _, cx| {
+            ask(cx, id, Ask::Focus);
+        });
+    }
+
+    if read && node.draw.is_none() && node.hears("click") {
+        element = element.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            press(id, window, cx);
+        });
     }
 
     // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its
@@ -1204,10 +1234,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
 
     if has("click") {
         element = element.on_click(move |event: &ClickEvent, _, cx| {
-            let mut payload = mouse(id, "click", event.position(), event.modifiers());
-
-            payload["clickCount"] = json!(event.click_count());
-            emit(cx, "event", payload);
+            emit(cx, "event", clicked(id, event));
         });
     }
 
@@ -1634,6 +1661,37 @@ pub fn obey(
     }
 }
 
+/// What a node takes the keyboard by, if it does. A `<View>` that no longer does still has it.
+fn taken_by(state: &State, id: u32) -> Option<FocusHandle> {
+    let node = state.nodes.get(&id)?;
+
+    if node.draw.is_none() && !node.flag("focusable") {
+        return None;
+    }
+
+    state.focuses.borrow().get(&id).map(|(it, _)| it.clone())
+}
+
+/// Presses a node for a screen reader, as Return does. GPUI's own way is a press of the mouse at the
+/// middle of it, which is on whatever is there: a link in its label, or something else altogether
+/// if the node is out of sight.
+pub fn press(id: u32, window: &mut Window, cx: &mut App) {
+    let state = cx.global::<HostHandle>().0.state.clone();
+    let focus = taken_by(&state.borrow(), id);
+
+    if let Some(focus) = focus {
+        let keystroke = Keystroke::parse("enter").expect("enter is a key");
+
+        window.focus(&focus, cx);
+        window.dispatch_keystroke(keystroke.clone(), cx);
+        window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+    } else {
+        let click = ClickEvent::Keyboard(KeyboardClickEvent::default());
+
+        emit(cx, "event", clicked(id, &click));
+    }
+}
+
 /// Whether a node is to come into view: it was asked to, or it has just been given the keyboard.
 /// It is asked until it has been laid out in its place: a list also builds rows to measure them.
 fn revealed(state: &State, id: u32, handle: Option<&FocusHandle>, window: &Window) -> bool {
@@ -1667,6 +1725,13 @@ fn mouse(id: u32, kind: &str, position: Point<Pixels>, modifiers: Modifiers) -> 
         "y": f32::from(position.y),
         "modifiers": held(modifiers),
     })
+}
+
+fn clicked(id: u32, event: &ClickEvent) -> Json {
+    let mut payload = mouse(id, "click", event.position(), event.modifiers());
+
+    payload["clickCount"] = json!(event.click_count());
+    payload
 }
 
 fn key(id: u32, kind: &str, keystroke: &Keystroke) -> Json {

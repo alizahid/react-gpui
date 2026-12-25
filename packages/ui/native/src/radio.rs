@@ -5,7 +5,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{along, axis, inert, kept, place, taken};
+use crate::common::{along, axis, inert, kept, place, pressable, taken};
 
 /// Moves the keyboard between the radios in it, and chooses the one it comes to.
 pub fn group(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -41,7 +41,11 @@ pub fn radio(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         })
         .children(node.contents(window, cx));
 
-    node.view(kept(inert(radio, disabled)), window, cx)
+    node.view(
+        kept(pressable(inert(radio, disabled), node, cx)),
+        window,
+        cx,
+    )
 }
 
 #[cfg(test)]

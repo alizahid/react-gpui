@@ -4,7 +4,7 @@ use react_gpui::{
     gpui::{AnyElement, App, ParentElement, Styled, Window},
 };
 
-use crate::common::{Focused, kept};
+use crate::common::{Focused, kept, pressable};
 
 pub fn link(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = node.focus(None, window, cx);
@@ -17,7 +17,7 @@ pub fn link(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         // The host tells JavaScript of the click, as it does of a button's.
         .on_activate(|_, _, _| {})
         .children(node.contents(window, cx));
-    let element = kept(element);
+    let element = kept(pressable(element, node, cx));
     let id = node.id();
 
     node.view(Focused { element, id, focus }, window, cx)

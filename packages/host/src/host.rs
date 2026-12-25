@@ -23,7 +23,7 @@ use serde_json::{Value as Json, json};
 use crate::{
     Context, Factory, Module,
     rows::Rows,
-    tree::{Effect, State},
+    tree::{Ask, Effect, State},
     view::RootView,
 };
 
@@ -54,6 +54,14 @@ pub fn emit(cx: &mut App, kind: &str, payload: Json) {
     let host = cx.global::<HostHandle>().0.clone();
 
     host.dispatch(cx, kind, payload);
+}
+
+/// Does what the ref of a node does, for a screen reader.
+pub fn ask(cx: &mut App, id: u32, ask: Ask) {
+    let host = cx.global::<HostHandle>().0.clone();
+
+    host.state.borrow_mut().ask(id, ask);
+    host.finish(cx, Ok(()));
 }
 
 /// What `Notifications.show` was given, as GPUI has it.
@@ -1155,26 +1163,14 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 None => eprintln!("[host] {action}: window {id} is not open"),
             }
         }
-        // `ref.focus()` and `ref.blur()`. The windows are painted again, and the node does it then.
+        // `ref.focus()` and `ref.blur()`.
         "focus" => {
-            let id = payload["id"].as_u64().unwrap_or(0) as u32;
-            let ask = if payload["focus"].as_bool().unwrap_or(true) {
-                crate::tree::Ask::Focus
-            } else {
-                crate::tree::Ask::Blur
-            };
-            let wanted = state.wanted.get_mut();
+            let focus = payload["focus"].as_bool().unwrap_or(true);
 
-            // One thing has the keyboard, so only the last to be asked to take it is heard.
-            if ask == crate::tree::Ask::Focus {
-                wanted.retain(|&(_, asked)| asked != ask);
-            }
-            wanted.push((id, ask));
-
-            if ask == crate::tree::Ask::Focus {
-                state.uncover(id);
-            }
-            state.touch(id);
+            state.ask(
+                payload["id"].as_u64().unwrap_or(0) as u32,
+                if focus { Ask::Focus } else { Ask::Blur },
+            );
         }
         // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
         // and `ref.scrollBy()`, done here: GPUI keeps the offset inside the content.
@@ -1182,8 +1178,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
 
             if payload["show"].as_bool() == Some(true) {
-                state.wanted.get_mut().push((id, crate::tree::Ask::Show));
-                state.uncover(id);
+                state.ask(id, Ask::Show);
             } else if state.nodes.contains_key(&id) {
                 // A view that has not been painted yet starts where it is put.
                 let scroll = state.scroll(id);

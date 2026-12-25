@@ -24,7 +24,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{self, Focused, along, around, axis, place, taken};
+use crate::common::{self, Focused, along, around, axis, place, pressable, taken};
 
 const DOCK: &str = "ui.dock";
 const LIST: &str = "ui.dock-tab-list";
@@ -278,7 +278,7 @@ pub fn tab(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                 }
             })
         });
-    let element = common::kept(element);
+    let element = common::kept(pressable(element, node, cx));
     let id = node.id();
 
     node.view(Focused { element, id, focus }, window, cx)

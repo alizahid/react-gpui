@@ -537,6 +537,7 @@ A `Node` is what React has: the props and children of one element. `node.view` g
 | `text(window, cx)` | the text in it as one string, and the style of each part of it that a nested `<Text>` styles |
 | `image(src, window, cx)` | the image a `src` names once it has loaded, as in an [Image](/docs/components/image), for GPUI's `ImageSource::Custom` |
 | `pressed_inside(cx)` | whether the last press was on something inside it that has an `onClick` or `onMouseDown` of its own, such as a link in a label, or anywhere in an [Anchored](/docs/components/anchored) inside it |
+| `press(window, cx)` | presses it as Return does, with the keyboard brought to it. Call it in an `on_a11y_action` for `AccessibleAction::Click`. Without one, a screen reader's press is a press of the mouse at the middle of the element, on whatever is there. |
 | `reveal(bounds, window, cx)` | scrolls it, and the views around it, to what is at these `bounds` of the window, such as a line of its text |
 | `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick`. It does nothing while the component is `disabled`. |
 | `view(element, window, cx)` | makes the element all that a `<View>` is, but for the keyboard |

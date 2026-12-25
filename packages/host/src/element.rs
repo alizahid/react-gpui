@@ -314,6 +314,15 @@ impl Node {
         view::defer(element, priority.flatten())
     }
 
+    /// Presses the node as Return does, with the keyboard brought to it. It is for what a screen
+    /// reader asks of a control: without an `on_a11y_action` for `AccessibleAction::Click` GPUI
+    /// presses the mouse at the middle of it, whatever is there.
+    pub fn press(self, window: &mut Window, cx: &mut App) {
+        if self.read(cx, |_, _| ()).is_some() {
+            view::press(self.id, window, cx);
+        }
+    }
+
     /// Says that the package paints what is inside the node over the window, by [`Node::defer`]
     /// with this priority. An `<Anchored>` and what has a `deferred` of its own in there are then
     /// painted over it, and not under it. It holds until it is said again or the node is gone.

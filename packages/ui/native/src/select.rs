@@ -21,6 +21,15 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let (open, disabled) = (node.flag("open", cx), node.flag("disabled", cx));
     let list = List::of(node, cx);
     let turn = move |cx: &mut App| node.send("change", json!({ "open": !open }), cx);
+    // What a screen reader asks for. The list has its keys by the keyboard being here.
+    let ask = {
+        let focus = focus.clone();
+
+        move |window: &mut Window, cx: &mut App| {
+            window.focus(&focus, cx);
+            turn(cx);
+        }
+    };
     let trigger = div()
         .id(node.id())
         .flex()
@@ -58,13 +67,19 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                         turn(cx);
                     }
                 })
+                // By itself GPUI would press the middle of it, which may be out of sight.
+                .on_a11y_action(AccessibleAction::Click, {
+                    let ask = ask.clone();
+
+                    move |_, window, cx| ask(window, cx)
+                })
                 .on_a11y_action(
                     if open {
                         AccessibleAction::Collapse
                     } else {
                         AccessibleAction::Expand
                     },
-                    move |_, _, cx| turn(cx),
+                    move |_, window, cx| ask(window, cx),
                 )
         });
 

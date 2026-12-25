@@ -132,21 +132,29 @@ pub fn text(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 
 /// What opens and closes the list by a press. The field has the keys, so Tab does not stop here.
 pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
+    let disabled = node.flag("disabled", cx);
+    let turn = move |window: &mut Window, cx: &mut App| {
+        let Some(around) = opener(node, cx) else {
+            return;
+        };
+        let field = List::of(around, cx).field.borrow().clone();
+
+        if let Some(field) = field {
+            window.focus(&field, cx);
+        }
+
+        around.send("change", json!({ "open": !around.flag("open", cx) }), cx);
+    };
     let button = Button::new(node.id())
-        .disabled(node.flag("disabled", cx))
+        .disabled(disabled)
         .focusable(false)
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-        .on_click(move |_, window, cx| {
-            let Some(around) = opener(node, cx) else {
-                return;
-            };
-            let field = List::of(around, cx).field.borrow().clone();
-
-            if let Some(field) = field {
-                window.focus(&field, cx);
-            }
-
-            around.send("change", json!({ "open": !around.flag("open", cx) }), cx);
+        .on_click(move |_, window, cx| turn(window, cx))
+        // By itself GPUI would press the middle of it, which may be out of sight.
+        .when(!disabled, |button| {
+            button.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                turn(window, cx)
+            })
         })
         .children(node.contents(window, cx));
 

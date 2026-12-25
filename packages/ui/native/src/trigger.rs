@@ -9,7 +9,7 @@ use react_gpui::{
 };
 
 use crate::{
-    common::{inert, kept},
+    common::{inert, kept, pressable},
     layer::{Place, Placed},
 };
 
@@ -51,7 +51,11 @@ pub fn trigger(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             })
         });
 
-    let element = node.view(kept(inert(trigger, disabled)), window, cx);
+    let element = node.view(
+        kept(pressable(inert(trigger, disabled), node, cx)),
+        window,
+        cx,
+    );
 
     // Only what floats is placed at it.
     if node.prop("anchor", cx).is_null() {

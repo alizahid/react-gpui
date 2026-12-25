@@ -5,7 +5,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{Focused, along, axis, kept, place};
+use crate::common::{Focused, along, axis, kept, place, pressable};
 
 /// Moves the keyboard between the tabs in it.
 pub fn list(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -30,7 +30,7 @@ pub fn tab(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         })
         .on_click(move |_, _, cx| node.send("change", json!({ "selected": true }), cx))
         .children(node.contents(window, cx));
-    let element = kept(element);
+    let element = kept(pressable(element, node, cx));
     let id = node.id();
 
     node.view(Focused { element, id, focus }, window, cx)

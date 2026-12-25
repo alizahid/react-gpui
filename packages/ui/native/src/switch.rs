@@ -5,7 +5,7 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{kept, taken};
+use crate::common::{kept, pressable, taken};
 
 pub fn switch(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let focus = node.focus(None, window, cx);
@@ -24,5 +24,5 @@ pub fn switch(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         })
         .children(node.contents(window, cx));
 
-    node.view(kept(switch), window, cx)
+    node.view(kept(pressable(switch, node, cx)), window, cx)
 }
