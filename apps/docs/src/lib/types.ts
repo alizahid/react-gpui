@@ -13,9 +13,13 @@ const DOUBLE_QUOTED = /"(?<text>[^"'`]*)"/gu
 // What cannot be written to says nothing to someone reading what a value is.
 const READONLY = /\breadonly (?=[\w[{(])/gu
 
+// What a package calls a handler for itself, which nobody else can look up.
+const HANDLER = /\bHandler<(?<event>\w+)>/gu
+
 const tidy = (type: string) =>
   type
     .replace(SPACE, ' ')
+    .replace(HANDLER, '(event: $<event>, app: Application) => void')
     .replace(READONLY, '')
     .replace(DOUBLE_QUOTED, "'$<text>'")
 const BAR_AT_START = /^\| /u

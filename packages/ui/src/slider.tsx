@@ -42,9 +42,15 @@ export interface SliderProps<Value extends SliderValue = number>
    * @default 'linear'
    */
   mapping?: 'linear' | 'logarithmic'
-  /** @default 100 */
+  /**
+   * The value at its end.
+   * @default 100
+   */
   max?: number
-  /** @default 0 */
+  /**
+   * The value at its start.
+   * @default 0
+   */
   min?: number
   /** Each time it moves to another value, while it is dragged too. */
   onChange?: (event: SliderEvent<Moved<Value>>, app: Application) => void

@@ -72,7 +72,7 @@ export interface TooltipPopupProps extends PopupProps, PlacementProps {
    * more there.
    * @default 'top'
    */
-  side?: PlacementProps['side']
+  side?: 'bottom' | 'left' | 'right' | 'top'
 }
 
 /** What floats beside the trigger. The pointer goes through it, to what is behind it. */
