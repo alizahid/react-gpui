@@ -600,10 +600,7 @@ function ContextMenus() {
             borderWidth: 1,
             borderRadius: 6,
             // The row that was right clicked, for as long as its menu is open.
-            borderColor: {
-              default: '#0000',
-              ':context-menu': colors.brand,
-            },
+            borderColor: menu?.file === file ? colors.brand : '#0000',
             background: {
               ':hover': colors.border,
             },

@@ -742,11 +742,6 @@ assert.deepEqual(
           // The right button's press says where, for the menu that opens there.
           onContextMenu: (event) =>
             pressed.push(`${event.type} ${event.x},${event.y}`),
-          style: {
-            borderColor: {
-              ':context-menu': '#f00',
-            },
-          },
         },
         createElement(Anchored, {
           anchor: 'top-left',
@@ -773,9 +768,8 @@ assert.deepEqual(
   )
   assert.match(sent, /"events":\["mouseDownOut"\]/u)
 
-  // The view the menu is for hears the right press, and has a style for while the menu is open.
   const view = Number(
-    /\["props",(?<id>\d+),\{"style":\[\{"s":"contextMenu","d":\{"border_color":"#f00"\}\}\],"focusable":false,"events":\["contextMenu"\]/u.exec(
+    /\["props",(?<id>\d+),\{"focusable":false,"events":\["contextMenu"\]/u.exec(
       sent
     )?.groups?.id
   )

@@ -689,10 +689,6 @@ export type ViewProps = Interactions &
      *
      * Of the views under the pointer that have one, only the innermost is called. `onClick`,
      * `onMouseDown` and `onMouseUp` are for the left button alone.
-     *
-     * The view that was called wears its `:context-menu` styles while its menu is open. The
-     * menu is the first `<Anchored>` rendered, or moved, after the press, and the styles last
-     * until that is gone. If the press opens none, they last until the next press.
      */
     onContextMenu?: (event: MouseEvent, app: Application) => void
     /**

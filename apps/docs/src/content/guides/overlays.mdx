@@ -174,9 +174,9 @@ export function File({
         setMenu({ x, y })
       }
       style={{
-        background: {
-          ':context-menu': '#dbeafe',
-        },
+        background: menu
+          ? '#dbeafe'
+          : undefined,
       }}
     >
       <Text>{name}</Text>
@@ -206,7 +206,7 @@ export function File({
 }
 ```
 
-The view that was pressed has its `:context-menu` styles while the menu is open.
+The file has another background while its menu is open, as `menu` says.
 
 ## The system's own
 

@@ -245,20 +245,11 @@ impl Render for RootView {
                         scroll::passed();
                     }
                 });
-                // A new press is nobody's yet. It ends the `:context-menu` of a view that has
-                // opened no menu, which nothing else would.
-                window.on_mouse_event(|_: &MouseDownEvent, phase, window, cx| {
+                // A new press is nobody's yet.
+                window.on_mouse_event(|_: &MouseDownEvent, phase, _, _| {
                     if phase == DispatchPhase::Capture {
                         PRESSED.set(None);
                         OVER.set(None);
-
-                        let state = cx.global::<HostHandle>().0.state.clone();
-                        let state = state.borrow();
-
-                        if let Some((_, None)) = state.menu.get() {
-                            state.menu.set(None);
-                            window.refresh();
-                        }
                     }
                 });
             },
@@ -1076,16 +1067,6 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         return element;
     }
 
-    // The view whose menu is open wears its `:context-menu` styles over its own, and over those
-    // of its other states: the pointer going back over it is not to undo them.
-    let menu = conditional
-        .remove(&Pseudo::ContextMenu)
-        .filter(|_| state.menu.get().is_some_and(|(view, _)| view == id));
-
-    if let Some(menu) = &menu {
-        element.style().refine(menu);
-    }
-
     // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its
     // `accept` names, and files with an `onDropFiles`.
     let accept: Rc<Option<Vec<String>>> = Rc::new(match node.props.get("accept") {
@@ -1103,29 +1084,18 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
 
     for (pseudo, refinement) in conditional {
         // GPUI puts these on under its other states, so they are as good as the view's own.
-        let known = keyboard(state, node, id, pseudo, window);
-
-        if known == Some(false) {
-            continue;
-        }
-
-        let menu = menu.clone();
-        let refine = move |mut style: StyleRefinement| {
-            style.refine(&refinement);
-
-            if let Some(menu) = &menu {
-                style.refine(menu);
+        if let Some(known) = keyboard(state, node, id, pseudo, window) {
+            if known {
+                element.style().refine(&refinement);
             }
 
-            style
-        };
-
-        if known.is_some() {
-            let style = refine(StyleRefinement::default());
-
-            element.style().refine(&style);
             continue;
         }
+
+        let refine = move |mut style: StyleRefinement| {
+            style.refine(&refinement);
+            style
+        };
 
         element = match pseudo {
             Pseudo::Hover => element.hover(refine),
@@ -1181,11 +1151,9 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
                     })
             }
             // Taken out or put on above, or on a view nothing can be dropped on.
-            Pseudo::Disabled
-            | Pseudo::ContextMenu
-            | Pseudo::FocusWithin
-            | Pseudo::DragAccept
-            | Pseudo::DragReject => element,
+            Pseudo::Disabled | Pseudo::FocusWithin | Pseudo::DragAccept | Pseudo::DragReject => {
+                element
+            }
         };
     }
 
@@ -1305,29 +1273,19 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     // held, on macOS. It goes to the innermost view under the pointer that asks for it and to
     // none around that one, which would each open a menu of their own.
     if has("contextMenu") {
-        element = element.on_mouse_down(
-            MouseButton::Right,
-            move |event: &MouseDownEvent, window, cx| {
+        element =
+            element.on_mouse_down(MouseButton::Right, move |event: &MouseDownEvent, _, cx| {
                 if PRESSED.get().is_some() {
                     return;
                 }
 
                 PRESSED.set(Some(id));
-                // It wears its `:context-menu` styles from now, until its menu has come and gone.
-                cx.global::<HostHandle>()
-                    .0
-                    .state
-                    .borrow()
-                    .menu
-                    .set(Some((id, None)));
-                window.refresh();
                 emit(
                     cx,
                     "event",
                     mouse(id, "contextMenu", event.position, event.modifiers),
                 );
-            },
-        );
+            });
     }
 
     // A press anywhere in the window but here, with any button and on anything.

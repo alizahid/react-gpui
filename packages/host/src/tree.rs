@@ -39,7 +39,6 @@ pub enum Pseudo {
     Focus,
     FocusVisible,
     Disabled,
-    ContextMenu,
     GroupHover,
     GroupActive,
     GroupDragOver,
@@ -244,13 +243,6 @@ pub struct State {
     /// What JavaScript has asked of a node with `ref.focus()`, `ref.blur()` or
     /// `ref.scrollIntoView()`. It is done when the node is next painted.
     pub wanted: RefCell<Vec<(u32, Ask)>>,
-    /// The `<View>` that wears its `:context-menu` styles, and the menu it opened. The view is
-    /// the last one whose `onContextMenu` was called. Its menu is the first `<Anchored>` made or
-    /// changed after that: the view is this for as long as that one is there, or until the next
-    /// press if there is none by then.
-    /// ponytail: an `<Anchored>` that is not its menu and changes just then is taken for it.
-    /// Have JavaScript say which is the menu if that ever shows.
-    pub menu: Cell<Option<(u32, Option<u32>)>>,
     /// The `dragType` of the `<View drag>` last dragged, which while a drag is on is what is in
     /// the air.
     pub dragged: RefCell<Option<String>>,
@@ -302,7 +294,6 @@ impl Default for State {
             root: PathBuf::new(),
             focuses: RefCell::default(),
             wanted: RefCell::default(),
-            menu: Cell::new(None),
             dragged: RefCell::new(None),
             copying: Cell::new(None),
             scrolls: RefCell::default(),
@@ -592,18 +583,6 @@ impl State {
                     .is_some_and(|node| node.kind.contains("menu") && node.draw.is_none())
             });
 
-            // What a right press opened, the first time anything is heard of one since.
-            if let Some((view, None)) = self.menu.get()
-                && matches!(command[0].as_str(), Some("create" | "props"))
-                && (command[2] == "anchored"
-                    || self
-                        .nodes
-                        .get(&id(1))
-                        .is_some_and(|node| node.kind == "anchored"))
-            {
-                self.menu.set(Some((view, Some(id(1)))));
-            }
-
             match command[0].as_str().unwrap_or_default() {
                 "create" => {
                     let kind = command[2].as_str().unwrap_or_default().to_owned();
@@ -744,14 +723,6 @@ impl State {
             self.raised.get_mut().remove(&id);
 
             self.wanted.get_mut().retain(|&(wanted, _)| wanted != id);
-            // The menu closed, or the view it was for went.
-            if self
-                .menu
-                .get()
-                .is_some_and(|(view, menu)| view == id || menu == Some(id))
-            {
-                self.menu.set(None);
-            }
             pending.extend(
                 self.nodes
                     .remove(&id)
@@ -797,7 +768,6 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                     Some("focusVisible") => Some(Pseudo::FocusVisible),
                     Some("focusWithin") => Some(Pseudo::FocusWithin),
                     Some("disabled") => Some(Pseudo::Disabled),
-                    Some("contextMenu") => Some(Pseudo::ContextMenu),
                     Some("groupHover") => Some(Pseudo::GroupHover),
                     Some("groupActive") => Some(Pseudo::GroupActive),
                     Some("groupDragOver") => Some(Pseudo::GroupDragOver),
@@ -944,40 +914,6 @@ mod tests {
         assert!(state.svg(1).contains("M0 0"));
         state.commit(json!([["remove", 2, 3]]));
         assert!(!state.svg(1).contains("path"));
-    }
-
-    #[test]
-    fn a_view_has_its_context_menu_while_the_menu_is_there() {
-        let mut state = State::default();
-        let menu = |state: &State| state.menu.get();
-
-        state.commit(json!([
-            ["create", 1, "view"],
-            ["append", 0, 1],
-            ["create", 2, "anchored"],
-            ["append", 0, 2],
-        ]));
-
-        // Its menu is the first one made after the press, and no other.
-        state.menu.set(Some((1, None)));
-        state.commit(json!([["create", 3, "view"], ["append", 0, 3]]));
-        assert_eq!(menu(&state), Some((1, None)));
-        state.commit(json!([["create", 4, "anchored"], ["append", 3, 4]]));
-        state.commit(json!([["create", 5, "anchored"], ["append", 0, 5]]));
-        assert_eq!(menu(&state), Some((1, Some(4))));
-        state.commit(json!([["remove", 0, 5]]));
-        assert_eq!(menu(&state), Some((1, Some(4))));
-        // It closes with whatever it is inside.
-        state.commit(json!([["remove", 0, 3]]));
-        assert_eq!(menu(&state), None);
-
-        // One that was already there and moves to the press is the menu too.
-        state.menu.set(Some((1, None)));
-        state.commit(json!([["props", 2, { "position": { "x": 1, "y": 2 } }]]));
-        assert_eq!(menu(&state), Some((1, Some(2))));
-        // And the view may go first.
-        state.commit(json!([["remove", 0, 1]]));
-        assert_eq!(menu(&state), None);
     }
 
     #[test]
