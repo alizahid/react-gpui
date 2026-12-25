@@ -39,7 +39,13 @@ pub(crate) fn role(node: &Node) -> Option<Role> {
     })
 }
 
-pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, node: &Node) -> E {
+/// `unseen` is for one that is not painted: a screen reader is told of neither it nor what is in it.
+pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(
+    mut element: E,
+    node: &Node,
+    unseen: bool,
+) -> E {
+    let hidden = unseen || flag(node, "aria-hidden") == Some(true);
     // A package may have given its element a role, which only the app's own `role` replaces.
     // GPUI can be asked only of this type. A component of its own type sets its role as it is
     // drawn, or after `decorate`.
@@ -47,7 +53,9 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
         .downcast_ref::<Stateful<Div>>()
         .and_then(Element::a11y_role)
         .filter(|_| !node.props.contains_key("role"));
-    let Some(role) = given.or_else(|| role(node)) else {
+    // What is in one that is not in the tree is still read, so a hidden one is always in it.
+    let role = given.or_else(|| role(node));
+    let Some(role) = role.or(hidden.then_some(Role::Group)) else {
         // Over a role the package gave: GPUI takes one role, and this one not at all.
         return if node.props.get("role").and_then(Json::as_str) == Some("GenericContainer") {
             element.a11y_synthetic_children(|tree| {
@@ -117,22 +125,20 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, 
         .and_then(Json::as_str)
         .and_then(named);
     let disabled = node.flag("disabled") || flag(node, "aria-disabled") == Some(true);
-    let hidden = flag(node, "aria-hidden") == Some(true);
     let readonly = node.flag("readOnly");
 
     if own.is_some() || disabled || hidden || readonly {
         element = element.a11y_synthetic_children(move |tree| {
             let node = tree.parent_node();
 
-            if let Some(role) = own {
+            if hidden {
+                node.set_hidden();
+            } else if let Some(role) = own {
                 node.set_role(role);
             }
             name(node);
             if disabled {
                 node.set_disabled();
-            }
-            if hidden {
-                node.set_hidden();
             }
             if readonly {
                 node.set_read_only();
@@ -225,7 +231,7 @@ mod tests {
                 ..Node::default()
             };
 
-            describe(element, &node).a11y_role()
+            describe(element, &node, false).a11y_role()
         };
         let labelled = r#"{"aria-label":"Accept"}"#;
 
@@ -308,7 +314,7 @@ mod tests {
                     ..Node::default()
                 };
 
-                describe(div().id("a").role(Role::CheckBox), &node)
+                describe(div().id("a").role(Role::CheckBox), &node, false)
             }
         }
 

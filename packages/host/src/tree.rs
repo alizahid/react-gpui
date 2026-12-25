@@ -13,7 +13,10 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gpui::{AnyWindowHandle, FocusHandle, Image, ImageFormat, Resource, StyleRefinement};
+use gpui::{
+    AnyWindowHandle, Display, FocusHandle, Image, ImageFormat, Resource, StyleRefinement,
+    Visibility,
+};
 use serde_json::{Map, Value as Json};
 
 use crate::{
@@ -112,6 +115,32 @@ impl Node {
         self.rules
             .iter()
             .filter(move |rule| rule.min_width <= width && rule.held.iter().all(is))
+    }
+
+    /// Whether its style has it so whatever state it is in. A `:hover` or a `:group-hover` that
+    /// undoes it needs it to be there. `so` is what one style has to say of it.
+    fn always(&self, width: f32, so: impl Fn(&StyleRefinement) -> Option<bool>) -> bool {
+        let mut always = false;
+
+        for rule in self.rules(width) {
+            match (so(&rule.style), &rule.pseudo) {
+                (Some(so), None) => always = so,
+                (Some(false), Some(_)) => return false,
+                _ => {}
+            }
+        }
+
+        always
+    }
+
+    /// `display: 'none'`: it takes no room, and neither Tab nor a screen reader comes to it.
+    pub fn gone(&self, width: f32) -> bool {
+        self.always(width, |style| Some(style.display? == Display::None))
+    }
+
+    /// `visibility: 'hidden'`: it keeps its room, with nothing in it.
+    pub fn unseen(&self, width: f32) -> bool {
+        self.always(width, |style| Some(style.visibility? == Visibility::Hidden))
     }
 
     /// An `<Image>`'s `maxPixelSize`. An SVG has none: it is drawn from shapes, and GPUI draws it

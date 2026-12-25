@@ -907,6 +907,97 @@ fn an_image_with_a_label_is_in_what_a_screen_reader_is_told() {
 }
 
 #[test]
+fn what_a_style_hides_is_not_come_to_by_tab_or_a_screen_reader() {
+    let none = json!({ "d": { "display": "None" } });
+    let hidden = json!({ "d": { "visibility": "Hidden" } });
+    // A button, and another in it.
+    let button = |id: u32, style: &[&Json]| {
+        let button = |id: u32, style: &[&Json]| {
+            json!(["props", id, {
+                "aria-label": id.to_string(),
+                "events": ["click", "focus"],
+                "focusable": true,
+                "style": style,
+            }])
+        };
+
+        [
+            json!(["create", id, "view"]),
+            button(id, style),
+            json!(["append", WINDOW, id]),
+            json!(["create", id + 1, "view"]),
+            button(id + 1, &[]),
+            json!(["append", id, id + 1]),
+        ]
+    };
+    let commit: Json = [
+        button(10, &[&none]),
+        button(20, &[&hidden]),
+        button(30, &[&none, &json!({ "d": { "display": "Flex" } })]),
+        button(
+            40,
+            &[&none, &json!({ "w": 5000, "d": { "display": "Flex" } })],
+        ),
+        // These may show at any time.
+        button(
+            50,
+            &[
+                &none,
+                &json!({ "s": "groupHover", "d": { "display": "Flex" } }),
+            ],
+        ),
+        button(
+            60,
+            &[
+                &hidden,
+                &json!({ "s": "hover", "d": { "visibility": "Visible" } }),
+            ],
+        ),
+    ]
+    .concat()
+    .into();
+    let mut window = Harness::new(100., 100.);
+
+    window.commit(commit.clone());
+    window.activate();
+
+    for _ in 0..4 {
+        window.key("tab");
+    }
+
+    let heard = window.heard();
+    let stops: Vec<_> = (heard.iter())
+        .filter(|event| event["type"] == "focus")
+        .map(|event| event["id"].as_u64().unwrap())
+        .collect();
+
+    assert_eq!(stops, [30, 31, 50, 30], "{heard:?}");
+
+    let mut all = commit.as_array().unwrap().clone();
+
+    // What is in this one is hidden with it, so it is told of though it says nothing.
+    all.extend([
+        json!(["create", 70, "view"]),
+        json!(["props", 70, { "style": [hidden] }]),
+        json!(["append", WINDOW, 70]),
+    ]);
+
+    let read = spoken(&[], all.into(), 31);
+    let mut told: Vec<_> = read["nodes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter_map(|node| node["element_id"].as_str())
+        .collect();
+
+    told.sort_unstable();
+    assert_eq!(
+        told,
+        [20, 21, 30, 31, 50, 60, 61, 70].map(|id| format!("Integer({id})"))
+    );
+}
+
+#[test]
 fn an_image_in_its_src_is_told_of_once_it_is_loaded() {
     let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
     let props = |src: &str| json!(["props", 2, { "src": src, "events": ["load"] }]);

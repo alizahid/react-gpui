@@ -426,7 +426,8 @@ pub fn build(
 ) -> Option<AnyElement> {
     let node = state.nodes.get(&id)?;
 
-    if node.hidden {
+    // GPUI gives one with `display: 'none'` no room, and still has Tab stop at it.
+    if node.hidden || node.gone(width) {
         return None;
     }
 
@@ -972,8 +973,10 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
         && !node.props.keys().any(|name| name.starts_with("aria-"))
         && text::linked(state, node);
 
-    if !said_within {
-        element = a11y::describe(element, node);
+    let unseen = node.unseen(width);
+
+    if !said_within || unseen {
+        element = a11y::describe(element, node, unseen);
     }
 
     // Before a disabled element is done with: its tooltip is often why it is disabled.
