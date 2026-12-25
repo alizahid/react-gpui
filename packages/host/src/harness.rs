@@ -615,6 +615,20 @@ fn a_packages_keys_outlive_the_menus_and_a_reload_binds_them_once() {
 }
 
 #[test]
+fn a_time_is_as_long_as_it_can_be_and_no_longer() {
+    let mut window = Harness::new(100., 100.);
+
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, { "animation": { "duration": 1e30, "from": {}, "to": {} } }],
+        ["append", WINDOW, 2],
+    ]));
+    window.call("timer", json!({ "id": 1, "ms": f64::MAX }));
+    window.wait(1000);
+    assert!(window.heard().is_empty());
+}
+
+#[test]
 fn a_disabled_menu_item_leaves_its_key_to_what_has_the_keyboard() {
     let mut window = Harness::new(100., 100.);
 

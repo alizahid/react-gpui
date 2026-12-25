@@ -501,9 +501,9 @@ impl Host {
 
         match effect {
             Effect::Timer { id, ms } => {
-                let timer = cx
-                    .background_executor()
-                    .timer(Duration::from_secs_f64(ms.max(0.) / 1000.));
+                let timer = cx.background_executor().timer(Duration::from_secs_f64(
+                    ms.clamp(0., f64::from(u32::MAX)) / 1000.,
+                ));
 
                 cx.spawn(async move |cx| {
                     timer.await;

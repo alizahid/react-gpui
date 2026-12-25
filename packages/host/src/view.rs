@@ -1331,7 +1331,10 @@ fn tween<E: Styled>(mut element: E, motion: &Motion, phase: f32) -> E {
 /// GPUI's `Animation` for an `animation`: how long, how often and by which of GPUI's easings.
 fn timed(motion: &Json) -> Animation {
     // No time at all would divide by none.
-    let duration = motion["duration"].as_f64().unwrap_or(0.).max(1.);
+    let duration = motion["duration"]
+        .as_f64()
+        .unwrap_or(0.)
+        .clamp(1., f64::from(u32::MAX));
     let mut animation = Animation::new(Duration::from_secs_f64(duration / 1000.));
 
     animation = match &motion["repeat"] {
