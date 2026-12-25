@@ -357,7 +357,7 @@ fn pixels(value: &Json) -> Point<Pixels> {
 fn deferred_priority(state: &State, node: &Node) -> Option<usize> {
     let priority = node.props.get("deferred")?.as_u64()? as usize;
 
-    Some(raised(state, node).saturating_add(priority))
+    over(state, node, raised(state, node).saturating_add(priority))
 }
 
 /// How far over the window what this node is in is painted. GPUI has one order for all of a window,
@@ -377,21 +377,30 @@ fn raised(state: &State, node: &Node) -> usize {
     0
 }
 
-/// Paints an element after the rest of the window, and over what has a lower `priority`. In what
-/// is by the pointer it is painted where it is: GPUI draws a tooltip and what is dragged after all
-/// that is over the window, and panics at something put off in one.
-pub fn defer(state: &State, id: u32, element: impl IntoElement, priority: usize) -> AnyElement {
-    let mut around = state.nodes.get(&id);
+/// The priority to paint something of a node's over the window with, or nothing in what is by the
+/// pointer. GPUI draws a tooltip and what is dragged after all that is over the window, and panics
+/// at something put off in one.
+pub fn over(state: &State, node: &Node, priority: usize) -> Option<usize> {
+    let mut around = Some(node);
 
     while let Some(node) = around {
         if matches!(node.kind.as_str(), "tooltip" | "preview") {
-            return element.into_any_element();
+            return None;
         }
 
         around = node.parent.and_then(|id| state.nodes.get(&id));
     }
 
-    deferred(element).with_priority(priority).into_any_element()
+    Some(priority)
+}
+
+/// Paints an element after the rest of the window, and over what has a lower priority. Without
+/// one it is painted where it is.
+pub fn defer(element: impl IntoElement, priority: Option<usize>) -> AnyElement {
+    match priority {
+        Some(priority) => deferred(element).with_priority(priority).into_any_element(),
+        None => element.into_any_element(),
+    }
 }
 
 /// The element of a node, or nothing for one that does not show.
@@ -455,7 +464,8 @@ pub fn build(
                 .iter()
                 .filter_map(|&child| build(state, child, width, window, cx))
                 .collect();
-            // It is painted over the rest of the window, so a press on it stops at it.
+            let priority =
+                deferred_priority(state, node).or_else(|| over(state, node, raised(state, node)));
             let content = decorate(
                 div().flex().flex_col().id(id as usize),
                 state,
@@ -463,7 +473,11 @@ pub fn build(
                 id,
                 window,
             )
-            .block_mouse_except_scroll()
+            // It is painted over the rest of the window, so a press on it stops at it. In what is
+            // dragged it is not to be in the way of the drop.
+            .when(priority.is_some(), |content| {
+                content.block_mouse_except_scroll()
+            })
             .capture_any_mouse_down(move |_, _, _| OVER.set(Some(id)))
             .children(children);
             let prop = |name: &str| node.props.get(name);
@@ -487,7 +501,6 @@ pub fn build(
 
             let attach = prop("attach").and_then(edge_point);
             let position = prop("position").map(pixels);
-            let priority = deferred_priority(state, node).unwrap_or_else(|| raised(state, node));
 
             // GPUI wants the box to attach to before anything is laid out. So this sits over the
             // view it is in, taking no room, and lays the content out once it has been told
@@ -503,8 +516,7 @@ pub fn build(
                             (None, None) => placed,
                         };
                         // Painted after the rest of the window, so nothing clips or covers it.
-                        let state = cx.global::<HostHandle>().0.state.clone();
-                        let mut element = defer(&state.borrow(), id, placed, priority);
+                        let mut element = defer(placed, priority);
 
                         // As wide as its content, which wraps at the window's width and not at
                         // the width of the view it is in.
@@ -708,10 +720,7 @@ pub fn build(
 
     // GPUI paints in tree order. What it also has is a way to paint an element after the rest
     // of the window, in order of a priority, which is what `deferred` sets.
-    Some(match deferred_priority(state, node) {
-        Some(priority) => defer(state, id, element, priority),
-        None => element,
-    })
+    Some(defer(element, deferred_priority(state, node)))
 }
 
 /// GPUI's `img` takes a role and a label and gives neither to a screen reader. This says what a

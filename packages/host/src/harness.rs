@@ -952,14 +952,17 @@ fn what_is_dragged_shows_its_preview_at_the_pointer_or_nothing() {
 }
 
 #[test]
-fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview() {
+fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview_that_still_drops() {
     for shown in ["tooltip", "preview"] {
         for (kind, more) in [("view", json!({ "deferred": 1 })), ("anchored", json!({}))] {
             let mut window = Harness::new(100., 100.);
             let mut props = square(30., "#ff0000");
-            let mut over = square(20., "#00ff00");
+            let mut around = square(100., "#ffffff");
+            // Under the pointer too, once it is dragged.
+            let mut over = square(30., "#00ff00");
 
             props["drag"] = json!(true);
+            around["events"] = json!(["drop"]);
             over.as_object_mut()
                 .unwrap()
                 .extend(more.as_object().unwrap().clone());
@@ -974,7 +977,10 @@ fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview() {
                 ["append", 4, 5],
                 ["append", 3, 4],
                 ["append", 2, 3],
-                ["append", WINDOW, 2],
+                ["create", 6, "view"],
+                ["props", 6, around],
+                ["append", 6, 2],
+                ["append", WINDOW, 6],
             ]));
 
             if shown == "preview" {
@@ -992,6 +998,15 @@ fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview() {
                 });
 
                 assert!(drawn, "{kind} in a {shown}");
+            }
+
+            if shown == "preview" {
+                window.heard();
+                window.input(MouseUpEvent {
+                    position: at(60., 60.),
+                    ..MouseUpEvent::default()
+                });
+                assert_eq!(window.heard()[0]["type"], "drop", "{kind}");
             }
         }
     }

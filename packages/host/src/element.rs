@@ -309,7 +309,9 @@ impl Node {
     /// after all of those, it is painted where it is. A `deferred` of the package's own would panic
     /// there.
     pub fn defer(self, element: impl IntoElement, priority: usize, cx: &App) -> AnyElement {
-        view::defer(&tree(cx).borrow(), self.id, element, priority)
+        let priority = self.read(cx, |state, node| view::over(state, node, priority));
+
+        view::defer(element, priority.flatten())
     }
 
     /// Says that the package paints what is inside the node over the window, by [`Node::defer`]
