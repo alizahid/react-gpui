@@ -282,14 +282,31 @@ export interface ViewHandle extends FocusHandle {
 export type ObjectFit = 'fill' | 'contain' | 'cover' | 'scale-down' | 'none'
 
 /**
+ * HTML's names for what has GPUI's name here, or nothing. TypeScript lets any `aria-*` attribute by
+ * unless it is declared, and these would do nothing, so they are declared as never there.
+ */
+type NoAria = Partial<
+  Record<
+    Exclude<
+      keyof AriaAttributes,
+      | 'aria-description'
+      | 'aria-disabled'
+      | 'aria-expanded'
+      | 'aria-hidden'
+      | 'aria-label'
+      | 'aria-level'
+      | 'aria-selected'
+    >,
+    never
+  >
+>
+
+/**
  * What a screen reader is told. `role` is one of GPUI's, and each `aria-*` prop is named as
  * GPUI's method for it is. They change nothing that is drawn or what the mouse and keyboard
  * do.
  */
-export interface AccessibilityProps {
-  // HTML's names for what has GPUI's name here. TypeScript lets any `aria-*` attribute by
-  // unless it is declared, and these would do nothing, so they are declared as never there.
-  'aria-checked'?: never
+export interface AccessibilityProps extends NoAria {
   /** More about it than its name, read after it. */
   'aria-description'?: string
   /** Says it is turned off. A `disabled` view or field says so without it. */
@@ -320,10 +337,6 @@ export interface AccessibilityProps {
   'aria-toggled'?: boolean | 'mixed'
   /** What is read for the value, when the number alone would not say it. */
   'aria-value'?: string
-  'aria-valuemax'?: never
-  'aria-valuemin'?: never
-  'aria-valuenow'?: never
-  'aria-valuetext'?: never
   /**
    * What it is. Without one, what has an `onClick` is a `Button`, a `<Text>` is a `Label`, and a
    * component of a package's is what the package says. `GenericContainer`, which GPUI never

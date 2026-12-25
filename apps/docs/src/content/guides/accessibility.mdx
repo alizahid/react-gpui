@@ -1,6 +1,6 @@
 export const description = 'What VoiceOver and other screen readers are told.'
 
-`<View>`, `<Text>`, `<Image>`, `<Svg>`, `<Anchored>` and what is in [`@react-gpui/ui`](/docs/packages/ui) take the [accessibility props](/docs/components/shared-props#accessibility). `role` takes GPUI's names, such as `RadioButton` and `SearchInput`, and each `aria-*` prop is named as GPUI's method for it is, so it is `aria-toggled` and `aria-numeric-value` where HTML has `aria-checked` and `aria-valuenow`, which TypeScript refuses.
+`<View>`, `<Text>`, `<Image>`, `<Svg>`, `<Anchored>` and what is in [`@react-gpui/ui`](/docs/packages/ui) take the [accessibility props](/docs/components/shared-props#accessibility). `role` takes GPUI's names, such as `RadioButton` and `SearchInput`, and each `aria-*` prop is named as GPUI's method for it is, so it is `aria-toggled` and `aria-numeric-value` where HTML has `aria-checked` and `aria-valuenow`. TypeScript refuses those, and HTML's names for what is not there, such as `aria-labelledby` and `aria-live`.
 
 ## What needs no prop
 
