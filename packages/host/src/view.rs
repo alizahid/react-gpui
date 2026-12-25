@@ -920,7 +920,7 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
 
     // GPUI gives a press, and the pointer being there, to everything under the pointer. What
     // is painted over the rest of the window is in front of it, as it is in a browser, so it
-    // takes those. The wheel still goes through, to the list under a row that sticks.
+    // takes those. The wheel still goes through, to what scrolls under it.
     if deferred_priority(state, node).is_some() {
         element = element.block_mouse_except_scroll();
     }
@@ -1040,9 +1040,6 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
                     .group_drag_over::<ExternalPaths>(group, move |style| refine(style))
                     .drag_over::<Dragged>(|style, _, _, _| style)
             }
-            // While something is dragged over a view that takes drops: what it would take, for
-            // the one, and what it would not, for the other. GPUI asks for the style of each
-            // thing in the air, so one answer does for both.
             // While anything is dragged over it: one of ours, or files from outside.
             Pseudo::DragOver => {
                 let refine = Rc::new(refine);
@@ -1052,6 +1049,9 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
                     .drag_over::<Dragged>(move |style, _, _, _| ours(style))
                     .drag_over::<ExternalPaths>(move |style, _, _, _| refine(style))
             }
+            // While something is dragged over a view that takes drops: what it would take, for
+            // the one, and what it would not, for the other. GPUI asks for the style of each
+            // thing in the air, so one answer does for both.
             Pseudo::DragAccept | Pseudo::DragReject if drops || files => {
                 let wanted = pseudo == Pseudo::DragAccept;
                 let refine = Rc::new(refine);
@@ -1407,17 +1407,13 @@ fn draggable<E: StatefulInteractiveElement>(element: E, state: &State, node: &No
             .get(child)
             .is_some_and(|child| child.kind == "preview")
     });
-    // JavaScript keeps what is dragged from here on, whatever becomes of this view.
-    let start = move |dragged: &Dragged, cx: &mut App| {
-        let host = cx.global::<HostHandle>().0.clone();
-
-        host.state.borrow().dragged.replace(dragged.0.clone());
-        emit(cx, "event", json!({ "id": id, "type": "dragStart" }));
-    };
-
     // GPUI draws what this gives by the pointer, and has nothing of its own to draw.
     let element = element.on_drag(dragged, move |dragged, _, _, cx| {
-        start(dragged, cx);
+        let host = cx.global::<HostHandle>().0.clone();
+
+        // JavaScript keeps what is dragged from here on, whatever becomes of this view.
+        host.state.borrow().dragged.replace(dragged.0.clone());
+        emit(cx, "event", json!({ "id": id, "type": "dragStart" }));
         cx.new(|_| Tip(preview))
     });
     // Found as an `<Image>`'s file is: beside the bundle, unless the path is whole.
