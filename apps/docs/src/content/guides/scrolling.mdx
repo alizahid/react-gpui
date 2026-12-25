@@ -182,4 +182,4 @@ A scrolling view renders all of its children. For more than a few hundred rows u
 | [`<List>`](/docs/components/list) | rows of any height, a chat, a log |
 | [`<VirtualList>`](/docs/ui/virtual-list) | what goes across, or has sizes that you know before |
 
-A list scrolls as a view does, but by its rows: its `ref` has a `scrollToItem`, and `onVisibleRangeChange` says which of them show. A view's `scrollTo`, `scrollBy` and `onScroll` are not for it, but for the `scrollBy` of a `<List>` and the `onScroll` of a `<UniformList>`.
+A `<UniformList>` and a `<List>` scroll as a view does, but by their rows: the `ref` has a `scrollToItem`, and `onVisibleRangeChange` says which of them show. A view's `scrollTo`, `scrollBy` and `onScroll` are not for them, but for the `scrollBy` of a `<List>` and the `onScroll` of a `<UniformList>`. A `<VirtualList>` is a view: its `ref` and its `onScroll` are those of one, with a `scrollToItem` too.

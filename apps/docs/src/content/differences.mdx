@@ -19,14 +19,16 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | React Native | react-gpui |
 | --- | --- |
 | `AppRegistry.registerComponent` | `render(<App>…</App>)` |
-| `Pressable`, `TouchableOpacity` | `<View onClick>` with `:hover` and `:active` styles |
+| `Pressable`, `TouchableOpacity` | [`Button`](/docs/ui/button), or `<View onClick>`, with `:hover` and `:active` styles |
 | `TextInput` | `<Input>` and `<Textarea>` from [`@react-gpui/ui`](/docs/packages/ui) |
 | `onChangeText={setText}` | `onChange={(event) => setText(event.value)}` |
 | `ScrollView` | `<View style={{ overflow: 'scroll' }}>`, which shows no scrollbar by itself |
 | `FlatList` | [`<List>`](/docs/components/list), or [`<UniformList>`](/docs/components/uniform-list) when the rows are of one height |
 | `keyExtractor`, `data` | `itemKey` and `count`, which go by a row's place |
 | `inverted` | `alignment="bottom"` on a `<List>` |
-| `Modal` | `<Window kind="dialog">` or `<Anchored>` |
+| `Modal` | [`Dialog`](/docs/ui/dialog) or [`Sheet`](/docs/ui/sheet), or `<Window kind="dialog">` |
+| `Switch` | [`Switch`](/docs/ui/switch), which you draw |
+| a stack of screens | [`NavStack`](/docs/ui/nav-stack) |
 | `Platform.OS` | `platform` |
 | `Platform.select` | `{ default: 8, macos: 4 }` in a style |
 | `useColorScheme` | `useTheme` |

@@ -86,7 +86,7 @@ A [`<UniformList>`](/docs/components/uniform-list) is for rows of one height, an
 It does less than those two:
 
 - Items put before the first move the ones that show. Scroll by their size to go on where you were.
-- What has the keyboard loses it when it is scrolled well out of sight, as it is unmounted. Keep the keyboard on the list, with `focusable` and `onKeyDown`, and give what is in the items `focusable={false}`.
+- What has the keyboard loses it when it is scrolled well out of sight, as it is unmounted. Keep the keyboard on the list, with `focusable` and `onKeyDown`, and give a `<View>` with an `onClick` in the items `focusable={false}`. A control of this package takes the keyboard when it is pressed, whatever its `tabIndex`.
 - A screen reader is told of a list and its items, but not how many there are.
 
 ## Scroll from code

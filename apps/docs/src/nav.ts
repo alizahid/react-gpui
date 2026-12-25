@@ -258,7 +258,7 @@ export const nav = [
       },
       {
         slug: 'ui/markdown',
-        title: 'Markdown',
+        title: 'Markdown and Html',
       },
       {
         slug: 'ui/nav-stack',

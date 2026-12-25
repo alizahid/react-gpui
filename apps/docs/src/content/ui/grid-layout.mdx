@@ -110,7 +110,7 @@ The `gap` in the style of the grid is what is between the boxes. A `gap` in perc
 
 ## Moving
 
-A box is dragged by any part of it that does not take a press itself, as a button or a field does. With a `GridDragHandle` in it, it is dragged only by that. While it is dragged it is `:dragging`, and it follows the pointer. The `GridPlaceholder` shows where it would go.
+A box is dragged by any part of it that does not take a press itself, as a button or a field does. A press on a [`SelectableText`](/docs/ui/selectable-text) moves the box, so give an item with one a `GridDragHandle`. With a `GridDragHandle` in it, it is dragged only by that. While it is dragged it is `:dragging`, and it follows the pointer. The `GridPlaceholder` shows where it would go.
 
 The others make room for it, and go up to fill what is empty. With `compaction="horizontal"` they go to the left instead, and with `none` they stay where they are put. With `preventCollision` a box pushes no other away, and goes only where there is room.
 
@@ -172,14 +172,14 @@ It takes what a [`<View>`](/docs/components/view) does. It is there only while a
 
 <Props of="GridArea" />
 
-## Event
-
-What `onChange` gets
-
-<Props of="GridLayoutEvent" />
-
 ## Handle
 
 What a `ref` on a `GridItem` gives
 
 <Props of="FocusHandle" />
+
+## Event
+
+What `onChange` gets
+
+<Props of="GridLayoutEvent" />

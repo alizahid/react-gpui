@@ -149,6 +149,8 @@ export function Week({
 
 Leave `value` out and the calendar keeps the date that is chosen. With `value`, a press chooses nothing unless `onChange` stores what it gets.
 
+It has no popup of its own. To have it come out of a button, put it in a [`Popover`](/docs/ui/popover).
+
 It keeps the month that is shown too, and shows that of the date it starts with, or else this month. A new `value` whose month is not in sight brings that one. With `month`, another one is shown only if `onMonthChange` stores it, whether it is a press or a key that asks for it.
 
 A date before `min` or after `max` cannot be chosen, and neither can one that `isDisabled` returns true for. `CalendarPrevious` and `CalendarNext` are `disabled` where there is no month to go to.

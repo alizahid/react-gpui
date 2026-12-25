@@ -11,7 +11,7 @@ export const description = 'What VoiceOver and other screen readers are told.'
 
 ## Your own controls
 
-What draws its own control says what it is, and how it is set:
+There is a [`Switch`](/docs/ui/switch) already, and more [controls](/docs/packages/ui) that need none of this. What draws a control of its own says what it is, and how it is set:
 
 ```tsx
 import { View } from '@react-gpui/core'
@@ -31,7 +31,14 @@ function Sounds() {
 }
 ```
 
-A screen reader presses what has an `onClick`, as Return does. What it comes to is scrolled into view. It can only read a slider made this way, where it can move a [`<Slider>`](/docs/ui/slider). VoiceOver on macOS reads an `aria-toggled` of `mixed` as on.
+A screen reader presses what has an `onClick`, as Return does. What it comes to is scrolled into view. It can only read a slider made this way, where it can move a [`<Slider>`](/docs/ui/slider).
+
+## What the system leaves out
+
+Not every system passes on all that it is told, so say in a text or an `aria-label` what has to be known:
+
+- VoiceOver on macOS is not told whether something is open, how deep a heading is, or which of how many a tab, a radio button or a row is. It reads an `aria-toggled` of `mixed` as on.
+- Screen readers on Linux are not told whether something is open, or how deep a heading is.
 
 ## Names
 

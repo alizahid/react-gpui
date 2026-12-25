@@ -8,6 +8,7 @@ export const description = 'Show something over the rest of the window.'
 - [`Dialog`](/docs/ui/dialog) has to be done or closed before the window is used again.
 - [`AlertDialog`](/docs/ui/alert-dialog) is a dialog that wants an answer.
 - [`Sheet`](/docs/ui/sheet) is a dialog at a side of the window.
+- [`Toast`](/docs/ui/toast) says for a while that something has happened.
 
 ```tsx
 import { Text } from '@react-gpui/core'
@@ -44,7 +45,7 @@ export function Help() {
 }
 ```
 
-They work in the same way:
+All but the toast work in the same way:
 
 - Each keeps whether it is open, or has `open` and `onChange` for your app to.
 - What is open is what is rendered. The `animation` of a popup runs as it opens, and it is gone at once as it closes.
