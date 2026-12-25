@@ -48,7 +48,6 @@ export function Log({
       <View
         onClick={() =>
           view.current?.scrollTo({
-            animated: true,
             y: Number.POSITIVE_INFINITY,
           })
         }
@@ -61,6 +60,41 @@ export function Log({
 ```
 
 A place past the end is the end. `scrollBy` moves by a distance, and any view's `scrollIntoView` scrolls what is around it just enough to show it.
+
+Each moves the view at once. For a move that takes a while, call `scrollTo` for each frame:
+
+```tsx
+import type { ViewHandle } from '@react-gpui/core'
+
+/** From one place to another in 250 milliseconds, slower towards the end. */
+export function glide(
+  view: ViewHandle,
+  from: number,
+  to: number
+) {
+  const start = performance.now()
+
+  const step = (now: number) => {
+    const done = Math.min(
+      (now - start) / 250,
+      1
+    )
+    const eased = 1 - (1 - done) ** 3
+
+    view.scrollTo({
+      y: from + (to - from) * eased,
+    })
+
+    if (done < 1) {
+      requestAnimationFrame(step)
+    }
+  }
+
+  requestAnimationFrame(step)
+}
+```
+
+`from` is the `y` that `onScroll` last gave. For the end, `to` is its `maxY`.
 
 ## Follow the scrolling
 
@@ -78,7 +112,7 @@ A place past the end is the end. `scrollBy` moves by a distance, and any view's 
 />
 ```
 
-`snapToOffsets` lists places the view comes to rest at.
+A view has no places that it comes to rest at by itself. To have some, call `scrollTo` once `onScroll` has not been called for a moment.
 
 ## Long content
 
@@ -90,4 +124,4 @@ A scrolling view renders all of its children. For more than a few hundred rows u
 | [`<List>`](/docs/components/list) | rows of any height, a chat, a log |
 | [`<VirtualList>`](/docs/ui/virtual-list) | what goes across, or has sizes that you know before |
 
-A list scrolls as a view does, but by its rows: its `ref` has a `scrollToItem`, and `onVisibleRangeChange` says which of them show. A view's `scrollTo`, `scrollBy`, `onScroll` and `snapToOffsets` are not for it, but for the `scrollBy` of a `<List>` and the `onScroll` of a `<UniformList>`.
+A list scrolls as a view does, but by its rows: its `ref` has a `scrollToItem`, and `onVisibleRangeChange` says which of them show. A view's `scrollTo`, `scrollBy` and `onScroll` are not for it, but for the `scrollBy` of a `<List>` and the `onScroll` of a `<UniformList>`.

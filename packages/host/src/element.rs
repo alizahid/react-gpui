@@ -4,7 +4,7 @@
 use std::{any::TypeId, cell::RefCell, iter::successors, ops::Range, rc::Rc, sync::Arc};
 
 use gpui::{
-    AnyElement, AnyWindowHandle, App, Axis, Bounds, ElementId, FocusHandle, HighlightStyle, Hsla,
+    AnyElement, AnyWindowHandle, App, Bounds, ElementId, FocusHandle, HighlightStyle, Hsla,
     ImageCacheError, IntoElement, Pixels, Point, RenderImage, Size, StatefulInteractiveElement,
     Styled, Window, point, px,
 };
@@ -409,7 +409,7 @@ impl Node {
             let max = scroll.max();
             let to = point(to.x.clamp(px(0.), max.x), to.y.clamp(px(0.), max.y));
 
-            scroll.go(-to, false);
+            scroll.go(-to);
             self.scrolled_to(&scroll, window, cx);
         }
     }
@@ -423,23 +423,10 @@ impl Node {
     }
 
     /// Says that a scrollbar of the node is being dragged, or has been let go. Until then the
-    /// length of a list does not change by the rows that are measured on the way, and after that
-    /// a view with `snapToOffsets` comes to rest at one.
-    pub fn hold(self, held: bool, window: &mut Window, cx: &App) {
-        let Some(scroll) = self.scroller(cx) else {
-            return;
-        };
-
-        scroll.held(held);
-
-        if !held {
-            // As a view snaps along the vertical axis if it scrolls that way.
-            scroll.settle(if scroll.max().y > px(0.) {
-                Axis::Vertical
-            } else {
-                Axis::Horizontal
-            });
-            window.refresh();
+    /// length of a list does not change by the rows that are measured on the way.
+    pub fn hold(self, held: bool, cx: &App) {
+        if let Some(scroll) = self.scroller(cx) {
+            scroll.held(held);
         }
     }
 
@@ -1537,9 +1524,9 @@ mod tests {
                 window.update(|window, cx| {
                     let node = Node::find(&json!(2), cx).unwrap();
 
-                    node.hold(true, window, cx);
+                    node.hold(true, cx);
                     node.scroll(point(px(0.), px(to)), window, cx);
-                    node.hold(false, window, cx);
+                    node.hold(false, cx);
                 });
 
                 // JavaScript has heard before the frame.

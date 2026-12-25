@@ -209,11 +209,6 @@ export interface FocusEvent {
 
 /** Where a scrolling view is in its content, and the furthest it can go, in pixels. */
 export interface ScrollEvent {
-  /**
-   * Whether the view is on its way somewhere: an animated `scrollTo`, or a snap offset. When it
-   * arrives, `onScroll` is called once more, where it stopped, with this `false`.
-   */
-  animated: boolean
   maxX: number
   maxY: number
   type: 'scroll'
@@ -273,18 +268,14 @@ export interface FocusHandle extends NodeHandle {
 
 /** What a `ref` on a `<View>` gives you. */
 export interface ViewHandle extends FocusHandle {
-  /**
-   * Scrolls a view whose `overflow` is `scroll` by a distance, in pixels. A `scrollTo` that is
-   * still under way goes on, to a place moved by the same distance: this is for keeping what is
-   * in view where it is when the content before it changes size.
-   */
+  /** Scrolls a view whose `overflow` is `scroll` by a distance, in pixels. */
   scrollBy: (by: { x?: number; y?: number }) => void
   /**
    * Scrolls a view whose `overflow` is `scroll` to a place in its content, in pixels from its
    * start. An axis left out stays where it is, and a place past the end is the end, so
-   * `scrollTo({ y: Infinity })` is the bottom. `animated` takes it there over a few frames.
+   * `scrollTo({ y: Infinity })` is the bottom.
    */
-  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
+  scrollTo: (to: { x?: number; y?: number }) => void
 }
 
 /** GPUI's `ObjectFit`. */
@@ -822,18 +813,11 @@ export type ViewProps = Interactions &
     onLayout?: (event: LayoutEvent, app: Application) => void
     /**
      * When a view whose `overflow` is `scroll` has moved, by the wheel, its scrollbar or
-     * `scrollTo`. For the wheel, the scrollbar and an animated `scrollTo` it is called before the
-     * frame that shows the move, so what it renders is in that frame.
+     * `scrollTo`. For the wheel and the scrollbar it is called before the frame that shows the
+     * move, so what it renders is in that frame.
      */
     onScroll?: (event: ScrollEvent, app: Application) => void
     ref?: Ref<ViewHandle>
-    /**
-     * Places in the content, in pixels from its start, where a view whose `overflow` is `scroll`
-     * comes to rest: when the wheel or its scrollbar leaves it, it moves to the nearest one, or
-     * to its start or its end if that is nearer.
-     * They are along the vertical axis if the view scrolls that way, the horizontal if not.
-     */
-    snapToOffsets?: number[]
     /**
      * A view whose `overflow` is `scroll` shows a thumb over its content while the pointer is on
      * it. `false` hides it.

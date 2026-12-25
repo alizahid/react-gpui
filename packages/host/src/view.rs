@@ -838,14 +838,6 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         let scroll = state.scroll(id);
 
         scroll.axes.set(axes);
-        *scroll.snaps.borrow_mut() = node
-            .props
-            .get("snapToOffsets")
-            .and_then(Json::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|offset| offset.as_f64().map(|offset| offset as f32))
-            .collect();
 
         scroll::Scroller {
             scroll,

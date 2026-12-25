@@ -38,7 +38,7 @@ interface Instance {
   runtime?: Runtime
   scrollBy: (by: { x?: number; y?: number }) => void
   scrollIntoView: () => void
-  scrollTo: (to: { animated?: boolean; x?: number; y?: number }) => void
+  scrollTo: (to: { x?: number; y?: number }) => void
   /** The last props sent to the host, serialised, so unchanged props are not sent again. */
   sent: string
   /** An element inside an `<svg>`: a part of the drawing, whose props are SVG's attributes. */
@@ -180,10 +180,9 @@ function create(type: string, props: Props, svg?: boolean): Instance {
         show: true,
       }),
     // JSON has no Infinity, which is how the end is asked for. The host stops at the end.
-    scrollTo: ({ animated, x, y }) =>
+    scrollTo: ({ x, y }) =>
       call('scroll', {
         id,
-        animated,
         x: x && Math.min(x, 1e9),
         y: y && Math.min(y, 1e9),
       }),

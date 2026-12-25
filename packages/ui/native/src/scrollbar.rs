@@ -122,7 +122,7 @@ impl Bar {
     fn let_go(&self, target: Node, window: &mut Window, cx: &mut App) {
         if self.0.held.take().is_some() {
             self.stir(window, cx);
-            target.hold(false, window, cx);
+            target.hold(false, cx);
             window.refresh();
         }
     }
@@ -159,7 +159,7 @@ pub fn scrollbar(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                         // Nothing under it is pressed, and what has the keyboard keeps it.
                         cx.stop_propagation();
                         pressed.0.held.set(Some(held));
-                        target.hold(true, window, cx);
+                        target.hold(true, cx);
                         pressed.drag(target, axis, at, window, cx);
                         window.refresh();
                     })

@@ -21,10 +21,7 @@ export interface VisibleRangeEvent {
 }
 
 interface RowsProps
-  extends Omit<
-    ViewProps,
-    'children' | 'onScroll' | 'ref' | 'snapToOffsets' | 'style'
-  > {
+  extends Omit<ViewProps, 'children' | 'onScroll' | 'ref' | 'style'> {
   /** How many rows there are. */
   count: number
   /**

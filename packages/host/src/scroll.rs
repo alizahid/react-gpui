@@ -1,7 +1,7 @@
 //! What a scrolling view needs past the scrolling, which GPUI does itself for `overflow: scroll`:
-//! the thumb that shows where the view is, bringing something inside one into view, moving it
-//! over a few frames, resting it on a snap offset, and telling JavaScript when one moves. Also
-//! here, because it is found out in the same place: telling JavaScript the size of a view.
+//! the thumb that shows where the view is, bringing something inside one into view, and telling
+//! JavaScript when one moves. Also here, because it is found out in the same place: telling
+//! JavaScript the size of a view.
 
 use std::{
     cell::{Cell, RefCell},
@@ -44,20 +44,7 @@ pub struct Scroll {
     /// The thumb being dragged: its axis, then where the pointer and the view were on that axis
     /// when the drag began.
     drag: Rc<Cell<Option<(Axis, Pixels, Pixels)>>>,
-    /// A move over a few frames that is under way: where from, where to and when it began.
-    glide: Rc<Cell<Option<Glide>>>,
-    /// How many wheel events have moved the view, so that a pause after one can be told.
-    wheeled: Rc<Cell<u64>>,
-    /// `snapToOffsets`: where it comes to rest, along the axis it scrolls. They are kept here
-    /// and not with the frame that heard the wheel, since by the time the view comes to rest
-    /// JavaScript may have measured what the wheel brought into view and moved them.
-    pub snaps: Rc<RefCell<Vec<f32>>>,
 }
-
-type Glide = (Point<Pixels>, Point<Pixels>, Instant);
-
-/// How long a move over a few frames takes.
-const GLIDE: Duration = Duration::from_millis(250);
 
 impl Scroll {
     /// What to keep for a node.
@@ -99,7 +86,8 @@ impl Scroll {
             .map_or_else(|| self.handle.bounds(), ListState::viewport_bounds)
     }
 
-    fn set(&self, to: Point<Pixels>) {
+    /// Puts the view at an offset. GPUI keeps it inside the content.
+    pub fn go(&self, to: Point<Pixels>) {
         if let Some(rows) = &self.rows {
             rows.moved();
         }
@@ -128,63 +116,13 @@ impl Scroll {
         point(at.x.clamp(-max.x, px(0.)), at.y.clamp(-max.y, px(0.)))
     }
 
-    /// Puts the view at an offset, or sets it off towards one. GPUI keeps it inside the content.
-    pub fn go(&self, to: Point<Pixels>, animated: bool) {
-        if animated {
-            self.glide.set(Some((self.offset(), to, Instant::now())));
-        } else {
-            self.glide.set(None);
-            self.set(to);
-        }
-    }
-
-    /// Moves the view by a distance, and a move under way with it: what it was heading for is
-    /// as far from where it is as before.
-    pub fn shift(&self, by: Point<Pixels>) {
-        self.set(self.offset() + by);
-
-        if let Some((from, to, began)) = self.glide.get() {
-            self.glide.set(Some((from + by, to + by, began)));
-        }
-    }
-
     /// Moves the view so that what is at `target` shows in it, and gives where that is then.
     pub fn reveal(&self, mut target: Bounds<Pixels>) -> Bounds<Pixels> {
         let before = self.at();
 
-        self.go(before + toward(target, self.axes.get(), self.view()), false);
+        self.go(before + toward(target, self.axes.get(), self.view()));
         target.origin += self.at() - before;
         target
-    }
-
-    /// Takes a move under way as far as it has got by now. It says when the move began if that
-    /// is all of it, and leaves the move in place: JavaScript is told of this last step as one
-    /// of the move's, and then that the move is over.
-    fn step(&self) -> Option<Instant> {
-        let (from, to, began) = self.glide.get()?;
-        let max = self.max();
-        let to = point(to.x.clamp(-max.x, px(0.)), to.y.clamp(-max.y, px(0.)));
-        let done = (began.elapsed().as_secs_f32() / GLIDE.as_secs_f32()).min(1.);
-        // Fast away and slow to arrive.
-        let eased = 1. - (1. - done).powi(3);
-
-        self.set(point(
-            from.x + (to.x - from.x) * eased,
-            from.y + (to.y - from.y) * eased,
-        ));
-
-        (done >= 1.).then_some(began)
-    }
-
-    /// Sets the view off towards the snap offset nearest to where it is.
-    pub fn settle(&self, axis: Axis) {
-        let at = -f32::from(self.at().along(axis));
-        let max = f32::from(self.max().along(axis));
-
-        if let Some(to) = nearest(&self.snaps.borrow(), at, max).filter(|to| (to - at).abs() > 0.5)
-        {
-            self.go(self.offset().apply_along(axis, |_| px(-to)), true);
-        }
     }
 
     /// Tells JavaScript where the view is, there and then, if it has moved since it was last
@@ -207,27 +145,12 @@ impl Scroll {
         json!({
             "id": id,
             "type": "scroll",
-            "animated": self.glide.get().is_some(),
             "x": f32::from(-at.x),
             "y": f32::from(-at.y),
             "maxX": f32::from(max.x),
             "maxY": f32::from(max.y),
         })
     }
-}
-
-/// The snap offset nearest to `at`. A view that snaps can always rest at its start and at its
-/// end, `max`, or the content before the first offset and after the last would be out of reach.
-fn nearest(snaps: &[f32], at: f32, max: f32) -> Option<f32> {
-    if snaps.is_empty() {
-        return None;
-    }
-
-    snaps
-        .iter()
-        .copied()
-        .chain([0., max])
-        .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
 }
 
 /// What a frame knows of a view that scrolls.
@@ -241,17 +164,6 @@ pub struct Scroller {
     pub listens: bool,
     /// What the rows of a list are drawn with.
     pub rows: Option<Drawn>,
-}
-
-impl Scroller {
-    /// The axis its snap offsets are along.
-    fn axis(&self) -> Axis {
-        if self.axes.y {
-            Axis::Vertical
-        } else {
-            Axis::Horizontal
-        }
-    }
 }
 
 /// The size JavaScript was last told a view has, kept from frame to frame.
@@ -541,36 +453,12 @@ impl Element for Scrolled {
         let hitbox = bars.then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal));
 
         // GPUI has now kept the view inside its content, so this is where it is painted. The
-        // wheel, the thumb and a move under way have told JavaScript already. This is for what
-        // put the view somewhere else: its content shrinking, or something brought into view.
+        // wheel and the thumb have told JavaScript already. This is for what put the view
+        // somewhere else: a ref, its content shrinking, or something brought into view.
         let offset = scroll.offset();
 
         if scroll.told.replace(offset) != offset && *listens {
             later(cx, scroll.moved(self.id, offset));
-        }
-
-        // A move under way goes on before the next frame is built, where JavaScript can be told
-        // and answer in time for that frame.
-        if scroll.glide.get().is_some() {
-            let (scroll, id, listens) = (scroll.clone(), self.id, *listens);
-
-            window.on_next_frame(move |window, cx| {
-                let ended = scroll.step();
-
-                scroll.tell(id, listens, cx);
-
-                // The move is over, unless JavaScript answered its last step with another.
-                // JavaScript is told so, where the view stopped, even if it never moved.
-                if ended.is_some() && scroll.glide.get().map(|glide| glide.2) == ended {
-                    scroll.glide.set(None);
-
-                    if listens {
-                        emit(cx, "event", scroll.moved(id, scroll.at()));
-                    }
-                }
-
-                window.refresh();
-            });
         }
 
         Placed {
@@ -596,7 +484,6 @@ impl Element for Scrolled {
         // not hold the gesture is put back where it was.
         if let Some(scroller) = &self.scroll {
             let (id, scroll, listens) = (self.id, scroller.scroll.clone(), scroller.listens);
-            let axis = scroller.axis();
             let before = Cell::new(Point::default());
 
             window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
@@ -610,7 +497,7 @@ impl Element for Scrolled {
 
                 match holder() {
                     Some(holder) if holder != id => {
-                        scroll.set(before.get());
+                        scroll.go(before.get());
 
                         return;
                     }
@@ -622,37 +509,11 @@ impl Element for Scrolled {
                 }
 
                 if at != before.get() {
-                    // The wheel takes over from a move under way.
-                    scroll.glide.set(None);
-
                     if let Some(rows) = &scroll.rows {
                         rows.moved();
                     }
                     scroll.tell(id, listens, cx);
                 }
-
-                if scroll.snaps.borrow().is_empty() {
-                    return;
-                }
-
-                // ponytail: the view snaps once the gesture has gone quiet, glide and all. Cut
-                // the glide short when fingers lift if a paged view should turn on the flick.
-                let count = scroll.wheeled.get() + 1;
-                let scroll = scroll.clone();
-                let pause = cx.background_executor().timer(IDLE);
-
-                scroll.wheeled.set(count);
-                cx.spawn(async move |cx| {
-                    pause.await;
-                    cx.update(|cx| {
-                        // Fingers resting on the trackpad are still scrolling.
-                        if scroll.wheeled.get() == count && !GESTURE.get().touching {
-                            scroll.settle(axis);
-                            cx.refresh_windows();
-                        }
-                    });
-                })
-                .detach();
             });
         }
 
@@ -676,14 +537,12 @@ impl Element for Scrolled {
         paint_unseen(&mut placed.unseen, false, window, cx);
 
         let (
-            Some(
-                scroller @ Scroller {
-                    scroll,
-                    axes,
-                    listens,
-                    ..
-                },
-            ),
+            Some(Scroller {
+                scroll,
+                axes,
+                listens,
+                ..
+            }),
             Some(hitbox),
         ) = (&self.scroll, &placed.hitbox)
         else {
@@ -704,12 +563,11 @@ impl Element for Scrolled {
             }
         });
         window.on_mouse_event({
-            let (scroll, snap) = (scroll.clone(), scroller.axis());
+            let scroll = scroll.clone();
 
             move |_: &MouseUpEvent, _, window, _| {
                 if scroll.drag.take().is_some() {
                     scroll.held(false);
-                    scroll.settle(snap);
                     window.refresh();
                 }
             }
@@ -780,7 +638,7 @@ impl Element for Scrolled {
                     let moved = (event.position.along(axis) - from) * (range / travel);
                     let to = (start - moved).clamp(-range, px(0.));
 
-                    scroll.go(scroll.offset().apply_along(axis, |_| to), false);
+                    scroll.go(scroll.offset().apply_along(axis, |_| to));
                     scroll.tell(id, listens, cx);
                     window.refresh();
                 }
@@ -853,17 +711,6 @@ mod tests {
         assert_eq!(shift(280., 340.), -40.);
         // Too long to fit: its start at the view's start.
         assert_eq!(shift(250., 500.), -150.);
-    }
-
-    #[test]
-    fn snaps_to_the_nearest_offset() {
-        assert_eq!(nearest(&[0., 100., 250.], 60., 400.), Some(100.));
-        assert_eq!(nearest(&[0., 100., 250.], 180., 400.), Some(250.));
-        assert_eq!(nearest(&[0., 100., 250.], -20., 400.), Some(0.));
-        // Its start and its end are places to rest too.
-        assert_eq!(nearest(&[100., 250.], 30., 400.), Some(0.));
-        assert_eq!(nearest(&[100., 250.], 380., 400.), Some(400.));
-        assert_eq!(nearest(&[], 60., 400.), None);
     }
 
     #[test]

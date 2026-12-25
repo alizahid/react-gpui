@@ -31,7 +31,6 @@ export interface FieldProps
     | 'onScroll'
     | 'ref'
     | 'scrollbar'
-    | 'snapToOffsets'
     | 'style'
   > {
   /**

@@ -218,14 +218,12 @@ const checks: Record<string, (tools: Tools) => Promise<string>> = {
     expect(seen.includes(2000), `shows ${seen[0]}..${seen.at(-1)}`)
     return `shows ${seen[0]}..${seen.at(-1)}`
   },
-  'masonry to its end, animated': async ({ stage }) => {
+  'masonry to its end': async ({ stage }) => {
     const seen = await stage<number[]>((done) => (
       <Sent
         done={done}
         photos={library.slice(0, 200)}
-        send={(it) =>
-          it.scrollTo({ animated: true, y: Number.POSITIVE_INFINITY })
-        }
+        send={(it) => it.scrollTo({ y: Number.POSITIVE_INFINITY })}
       />
     ))
     expect(seen.includes(199), `shows ${seen[0]}..${seen.at(-1)}`)

@@ -1174,7 +1174,7 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
             state.touch(id);
         }
         // `ref.scrollIntoView()`, which the node does when it is next painted, and `ref.scrollTo()`
-        // and `ref.scrollBy()`, done or begun here: GPUI keeps the offset inside the content.
+        // and `ref.scrollBy()`, done here: GPUI keeps the offset inside the content.
         "scroll" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
 
@@ -1188,14 +1188,11 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 let to = |axis: &str, now| payload[axis].as_f64().map_or(now, |to| px(-to as f32));
 
                 // `ref.scrollBy()` gives distances, which are from nowhere.
-                if payload["by"].as_bool() == Some(true) {
-                    scroll.shift(point(to("x", px(0.)), to("y", px(0.))));
+                scroll.go(if payload["by"].as_bool() == Some(true) {
+                    now + point(to("x", px(0.)), to("y", px(0.)))
                 } else {
-                    scroll.go(
-                        point(to("x", now.x), to("y", now.y)),
-                        payload["animated"].as_bool() == Some(true),
-                    );
-                }
+                    point(to("x", now.x), to("y", now.y))
+                });
             }
 
             state.touch(id);
@@ -1213,7 +1210,9 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
                 Some("by") => {
                     let scroll = state.scroll(id);
 
-                    state.move_rows(id, |_| scroll.shift(point(px(0.), -pixels("offset"))));
+                    state.move_rows(id, |_| {
+                        scroll.go(scroll.offset() - point(px(0.), pixels("offset")));
+                    });
                 }
                 place => state.move_rows(id, |rows| rows.show(index, place.unwrap_or("nearest"))),
             }

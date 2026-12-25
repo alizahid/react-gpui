@@ -7,12 +7,7 @@ import { useState } from 'react'
 export interface ControlProps
   extends Omit<
     ViewProps,
-    | 'dragWindow'
-    | 'focusable'
-    | 'onScroll'
-    | 'ref'
-    | 'scrollbar'
-    | 'snapToOffsets'
+    'dragWindow' | 'focusable' | 'onScroll' | 'ref' | 'scrollbar'
   > {
   /**
    * Takes the keyboard when it first appears, and is scrolled to, as by `ref.focus()`.
@@ -31,7 +26,6 @@ export type GroupProps = Omit<
   | 'onFocus'
   | 'onScroll'
   | 'scrollbar'
-  | 'snapToOffsets'
   | 'tabIndex'
 >
 
