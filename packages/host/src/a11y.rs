@@ -23,7 +23,7 @@ pub(crate) fn role(node: &Node) -> Option<Role> {
 
     own.or_else(|| match node.kind.as_str() {
         // What a click does something to is a button unless it says it is something else.
-        kind if kind != "textbox" && node.events.contains("click") => Some(Role::Button),
+        kind if kind != "textbox" && node.hears("click") => Some(Role::Button),
         "paragraph" => Some(Role::Label),
         "image" | "svg" if labelled => Some(Role::Image),
         "textbox" if node.flag("multiline") => Some(Role::MultilineTextInput),

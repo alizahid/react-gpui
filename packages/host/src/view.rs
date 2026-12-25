@@ -3,7 +3,7 @@
 
 use std::{
     cell::Cell,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, btree_map::Entry},
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -459,7 +459,7 @@ fn build(
                     scroll,
                     axes,
                     bars: node.props.get("scrollbar") != Some(&Json::Bool(false)),
-                    listens: node.events.contains("scroll"),
+                    listens: node.hears("scroll"),
                 }
             });
 
@@ -467,7 +467,7 @@ fn build(
                 view = view.track_scroll(&scroller.scroll.handle);
             }
 
-            let laid = (!copying && node.events.contains("layout"))
+            let laid = (!copying && node.hears("layout"))
                 .then(|| state.laid.borrow_mut().entry(id).or_default().clone());
 
             scroll::wrap(
@@ -848,7 +848,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
     width: f32,
 ) -> E {
     // In the order of `Pseudo`, which the styles of a drag go on in.
-    let mut conditional: BTreeMap<Pseudo, StyleRefinement> = BTreeMap::new();
+    let mut conditional: BTreeMap<Pseudo, Rc<StyleRefinement>> = BTreeMap::new();
     // The group each of `GroupHover`, `GroupActive` and `GroupDragOver` is about. `style.ts` lets a style name
     // one for each.
     let mut groups: HashMap<Pseudo, &str> = HashMap::new();
@@ -867,7 +867,13 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         match rule.pseudo {
             Some(pseudo) => {
                 groups.insert(pseudo, rule.group.as_deref().unwrap_or(GROUP));
-                conditional.entry(pseudo).or_default().refine(&rule.style);
+
+                match conditional.entry(pseudo) {
+                    Entry::Vacant(entry) => drop(entry.insert(rule.style.clone())),
+                    Entry::Occupied(mut entry) => {
+                        Rc::make_mut(entry.get_mut()).refine(&rule.style);
+                    }
+                }
             }
             None => element.style().refine(&rule.style),
         }
@@ -911,10 +917,12 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
 
     // A disabled element wears its `:disabled` styles over its own and nothing else: it takes no
     // focus, has no other states and hears no events.
-    let disabled = conditional.remove(&Pseudo::Disabled).unwrap_or_default();
+    let disabled = conditional.remove(&Pseudo::Disabled);
 
     if node.flag("disabled") {
-        element.style().refine(&disabled);
+        if let Some(disabled) = disabled {
+            element.style().refine(&disabled);
+        }
 
         return element;
     }
@@ -939,14 +947,13 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
 
     // The view whose menu is open wears its `:context-menu` styles over its own, and over those
     // of its other states: the pointer going back over it is not to undo them.
-    let menu = Rc::new(
-        conditional
-            .remove(&Pseudo::ContextMenu)
-            .filter(|_| state.menu.get().is_some_and(|(view, _)| view == id))
-            .unwrap_or_default(),
-    );
+    let menu = conditional
+        .remove(&Pseudo::ContextMenu)
+        .filter(|_| state.menu.get().is_some_and(|(view, _)| view == id));
 
-    element.style().refine(&menu);
+    if let Some(menu) = &menu {
+        element.style().refine(menu);
+    }
 
     // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its
     // `accept` names, and files with an `onDropFiles`.
@@ -960,14 +967,17 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         ),
         _ => None,
     });
-    let drops = node.events.contains("drop");
-    let files = node.events.contains("dropFiles");
+    let drops = node.hears("drop");
+    let files = node.hears("dropFiles");
 
     for (pseudo, refinement) in conditional {
         let menu = menu.clone();
         let refine = move |mut style: StyleRefinement| {
             style.refine(&refinement);
-            style.refine(&menu);
+
+            if let Some(menu) = &menu {
+                style.refine(menu);
+            }
 
             style
         };
@@ -1039,7 +1049,7 @@ fn decorate<E: Styled + StatefulInteractiveElement>(
         _ => {}
     }
 
-    let has = |event: &str| node.events.contains(event);
+    let has = |event: &str| node.hears(event);
 
     // GPUI tells of every move of the pointer while something is dragged, wherever in the
     // window that is, and with it where this view is.
@@ -1409,7 +1419,7 @@ fn loaded(
     cx: &mut App,
 ) {
     let source = &key.0;
-    let listens = node.events.contains("load") || node.events.contains("error");
+    let listens = node.hears("load") || node.hears("error");
 
     if !listens || state.loaded.borrow().get(&id) == Some(source) {
         return;
@@ -1430,7 +1440,7 @@ fn loaded(
 
     state.loaded.borrow_mut().insert(id, source.clone());
 
-    if node.events.contains(kind) {
+    if node.hears(kind) {
         event["id"] = id.into();
         event["type"] = kind.into();
         // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
@@ -1482,7 +1492,7 @@ fn focus(
 
         let kind = if has { "focus" } else { "blur" };
 
-        if node.events.contains(kind) {
+        if node.hears(kind) {
             // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
             cx.defer(move |cx| emit(cx, "event", json!({ "id": id, "type": kind })));
         }

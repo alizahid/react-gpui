@@ -66,7 +66,7 @@ impl Paragraph {
 
                     self.collect(state, child, width, &style);
 
-                    if child.events.contains("click") && self.text.len() > start {
+                    if child.hears("click") && self.text.len() > start {
                         self.links.push((start..self.text.len(), id));
                     }
                 }
@@ -81,7 +81,7 @@ pub(crate) fn linked(state: &State, node: &Node) -> bool {
         .iter()
         .filter_map(|id| state.nodes.get(id))
         .filter(|child| child.kind != "tooltip")
-        .any(|child| child.events.contains("click") || linked(state, child))
+        .any(|child| child.hears("click") || linked(state, child))
 }
 
 #[cfg(test)]

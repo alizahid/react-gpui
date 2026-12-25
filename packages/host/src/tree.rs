@@ -47,7 +47,8 @@ pub struct Rule {
     /// The name of the group a `GroupHover` or `GroupActive` is about, if it has one.
     pub group: Option<String>,
     pub min_width: f32,
-    pub style: StyleRefinement,
+    /// Shared, because it is a large thing to copy for every frame the node is in.
+    pub style: Rc<StyleRefinement>,
 }
 
 #[derive(Default)]
@@ -58,7 +59,8 @@ pub struct Node {
     pub text: String,
     pub hidden: bool,
     pub rules: Vec<Rule>,
-    pub events: HashSet<String>,
+    /// What it listens for: a few names at the most, which are quicker looked through than hashed.
+    pub events: Vec<String>,
     /// The runs of its `animation`, one after another.
     pub animation: Rc<[Motion]>,
     pub spring: Option<Rc<Motion>>,
@@ -73,6 +75,11 @@ pub struct Node {
 }
 
 impl Node {
+    /// Whether it listens for this event.
+    pub fn hears(&self, event: &str) -> bool {
+        self.events.iter().any(|name| name == event)
+    }
+
     pub fn flag(&self, name: &str) -> bool {
         self.props
             .get(name)
@@ -646,9 +653,9 @@ impl State {
     }
 }
 
-fn strings(value: Option<Json>) -> HashSet<String> {
+fn strings(value: Option<Json>) -> Vec<String> {
     let Some(Json::Array(items)) = value else {
-        return HashSet::new();
+        return Vec::new();
     };
 
     items
@@ -690,7 +697,7 @@ fn rules(value: Option<Json>) -> Vec<Rule> {
                     _ => None,
                 },
                 min_width: item["w"].as_f64().unwrap_or(0.) as f32,
-                style: crate::style::parse(item["d"].take()),
+                style: Rc::new(crate::style::parse(item["d"].take())),
             }
         })
         .collect()
