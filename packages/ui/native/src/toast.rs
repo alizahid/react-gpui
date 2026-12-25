@@ -20,6 +20,12 @@ use react_gpui::{
 
 use crate::common::around;
 
+/// How many times GPUI puts the stack off until later. What is put off most is laid out last and
+/// has the pointer, and a popup in a dialog is put off twice.
+/// ponytail: what is further in than this has the pointer in front of a toast. Go by the deepest
+/// `Layer` that is open if anybody opens four dialogs from each other.
+pub const TURNS: usize = 3;
+
 /// What a stack keeps from frame to frame.
 #[derive(Clone)]
 struct Stack {
@@ -112,7 +118,11 @@ pub fn stack(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     // The window's, wherever in it the stack is written, and over all else in it.
     canvas(
         move |_, window, cx| {
-            let mut placed = node.defer(placed, TOP_PRIORITY, cx);
+            let mut placed = placed.into_any_element();
+
+            for _ in 0..TURNS {
+                placed = node.defer(placed, TOP_PRIORITY, cx);
+            }
 
             placed.prepaint_as_root(
                 point(px(0.), px(0.)),
@@ -152,6 +162,7 @@ pub fn toast(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex()
         .flex_col()
         .track_focus(&focus)
+        .block_mouse_except_scroll()
         // A press on it does not take the keyboard from what is being typed in.
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         .when(node.flag("closes", cx), |toast| {
@@ -264,7 +275,7 @@ mod tests {
 
     #[test]
     fn a_press_on_a_toast_leaves_the_keyboard_and_reaches_nothing_under_it() {
-        let mut window = stacked(&json!({}));
+        let mut window = stacked(&json!({ "events": ["mouseDown"] }));
         let under = json!({ "events": ["mouseDown"], "style": [{ "d": sized("300px", "200px") }] });
         let mut commit = node(6, "view", WINDOW, &under);
 
@@ -276,10 +287,61 @@ mod tests {
 
         let heard = told(&mut window);
 
-        assert!(heard[0].starts_with("mouseDown 3"), "{heard:?}");
+        assert!(heard[0].starts_with("mouseDown 5"), "{heard:?}");
         assert_eq!(heard.len(), 1, "{heard:?}");
         window.press(290., 5., MouseButton::Left);
         assert!(told(&mut window)[0].starts_with("mouseDown 6"));
+    }
+
+    #[test]
+    fn it_is_in_front_of_dialogs_and_what_opens_from_it_is_in_front_of_all() {
+        let dialog = |id, parent| {
+            let props = json!({
+                "events": ["mouseDown"],
+                "style": [{ "d": sized("300px", "200px") }],
+            });
+
+            node(id, "ui.modal", parent, &props)
+        };
+        let stack = json!({
+            "side": "bottom",
+            "align": "end",
+            "style": [{ "d": { "size": { "width": "100px" } } }],
+        });
+
+        // One, three from each other, and more than GPUI puts off inside each other.
+        for last in [20, 22, 30] {
+            let mut nodes = vec![dialog(20, WINDOW)];
+
+            nodes.extend((21..=last).map(|id| dialog(id, id - 1)));
+            nodes.push(node(3, "ui.toast-stack", WINDOW, &stack));
+            nodes.push(toast(4, "#0000ff", &json!({ "events": ["mouseDown"] })));
+
+            let mut window = window(nodes);
+            let mut pressed = |x, y| {
+                told(&mut window);
+                window.press(x, y, MouseButton::Left);
+                told(&mut window)
+            };
+
+            if last < 23 {
+                let heard = pressed(250., 180.);
+
+                assert!(heard[0].starts_with("mouseDown 4"), "{last} {heard:?}");
+                assert_eq!(heard.len(), 1, "{last} {heard:?}");
+            }
+
+            // A dialog that is opened from the toast, and a menu in that.
+            window.commit(
+                [dialog(5, 4), node(6, "anchored", 5, &json!({}))]
+                    .concat()
+                    .into(),
+            );
+            window.draw();
+            told(&mut window);
+            window.press(20., 20., MouseButton::Left);
+            assert!(told(&mut window)[0].starts_with("mouseDown 5"), "{last}");
+        }
     }
 
     #[test]

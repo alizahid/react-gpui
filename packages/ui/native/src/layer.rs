@@ -19,7 +19,10 @@ use react_gpui::{
     json,
 };
 
-use crate::common::{in_field, inside};
+use crate::{
+    common::{in_field, inside},
+    toast,
+};
 
 /// The key context of what is in one.
 pub const CONTEXT: &str = "UiLayer";
@@ -319,6 +322,8 @@ fn surroundings(node: Node, open: &[Rc<Layer>], cx: &App) -> (usize, usize) {
         // The host puts these off too.
         if parent.is("anchored", cx) || parent.prop("deferred", cx).is_u64() {
             depth += 1;
+        } else if parent.is("ui.toast-stack", cx) {
+            depth += toast::TURNS;
         }
 
         around = parent.parent(cx);
