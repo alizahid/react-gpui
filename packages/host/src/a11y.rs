@@ -1,7 +1,9 @@
 //! What a screen reader is told of a node, on the AccessKit tree GPUI keeps: its `role`, one
 //! of GPUI's, and its `aria-*` props, each named as GPUI's method for it is.
 
-use gpui::{Role, StatefulInteractiveElement, Toggled};
+use std::any::Any;
+
+use gpui::{Div, Element, Role, Stateful, StatefulInteractiveElement, Toggled};
 use serde_json::Value as Json;
 
 use crate::tree::Node;
@@ -40,9 +42,23 @@ pub(crate) fn role(node: &Node) -> Option<Role> {
     })
 }
 
-pub(crate) fn describe<E: StatefulInteractiveElement>(mut element: E, node: &Node) -> E {
-    let Some(role) = role(node) else {
-        return element;
+pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(mut element: E, node: &Node) -> E {
+    // A package may have given its element a role, which only the app's own `role` replaces.
+    // ponytail: GPUI can be asked only of this type. A component of its own type is to set its
+    // role as it is drawn, or after `decorate`.
+    let given = (&element as &dyn Any)
+        .downcast_ref::<Stateful<Div>>()
+        .and_then(Element::a11y_role)
+        .filter(|_| !node.props.contains_key("role"));
+    let Some(role) = given.or_else(|| role(node)) else {
+        // Over a role the package gave: GPUI takes one role, and this one not at all.
+        return if node.props.get("role").and_then(Json::as_str) == Some("GenericContainer") {
+            element.a11y_synthetic_children(|tree| {
+                tree.parent_node().set_role(Role::GenericContainer);
+            })
+        } else {
+            element
+        };
     };
     let text = |name: &str| {
         node.props
@@ -178,6 +194,33 @@ mod tests {
     }
 
     #[test]
+    fn a_role_a_package_gave_its_element_is_replaced_only_by_the_apps() {
+        use gpui::{InteractiveElement, div};
+
+        let said = |given: Option<Role>, props: &str| {
+            let element = div().id("a");
+            let element = match given {
+                Some(role) => element.role(role),
+                None => element,
+            };
+            let node = Node {
+                props: serde_json::from_str(props).unwrap(),
+                ..Node::default()
+            };
+
+            describe(element, &node).a11y_role()
+        };
+        let labelled = r#"{"aria-label":"Accept"}"#;
+
+        assert_eq!(said(Some(Role::CheckBox), labelled), Some(Role::CheckBox));
+        assert_eq!(said(None, labelled), Some(Role::Group));
+        assert_eq!(
+            said(Some(Role::CheckBox), r#"{"role":"Switch"}"#),
+            Some(Role::Switch)
+        );
+    }
+
+    #[test]
     fn a_flag_can_be_the_string_html_writes() {
         let node = Node {
             props: serde_json::from_str(r#"{"aria-hidden":"true","aria-selected":false}"#).unwrap(),
@@ -217,5 +260,37 @@ mod tests {
             std::fs::read_to_string(path).unwrap() == typed,
             "GPUI's roles have changed: run `bun run generate` in packages/core"
         );
+    }
+
+    #[test]
+    fn the_app_takes_out_what_a_package_gave_a_role() {
+        use gpui::{Context, InteractiveElement, IntoElement, Render, TestAppContext, Window, div};
+
+        struct Checkbox;
+
+        impl Render for Checkbox {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let node = Node {
+                    props: serde_json::from_str(r#"{"role":"GenericContainer"}"#).unwrap(),
+                    ..Node::default()
+                };
+
+                describe(div().id("a").role(Role::CheckBox), &node)
+            }
+        }
+
+        let mut cx = TestAppContext::single();
+        let (_, cx) = cx.add_window_view(|_, _| Checkbox);
+
+        cx.simulate_accessibility_activation();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+
+        let tree = cx
+            .update(|window, _| window.debug_a11y_tree_json())
+            .unwrap();
+
+        assert!(tree.contains("GenericContainer"), "{tree}");
+        assert!(!tree.contains("CheckBox"), "{tree}");
     }
 }

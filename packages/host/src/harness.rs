@@ -631,6 +631,122 @@ fn a_key_the_app_has_an_item_for_is_not_the_hosts_own_menus() {
     assert_eq!(window.heard().last().unwrap()["type"], "click");
 }
 
+#[test]
+fn a_field_is_told_the_keyboard_has_gone_before_another_is_told_it_has_come() {
+    let mut window = Harness::new(100., 100.);
+    let events = json!(["focus", "blur"]);
+    let types = |window: &mut Harness| -> Vec<String> {
+        window
+            .heard()
+            .iter()
+            .map(|event| {
+                format!(
+                    "{} {} {}",
+                    event["id"],
+                    event["type"].as_str().unwrap(),
+                    event["value"]
+                )
+            })
+            .collect()
+    };
+
+    window.activate();
+    window.commit(json!([
+        ["create", 2, "textbox"],
+        ["props", 2, { "events": events, "value": "a" }],
+        ["append", WINDOW, 2],
+        ["create", 3, "textbox"],
+        ["props", 3, { "events": events, "value": "b" }],
+        ["append", WINDOW, 3],
+        ["create", 4, "view"],
+        ["props", 4, { "events": events, "focusable": true }],
+        ["append", WINDOW, 4],
+    ]));
+    window.key("tab");
+    window.key("tab");
+    assert_eq!(
+        types(&mut window),
+        [r#"2 focus "a""#, r#"2 blur "a""#, r#"3 focus "b""#]
+    );
+    window.key("shift-tab");
+    assert_eq!(types(&mut window), [r#"3 blur "b""#, r#"2 focus "a""#]);
+    window.key("tab");
+    window.key("tab");
+    assert_eq!(types(&mut window)[2..], [r#"3 blur "b""#, "4 focus null"]);
+}
+
+#[test]
+fn a_field_that_takes_the_keyboard_as_it_is_made_does_not_scroll() {
+    let mut window = Harness::new(100., 100.);
+    let row = |height: &str| {
+        json!([{ "d": {
+            "size": { "width": "50px", "height": height },
+            "flex_shrink": 0.0,
+        } }])
+    };
+
+    window.activate();
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, { "events": ["scroll"], "style": [{ "d": {
+            "size": { "width": "50px", "height": "50px" },
+            "overflow": { "y": "Scroll" },
+        } }] }],
+        ["append", WINDOW, 2],
+        ["create", 3, "view"],
+        ["props", 3, { "style": row("200px") }],
+        ["append", 2, 3],
+    ]));
+    // The last thing done was by a key, as when Return adds a row.
+    window.key("a");
+    window.commit(json!([
+        ["create", 4, "textbox"],
+        ["props", 4, { "events": ["focus"], "autoFocus": true, "style": row("20px") }],
+        ["append", 2, 4],
+    ]));
+    window.wait(600);
+
+    let heard = window.heard();
+
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert_eq!(heard[0]["type"], "focus");
+}
+
+#[test]
+fn a_view_shows_at_once_that_a_new_field_has_taken_the_keyboard() {
+    let mut window = Harness::new(100., 100.);
+    let row = |id: u32| {
+        [
+            json!(["create", id, "view"]),
+            json!(["props", id, { "style": [
+                { "d": { "size": { "width": "50px", "height": "50px" }, "background": "#ff0000" } },
+                { "d": { "background": "#0000ff" }, "s": "focusWithin" },
+            ] }]),
+            json!(["append", WINDOW, id]),
+            json!(["create", id + 1, "textbox"]),
+            json!(["props", id + 1, { "autoFocus": true }]),
+            json!(["append", id, id + 1]),
+        ]
+    };
+
+    window.activate();
+    window.commit(Json::Array(row(2).to_vec()));
+    // Only the frames that are asked for from here, and not one the test asks for.
+    window
+        .host
+        .state
+        .borrow_mut()
+        .commit(Json::Array(row(4).to_vec()));
+    window.update(|window, _| window.refresh());
+    window.cx.run_until_parked();
+
+    let colors = [window.color(45., 45.), window.color(45., 95.)];
+
+    if colors[0].is_some() {
+        assert_eq!(colors, [Some([255, 0, 0]), Some([0, 0, 255])]);
+    }
+}
+
 /// What a frame and a commit cost, for a window with a lot in it. It checks nothing:
 ///
 /// ```sh

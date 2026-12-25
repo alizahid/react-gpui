@@ -2340,14 +2340,19 @@ Terminal=false
   const { requireNativeComponent } = await import('./src/components')
   const { render } = await import('./src/reconciler')
   const Dialog = requireNativeComponent<{
+    animation?: object
+    anchor?: unknown
     dragging: boolean
-    onClose: (event: unknown) => void
-    onDragEnd: (event: unknown) => void
+    onClose?: (event: unknown) => void
+    onDragStart?: (event: unknown) => void
+    open?: boolean
     style: object
-    tooltip: string
+    tooltip?: string
   }>('ui.dialog')
   const closed: unknown[] = []
 
+  // @ts-expect-error: the host is told what a component listens to by this name.
+  requireNativeComponent<{ events: string[] }>('ui.dialog')
   assert.throws(
     () => requireNativeComponent('ui.other')({}),
     /no package built into this app's host draws "ui.other"/u
@@ -2356,7 +2361,7 @@ Terminal=false
     h(Dialog, {
       dragging: true,
       onClose: (event) => closed.push(event),
-      onDragEnd: (event) => closed.push(event),
+      onDragStart: (event) => closed.push(event),
       style: { opacity: { default: 1, ':open': 0.5 } },
       tooltip: 'more',
     })
@@ -2370,7 +2375,7 @@ Terminal=false
 
   assert.deepEqual(props, {
     dragging: true,
-    events: ['close', 'dragEnd'],
+    events: ['close', 'dragStart'],
     style: [{ d: { opacity: 1 } }, { d: { opacity: 0.5 }, is: ['open'] }],
   })
   assert.ok(sent.some(([op, , kind]) => op === 'create' && kind === 'tooltip'))
@@ -2379,9 +2384,47 @@ Terminal=false
     __dispatch: (kind: string, payload: string) => void
   }
 
-  dispatch('event', JSON.stringify({ id, type: 'close' }))
-  dispatch('event', JSON.stringify({ id, type: 'dragEnd', value: 3 }))
-  assert.deepEqual(closed, [{ type: 'close' }, { type: 'dragEnd', value: 3 }])
+  // What a package sends reaches the handler as it is, also by the names the host has.
+  dispatch('event', JSON.stringify({ id, type: 'close', sent: null }))
+  dispatch(
+    'event',
+    JSON.stringify({ id, type: 'dragStart', sent: { id: 'a', value: 3 } })
+  )
+  assert.deepEqual(closed, [
+    { type: 'close' },
+    { id: 'a', type: 'dragStart', value: 3 },
+  ])
+
+  // An animation ends on the style of the state the component is in.
+  const style = { opacity: { default: 1, ':open': 0.5 } }
+  const animation = { duration: 100, from: { opacity: 0 } }
+  const ends = async (open: boolean, opacity: number) => {
+    sent.length = 0
+    render(h(Dialog, { animation, dragging: true, open, style }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    const [, , next] = sent.find(([op]) => op === 'props') ?? []
+
+    return JSON.stringify(next).includes(`"to":{"opacity":${opacity}}`)
+  }
+
+  assert.ok(await ends(true, 0.5))
+  assert.ok(await ends(false, 1))
+
+  // A prop that cannot be sent is reported by the component it is on, and what comes after it
+  // still is sent.
+  const { error } = console
+  const reported: unknown[] = []
+  const anchor: { self?: unknown } = {}
+
+  anchor.self = anchor
+  console.error = (...args: unknown[]) => reported.push(args[0])
+  sent.length = 0
+  render(h(Dialog, { anchor, dragging: true, style }))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  console.error = error
+  assert.deepEqual(reported, ['<ui.dialog>:'])
+  assert.ok(await ends(true, 0.5))
 }
 
 // All that is asked for before a frame is called in it, once the host is told, and what those

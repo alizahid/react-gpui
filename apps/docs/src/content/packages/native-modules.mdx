@@ -409,13 +409,12 @@ fn sparkline(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let values: Vec<f32> = node
+    let values: Vec<f64> = node
         .prop("values", cx)
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|value| value.as_f64())
-        .map(|value| value as f32)
         .collect();
     let last = values.last().copied();
 
@@ -430,7 +429,8 @@ fn sparkline(
                 let to = bounds.bottom_left()
                     + point(
                         step * index as f32,
-                        -bounds.size.height * *value,
+                        -bounds.size.height
+                            * *value as f32,
                     );
 
                 if index == 0 {
@@ -524,27 +524,65 @@ The function runs for every frame the element is in, so it should only make elem
 
 ### The node
 
-A `Node` is what React has: the props and children of one element. `node.view` gives your element everything a [View](/docs/components/view) has, from its styles and events to its animations. A `Node` can be copied into any closure, and does nothing once its element is gone.
+A `Node` is what React has: the props and children of one element. `node.view` gives your element everything a [View](/docs/components/view) has but the keyboard, from its styles and events to its animations. A `Node` can be copied into any closure, and does nothing once its element is gone.
 
 | Method | What it is for |
 | --- | --- |
 | `id()` | the id to give the GPUI element |
-| `prop(name, cx)` | a prop as JSON, `null` when there is none |
+| `prop(name, cx)` | a prop as JSON, `null` when there is none. `style` and the like are not here: `view` applies them. |
 | `flag(name, cx)` | whether a prop is `true` |
 | `contents(window, cx)` | its children, drawn |
 | `children(cx)` | its children as nodes, to draw each with `draw(window, cx)` or tell apart with `is(kind, cx)` |
-| `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick` |
-| `view(element, window, cx)` | makes the element all that a `<View>` is |
-| `decorate(element, window, cx)` | the same without scrolling, dragging and motion. It returns the type it was given. |
+| `parent(cx)` | the node it is in |
+| `send(event, payload, cx)` | calls a handler: `send("pick", …)` calls `onPick`. It does nothing while the component is `disabled`. |
+| `view(element, window, cx)` | makes the element all that a `<View>` is, but for the keyboard |
+| `decorate(element, window, cx)` | the same without dragging, motion, the scroll bar, `onScroll` and scrolling by a ref. It returns the type it was given. |
 | `styled(element, window, cx)` | the styles alone, for an element that takes no events |
-| `focus(None, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
-| `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. It is dropped with the element. |
+| `focus(None, window, cx)` | the handle to `track_focus`, for an element that takes the keyboard |
+| `keep(cx, make)` | something of yours to keep from frame to frame, such as an `Entity`. There is one of each type, and it is dropped with the element. |
 
 A prop that is `true` can turn on a condition in a style. With `checked`, that is `:checked`. [Conditions](/docs/reference/conditions#states-of-a-component) lists them.
 
+### The keyboard
+
+An element takes the keyboard once it tracks a handle from `node.focus`. Then `ref.focus()`, `tabIndex`, `onFocus`, `onBlur`, `onKeyDown` and the `:focus` styles work as on a View:
+
+```rust
+use react_gpui::{
+    Node,
+    gpui::{
+        AnyElement, App, Window, div,
+        prelude::*,
+    },
+};
+
+fn field(
+    node: Node,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let focus = node.focus(None, window, cx);
+    let element = div()
+        .id(node.id())
+        .track_focus(&focus);
+
+    node.view(element, window, cx)
+}
+```
+
+Ask for it each time the function runs. A component that has a handle of its own gives it: `node.focus(Some(handle), window, cx)`.
+
+### What is the app's
+
+Some things GPUI takes once for an element, and on the one you give `view` or `decorate` they are the app's to set: `hover`, `on_hover` and `tooltip`, and for `view` also `on_drag` and `track_scroll`. Put your own on an element inside or around it. In development GPUI stops the app when one is set twice, except `track_scroll`: the app's replaces yours without a word.
+
+A role is yours. Give the element one with `.role(…)`, and it stays unless the app's `role` prop says otherwise. That is for GPUI's own `div`. A component of a type of its own sets its role in its `render`, or after `decorate`.
+
+In a [title bar](/docs/guides/title-bar) that moves the window, a press on an element that takes the keyboard is left to it. For one that does not, call `window.prevent_default()` as the mouse goes down.
+
 ### Refs
 
-A `ref` on one has the methods it has on a `<View>`, and an `id`. For a method of your own, call the module with that `id`. `Node::find(&payload["id"], cx)` is the node, and `node.window(cx)` is the window it is in.
+A `ref` on one has the methods it has on a `<View>`, and an `id`. `scrollIntoView()` and `onLayout` are for an element its own function draws, not for one you make for a child inside its parent's. For a method of your own, call the module with that `id`. `Node::find(&payload["id"], cx)` is the node, and `node.window(cx)` is the window it is in.
 
 ## The app and GPUI
 

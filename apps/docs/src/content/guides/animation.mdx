@@ -85,6 +85,8 @@ export function Drawer() {
 
 More `stiffness` is faster. Less `damping` goes past the end and comes back. A `phase` can be a number, so a gesture can drive it.
 
+Give both `from` and `to` when the `phase` follows a prop that the style has a state for, such as `checked` with `:checked`. An end left out is the style of the state the view is in now, so there may be nothing to move between.
+
 ## Limits
 
 - The styles in `from` and `to` are plain values, with no `:hover` and no breakpoints.

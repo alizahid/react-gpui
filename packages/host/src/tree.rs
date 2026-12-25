@@ -1,7 +1,7 @@
 //! The retained copy of React's host tree, and the effects a commit asks for.
 
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     cell::{Cell, OnceCell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
@@ -194,6 +194,9 @@ pub enum Effect {
     },
 }
 
+/// What a package keeps for one node, by its type.
+type Kept = HashMap<TypeId, Box<dyn Any>>;
+
 pub struct State {
     /// Which load of the app this is the tree of. No two in a process have the same.
     pub load: u32,
@@ -201,7 +204,7 @@ pub struct State {
     pub draws: HashMap<String, Draw>,
     /// What packages keep for their nodes from frame to frame. Made, like the inputs, while the
     /// tree is borrowed.
-    pub kept: RefCell<HashMap<u32, Box<dyn Any>>>,
+    pub kept: RefCell<HashMap<u32, Kept>>,
     pub nodes: HashMap<u32, Node>,
     pub windows: HashMap<u32, AnyWindowHandle>,
     /// Windows left open by the app a reload replaced, oldest first, for the new app to take over.
@@ -221,7 +224,7 @@ pub struct State {
     /// The editing state of each `<TextBox>`, made the first time it is painted. It is behind a
     /// `RefCell` because that happens while the tree is borrowed for a frame.
     pub inputs: RefCell<HashMap<u32, Entity<TextBox>>>,
-    /// The focus handle of each `<View>` that can take the keyboard, and whether it had it at the
+    /// The focus handle of each node that can take the keyboard, and whether it had it at the
     /// last frame, which is how JavaScript is told when that changes. Made, like the inputs,
     /// while the tree is borrowed.
     pub focuses: RefCell<HashMap<u32, (FocusHandle, bool)>>,
@@ -529,7 +532,7 @@ impl State {
             menus |= [id(1), id(2)].iter().any(|id| {
                 self.nodes
                     .get(id)
-                    .is_some_and(|node| node.kind.contains("menu"))
+                    .is_some_and(|node| node.kind.contains("menu") && node.draw.is_none())
             });
 
             // What a right press opened, the first time anything is heard of one since.

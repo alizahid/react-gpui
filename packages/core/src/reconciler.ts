@@ -10,7 +10,7 @@ import type { Application } from './app'
 import { nodeId, windowApp } from './app'
 import { removeWindow, setWindowActive } from './app-state'
 import { call, on, send as tell } from './host'
-import type { Motion, Runtime } from './style'
+import type { Motion, Rule, Runtime } from './style'
 import { currentPlatform, normalizeMotion, normalizeStyle } from './style'
 import { currentTheme, setSystemTheme, subscribe } from './theme'
 
@@ -72,7 +72,8 @@ let dispatching = false
 
 /**
  * An `animation` and a `spring` go between two styles, and the view's own is what either end
- * leaves out. A spring's `phase` is a number to the host: `true` is 1.
+ * leaves out, with what `:checked` and the like say while their prop is `true`. A spring's
+ * `phase` is a number to the host: `true` is 1.
  */
 function motions(out: Props, runtime: () => Runtime) {
   for (const name of ['animation', 'spring']) {
@@ -84,6 +85,10 @@ function motions(out: Props, runtime: () => Runtime) {
       | undefined
 
     if (motion) {
+      const own = ((out.style ?? []) as Rule[])
+        .filter(({ is }) => !is || is.every((flag) => out[flag] === true))
+        .map(({ is: _, ...rule }) => rule)
+
       out[name] = normalizeMotion(
         name,
         Array.isArray(motion) || motion.phase === undefined
@@ -92,7 +97,7 @@ function motions(out: Props, runtime: () => Runtime) {
               ...motion,
               phase: Number(motion.phase),
             },
-        (out.style as never) ?? [],
+        own,
         runtime
       )
     }
@@ -338,28 +343,29 @@ function runtimeOf(instance: Instance) {
 }
 
 function send(instance: Instance) {
-  let next: Props
+  let sent: string
 
   instance.dynamic = false
 
   try {
-    next = hostProps(
-      instance.props,
-      () => {
-        instance.dynamic = true
+    sent = JSON.stringify(
+      hostProps(
+        instance.props,
+        () => {
+          instance.dynamic = true
 
-        return runtimeOf(instance)
-      },
-      instance.svg
+          return runtimeOf(instance)
+        },
+        instance.svg
+      )
     )
   } catch (error) {
-    // A style that cannot be read is reported, and the element keeps the props it had.
-    console.error(error)
+    // A style that cannot be read is reported, and so is a prop that cannot be sent, as a ref
+    // or an element given to a package's component. The element keeps the props it had.
+    console.error(`<${instance.type}>:`, error)
 
     return
   }
-
-  const sent = JSON.stringify(next)
 
   if (sent === instance.sent) {
     return
@@ -453,6 +459,8 @@ function flush() {
 
 interface HostEvent {
   id: number
+  /** What the package that draws the element sent. The rest is the host's. */
+  sent?: object
   type: string
   window?: number
 }
@@ -471,38 +479,12 @@ on('event', (events: HostEvent | HostEvent[]) => {
   }
 })
 
-function handle({ id, type, window: front, ...event }: HostEvent) {
+function handle({ id, sent, type, window: front, ...event }: HostEvent) {
   const target = instances.get(id)
 
-  // The styles follow a window's runtime here. Its `<Window>` hears of it too, as of any event.
-  if (type === 'runtime' && target) {
-    // The host leaves the theme out while the app forces one, when it is not the system's.
-    const { theme, ...state } = event as unknown as Runtime['window'] &
-      Partial<Pick<Runtime, 'theme'>>
-
-    if (theme) {
-      setSystemTheme(theme)
-    }
-
-    restyle(target, state)
-    setWindowActive(id, state.active)
-  }
-
-  // A dialog of a package's can close too.
-  if (type === 'close' && target?.type === 'window') {
-    setWindowActive(id, false)
-  }
-
-  // The host says when a drag starts, where it goes and where it is dropped. What was dragged
-  // is kept here from the one to the other, whatever becomes of the view it was dragged from.
-  if (type === 'dragStart') {
-    dragged = {
-      value: target?.props.drag,
-      dragType: target?.props.dragType,
-    }
-  }
-  if (type === 'drop' || type === 'dragStart' || type === 'dragMove') {
-    Object.assign(event, dragged)
+  // A package can call its events what it likes, so they mean nothing here.
+  if (sent === undefined) {
+    note(id, type, event, target)
   }
 
   const handler = target?.props[`on${type[0].toUpperCase()}${type.slice(1)}`]
@@ -521,11 +503,45 @@ function handle({ id, type, window: front, ...event }: HostEvent) {
       {
         type,
         ...event,
+        ...sent,
       },
       window ? appOf(window) : noWindow
     )
   } finally {
     dispatching = false
+  }
+}
+
+/** Does what an event of the host's asks for here, and gives a drag what is dragged. */
+function note(id: number, type: string, event: object, target?: Instance) {
+  // The styles follow a window's runtime here. Its `<Window>` hears of it too, as of any event.
+  if (type === 'runtime' && target) {
+    // The host leaves the theme out while the app forces one, when it is not the system's.
+    const { theme, ...state } = event as unknown as Runtime['window'] &
+      Partial<Pick<Runtime, 'theme'>>
+
+    if (theme) {
+      setSystemTheme(theme)
+    }
+
+    restyle(target, state)
+    setWindowActive(id, state.active)
+  }
+
+  if (type === 'close') {
+    setWindowActive(id, false)
+  }
+
+  // The host says when a drag starts, where it goes and where it is dropped. What was dragged
+  // is kept here from the one to the other, whatever becomes of the view it was dragged from.
+  if (type === 'dragStart') {
+    dragged = {
+      value: target?.props.drag,
+      dragType: target?.props.dragType,
+    }
+  }
+  if (type === 'drop' || type.startsWith('drag')) {
+    Object.assign(event, dragged)
   }
 }
 

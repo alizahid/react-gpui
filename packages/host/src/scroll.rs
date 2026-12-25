@@ -264,12 +264,12 @@ pub fn hold(id: u32) {
     });
 }
 
-/// Has what Tab has just moved the keyboard to in this window brought into view.
+/// Has what the keyboard has just been moved to in this window brought into view.
 pub fn follow(window: &Window) {
     FOLLOW.set(Some(window.window_handle().window_id()));
 }
 
-/// Whether Tab has moved the keyboard in this window since it was last built.
+/// Whether the keyboard has been moved in this window, by a key or a ref, since it was last built.
 pub fn following(window: &Window) -> bool {
     FOLLOW.get() == Some(window.window_handle().window_id())
 }

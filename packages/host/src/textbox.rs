@@ -83,9 +83,9 @@ impl TextBox {
             .unwrap_or_default()
             .to_owned();
 
-        // GPUI is told before the listeners below are listening, so `onFocus` is not heard:
-        // it is sent after the frame, if the field still has the keyboard. A window that is not
-        // yet in front gets it from the listener, when it comes to the front.
+        // GPUI is told before the listeners below are listening, so the caret is set going after
+        // the frame, if the field still has the keyboard. In a window that is not yet in front the
+        // listener does it, when that comes to the front.
         if props.flag("autoFocus") {
             window.focus(&focus, cx);
             cx.defer_in(window, |this, window, cx| {
@@ -95,6 +95,9 @@ impl TextBox {
                 {
                     this.focused(window, cx);
                 }
+
+                // What was built before the field may show that the keyboard is in it.
+                window.refresh();
             });
         }
 
@@ -121,10 +124,9 @@ impl TextBox {
             blinking: None,
             _subscriptions: [
                 cx.on_focus(&focus, window, Self::focused),
-                cx.on_blur(&focus, window, |this, window, cx| {
+                cx.on_blur(&focus, window, |this, window, _| {
                     this.selecting = None;
                     this.blinking = None;
-                    this.emit(cx, "blur");
                     window.refresh();
                 }),
             ],
@@ -132,7 +134,7 @@ impl TextBox {
         }
     }
 
-    /// The field has the keyboard: its caret blinks, and JavaScript is told.
+    /// The field has the keyboard: its caret blinks.
     fn focused(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.moved = Instant::now();
         self.blinking = Some(cx.spawn_in(window, async move |this, cx| {
@@ -149,7 +151,6 @@ impl TextBox {
                 }
             }
         }));
-        self.emit(cx, "focus");
     }
 
     /// Takes what the node's props say, every frame. A `value` that differs from the text wins:
@@ -443,8 +444,6 @@ impl TextBox {
                 } else {
                     window.focus_next(cx);
                 }
-
-                crate::scroll::follow(window);
             }
             _ => return false,
         }
@@ -552,6 +551,10 @@ impl TextBox {
         } else {
             self.content.replace(['\n', '\r'], " ")
         }
+    }
+
+    pub(crate) fn content(&self) -> &str {
+        &self.content
     }
 
     /// What the field paints: its text, or its placeholder while it has none.

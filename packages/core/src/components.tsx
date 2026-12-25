@@ -433,12 +433,13 @@ function native(kind: string) {
  *
  * It hands the Rust half its props and children. Its `style`, `animation`, `spring`, `tooltip`
  * and `ref` are what they are on a `<View>`, and a prop that is a function, as `onChange`, is
- * called when the Rust half sends that event.
+ * called when the Rust half sends that event. Any other is sent as JSON. None can be called
+ * `events`, which is where the host is told which functions there are.
  */
-export function requireNativeComponent<Props extends object = ViewProps>(
-  name: string
-): (props: Props) => ReactNode {
-  return (props) => element(native(name), props)
+export function requireNativeComponent<
+  Props extends object & { events?: never } = ViewProps,
+>(name: string): (props: Props) => ReactNode {
+  return (props) => element(native(name), props as ViewProps)
 }
 
 // --- App ---

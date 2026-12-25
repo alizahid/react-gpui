@@ -19,8 +19,8 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Div, InteractiveElement, InteractiveText, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Overflow, ParentElement,
     Pixels, Point, Refineable, Render, Role, SharedString, Size, StatefulInteractiveElement,
-    StyleRefinement, Styled, StyledText, Window, WindowAppearance, canvas, deferred, div, img,
-    point,
+    StyleRefinement, Styled, StyledText, WeakFocusHandle, Window, WindowAppearance, canvas,
+    deferred, div, img, point,
 };
 use serde_json::{Value as Json, json};
 
@@ -34,7 +34,7 @@ use crate::{
     tree::{Ask, Node, Pseudo, State},
 };
 
-/// The root view of one window; `node` is the id of its `<Window>`. A reload changes it.
+/// The root view of one window; `node` is the id of its `<Window>`. A reload gives it another.
 pub struct RootView {
     pub node: u32,
     /// What the window was opened with that it cannot be given later: after a reload, a
@@ -42,6 +42,8 @@ pub struct RootView {
     pub opened: Json,
     /// The window's own hold on the keyboard, for when nothing in it has it.
     focus: FocusHandle,
+    /// What had it at the last frame.
+    focused: Option<WeakFocusHandle>,
 }
 
 /// Where a tree of text starts: a window's, a tooltip's, or what a drag shows by the pointer.
@@ -138,12 +140,20 @@ impl RootView {
             .detach();
         cx.observe_window_activation(window, |view, window, cx| report(cx, view.node, window))
             .detach();
+        // What had the keyboard is no longer drawn: hidden, or in something that has closed.
+        cx.on_focus_lost(window, |view, window, cx| {
+            window.focus(&view.focus, cx);
+            // That is at the end of a frame, and GPUI draws no other for it.
+            window.defer(cx, |window, _| window.refresh());
+        })
+        .detach();
 
         Self {
             node,
             opened,
             // First in the order Tab follows, whatever `tabIndex` the stops after it have.
             focus: cx.focus_handle().tab_index(isize::MIN),
+            focused: None,
         }
     }
 }
@@ -157,10 +167,15 @@ impl Render for RootView {
         // GPUI sends a key along the path from what has the keyboard up to this element, and to
         // nothing when nothing has it. So the window takes the keyboard itself whenever nothing
         // else does, and Tab from there goes to the first stop.
-        // ponytail: something focused that has left the tree still counts as having it, until a
-        // press moves it.
         if window.focused(cx).is_none() {
             window.focus(&self.focus, cx);
+        }
+
+        let focused = window.focused(cx).map(|handle| handle.downgrade());
+
+        // Whoever moves it by a key, Tab or a package's own, what it comes to is to be seen.
+        if focused != self.focused && window.last_input_was_keyboard() {
+            scroll::follow(window);
         }
 
         // A press on anything that does not take focus gives the keyboard back to the window,
@@ -183,7 +198,6 @@ impl Render for RootView {
                         window.focus_next(cx);
                     }
 
-                    scroll::follow(window);
                     cx.stop_propagation();
                 }
             });
@@ -223,12 +237,21 @@ impl Render for RootView {
                 )
         });
 
+        let node = self.node;
+        let view = cx.weak_entity();
         // Painted first, so it hears each wheel event before any view does.
         let wheel = canvas(
             |_, _, _| (),
-            |_, (), window, _| {
+            move |_, (), window, cx| {
                 // By now everything is built, what a package draws as it is laid out too.
                 scroll::followed(window);
+                tell(node, window, cx);
+
+                // Not as the frame begins: what takes the keyboard as it is made has not been
+                // moved to by a key, and is left where it is.
+                let focused = window.focused(cx).map(|handle| handle.downgrade());
+
+                view.update(cx, |view, _| view.focused = focused).ok();
                 window.on_mouse_event(|event: &ScrollEvent, phase, _, _| {
                     if phase == DispatchPhase::Capture {
                         scroll::gesture(event);
@@ -690,7 +713,6 @@ pub fn build(
 
             let focus = ordered(input.read(cx).focus.clone(), node);
 
-            // The field says itself when the keyboard comes and goes. This is for what it is in.
             state
                 .focuses
                 .borrow_mut()
@@ -703,7 +725,9 @@ pub fn build(
             // wheel, so neither a click nor Tab reaches it. It gives the keyboard up if it had it.
             let enabled = !node.flag("disabled");
 
-            let reveal = obey(state, id, &focus, enabled, window, cx);
+            obey(state, id, &focus, enabled, window, cx);
+
+            let reveal = revealed(state, id, Some(&focus), window);
 
             let (keys, down, moved, up, out, wheel, edits) = (
                 input.clone(),
@@ -806,11 +830,18 @@ pub fn build(
                 );
             }
 
-            let element = draw(crate::Node::new(state, id), window, cx);
-            // It has a handle to take the keyboard by if the package asked for one, just now or
-            // for a frame before.
-            let enabled = state.focuses.borrow().contains_key(&id) && !node.flag("disabled");
-            let (_, reveal) = focus(state, node, id, enabled, window, cx);
+            // In a place of its own, for what GPUI keeps by where in the code it was asked to.
+            let element = window.with_id(id as usize, |window| {
+                draw(crate::Node::new(state, id), window, cx)
+            });
+            let focus = state.focuses.borrow().get(&id).map(|(it, _)| it.clone());
+            let reveal = revealed(state, id, focus.as_ref(), window);
+
+            // Left if the package has not asked for a handle, with nothing to do it to.
+            state
+                .wanted
+                .borrow_mut()
+                .retain(|&(wanted, _)| wanted != id);
 
             scroll::wrap(element, id, None, reveal, listened(state, node, id), None)
         }
@@ -923,22 +954,21 @@ pub fn styled<E: Styled>(
 
 /// Whether the keyboard is where a style is for, if that is the host's to say. GPUI says it for
 /// an element that tracks what it has the keyboard by. A package's may do so on something
-/// inside, and nothing of GPUI's is for what has the keyboard inside it.
+/// inside, if it has said what by, and nothing of GPUI's is for what has the keyboard inside it.
 fn keyboard(state: &State, node: &Node, id: u32, pseudo: Pseudo, window: &Window) -> Option<bool> {
     let has = || {
         state
             .focuses
             .borrow()
             .get(&id)
-            .is_some_and(|(handle, _)| handle.is_focused(window))
+            .filter(|_| node.draw.is_some())
+            .map(|(handle, _)| handle.is_focused(window))
     };
 
     match pseudo {
         Pseudo::FocusWithin => Some(within(state, id, window)),
-        Pseudo::Focus if node.draw.is_some() => Some(has()),
-        Pseudo::FocusVisible if node.draw.is_some() => {
-            Some(has() && window.last_input_was_keyboard())
-        }
+        Pseudo::Focus => has(),
+        Pseudo::FocusVisible => has().map(|has| has && window.last_input_was_keyboard()),
         _ => None,
     }
 }
@@ -954,7 +984,7 @@ fn edit<A>(
 }
 
 /// Applies a node's styles and events to its element.
-pub fn decorate<E: Styled + StatefulInteractiveElement>(
+pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     mut element: E,
     state: &State,
     node: &Node,
@@ -1247,7 +1277,9 @@ pub fn decorate<E: Styled + StatefulInteractiveElement>(
             .on_mouse_down(
                 MouseButton::Left,
                 move |event: &MouseDownEvent, window, _| {
-                    if PRESSED.get().is_some_and(|by| by != id) {
+                    // GPUI is told not to go on with a press by what has taken it, which is what
+                    // takes the keyboard by it, and what a package says so of.
+                    if PRESSED.get().is_some_and(|by| by != id) || window.default_prevented() {
                         return;
                     }
 
@@ -1377,11 +1409,17 @@ pub fn decorate<E: Styled + StatefulInteractiveElement>(
 /// ponytail: it looks through all that has had the keyboard, for each view that asks. Look once
 /// a frame if a window is ever full of `:focus-within`.
 fn within(state: &State, id: u32, window: &Window) -> bool {
-    let focuses = state.focuses.borrow();
-    let mut at = focuses
+    state
+        .focuses
+        .borrow()
         .iter()
         .find(|(_, (handle, _))| handle.is_focused(window))
-        .map(|(&focused, _)| focused);
+        .is_some_and(|(&focused, _)| inside(state, focused, id))
+}
+
+/// Whether a node is this one or inside it.
+fn inside(state: &State, node: u32, id: u32) -> bool {
+    let mut at = Some(node);
 
     while let Some(node) = at {
         if node == id {
@@ -1600,8 +1638,9 @@ fn loaded(
 }
 
 /// The focus handle of a node, if it can take the keyboard, which is what `enabled` says. It is
-/// kept from frame to frame, so that JavaScript can send the keyboard to it, and can be told when
-/// it comes and goes. With it, whether the node is to come into view, which any can be asked to.
+/// kept from frame to frame, so that JavaScript can send the keyboard to it, and `tell` can say
+/// when it comes and goes. With it, whether the node is to come into view, which any can be
+/// asked to.
 fn focus(
     state: &State,
     node: &Node,
@@ -1616,8 +1655,8 @@ fn focus(
 
     let mut focuses = state.focuses.borrow_mut();
 
-    // One that could take it before still has to give it up and say so. Any other is done here,
-    // and asking it for the keyboard changes nothing.
+    // One that could take it before still has to give it up. Any other is done here, and asking
+    // it for the keyboard changes nothing.
     if !enabled && !focuses.contains_key(&id) {
         let show = asked(state, id, Ask::Show);
         state
@@ -1628,33 +1667,64 @@ fn focus(
         return (None, show);
     }
 
-    let (handle, had) = focuses
+    let (handle, _) = focuses
         .entry(id)
         .or_insert_with(|| (cx.focus_handle(), false));
     let handle = ordered(handle.clone(), node);
 
-    let reveal = obey(state, id, &handle, enabled, window, cx);
+    obey(state, id, &handle, enabled, window, cx);
 
-    // As for a text box, a view in a window behind another does not have the keyboard.
-    let has = handle.is_focused(window) && window.is_window_active();
-
-    if has != *had {
-        *had = has;
-
-        let kind = if has { "focus" } else { "blur" };
-
-        if node.hears(kind) {
-            // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
-            cx.defer(move |cx| emit(cx, "event", json!({ "id": id, "type": kind })));
-        }
-    }
+    let reveal = revealed(state, id, Some(&handle), window);
 
     (enabled.then_some(handle), reveal)
 }
 
+/// Tells JavaScript what in this window the keyboard has gone from and come to, once a frame is
+/// built: what is no longer in it has lost it too.
+fn tell(window_node: u32, window: &Window, cx: &mut App) {
+    let state = cx.global::<HostHandle>().0.state.clone();
+    let state = state.borrow();
+    // What is in a window behind another does not have the keyboard.
+    let active = window.is_window_active();
+    let mut changes = Vec::new();
+
+    for (&id, (handle, had)) in state.focuses.borrow_mut().iter_mut() {
+        // A component may take it by a press though it is disabled, until it is taken from it.
+        let has = active
+            && handle.is_focused(window)
+            && state
+                .nodes
+                .get(&id)
+                .is_some_and(|node| !node.flag("disabled"));
+
+        if has != *had && inside(&state, id, window_node) {
+            *had = has;
+            changes.push((has, id));
+        }
+    }
+
+    // It is gone from the one before it is told to have come to the other.
+    changes.sort_unstable();
+
+    for (has, id) in changes {
+        let kind = if has { "focus" } else { "blur" };
+
+        if state.nodes.get(&id).is_some_and(|node| node.hears(kind)) {
+            let mut event = json!({ "id": id, "type": kind });
+
+            if let Some(input) = state.inputs.borrow().get(&id) {
+                event["value"] = input.read(cx).content().into();
+            }
+
+            // After the frame: JavaScript may answer with a commit, and the tree is borrowed.
+            cx.defer(move |cx| emit(cx, "event", event));
+        }
+    }
+}
+
 /// A focus handle given a node's `tabIndex`, which is HTML's: below zero and Tab passes it
-/// over, zero or none and it comes where it is in the tree, above zero and it comes before all
-/// of those, lowest first.
+/// over, as it does one that is disabled, zero or none and it comes where it is in the tree,
+/// above zero and it comes before all of those, lowest first.
 pub fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
     let index = node
         .props
@@ -1663,38 +1733,48 @@ pub fn ordered(handle: FocusHandle, node: &Node) -> FocusHandle {
         .unwrap_or(0) as isize;
 
     handle
-        .tab_stop(index >= 0)
+        .tab_stop(index >= 0 && !node.flag("disabled"))
         .tab_index(if index > 0 { isize::MIN + index } else { 0 })
 }
 
-/// Does what JavaScript asked of this node with its ref, if it asked, and takes the keyboard
-/// from one that may no longer have it. Returns whether the node is to come into view: when it
-/// was asked to, and when JavaScript or Tab has just given it the keyboard.
-fn obey(
+/// Gives this node the keyboard or takes it, if JavaScript asked that with its ref, and takes it
+/// from one that may no longer have it.
+///
+/// That is done once the frame is: what was built before this node was told where the keyboard
+/// is, and GPUI takes two that say they have it in one frame for a mistake.
+pub fn obey(
     state: &State,
     id: u32,
     handle: &FocusHandle,
     enabled: bool,
     window: &mut Window,
     cx: &mut App,
-) -> bool {
-    let focus = asked(state, id, Ask::Focus);
-    let blur = asked(state, id, Ask::Blur);
-    let show = asked(state, id, Ask::Show);
-    let has = handle.is_focused(window);
+) {
+    let focus = asked(state, id, Ask::Focus) && enabled;
+    let blur = asked(state, id, Ask::Blur) || !enabled;
+    let handle = handle.clone();
 
-    if enabled && focus {
-        window.focus(handle, cx);
-    } else if handle.is_focused(window) && (!enabled || blur) {
-        window.blur(cx);
+    if focus {
+        window.defer(cx, move |window, cx| {
+            window.focus(&handle, cx);
+            // It is to be seen, had it the keyboard already or not.
+            scroll::follow(window);
+            window.refresh();
+        });
+    } else if blur && handle.is_focused(window) {
+        window.defer(cx, move |window, cx| {
+            // Another may have been given it since.
+            if handle.is_focused(window) {
+                window.blur(cx);
+            }
+        });
     }
+}
 
-    // What was built before this one had it otherwise, and GPUI draws no other frame for it.
-    if has != handle.is_focused(window) {
-        window.defer(cx, |window, _| window.refresh());
-    }
-
-    show || handle.is_focused(window) && (focus || scroll::following(window))
+/// Whether a node is to come into view: it was asked to, or it has just been given the keyboard.
+fn revealed(state: &State, id: u32, handle: Option<&FocusHandle>, window: &Window) -> bool {
+    asked(state, id, Ask::Show)
+        || scroll::following(window) && handle.is_some_and(|handle| handle.is_focused(window))
 }
 
 /// Whether JavaScript has asked this of this node with its ref. It is told once.

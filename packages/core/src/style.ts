@@ -281,7 +281,7 @@ export function setBreakpoints(custom?: Partial<Breakpoints>) {
 }
 
 /** A style, as GPUI reads one, and the condition it applies under. This is what the host reads. */
-interface Rule {
+export interface Rule {
   d: Record<string, unknown>
   /** The props that have to be `true`, by name and in order. */
   is?: string[]
