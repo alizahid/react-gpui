@@ -43,11 +43,17 @@ A component from a package can be in a state of its own, such as a checkbox that
 | Condition | When |
 | --- | --- |
 | `:open` | it is `open` |
+| `:outside` | it is `outside`, as a day of another month |
+| `:today` | it is `today` |
+| `:in-range` | it is `inRange` |
 | `:checked` | it is `checked` |
 | `:indeterminate` | it is `indeterminate` |
 | `:pressed` | it is `pressed` |
 | `:selected` | it is `selected` |
 | `:highlighted` | it is `highlighted` |
+| `:dragging` | it is `dragging` |
+| `:entering` | it is `entering` |
+| `:exiting` | it is `exiting` |
 | `:invalid` | it is `invalid` |
 
 When more than one matches, the lowest in this table wins. Each of them wins over a breakpoint, and the states in the table above win over all of these.

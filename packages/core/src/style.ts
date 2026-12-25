@@ -58,11 +58,17 @@ const pseudo = {
  */
 const flags = {
   ':open': 'open',
+  ':outside': 'outside',
+  ':today': 'today',
+  ':in-range': 'inRange',
   ':checked': 'checked',
   ':indeterminate': 'indeterminate',
   ':pressed': 'pressed',
   ':selected': 'selected',
   ':highlighted': 'highlighted',
+  ':dragging': 'dragging',
+  ':entering': 'entering',
+  ':exiting': 'exiting',
   ':invalid': 'invalid',
 } as const
 
