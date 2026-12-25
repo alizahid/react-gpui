@@ -381,6 +381,15 @@ impl Host {
         self.finish(cx, result);
     }
 
+    /// Runs some JavaScript and gives what it comes to, for the tests.
+    #[cfg(test)]
+    pub fn run(&self, source: &str) -> String {
+        self.runtime
+            .eval(source)
+            .and_then(|value| value.to_rust_string())
+            .unwrap()
+    }
+
     fn dispatch(self: &Rc<Self>, cx: &mut App, kind: &str, payload: Json) {
         let started = Instant::now();
         let result = (|| {

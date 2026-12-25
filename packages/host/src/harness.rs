@@ -1,0 +1,306 @@
+//! A window that is on no screen, for tests: what a commit draws in it, pixel by pixel where the
+//! system can say, and what JavaScript hears of what is done to it.
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyWindowHandle, AppContext, HeadlessAppContext, InputEvent, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, point, px, size,
+};
+use serde_json::{Value as Json, json};
+
+use crate::{
+    Context,
+    host::{Host, HostHandle},
+    tree::ROOT,
+    view::RootView,
+};
+
+/// The id of the `<Window>`, which what is drawn is put in.
+pub const WINDOW: u32 = 1;
+
+pub struct Harness {
+    cx: HeadlessAppContext,
+    pub host: Rc<Host>,
+    window: AnyWindowHandle,
+}
+
+impl Harness {
+    /// A window this big, in pixels, with nothing in it.
+    pub fn new(width: f32, height: f32) -> Self {
+        let mut cx = HeadlessAppContext::with_platform(
+            text_system(),
+            std::sync::Arc::new(()),
+            gpui_platform::current_headless_renderer,
+        );
+        let host = Host::new(&Context::new("check"), &[]).unwrap();
+
+        host.run(
+            "globalThis.heard = [];
+             globalThis.__dispatch = (kind, payload) => {
+                 if (kind === 'event') heard.push(...[JSON.parse(payload)].flat())
+             }; ''",
+        );
+        // Not by its effect: the window is opened here, where it can be on no screen.
+        host.state.borrow_mut().commit(json!([
+            ["create", WINDOW, "window"],
+            ["props", WINDOW, { "backgroundColor": "#ffffff" }],
+            ["append", ROOT, WINDOW],
+        ]));
+        host.state.borrow_mut().effects.clear();
+        cx.update(|cx| cx.set_global(HostHandle(host.clone())));
+
+        let window = cx
+            .open_window(size(px(width), px(height)), |window, cx| {
+                cx.new(|cx| RootView::new(WINDOW, Json::Null, window, cx))
+            })
+            .unwrap()
+            .into();
+
+        let mut harness = Self { cx, host, window };
+
+        // The mouse is over the window's corner until it is said to be anywhere else.
+        harness.hover(-1., -1.);
+        // What a window says of itself as it opens.
+        harness.heard();
+        harness
+    }
+
+    /// Applies a commit, as the reconciler sends one, and draws what it makes.
+    pub fn commit(&mut self, commands: Json) {
+        self.host.state.borrow_mut().commit(commands);
+        self.draw();
+    }
+
+    /// Draws a frame.
+    pub fn draw(&mut self) {
+        self.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    pub fn update<R>(&mut self, act: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> R) -> R {
+        self.cx
+            .update_window(self.window, |_, window, cx| act(window, cx))
+            .unwrap()
+    }
+
+    /// The colour at a place in the window, in its pixels and not the screen's: `[r, g, b]`.
+    /// Nothing where the system has no way to draw off the screen.
+    pub fn color(&mut self, x: f32, y: f32) -> Option<[u8; 3]> {
+        let scale = self.update(|window, _| window.scale_factor());
+        let image = self.cx.capture_screenshot(self.window).ok()?;
+        let [r, g, b, _] = image.get_pixel((x * scale) as u32, (y * scale) as u32).0;
+
+        Some([r, g, b])
+    }
+
+    /// Does what the system would for this event, and draws what comes of it.
+    pub fn input(&mut self, event: impl InputEvent) {
+        let event = event.to_platform_input();
+
+        self.update(|window, cx| {
+            window.dispatch_event(event, cx);
+        });
+        self.draw();
+    }
+
+    pub fn hover(&mut self, x: f32, y: f32) {
+        self.input(MouseMoveEvent {
+            position: at(x, y),
+            modifiers: Modifiers::default(),
+            pressed_button: None,
+        });
+    }
+
+    pub fn press(&mut self, x: f32, y: f32, button: MouseButton) {
+        self.input(MouseDownEvent {
+            position: at(x, y),
+            modifiers: Modifiers::default(),
+            button,
+            click_count: 1,
+            first_mouse: false,
+        });
+        self.input(MouseUpEvent {
+            position: at(x, y),
+            modifiers: Modifiers::default(),
+            button,
+            click_count: 1,
+        });
+    }
+
+    /// The events JavaScript has heard since it was last asked.
+    pub fn heard(&mut self) -> Vec<Json> {
+        serde_json::from_str(&self.host.run("JSON.stringify(heard.splice(0))")).unwrap()
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn text_system() -> std::sync::Arc<dyn gpui::PlatformTextSystem> {
+    std::sync::Arc::new(gpui_platform_apple::AppleTextSystem::new())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn text_system() -> std::sync::Arc<dyn gpui::PlatformTextSystem> {
+    gpui_platform::current_platform(true).text_system()
+}
+
+pub fn at(x: f32, y: f32) -> Point<Pixels> {
+    point(px(x), px(y))
+}
+
+#[test]
+fn a_view_is_drawn_and_hears_a_click() {
+    let mut window = Harness::new(100., 100.);
+
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, {
+            "events": ["click"],
+            "style": [
+                { "d": {
+                    "size": { "width": "50px", "height": "50px" },
+                    "background": "#ff0000",
+                } },
+                { "s": "hover", "d": { "background": "#0000ff" } },
+            ],
+        }],
+        ["append", WINDOW, 2],
+    ]));
+
+    if let Some(color) = window.color(25., 25.) {
+        assert_eq!(color, [255, 0, 0]);
+        assert_eq!(window.color(75., 75.), Some([255, 255, 255]));
+        window.hover(25., 25.);
+        assert_eq!(window.color(25., 25.), Some([0, 0, 255]));
+    }
+
+    window.press(25., 25., MouseButton::Left);
+    window.press(75., 75., MouseButton::Left);
+
+    let heard = window.heard();
+
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert_eq!(heard[0]["id"], 2);
+    assert_eq!(heard[0]["type"], "click");
+}
+
+/// What a frame and a commit cost, for a window with a lot in it. It checks nothing:
+///
+/// ```sh
+/// cargo test --release -p react-gpui --lib -- --ignored --nocapture what_a_frame_costs
+/// ```
+#[test]
+#[ignore = "a benchmark"]
+fn what_a_frame_costs() {
+    use std::time::Instant;
+
+    const TIMES: u32 = 50;
+
+    /// The middle of this many goes, in milliseconds.
+    fn took(mut act: impl FnMut()) -> f64 {
+        let mut times: Vec<_> = (0..TIMES)
+            .map(|_| {
+                let started = Instant::now();
+
+                act();
+                started.elapsed().as_secs_f64() * 1000.
+            })
+            .collect();
+
+        times.sort_by(f64::total_cmp);
+        times[times.len() / 2]
+    }
+
+    /// Commands for `count` of what `each` makes, given an id with room for ten after it.
+    fn many(count: u32, each: impl Fn(u32) -> Vec<Json>) -> Json {
+        (0..count).flat_map(|n| each(100 + n * 10)).collect()
+    }
+
+    let row = |id: u32| {
+        vec![
+            json!(["create", id, "view"]),
+            json!(["props", id, {
+                "events": ["click"],
+                "focusable": true,
+                "style": [
+                    { "d": {
+                        "flex_direction": "Row",
+                        "size": { "height": "24px" },
+                        "gap": { "width": "8px", "height": "8px" },
+                        "padding": { "left": "8px", "right": "8px" },
+                        "background": "#ffffff",
+                    } },
+                    { "s": "hover", "d": { "background": "#eeeeee" } },
+                ],
+            }]),
+            json!(["create", id + 1, "paragraph"]),
+            json!(["props", id + 1, { "style": [{ "d": { "text": { "color": "#111111", "font_size": "13px" } } }] }]),
+            json!(["create", id + 2, "raw"]),
+            json!(["text", id + 2, format!("Row {id}")]),
+            json!(["append", id + 1, id + 2]),
+            json!(["append", id, id + 1]),
+            json!(["create", id + 3, "view"]),
+            json!(["props", id + 3, { "style": [{ "d": { "size": { "width": "12px", "height": "12px" }, "background": "#3366ff" } }] }]),
+            json!(["append", id, id + 3]),
+            json!(["append", WINDOW, id]),
+        ]
+    };
+    let icon = |id: u32| {
+        vec![
+            json!(["create", id, "svg"]),
+            json!(["props", id, { "viewBox": "0 0 24 24", "stroke": "currentColor", "fill": "none", "strokeWidth": 2, "style": [{ "d": { "size": { "width": "16px", "height": "16px" } } }] }]),
+            json!(["create", id + 1, "path"]),
+            json!(["props", id + 1, { "d": "M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" }]),
+            json!(["append", id, id + 1]),
+            json!(["append", WINDOW, id]),
+        ]
+    };
+    let moving = |id: u32| {
+        vec![
+            json!(["create", id, "view"]),
+            json!(["props", id, {
+                "style": [{ "d": { "size": { "width": "16px", "height": "4px" } } }],
+                "animation": {
+                    "duration": 1000,
+                    "repeat": true,
+                    "from": { "opacity": 0, "background": "#ff0000", "size": { "width": "10px" } },
+                    "to": { "opacity": 1, "background": "#0000ff", "size": { "width": "90px" } },
+                },
+            }]),
+            json!(["append", WINDOW, id]),
+        ]
+    };
+
+    for (name, count, commands) in [
+        ("rows", 2000, many(2000, row)),
+        ("icons", 1000, many(1000, icon)),
+        ("animations", 1000, many(1000, moving)),
+    ] {
+        let mut window = Harness::new(1200., 800.);
+        let started = Instant::now();
+
+        window.host.state.borrow_mut().commit(commands);
+
+        let mounted = started.elapsed().as_secs_f64() * 1000.;
+
+        window.draw();
+
+        let drawn = took(|| {
+            window.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            })
+        });
+        let changed = took(|| {
+            window.host.state.borrow_mut().dirty = true;
+            window.update(|_, cx| crate::host::emit(cx, "none", Json::Null));
+        });
+
+        println!(
+            "{count} {name}: mount {mounted:.2} ms, frame {drawn:.2} ms, commit {changed:.2} ms"
+        );
+    }
+}

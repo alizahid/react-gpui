@@ -5,6 +5,8 @@
 //! elements on every frame. No JavaScript runs during layout or paint.
 
 mod a11y;
+#[cfg(test)]
+mod harness;
 mod host;
 mod icon;
 mod images;

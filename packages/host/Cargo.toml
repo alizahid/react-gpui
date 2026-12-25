@@ -31,9 +31,16 @@ mime_guess = "2"
 # size. GPUI builds it.
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-# For GPUI's schema of its styles, which core's TypeScript types are generated from. GPUI builds it.
 [dev-dependencies]
+# For the tests that draw: a window that is on no screen, drawn as one that is. See `harness.rs`.
+gpui = { version = "0.3", features = ["test-support"] }
+gpui_platform = { version = "0.3", features = ["test-support"] }
+# For GPUI's schema of its styles, which core's TypeScript types are generated from. GPUI builds it.
 schemars = "1"
+
+# The text of a test's window. GPUI gives it only on the main thread, which no test runs on.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_platform_apple = "0.3"
 
 # For the processor time and memory a `<Window stats>` shows. GPUI's own crates build it.
 [target.'cfg(unix)'.dependencies]
