@@ -51,6 +51,34 @@ Only the items near the ones that show are rendered. Each is given a box as long
 
 Space between the items is part of their `itemSize`. A `gap` or a `padding` on the list is not for them.
 
+## How long it is
+
+The list takes its length from its own style or from what it is in, and never from its items. This one is as high as there is room for:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { VirtualList } from '@react-gpui/ui'
+
+export function Log({
+  lines,
+}: {
+  lines: string[]
+}) {
+  return (
+    <VirtualList
+      count={lines.length}
+      itemSize={20}
+      renderItem={(index) => (
+        <Text>{lines[index]}</Text>
+      )}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+With only a `maxHeight` or a `maxWidth` it is 0 long and shows nothing. All sizes are known, so give it a `height` that is the smaller of the two: `Math.min(lines.length * 20, 300)`.
+
 ## Which list
 
 A [`<UniformList>`](/docs/components/uniform-list) is for rows of one height, and a [`<List>`](/docs/components/list) for rows of heights that nobody knows until they are drawn. Use this one for what goes across, or when all sizes are known before: then every item has its place from the start, however different they are.

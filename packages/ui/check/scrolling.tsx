@@ -99,6 +99,19 @@ assert.equal(go(80), 6000)
 assert.equal(go(0, 'center'), 0)
 assert.equal(typeof list.current?.focus, 'function')
 
+// What is as long as all of them does not make what the list is in as long.
+const [all] = find('strip')?.children ?? []
+
+assert.deepEqual(nodes.get(all)?.props.style, [
+  {
+    d: {
+      inset: { bottom: '0px', left: '0px', top: '0px' },
+      position: 'Absolute',
+      size: { width: '75000px' },
+    },
+  },
+])
+
 // With fewer of them it is no further than its end.
 render(<Strip count={20} />)
 await settle()

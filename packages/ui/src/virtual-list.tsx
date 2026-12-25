@@ -163,9 +163,15 @@ export function VirtualList({
       ]}
     >
       <View
+        // As long as all of them, for it to scroll by. In the flow it would make what the list is
+        // in as long, and then all of them show.
         style={{
-          flexShrink: 0,
-          ...(across ? { width: total } : { height: total }),
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          ...(across
+            ? { bottom: 0, width: total }
+            : { height: total, right: 0 }),
         }}
       >
         {items}
