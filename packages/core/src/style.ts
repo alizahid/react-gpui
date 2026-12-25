@@ -366,7 +366,12 @@ function wire(value: unknown, form: unknown): unknown {
     return value
   }
   if (form === 'px') {
-    return typeof value === 'number' ? `${value}px` : value
+    if (typeof value !== 'number') {
+      return value
+    }
+
+    // A length that is none, as of a division by zero, would end the app.
+    return Number.isFinite(value) ? `${value}px` : undefined
   }
   if (form === 'name') {
     // A name that holds a value is a field: `{ truncate: '…' }`.

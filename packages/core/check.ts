@@ -102,6 +102,18 @@ const gradient = linearGradient(
   linearColorStop('#00f', 1)
 )
 
+// A length that is none, as a division by zero makes, is as if it was not given.
+assert.equal(
+  JSON.stringify(
+    normalizeStyle({
+      height: Number.POSITIVE_INFINITY,
+      top: Number.NaN,
+      width: 8,
+    })
+  ),
+  '[{"d":{"size":{"width":"8px"},"inset":{}}}]'
+)
+
 // A style goes to the host as GPUI reads one: each key in the field of GPUI's it sets, a number
 // as pixels where it is a length, and the names of an enum's as GPUI spells them.
 assert.deepEqual(
