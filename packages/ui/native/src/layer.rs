@@ -638,6 +638,13 @@ pub fn behind(node: Node, window: &Window, cx: &App) -> bool {
         .any(|layer| layer.modal && !inside(node, layer.node, cx))
 }
 
+/// Whether a node is in something that is open.
+pub fn around(node: Node, window: &Window, cx: &App) -> bool {
+    open(window, cx)
+        .iter()
+        .any(|layer| inside(node, layer.node, cx))
+}
+
 /// Whether something that was opened from inside a layer is open.
 fn holds(node: Node, window: &Window, cx: &App) -> bool {
     let open = open(window, cx);

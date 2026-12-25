@@ -44,7 +44,7 @@ Tab writes a tab, as `tabSize` and `hardTabs` have it, or moves the lines that a
 
 To leave with the keyboard, press Escape and then Tab, or Shift with Tab. Move the caret or type in between, and Tab indents again. An editor that is `readOnly` has no use for Tab, so there it goes to the next field at once. Say so near an editor, as people who use the keyboard alone have to know.
 
-Escape goes on to the `onKeyDown` of the editor and of the views it is in, and so does each key it has no use for. Command with F is one, or Control with F on Windows and Linux.
+Escape goes on to the `onKeyDown` of the editor and of the views it is in, and so does each key it has no use for. In a popup such as a [`Dialog`](/docs/ui/dialog) the first Escape is only for Tab, and the next one closes the popup. Command with F is one, or Control with F on Windows and Linux.
 
 ## Highlighting
 

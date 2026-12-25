@@ -24,7 +24,10 @@ use react_gpui::{
     json,
 };
 
-use crate::input::{field, frame};
+use crate::{
+    input::{field, frame},
+    layer,
+};
 
 /// Where the keys of an editor are bound: gpui-base's own context, inside this one.
 pub const CODE: &str = "UiEditor > Input";
@@ -239,9 +242,14 @@ pub fn editor(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             let editing = editing.clone();
 
             move |_: &input::Escape, window, cx| {
-                editing.leaves.set(true);
+                // The first one is for Tab to leave by, and not to close the popup it is in too.
+                if editing.leaves.replace(true)
+                    || node.flag("readOnly", cx)
+                    || !layer::around(node, window, cx)
+                {
+                    cx.propagate();
+                }
                 window.refresh();
-                cx.propagate();
             }
         });
     let frame = match editing.diagnostics.drawn.get() {
@@ -695,7 +703,11 @@ mod tests {
     };
 
     use super::*;
-    use crate::input::tests::{keys, node, window};
+    use crate::{
+        common::tests as common,
+        input::tests::{keys, node, window},
+        layer::tests::{self as layers, answers, dialog, triggers, turn},
+    };
 
     const RED: Option<[u8; 3]> = Some([255, 0, 0]);
     const GREEN: Option<[u8; 3]> = Some([0, 255, 0]);
@@ -1449,5 +1461,35 @@ mod tests {
 
         assert_eq!(answers, json!([{ "id": 2, "error": GONE }]));
         assert_eq!(ask(&mut window, "selection", json!({})), Json::Null);
+    }
+
+    #[test]
+    fn escape_is_for_tab_first_and_then_closes_the_popup_an_editor_is_in() {
+        for (read_only, first) in [
+            (false, &[][..]),
+            (true, &[r#"change 4 {"open":false}"#][..]),
+        ] {
+            let props = json!({ "readOnly": read_only, "events": ["focus"] });
+            let opens =
+                [
+                    dialog(3, WINDOW, [100., 20.]).holds([common::node(
+                        10,
+                        "ui.editor",
+                        4,
+                        &props,
+                    )]),
+                ];
+            let mut window = answers(triggers(&opens), &opens);
+
+            turn(&mut window, 4, true);
+            layers::changes(&mut window);
+            window.key("escape");
+            assert_eq!(layers::changes(&mut window), first, "{read_only}");
+
+            if !read_only {
+                window.key("escape");
+                assert_eq!(layers::changes(&mut window), [r#"change 4 {"open":false}"#]);
+            }
+        }
     }
 }
