@@ -108,7 +108,7 @@ impl Harness {
     }
 
     /// Loads the app again as a save does, with a bundle that makes this commit. The window goes
-    /// to the first `<Window>` in it.
+    /// to the first `<Window>` in it, or another takes its place if that asks for something else.
     pub fn reload(&mut self, commands: Json) {
         let folder = std::env::temp_dir().join(format!(
             "react-gpui-reload-{}-{:?}",
@@ -126,6 +126,7 @@ impl Harness {
         std::fs::remove_dir_all(&folder).unwrap();
         self.host = self.cx.update(|cx| cx.global::<HostHandle>().0.clone());
         self.cx.run_until_parked();
+        self.window = *self.host.state.borrow().windows.values().next().unwrap();
         self.draw();
     }
 

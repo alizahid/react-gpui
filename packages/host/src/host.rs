@@ -918,6 +918,9 @@ impl Host {
                 let view = root.downcast::<RootView>().ok()?;
 
                 if view.read(cx).opened != *opened {
+                    // It is there until the new one is open, and the new app's ids are the old
+                    // one's: it would draw and speak for the new app's window.
+                    view.update(cx, |view, _| view.node = u32::MAX);
                     return Some(None);
                 }
 

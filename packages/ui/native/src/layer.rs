@@ -1290,4 +1290,36 @@ pub mod tests {
             assert_eq!(told(&mut window), ["focus 5", "click 5", "click 5"]);
         }
     }
+
+    #[test]
+    fn one_that_is_open_from_the_start_has_the_keyboard_after_a_reload() {
+        // In the window that was there, and in another one for what it cannot be given later.
+        for window_props in [json!({}), json!({ "resizable": false })] {
+            let opens = [dialog(3, WINDOW, [100., 20.]).holds([stop(10, 4)])];
+            let mut window = answers(triggers(&opens), &opens);
+
+            window.reload(
+                [
+                    vec![
+                        json!(["create", WINDOW, "window"]),
+                        json!(["props", WINDOW, window_props]),
+                        json!(["append", 0, WINDOW]),
+                    ],
+                    stop(5, WINDOW),
+                    opens[0].shown.concat(),
+                ]
+                .concat()
+                .into(),
+            );
+            window.activate();
+            window.key("tab");
+            window.key("enter");
+            window.key("escape");
+            assert_eq!(
+                told(&mut window),
+                ["click 10", "change 4 {\"open\":false}"],
+                "{window_props}"
+            );
+        }
+    }
 }
