@@ -256,6 +256,8 @@ The keys stay at the same item when others open, close, come, go or are sorted. 
 
 It is told of a tree and of the items near the ones that show, each named by the text in it, with how deep it is, whether it is open, whether it is selected, and which one the keys are at. A press on an item from a screen reader does what one with the mouse does. A `TreeItemTrigger` and what is inside it are kept from it, since the item says whether it is open. Give the tree an `aria-label`.
 
+With `multiple` it says that more than one can be selected, which VoiceOver on macOS is not told.
+
 On macOS it does not hear how deep an item is, where it is among the others or whether it is open: AccessKit, which GPUI goes through, does not pass those on there yet. Put it in the `aria-description` of the `TreeItem` if it matters.
 
 ## Drag an item

@@ -281,7 +281,9 @@ await keys('end')
 heard()
 
 // Several, by what is held down.
+assert.equal(props('tree')?.['aria-multiselectable'], false)
 await change({ multiple: true })
+assert.equal(props('tree')?.['aria-multiselectable'], true)
 await press('b')
 assert.equal(await press('k', { secondary: true }), 'a b* c e f i >k*')
 assert.equal(await press('b', { secondary: true }), 'a >b c e f i k*')

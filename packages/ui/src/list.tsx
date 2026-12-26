@@ -253,7 +253,7 @@ const NativeList = requireNativeComponent<
 >('ui.list')
 
 export function ListPopup({ align = 'start', ...props }: ListPopupProps) {
-  const { anchor, change, choose, chosen, looks, open } = useFrom(
+  const { anchor, change, choose, chosen, looks, multiple, open } = useFrom(
     InChoices,
     'A popup of items',
     'a Select or a Combobox'
@@ -262,6 +262,7 @@ export function ListPopup({ align = 'start', ...props }: ListPopupProps) {
   return open ? (
     <Chosen value={chosen}>
       <NativeList
+        aria-multiselectable={multiple}
         {...props}
         {...looks}
         align={align}

@@ -559,6 +559,7 @@ export function Tree<Item extends TreeNode>({
 
   return (
     <Native
+      aria-multiselectable={multiple}
       role="Tree"
       {...props}
       disabled={disabled}

@@ -243,6 +243,8 @@ macOS opens its own lists on the press of the button and chooses where it is let
 
 The trigger is read as a combo box, with the text of what is chosen for its value and whether it is open. Give it an `aria-label`, or it has no name. The list is read as a list box, which an `aria-label` on the `SelectPopup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on. The items of a group are read with its label.
 
+With `multiple` the list says that more than one can be chosen, which VoiceOver on macOS is not told.
+
 A `role` on the trigger takes the place of its own, and the list may not be read then.
 
 ## Props

@@ -295,6 +295,7 @@ type NoAria = Partial<
       | 'aria-hidden'
       | 'aria-label'
       | 'aria-level'
+      | 'aria-multiselectable'
       | 'aria-selected'
     >,
     never
@@ -326,6 +327,8 @@ export interface AccessibilityProps extends NoAria {
   'aria-max-numeric-value'?: number
   /** The least a slider, meter or progress bar goes to. */
   'aria-min-numeric-value'?: number
+  /** Whether more than one thing in it can be chosen. VoiceOver on macOS is not told. */
+  'aria-multiselectable'?: boolean
   /** Where a slider, meter or progress bar is. */
   'aria-numeric-value'?: number
   /** Whether it is the one chosen, as a tab or an option can be. */

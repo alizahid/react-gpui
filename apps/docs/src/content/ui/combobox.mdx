@@ -311,6 +311,8 @@ A `ComboboxGroup` is around items that go together, and the text of the `Combobo
 
 The field is read as a combo box that can be typed in, with its text and whether the list is open. Give it an `aria-label`, or it has no name, and the `ComboboxTrigger` one too. The list is read as a list box, which an `aria-label` on the `ComboboxPopup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on.
 
+With `multiple` the list says that more than one can be chosen, which VoiceOver on macOS is not told.
+
 How many items were found is not said by itself.
 
 A `role` on the field is not taken: it would hide the list from a screen reader.

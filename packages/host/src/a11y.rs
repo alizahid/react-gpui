@@ -127,8 +127,9 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(
         .and_then(named);
     let disabled = node.flag("disabled") || flag(node, "aria-disabled") == Some(true);
     let readonly = node.flag("readOnly");
+    let several = flag(node, "aria-multiselectable") == Some(true);
 
-    if own.is_some() || disabled || hidden || readonly {
+    if own.is_some() || disabled || hidden || readonly || several {
         element = element.a11y_synthetic_children(move |tree| {
             let node = tree.parent_node();
 
@@ -143,6 +144,9 @@ pub(crate) fn describe<E: StatefulInteractiveElement + 'static>(
             }
             if readonly {
                 node.set_read_only();
+            }
+            if several {
+                node.set_multiselectable();
             }
         });
     }
@@ -300,6 +304,46 @@ mod tests {
             name(&mut node);
             assert_eq!(node.labelled_by().len(), names, "{role:?}");
         }
+    }
+
+    #[test]
+    fn a_list_of_which_several_can_be_chosen_says_so() {
+        use std::{cell::Cell, rc::Rc};
+
+        use gpui::{Context, InteractiveElement, IntoElement, Render, TestAppContext, Window, div};
+
+        struct List(Rc<Cell<bool>>);
+
+        impl Render for List {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let said = self.0.clone();
+
+                // GPUI's account of what it tells leaves this out, so it is asked of the node.
+                div()
+                    .id("a")
+                    .role(Role::ListBox)
+                    .a11y_synthetic_children(move |tree| {
+                        let node = Node {
+                            props: serde_json::from_str(r#"{"aria-multiselectable":true}"#)
+                                .unwrap(),
+                            ..Node::default()
+                        };
+                        let mut list = describe(div().id("b"), &node, false);
+
+                        Element::a11y_synthetic_children(&mut list, &mut None, tree);
+                        said.set(tree.parent_node().is_multiselectable());
+                    })
+            }
+        }
+
+        let mut cx = TestAppContext::single();
+        let said = Rc::new(Cell::new(false));
+        let (_, cx) = cx.add_window_view(|_, _| List(said.clone()));
+
+        cx.simulate_accessibility_activation();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert!(said.get());
     }
 
     #[test]
