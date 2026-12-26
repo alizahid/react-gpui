@@ -2,6 +2,7 @@
 name = "react-gpui"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 # The one `react-gpui` builds an app's host with. Keep it at what `rust-toolchain.toml` says.
 rust-version = "1.100.0"
 

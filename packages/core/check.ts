@@ -27,6 +27,7 @@ import {
   windowed,
   wrong,
 } from './bin/app'
+import { licenses } from './bin/licenses'
 import { AppState, removeWindow, setWindowActive } from './src/app-state'
 import { linearColorStop, linearGradient } from './src/background'
 import { deviceIntl } from './src/intl'
@@ -1753,6 +1754,90 @@ assert.throws(
   assert.ok('binary' in released('1.0.9'))
   assert.ok('manifest' in released('1.0.10'))
   rmSync(app, {
+    recursive: true,
+  })
+}
+
+// The licences of what a host is built from: a crate's own files, or the text of one it offers
+// and leaves out. One with neither is named, which stops the host that is published.
+{
+  const folder = mkdtempSync(join(tmpdir(), 'react-gpui-'))
+  const text = `Permission is granted. ${'As is. '.repeat(100)}`
+  const crate = (
+    name: string,
+    license: string | null,
+    files: Record<string, string>,
+    source: string | null = 'registry'
+  ) => {
+    for (const [file, said] of Object.entries({
+      'Cargo.toml': '',
+      ...files,
+    })) {
+      mkdirSync(dirname(join(folder, name, file)), {
+        recursive: true,
+      })
+      writeFileSync(join(folder, name, file), said)
+    }
+
+    return {
+      authors: [`${name}'s author`],
+      id: name,
+      license,
+      manifest_path: join(folder, name, 'Cargo.toml'),
+      name,
+      source,
+      version: '1.0.0',
+    }
+  }
+  const found = licenses({
+    packages: [
+      crate('app', null, {}, null),
+      crate('both', 'ISC', {
+        LICENSE: text,
+        'src/licence.rs': 'code',
+        'tests/LICENSE': 'of a test',
+        'third_party/c/LICENSE': 'of the C in it',
+      }),
+      crate('same', 'ISC', {
+        'LICENSE.md': text.replaceAll('. ', '.\n'),
+      }),
+      crate('offers', 'Zlib OR MIT', {}),
+      crate('needs-both', '(Zlib OR MIT OR ISC) AND ISC', {}),
+      crate('only-named', 'ISC', {
+        AUTHORS: `By ${text}`,
+        LICENSE: 'ISC',
+      }),
+      // A package's crate, with the licence beside its `package.json`, and an app's own.
+      crate(
+        'package/native',
+        'MIT',
+        {
+          '../license': `Of the package. ${text}`,
+        },
+        null
+      ),
+      crate('own/native', null, {}, null),
+    ],
+    resolve: {
+      root: 'app',
+    },
+  })
+
+  assert.deepEqual(found.missing, ['needs-both 1.0.0', 'only-named 1.0.0'])
+  assert.doesNotMatch(found.text, /app 1|code|of a test/u)
+  assert.match(found.text, /\nboth 1\.0\.0: ISC\n/u)
+  assert.match(found.text, /\nown\/native 1\.0\.0\n/u)
+  assert.match(
+    found.text,
+    /\nboth 1\.0\.0 \(LICENSE\)\nsame 1\.0\.0 \(LICENSE\.md\)\n\nPermission/u
+  )
+  assert.match(found.text, /third_party\/c\/LICENSE\)\n\nof the C in it/u)
+  assert.match(
+    found.text,
+    /offers 1\.0\.0 \(MIT\)\n\nCopyright \(c\) offers's author\n\nPermission is hereby/u
+  )
+  assert.match(found.text, /native 1\.0\.0 \(license\)\n\nOf the package/u)
+  rmSync(folder, {
     recursive: true,
   })
 }

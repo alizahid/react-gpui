@@ -11,6 +11,7 @@
   "license": "MIT",
   "files": [
     "Cargo.toml",
+    "license-third-party",
     "release.toml",
     "src"
   ],

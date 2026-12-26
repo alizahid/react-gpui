@@ -10,6 +10,7 @@
   },
   "license": "MIT",
   "files": [
+    "licenses.txt",
     "react-gpui"
   ],
   "os": [

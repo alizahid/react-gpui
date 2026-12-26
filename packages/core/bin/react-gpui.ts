@@ -7,7 +7,8 @@
 // `build`, signed with the Developer ID in the keychain. With `--notarize` Apple notarizes it,
 // and a zip and a disk image of it are made to hand out.
 // `react-gpui host [dir]` is for the host's own package: it builds the host that is published
-// for this system, with the Rust of the packages that one depends on in it.
+// for this system, with the Rust of the packages that one depends on in it. It stops where a
+// crate in it has no licence text: `licenses.txt` goes with every host, and into every app.
 //
 // The host is the one built ahead for this system, or the app's own where its packages have
 // Rust that one lacks: `link.ts` finds the one and writes the other. What `app.json` says
@@ -22,6 +23,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  readFileSync,
   rmSync,
   statSync,
   watch,
@@ -32,6 +34,7 @@ import { parseArgs } from 'node:util'
 import { build, spawn, spawnSync, which } from 'bun'
 import { transform } from 'esbuild'
 import { config, pack, publicEnv, signer } from './app'
+import { licenses } from './licenses'
 import { ahead, env, link, setups, TARGET } from './link'
 
 const platforms = {
@@ -92,8 +95,10 @@ if (command === 'host') {
   }
 
   const built = join(folder, TARGET ? 'react-gpui.exe' : 'react-gpui')
+  const { binary, text } = release()
 
-  copyFileSync(release(), built)
+  copyFileSync(binary, built)
+  writeFileSync(join(folder, 'licenses.txt'), text)
   console.log(`react-gpui: built the host ${built}`)
   process.exit(0)
 }
@@ -267,15 +272,61 @@ function binaryOf(
   )
 }
 
-/** The app's host as its users get it: the one built ahead, or its own built for release. */
+/**
+ * The app's host as its users get it, the one built ahead or its own built for release, and
+ * the text of the licences of what is in it.
+ */
 function release() {
   const linked = attempt(() => link(root))
 
   if ('binary' in linked) {
-    return linked.binary
+    const { binary } = linked
+
+    return {
+      binary,
+      text: attempt(() =>
+        readFileSync(join(dirname(binary), 'licenses.txt'), 'utf8')
+      ),
+    }
   }
 
   const made = cargo('build', linked)
+  // Before the build, which takes minutes, so that what is missing is said at once.
+  const told = spawnSync(
+    [
+      'cargo',
+      'metadata',
+      '--format-version',
+      '1',
+      '--manifest-path',
+      linked.manifest,
+      '--filter-platform',
+      TARGET ?? 'host-tuple',
+    ],
+    {
+      cwd: root,
+      env: made.env,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    }
+  )
+
+  if (told.exitCode !== 0) {
+    process.exit(1)
+  }
+
+  const { missing, text } = licenses(JSON.parse(told.stdout.toString()))
+
+  if (missing.length > 0) {
+    console.error(
+      `react-gpui: there is no licence text in ${missing.join(', ')}`
+    )
+
+    // An app is its maker's to give out or not. The host that is published is not without it.
+    if (command === 'host') {
+      process.exit(1)
+    }
+  }
+
   const built = spawnSync(
     [...made.command, '--release', '--config', linked.profile],
     {
@@ -289,7 +340,10 @@ function release() {
     process.exit(1)
   }
 
-  return binaryOf(linked, 'release')
+  return {
+    binary: binaryOf(linked, 'release'),
+    text,
+  }
 }
 
 if (command === 'package') {
@@ -308,9 +362,12 @@ if (command === 'package') {
     process.exit(1)
   }
 
-  const host = release()
+  const { binary, text } = release()
 
-  for (const made of attempt(() => pack(root, app, out, host, by))) {
+  // Beside the bundle, which goes into the app as it is.
+  writeFileSync(join(out, 'licenses.txt'), text)
+
+  for (const made of attempt(() => pack(root, app, out, binary, by))) {
     console.log(`react-gpui: packaged ${made}`)
   }
 
