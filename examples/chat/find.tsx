@@ -1,5 +1,7 @@
+import type { FocusHandle } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
 import { TextField } from '@react-gpui/ui'
+import type { RefObject } from 'react'
 import type { Message } from './messages'
 import { styles } from './styles'
 import { Button } from './ui'
@@ -39,6 +41,7 @@ export function Find({
   onQuery,
   onStep,
   query,
+  ref,
 }: {
   /** Which of the messages that were found it is at. */
   at: number
@@ -48,7 +51,10 @@ export function Find({
   onQuery: (query: string) => void
   onStep: (by: number) => void
   query: string
+  ref: RefObject<FocusHandle | null>
 }) {
+  const back = () => ref.current?.focus()
+
   return (
     <View style={styles.find}>
       <View style={styles.row}>
@@ -58,6 +64,7 @@ export function Find({
           onChange={(event) => onQuery(event.value)}
           onSubmit={() => onStep(-1)}
           placeholder="Find in the chat"
+          ref={ref}
           style={styles.field}
           value={query}
         />
@@ -69,12 +76,14 @@ export function Find({
           disabled={!count}
           label="↑"
           onClick={() => onStep(-1)}
+          onMouseUp={back}
         />
         <Button
           aria-label="Newer"
           disabled={!count}
           label="↓"
           onClick={() => onStep(1)}
+          onMouseUp={back}
         />
         <Button label="Done" onClick={onClose} />
       </View>

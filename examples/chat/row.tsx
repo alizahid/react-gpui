@@ -1,19 +1,12 @@
 import { Clipboard, Text, View } from '@react-gpui/core'
-import { Button, Markdown, SelectableText } from '@react-gpui/ui'
+import { Collapsible, Markdown, SelectableText } from '@react-gpui/ui'
 import { memo, useEffect, useState } from 'react'
 import type { Message } from './messages'
 import { timeOf } from './messages'
 import { styles } from './styles'
+import { Button } from './ui'
 
-function Action({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Button onClick={onPress} style={styles.action} tabIndex={-1}>
-      <Text>{label}</Text>
-    </Button>
-  )
-}
-
-function Copy({ text }: { text: string }) {
+function Copy({ onBack, text }: Pick<RowProps, 'onBack'> & { text: string }) {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -25,23 +18,62 @@ function Copy({ text }: { text: string }) {
   }, [copied])
 
   return (
-    <Action
+    <Button
       label={copied ? 'Copied' : 'Copy'}
-      onPress={() => {
+      onClick={() => {
         Clipboard.writeText(text)
         setCopied(true)
       }}
+      onMouseUp={onBack}
+      style={styles.action}
     />
+  )
+}
+
+/** What can be done with a message, while the pointer or the keyboard is on it. */
+function Actions({
+  message: { at, id, role, text },
+  onBack,
+  onQuote,
+  onRetry,
+}: Pick<RowProps, 'message' | 'onBack' | 'onQuote' | 'onRetry'>) {
+  return (
+    <View
+      style={[
+        styles.actions,
+        role === 'user' && { justifyContent: 'flex-end' },
+      ]}
+    >
+      <Text style={styles.quiet}>{timeOf(at)}</Text>
+      {text ? (
+        <>
+          <Copy onBack={onBack} text={text} />
+          <Button
+            label="Quote"
+            onClick={() => onQuote(text)}
+            style={styles.action}
+          />
+        </>
+      ) : null}
+      {onRetry ? (
+        <Button
+          label="Try again"
+          onClick={() => onRetry(id)}
+          style={styles.action}
+        />
+      ) : null}
+    </View>
   )
 }
 
 /** What was done before the answer, in one line that opens. */
 function Steps({
+  onBack,
   onToggle,
   open,
   steps,
   working,
-}: {
+}: Pick<RowProps, 'onBack'> & {
   onToggle: () => void
   open: boolean
   steps: string[]
@@ -50,36 +82,31 @@ function Steps({
   const count = `${steps.length} step${steps.length === 1 ? '' : 's'}`
 
   return (
-    <>
-      <Button
-        aria-expanded={open}
-        onClick={onToggle}
-        style={styles.steps}
-        tabIndex={-1}
-      >
+    <Collapsible.Root onChange={onToggle} open={open} style={{ gap: 8 }}>
+      <Collapsible.Trigger onMouseUp={onBack} style={styles.steps}>
         <Text>
           {open ? '▾' : '▸'} {working ? steps.at(-1) : `Took ${count}`}
         </Text>
-      </Button>
-      {open ? (
-        <View style={styles.step}>
-          {steps.map((step) => (
-            <Text key={step}>{step}</Text>
-          ))}
-        </View>
-      ) : null}
-    </>
+      </Collapsible.Trigger>
+      <Collapsible.Panel style={styles.step}>
+        {steps.map((step) => (
+          <Text key={step}>{step}</Text>
+        ))}
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }
 
-export interface RowProps {
+interface RowProps {
   /** When it was jumped to, from which it lights up, or 0. */
   flash: number
   /** Whether it is the one that find is at. */
   match: boolean
   message: Message
+  /** Gives the keyboard back to the message field. */
+  onBack: () => void
   onQuote: (text: string) => void
-  /** Only for the last answer. */
+  /** Only for the answer to the last message of the user. */
   onRetry?: (id: number) => void
   onToggle: (id: number) => void
   /** Whether its steps are shown. It is kept above the list, as a row far from view is gone. */
@@ -91,13 +118,14 @@ export interface RowProps {
 
 /**
  * A message, with the title and the day that begin with it. They are in its row and not in rows
- * of their own, so that the list still knows its first row once older ones are before it.
+ * of their own, so that the place of a message in the list is its place in `messages`.
  */
 export const Row = memo(
   ({
     flash,
     match,
     message,
+    onBack,
     onQuote,
     onRetry,
     onToggle,
@@ -106,7 +134,6 @@ export const Row = memo(
     writing,
   }: RowProps) => {
     const { at, day, id, role, section, steps, text } = message
-    const time = timeOf(at)
 
     return (
       <View style={styles.column}>
@@ -132,7 +159,7 @@ export const Row = memo(
               {section}
             </Text>
             <View style={styles.rule} />
-            <Text style={styles.quiet}>{time}</Text>
+            <Text style={styles.quiet}>{timeOf(at)}</Text>
           </View>
         ) : null}
         {unread ? (
@@ -142,6 +169,7 @@ export const Row = memo(
           </View>
         ) : null}
         <View
+          aria-label={role === 'user' ? 'You' : 'Assistant'}
           group="message"
           style={[
             styles.message,
@@ -151,6 +179,7 @@ export const Row = memo(
         >
           {steps.length ? (
             <Steps
+              onBack={onBack}
               onToggle={() => onToggle(id)}
               open={open}
               steps={steps}
@@ -188,23 +217,16 @@ export const Row = memo(
               Thinking…
             </Text>
           ) : null}
-          <View
-            style={[
-              styles.actions,
-              role === 'user' && { justifyContent: 'flex-end' },
-            ]}
-          >
-            {writing ? null : (
-              <>
-                <Text style={styles.quiet}>{time}</Text>
-                <Copy text={text} />
-                <Action label="Quote" onPress={() => onQuote(text)} />
-                {onRetry ? (
-                  <Action label="Try again" onPress={() => onRetry(id)} />
-                ) : null}
-              </>
-            )}
-          </View>
+          {writing ? (
+            <View style={styles.actions} />
+          ) : (
+            <Actions
+              message={message}
+              onBack={onBack}
+              onQuote={onQuote}
+              onRetry={onRetry}
+            />
+          )}
         </View>
       </View>
     )

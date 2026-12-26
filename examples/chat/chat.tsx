@@ -6,6 +6,7 @@ import type {
 import {
   List,
   MenuBar,
+  platform,
   Text,
   useTheme,
   useTrafficLights,
@@ -14,21 +15,14 @@ import {
 } from '@react-gpui/core'
 import { Popover, SelectionArea, TextArea } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Find, search } from './find'
 import { dayOf, timeOf } from './messages'
 import { Row } from './row'
 import type { Section } from './sections'
 import { SectionMenu, SectionRail } from './sections'
 import { styles } from './styles'
-import { Bar, Button } from './ui'
+import { Bar, Button, useMenu } from './ui'
 import { useChat } from './use-chat'
 
 /** What to try the list with. */
@@ -36,21 +30,24 @@ function Try({
   busy,
   coming,
   loaded,
+  onClose,
   onComing,
   onLong,
 }: {
   busy: boolean
   coming: boolean
   loaded: string
+  onClose: () => void
   onComing: () => void
   onLong: () => void
 }) {
   const { setTheme, theme } = useTheme()
   const other = theme === 'dark' ? 'light' : 'dark'
+  const { onOpen, trigger } = useMenu(onClose)
 
   return (
-    <Popover.Root>
-      <Popover.Trigger style={styles.button}>
+    <Popover.Root onChange={onOpen}>
+      <Popover.Trigger {...trigger} style={styles.button}>
         <Text>Try ▾</Text>
       </Popover.Trigger>
       <Popover.Popup
@@ -59,11 +56,9 @@ function Try({
         offset={6}
         style={[styles.popup, { width: 270 }]}
       >
-        <Button
-          disabled={busy}
-          label="Ask for a long answer"
-          onClick={onLong}
-        />
+        <Popover.Close disabled={busy} onClick={onLong} style={styles.button}>
+          <Text>Ask for a long answer</Text>
+        </Popover.Close>
         <Button
           label={coming ? 'Stop the messages' : 'Get a message each second'}
           onClick={onComing}
@@ -97,6 +92,8 @@ function TitleBar({ children }: { children: ReactNode }) {
 export function Chat() {
   const chat = useChat()
   const { messages, writing } = chat
+  // What the rows are given goes by this one, as `writing` is another with every word.
+  const busy = Boolean(writing)
   const list = useRef<ListHandle>(null)
   const field = useRef<FocusHandle>(null)
   const [draft, setDraft] = useState('')
@@ -105,6 +102,8 @@ export function Chat() {
   const last = messages.length - 1
   const oldest = messages[0].id
   const newest = messages[last].id
+  // The compiler does not keep this one: it cannot tell that `at` and `findIndex` below leave it
+  // as it is.
   const sections = useMemo(
     () =>
       messages.flatMap(({ at, id, section }, index): Section[] =>
@@ -140,12 +139,17 @@ export function Chat() {
     // The row after the last message shows only at the very end.
     const there = end > messages.length
 
+    // The list follows only at its very end, and that is a few pixels further.
+    if (there && !atEnd) {
+      list.current?.scrollToEnd()
+    }
+
     setAtEnd(there)
 
     if (there) {
       setSeen(newest)
     }
-    if (start < 20 && chat.more) {
+    if (start < 20) {
       chat.older()
     }
   }
@@ -154,6 +158,7 @@ export function Chat() {
   const receive = useEffectEvent(() => {
     const id = chat.receive()
 
+    // At its very end the list follows by itself. This is for when it is a few pixels short of it.
     if (atEnd) {
       list.current?.scrollToEnd()
     } else if (unread === undefined || unread <= seen) {
@@ -169,13 +174,28 @@ export function Chat() {
     }
   }, [coming])
 
+  // The keyboard belongs in the message field. A press anywhere else takes it from there, and some
+  // of the buttons go away once they are pressed.
+  const back = () => field.current?.focus()
+
+  const latest = () => {
+    list.current?.scrollToEnd()
+    back()
+  }
   const send = (text: string) => {
-    if (text.trim() && !writing) {
-      chat.send(text.trim())
+    chat.send(text)
+    setUnread(undefined)
+    latest()
+  }
+  const submit = () => {
+    if (draft.trim() && !busy) {
+      send(draft.trim())
       setDraft('')
-      setUnread(undefined)
-      list.current?.scrollToEnd()
     }
+  }
+  const stop = () => {
+    chat.stop()
+    back()
   }
 
   // A message that was jumped to lights up, and not again when it next comes into view.
@@ -205,12 +225,16 @@ export function Chat() {
       jump(to)
     } else if (by > 0) {
       list.current?.scrollToEnd()
+    } else {
+      // The section starts in a message that is not loaded. The first one that is loads those.
+      list.current?.scrollTo({ index: 0 })
     }
   }
 
   const [query, setQuery] = useState<string>()
   const [match, setMatch] = useState<number>()
-  const found = useMemo(() => search(messages, query ?? ''), [messages, query])
+  const finder = useRef<FocusHandle>(null)
+  const found = search(messages, query ?? '')
   const place = found.indexOf(match ?? -1)
 
   const show = (id: number | undefined) => {
@@ -229,30 +253,41 @@ export function Chat() {
   }
   const findNext = (by: number) =>
     show(found[(place + by + found.length) % found.length])
-  const openFind = () => setQuery((now) => now ?? '')
+  const openFind = () => {
+    setQuery((now) => now ?? '')
+    finder.current?.focus()
+  }
   const closeFind = () => {
     setQuery(undefined)
     setMatch(undefined)
-    field.current?.focus()
+    back()
   }
 
-  const onQuote = useCallback((text: string) => {
+  const answered = messages.findLastIndex(({ role }) => role === 'user') + 1
+  const onRetry = (id: number) => {
+    chat.retry(id)
+    back()
+  }
+  const onQuote = (text: string) => {
     setDraft((now) => `${text.replaceAll(/^/gmu, '> ')}\n\n${now}`)
-    field.current?.focus()
-  }, [])
-  const onToggle = useCallback(
-    (id: number) =>
-      setOpen((now) => {
-        const next = new Set(now)
+    back()
+  }
+  const onToggle = (id: number) => {
+    // At its end the list would stay there, and what was pressed would move up as the steps open.
+    if (atEnd && !busy && !open.has(id)) {
+      list.current?.scrollBy(-1)
+    }
 
-        if (!next.delete(id)) {
-          next.add(id)
-        }
+    setOpen((now) => {
+      const next = new Set(now)
 
-        return next
-      }),
-    []
-  )
+      if (!next.delete(id)) {
+        next.add(id)
+      }
+
+      return next
+    })
+  }
 
   return (
     <>
@@ -292,7 +327,21 @@ export function Chat() {
                 label: 'Latest Message',
                 meta: true,
                 shortcut: 'j',
-                onClick: () => list.current?.scrollToEnd(),
+                onClick: latest,
+              },
+              'separator',
+              // The message field takes these two keys alone for itself.
+              {
+                label: 'Scroll Up',
+                meta: true,
+                shortcut: 'pageup',
+                onClick: () => list.current?.scrollBy(-500),
+              },
+              {
+                label: 'Scroll Down',
+                meta: true,
+                shortcut: 'pagedown',
+                onClick: () => list.current?.scrollBy(500),
               },
             ],
           },
@@ -303,7 +352,7 @@ export function Chat() {
         minHeight={400}
         minWidth={480}
         title="Chat"
-        titlebarTransparent
+        titlebarTransparent={platform === 'macos'}
         trafficLights={{ x: 16, y: 17 }}
         width={980}
       >
@@ -312,33 +361,37 @@ export function Chat() {
             if (key === 'escape' && query !== undefined) {
               closeFind()
             } else if (key === 'escape') {
-              chat.stop()
-            } else if (key === 'pageup') {
-              list.current?.scrollBy(-500)
-            } else if (key === 'pagedown') {
-              list.current?.scrollBy(500)
+              stop()
             }
           }}
           style={styles.app}
         >
           <TitleBar>
-            <SectionMenu current={current} onGo={jump} sections={sections} />
             <Button
               aria-label="Previous section"
               label="↑"
               onClick={() => step(-1)}
+              onMouseUp={back}
             />
             <Button
               aria-label="Next section"
               label="↓"
               onClick={() => step(1)}
+              onMouseUp={back}
+            />
+            <SectionMenu
+              current={current}
+              onClose={back}
+              onGo={jump}
+              sections={sections}
             />
             <View style={{ flex: 1 }} />
             <Button label="Find" onClick={openFind} />
             <Try
-              busy={Boolean(writing)}
+              busy={busy}
               coming={coming}
               loaded={`${messages.length} messages are loaded${chat.more ? `, and ${oldest} older ones are not yet` : ', which is all of them'}.`}
+              onClose={back}
               onComing={() => setComing(!coming)}
               onLong={() => send('Write a long answer.')}
             />
@@ -352,6 +405,7 @@ export function Chat() {
               onQuery={find}
               onStep={findNext}
               query={query}
+              ref={finder}
             />
           )}
           <View style={styles.fill}>
@@ -371,7 +425,7 @@ export function Chat() {
                     return <View style={{ height: 24 }} />
                   }
 
-                  const { id, role } = message
+                  const { id } = message
                   const now = writing?.id === id ? writing : undefined
 
                   return (
@@ -379,12 +433,9 @@ export function Chat() {
                       flash={flash?.id === id ? flash.at : 0}
                       match={match === id}
                       message={now ?? message}
+                      onBack={back}
                       onQuote={onQuote}
-                      onRetry={
-                        index === last && role === 'assistant'
-                          ? chat.retry
-                          : undefined
-                      }
+                      onRetry={index === answered ? onRetry : undefined}
                       onToggle={onToggle}
                       open={open.has(id)}
                       unread={unread === id}
@@ -396,7 +447,14 @@ export function Chat() {
               />
             </SelectionArea>
             <Bar target={list} />
-            <SectionRail current={current} onGo={jump} sections={sections} />
+            <SectionRail
+              current={current}
+              onGo={(section) => {
+                jump(section)
+                back()
+              }}
+              sections={sections}
+            />
             {chat.loading ? (
               <View style={styles.loading}>
                 <View style={styles.pill}>
@@ -408,34 +466,34 @@ export function Chat() {
               <View style={styles.latest}>
                 <Button
                   label={newest > seen ? `${newest - seen} new ↓` : 'Latest ↓'}
-                  onClick={() => list.current?.scrollToEnd()}
+                  onClick={latest}
                   style={styles.pill}
                 />
               </View>
             )}
           </View>
           <View style={styles.composer}>
-            <View style={styles.box}>
+            <View onMouseUp={back} style={styles.box}>
               <TextArea
                 aria-label="Message"
                 autoFocus
                 autoResize
                 maxRows={8}
                 onChange={(event) => setDraft(event.value)}
-                onSubmit={({ value }) => send(value)}
+                onSubmit={submit}
                 placeholder="Say something. Ask for something long to see it follow."
                 ref={field}
                 style={styles.draft}
                 submitOnEnter
                 value={draft}
               />
-              {writing ? (
-                <Button label="Stop" onClick={chat.stop} />
+              {busy ? (
+                <Button label="Stop" onClick={stop} />
               ) : (
                 <Button
                   disabled={!draft.trim()}
                   label="Send"
-                  onClick={() => send(draft)}
+                  onClick={submit}
                   style={styles.primary}
                 />
               )}

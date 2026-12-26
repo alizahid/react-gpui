@@ -9,7 +9,6 @@ export const styles = StyleSheet.create(({ theme }) => {
   const ink = dark ? '#ecebe6' : '#1f1f1c'
   const quiet = dark ? '#a3a199' : '#6f6d64'
   const accent = dark ? '#e08a63' : '#c4623a'
-  const mono = 'Menlo'
 
   return {
     app: { flex: 1, background: page, color: ink, fontSize: 14 },
@@ -60,23 +59,25 @@ export const styles = StyleSheet.create(({ theme }) => {
       background: raised,
       color: ink,
       fontSize: 13,
-      opacity: 1,
     },
-    entry: (current: boolean, marked: boolean) => ({
+    entry: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 12,
-      height: 30,
       paddingLeft: 10,
       paddingRight: 16,
+      paddingY: 6,
       borderRadius: 6,
       background: {
-        default: marked ? hover : '#00000000',
+        default: '#00000000',
+        ':highlighted': hover,
         ':hover': hover,
       },
-      color: current ? accent : ink,
-    }),
+      color: { default: ink, ':selected': accent },
+    },
+    current: { color: accent },
+    pointed: { background: hover },
 
     find: {
       gap: 6,
@@ -149,13 +150,21 @@ export const styles = StyleSheet.create(({ theme }) => {
       background: raised,
     },
     theirs: { paddingX: 8, gap: 8 },
-    steps: { alignSelf: 'flex-start', color: quiet, fontSize: 13 },
+    steps: {
+      alignSelf: 'flex-start',
+      color: { default: quiet, ':focus-visible': accent },
+      fontSize: 13,
+    },
     step: {
       paddingLeft: 12,
       borderLeftWidth: 2,
       borderColor: border,
       color: quiet,
-      fontFamily: mono,
+      fontFamily: {
+        default: 'DejaVu Sans Mono',
+        macos: 'Menlo',
+        windows: 'Consolas',
+      },
       fontSize: 12,
       gap: 4,
     },
@@ -164,7 +173,11 @@ export const styles = StyleSheet.create(({ theme }) => {
       alignItems: 'center',
       gap: 4,
       height: 26,
-      opacity: { default: 0, ':group-hover(message)': 1 },
+      opacity: {
+        default: 0,
+        ':focus-within': 1,
+        ':group-hover(message)': 1,
+      },
     },
     action: {
       paddingX: 7,
@@ -182,12 +195,10 @@ export const styles = StyleSheet.create(({ theme }) => {
       background: raised,
       borderRadius: 4,
       paddingX: 4,
-      fontFamily: mono,
     },
     block: {
       background: raised,
       borderRadius: 8,
-      fontFamily: mono,
       fontSize: 12,
       padding: 12,
     },
@@ -202,9 +213,6 @@ export const styles = StyleSheet.create(({ theme }) => {
       alignItems: 'center',
     },
     pill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
       paddingX: 14,
       paddingY: 7,
       borderRadius: 16,
@@ -248,7 +256,6 @@ export const styles = StyleSheet.create(({ theme }) => {
       alignSelf: 'center',
       paddingX: 24,
       paddingBottom: 16,
-      gap: 6,
     },
     box: {
       flexDirection: 'row',
