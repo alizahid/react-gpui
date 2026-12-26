@@ -1045,9 +1045,20 @@ pub fn decorate<E: Styled + StatefulInteractiveElement + 'static>(
     }
 
     if read && node.draw.is_none() && node.hears("click") {
-        element = element.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            press(id, window, cx);
+        // On Windows a screen reader has this in place of a press for what opens and closes.
+        let turn = a11y::flag(node, "aria-expanded").map(|open| {
+            if open {
+                AccessibleAction::Collapse
+            } else {
+                AccessibleAction::Expand
+            }
         });
+
+        for action in [Some(AccessibleAction::Click), turn].into_iter().flatten() {
+            element = element.on_a11y_action(action, move |_, window, cx| {
+                press(id, window, cx);
+            });
+        }
     }
 
     // What dropped on it the view takes: of ours with an `onDrop`, every kind or the kinds its

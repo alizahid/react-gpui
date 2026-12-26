@@ -907,6 +907,39 @@ fn an_image_with_a_label_is_in_what_a_screen_reader_is_told() {
 }
 
 #[test]
+fn a_view_that_says_whether_it_is_open_is_opened_and_closed_by_a_screen_reader() {
+    for (props, wanted) in [
+        (
+            json!({ "aria-expanded": false, "events": ["click"] }),
+            Some("Expand"),
+        ),
+        (
+            json!({ "aria-expanded": true, "events": ["click"] }),
+            Some("Collapse"),
+        ),
+        (json!({ "aria-expanded": true }), None),
+        (json!({ "events": ["click"] }), None),
+    ] {
+        let read = spoken(
+            &[],
+            json!([
+                ["create", 2, "view"],
+                ["props", 2, props],
+                ["append", WINDOW, 2],
+            ]),
+            1,
+        );
+        let offered: Vec<_> = (read["nodes"].as_object().unwrap().values())
+            .flat_map(|node| node["aria"]["on_action"].as_array().into_iter().flatten())
+            .filter_map(Json::as_str)
+            .filter(|action| ["Expand", "Collapse"].contains(action))
+            .collect();
+
+        assert_eq!(offered, Vec::from_iter(wanted), "{read}");
+    }
+}
+
+#[test]
 fn what_a_style_hides_is_not_come_to_by_tab_or_a_screen_reader() {
     let none = json!({ "d": { "display": "None" } });
     let hidden = json!({ "d": { "visibility": "Hidden" } });

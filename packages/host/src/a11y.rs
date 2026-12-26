@@ -164,7 +164,7 @@ fn name(node: &mut accesskit::Node) {
 
 /// A flag, which HTML also writes as a string: icon libraries made for the web give
 /// `aria-hidden="true"`.
-fn flag(node: &Node, name: &str) -> Option<bool> {
+pub(crate) fn flag(node: &Node, name: &str) -> Option<bool> {
     match node.props.get(name)? {
         Json::Bool(value) => Some(*value),
         Json::String(value) => value.parse().ok(),
