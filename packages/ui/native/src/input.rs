@@ -230,7 +230,8 @@ fn revise<M: InputModeKind>(
     state.set_readonly(false, cx);
 
     let old = state.value();
-    let selections = state.selections();
+    let mut selections = state.selections();
+    let whole = !old.is_empty() && selections[0].0 == (0..old.len());
     let caret = state.cursor();
     // Before the same text as it was, so that an edit that was written another way ends where it
     // does. Or else as far in as it was.
@@ -251,6 +252,11 @@ fn revise<M: InputModeKind>(
     // frame before, in which a longer text does not have the place yet.
     if ahead {
         state.replace_text_in_range(Some(0..split), head, window, cx);
+    }
+
+    // All of it stays selected, as a number that Tab has come to does when an arrow key steps it.
+    if whole {
+        selections[0].0 = 0..state.value().len();
     }
 
     if !ahead || !selections[0].0.is_empty() {
@@ -1177,6 +1183,16 @@ pub mod tests {
         window.commit(json!([["props", 2, props(json!({ "value": "" }))]]));
         window.key("x");
         assert_eq!(told(&mut window), ["focus 2", "change x"]);
+    }
+
+    #[test]
+    fn a_text_that_is_all_selected_stays_so_as_the_app_changes_it() {
+        let mut window = window("ui.input", &props(json!({ "value": "9" })), "");
+
+        window.key("tab");
+        window.commit(json!([["props", 2, props(json!({ "value": "10" }))]]));
+        window.key("5");
+        assert_eq!(told(&mut window), ["focus 2", "change 5"]);
     }
 
     /// How tall the field's box is, on a white window.
