@@ -44,6 +44,9 @@ pub struct Field<M: InputModeKind> {
     tried: RefCell<(String, SharedString)>,
     /// The text as the app knows it: what it was last told, or gave.
     known: Rc<RefCell<SharedString>>,
+    /// Whether its text was given while it could not be typed in, which scrolls nothing. The caret
+    /// is brought into sight once it can. Not in an editor, where another text is another file.
+    unseen: Cell<bool>,
     /// The text as a frame last had it, and what of it was selected.
     drawn: RefCell<(SharedString, Selections)>,
     /// What a field of many lines was last told: the fewest and the most rows it grows between,
@@ -142,6 +145,7 @@ pub fn field<M: InputModeKind>(
             out: Cell::default(),
             tried: RefCell::default(),
             known,
+            unseen: Cell::new(true),
             drawn: RefCell::default(),
             told: Cell::new((1, 1, false)),
             wide: Rc::default(),
@@ -167,25 +171,35 @@ pub fn field<M: InputModeKind>(
         state.set_disabled(disabled, cx);
         state.set_readonly(readonly, cx);
 
-        let Some(value) = value.as_str() else { return };
-        let text = state.value();
+        // One that is disabled takes no edit, and may have the keyboard.
+        let typed_in = !disabled && state.focus_handle(cx).is_focused(window);
 
+        let unseen = typed_in && field.unseen.take() && !M::CODE_EDITOR;
+        let text = state.value();
         // What an input method is composing is let be until it is done. A value the field does not
         // hold as it is, as one line does not hold two, is given to it once.
-        if text == value
-            || state.is_composing()
-            || *field.tried.borrow() == (value.to_owned(), text)
-        {
+        let value = value.as_str().filter(|value| {
+            text != *value
+                && !state.is_composing()
+                && *field.tried.borrow() != ((*value).to_owned(), text.clone())
+        });
+
+        let Some(value) = value else {
+            // It is not there if a press has put it elsewhere, nor after the first text of many lines.
+            if unseen && state.selections() == [(text.len()..text.len(), false)] {
+                show_end(state, cx);
+            }
+
             return;
-        }
+        };
 
         let scroll = state.scroll_offset();
 
-        // One that is disabled takes no edit, and may have the keyboard.
-        if !disabled && state.focus_handle(cx).is_focused(window) {
+        if typed_in {
             revise(state, value, window, cx);
         } else {
             state.set_value(value.to_owned(), window, cx);
+            field.unseen.set(true);
 
             // gpui-base puts the caret before many lines, and after one.
             if M::MULTI_LINE && !field.drawn.borrow().1.is_empty() {
@@ -214,6 +228,22 @@ pub fn field<M: InputModeKind>(
     field.drawn.replace((state.value(), state.selections()));
 
     field
+}
+
+/// Scrolls to the caret after the text.
+fn show_end<M: InputModeKind>(state: &mut InputBaseState<M>, cx: &mut Context<InputBaseState<M>>) {
+    if M::MULTI_LINE {
+        // As far as it goes in the layout to come, which may wrap at another width.
+        state.set_scroll_offset(point(px(0.), px(f32::MIN)), cx);
+    } else if let Some(last) = state.prepaint_caret_geometry() {
+        // By where it was drawn, with the room gpui-base leaves after it, which a border may take.
+        // Its own way does not find the caret among the dots of a password.
+        let over = last.cursor_bounds().left() + px(10.) - last.input_bounds().right();
+
+        if over > px(0.) {
+            state.set_scroll_offset(point(state.scroll_offset().x - over, px(0.)), cx);
+        }
+    }
 }
 
 /// Makes the text what JavaScript says it is while someone is writing in it: as an edit, which
@@ -770,7 +800,7 @@ pub mod tests {
         Json,
         gpui::{
             ClipboardItem, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-            ScrollDelta, ScrollEvent, TouchPhase, point, px,
+            Point, ScrollDelta, ScrollEvent, TouchPhase, point, px,
         },
         harness::{Harness, WINDOW, at, spoken},
     };
@@ -1678,6 +1708,108 @@ pub mod tests {
                 "{end:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_caret_after_a_value_given_without_the_keyboard_shows_once_it_has_it() {
+        /// How far the text has scrolled, and whether the caret is in sight.
+        fn seen(window: &mut Harness, kind: &str) -> (Point<Pixels>, bool) {
+            fn of<M: InputModeKind>(window: &mut Harness) -> (Point<Pixels>, bool) {
+                let state = kept::<M>(window);
+
+                window.draw();
+                window.draw();
+                window.update(|_, cx| {
+                    let state = state.read(cx);
+                    let last = state.prepaint_caret_geometry().unwrap();
+                    let (caret, field) = (last.cursor_bounds(), last.input_bounds());
+
+                    (state.scroll_offset(), field.contains(&caret.center()))
+                })
+            }
+
+            match kind {
+                "ui.input" => of::<input::InputMode>(window),
+                "ui.textarea" => of::<input::TextareaMode>(window),
+                _ => of::<input::EditorMode>(window),
+            }
+        }
+
+        let focus = |window: &mut Harness| {
+            window.run("__host('focus', JSON.stringify({ id: 2, focus: true })); ''");
+        };
+        let tab = |window: &mut Harness| window.key("tab");
+        let press = |window: &mut Harness| window.press(12., 15., MouseButton::Left);
+        let still = point(px(0.), px(0.));
+        let line = "W".repeat(40);
+        let lines = "a\nb\nc\nd\ne\nf";
+        // This wraps into one more row beside a border.
+        let border = json!([
+            props(json!({}))["style"][0],
+            { "s": "focus", "d": { "border_widths": {
+                "left": "4px", "right": "4px", "top": "0px", "bottom": "0px"
+            } } },
+        ]);
+
+        for (kind, value, more, act, shows) in [
+            (
+                "ui.textarea",
+                lines,
+                json!({}),
+                focus as fn(&mut Harness),
+                true,
+            ),
+            ("ui.textarea", lines, json!({}), tab, true),
+            (
+                "ui.textarea",
+                "a b c d e f g h i j k l m n o p q r s t",
+                json!({ "style": border }),
+                focus,
+                true,
+            ),
+            ("ui.input", &line, json!({}), focus, true),
+            ("ui.input", &line, json!({ "style": border }), focus, true),
+            ("ui.input", &line, json!({ "secure": true }), focus, true),
+            // Tab selects one line.
+            ("ui.input", &line, json!({}), tab, false),
+            // Another text is another file.
+            ("ui.editor", lines, json!({ "rows": 2 }), focus, false),
+        ] {
+            let with = |value: &str| {
+                let mut all = props(more.clone());
+
+                all["value"] = json!(value);
+                all
+            };
+            let mut field = window(kind, &with(""), "");
+
+            field.commit(json!([["props", 2, with(value)]]));
+            // What shows stays as it is until then.
+            assert_eq!(seen(&mut field, kind), (still, false), "{kind} {more}");
+            act(&mut field);
+            assert_eq!(seen(&mut field, kind).1, shows, "{kind} {more}");
+        }
+
+        // A press puts the caret where it is. A text given as the field is enabled again is an edit,
+        // which scrolls by itself.
+        for (kind, value) in [("ui.input", &*line), ("ui.textarea", lines)] {
+            let text = json!([["props", 2, props(json!({ "value": value }))]]);
+            let sent = json!([["props", 2, props(json!({ "value": "", "disabled": true }))]]);
+            let mut field = window(kind, &props(json!({ "value": "" })), "");
+
+            field.commit(text.clone());
+            press(&mut field);
+            assert_eq!(seen(&mut field, kind), (still, true), "{kind}");
+            field.commit(sent);
+            field.draw();
+            field.commit(text);
+            assert!(seen(&mut field, kind).1, "{kind}");
+        }
+
+        let mut field = window("ui.input", &props(json!({ "defaultValue": line })), "");
+
+        focus(&mut field);
+        assert!(seen(&mut field, "ui.input").1);
     }
 
     #[test]
