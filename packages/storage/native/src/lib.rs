@@ -1,6 +1,7 @@
 //! The Rust half of `@react-gpui/storage`: an app's values, in one encrypted file in its data
 //! folder. The file is a nonce, then the values as JSON under AES-256-GCM. The key is in the
-//! system's keyring: Keychain, Credential Manager or Secret Service.
+//! system's keyring: Keychain, Credential Manager or Secret Service. An app that is being
+//! developed has a file of its own, and none of its keys there: see `module`.
 //!
 //! ponytail: every change writes the whole file, which suits settings and not megabytes. Keep
 //! the methods and put SQLite behind them when an app stores more than that.
@@ -181,7 +182,17 @@ impl<K: Fn() -> Result<Vec<u8>, String> + 'static> Module for Storage<K> {
 }
 
 /// The store of the app the host is for: `storage.bin` in its data folder.
+///
+/// As the app is developed it is in a folder of its own, under a key that anyone can know. The
+/// Keychain goes by a program's signature, so it would ask again after every build of the host.
+/// It would ask for the app that is installed as well, had the one in development made the key.
 pub fn module(context: &Context) -> Box<dyn Module> {
+    if context.dev {
+        return Box::new(Storage::new(context.data.join("development"), || {
+            Ok(vec![0; 32])
+        }));
+    }
+
     let app = context.name.clone();
 
     Box::new(Storage::new(context.data.clone(), move || keyring(&app)))
@@ -261,6 +272,28 @@ mod tests {
             Ok(json!({ "size": 900 }))
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_app_in_development_has_a_store_of_its_own_and_asks_no_keyring() {
+        let data = std::env::temp_dir().join(format!("react-gpui-develop-{}", std::process::id()));
+        let context = Context {
+            name: "react-gpui-storage-develop".to_owned(),
+            data: data.clone(),
+            root: PathBuf::new(),
+            dev: true,
+        };
+
+        module(&context)
+            .call("set", json!({ "key": "theme", "value": "dark" }))
+            .unwrap();
+        assert!(!data.join("storage.bin").exists());
+        // It opens with the key that is written here, so no other was made.
+        assert_eq!(
+            open(&data.join("development"), 0).call("all", Json::Null),
+            Ok(json!({ "theme": "dark" }))
+        );
+        fs::remove_dir_all(data).unwrap();
     }
 
     /// `cargo test -- --ignored` asks the real keyring, and leaves nothing in it.

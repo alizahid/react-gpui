@@ -117,10 +117,12 @@ pub struct Context {
     pub data: PathBuf,
     /// The folder the app's bundle is in, which a relative path starts at.
     pub root: PathBuf,
+    /// Whether `react-gpui start` runs the app, for whoever makes it, and not for its users.
+    pub dev: bool,
 }
 
 impl Context {
-    fn new(name: &str) -> Self {
+    fn new(name: &str, dev: bool) -> Self {
         let folder = |variable: &str| std::env::var_os(variable).map(PathBuf::from);
         let home = || folder("HOME");
         let data = if cfg!(target_os = "macos") {
@@ -137,6 +139,7 @@ impl Context {
             data: data.unwrap_or_else(std::env::temp_dir).join(name),
             // Known once the bundle is, which is when a module is made.
             root: PathBuf::new(),
+            dev,
         }
     }
 }
@@ -251,7 +254,7 @@ fn manifest(bundle: &str) -> Json {
 /// reloads the bundle, and the app quits when the input closes.
 pub fn run(path: &str, dev: bool, name: &str, modules: &[Factory]) {
     let path = path.to_owned();
-    let modules = Modules(Context::new(name), modules.to_vec());
+    let modules = Modules(Context::new(name, dev), modules.to_vec());
     let app = manifest(&path);
     // Windows and Linux ask who it is that shows a notification.
     let identifier = app["identifier"].as_str().unwrap_or(name).to_owned();

@@ -1368,7 +1368,7 @@ mod tests {
 
     #[test]
     fn a_call_reaches_its_module() {
-        let context = Context::new("check");
+        let context = Context::new("check", false);
         let host = Host::new(&context, &[|_| Box::new(Counter(0))]).unwrap();
 
         assert!(context.data.ends_with("check"));

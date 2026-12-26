@@ -73,6 +73,8 @@ It is one file, in a folder named after the `name` in the app's `package.json`:
 
 All of it is written on every change, so do not put a lot of data in it.
 
+In `bun dev` the file is in a `development` folder beside that one, so an app you are working on does not touch the data of the one you have installed.
+
 ## Encryption
 
 The file is encrypted with AES-256-GCM. The first run makes a random key and keeps it in the system's keyring, under the app's name:
@@ -90,9 +92,11 @@ This protects a copy of the file, in a backup or on a stolen disk. It does not p
 
 When the keyring is locked or missing, or you say no to it, every method throws and the file is left as it is. A Linux system needs a Secret Service for storage to work.
 
+`bun dev` does not use the keyring. The file of an app in development is under a key that anyone can know, so do not keep real secrets in it. What a locked or missing keyring does is only seen in a packaged app.
+
 > [!NOTE]
 > macOS ties the key to the app's signature. People who use your app are not asked for it, also after an update, as long as each version is [signed with your Developer ID](/docs/shipping/macos#signing) and keeps its bundle identifier.
 >
-> A build signed differently is asked about: a host you have just rebuilt, or an app signed with no certificate. Choose **Always Allow**.
+> A build signed differently is asked about, such as an app packaged with no certificate and then packaged again. Choose **Always Allow**.
 
 A file that the key cannot open, such as one copied from another computer, is renamed to `storage.bin.unreadable` and the store starts empty. A plain `storage.json` from an earlier version is encrypted and removed the first time it is read.

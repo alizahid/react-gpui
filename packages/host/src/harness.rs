@@ -36,7 +36,7 @@ pub struct Harness {
 
 /// The host of an app with these packages built into it, and an empty `<Window>` in its tree.
 fn host(modules: &[Factory], cx: &mut App) -> Rc<Host> {
-    let context = Context::new("check");
+    let context = Context::new("check", false);
     let host = Host::new(&context, modules).unwrap();
 
     cx.set_global(Modules(context, modules.to_vec()));
