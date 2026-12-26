@@ -148,6 +148,8 @@ pub struct Scroller {
     pub scroll: Scroll,
     /// The axes it scrolls along.
     pub axes: Point<bool>,
+    /// Whether it scrolls one way and takes a swipe the other way too.
+    pub free: bool,
     /// Whether JavaScript listens to it.
     pub listens: bool,
     /// What the rows of a list are drawn with.
@@ -168,8 +170,10 @@ thread_local! {
     /// the keyboard moved to is brought into view. A press that moves it leaves the views be.
     static FOLLOW: Cell<Option<WindowId>> = const { Cell::new(None) };
     /// The scroll gesture under way, and when a wheel event was last heard.
-    static GESTURE: Cell<Gesture> = const { Cell::new(Gesture { holder: None, touching: false }) };
+    static GESTURE: Cell<Gesture> = Cell::default();
     static HEARD: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The view that the first pixels of the swipe under way have moved, and where it was.
+    static MOVED: RefCell<Option<(u32, Scroll, Point<Pixels>)>> = const { RefCell::new(None) };
     /// Whether something in the window has kept the last wheel event from the window.
     static KEPT: Cell<bool> = const { Cell::new(false) };
     /// Whether what is laid out now is not where it says, as it is a row nobody sees. What is in
@@ -199,29 +203,61 @@ struct Gesture {
     holder: Option<u32>,
     /// Whether fingers are on the trackpad.
     touching: bool,
+    /// Whether they have gone too little to say which way they go. No view holds the gesture for
+    /// longer than one event until then.
+    early: bool,
+    /// Where the fingers have come to from where they were put down, until that has said which way
+    /// they go. Without fingers it is this event alone.
+    gone: Point<Pixels>,
 }
 
 impl Gesture {
     /// The gesture after a wheel event. A trackpad says when fingers come down, and the view
-    /// they then move first holds the gesture until they next come down, through the glide
-    /// after they lift. A wheel says nothing, so its gesture is over once it has been `idle`.
-    fn after(mut self, phase: TouchPhase, precise: bool, idle: bool) -> Self {
+    /// they then move holds the gesture until they next come down, through the glide after they
+    /// lift. A wheel says nothing, so its gesture is over once it has been `idle`.
+    fn after(mut self, phase: TouchPhase, precise: bool, idle: bool, by: Point<Pixels>) -> Self {
+        let touched = self.touching;
+
         match phase {
-            TouchPhase::Started => (self.holder, self.touching) = (None, true),
+            TouchPhase::Started => {
+                self = Self {
+                    touching: true,
+                    ..Self::default()
+                }
+            }
             TouchPhase::Ended | TouchPhase::Cancelled => self.touching = false,
             TouchPhase::Moved => {}
         }
 
         // A wheel turned while the trackpad thinks it is touched is not part of that touch.
         self.touching &= precise;
+        self.early = (touched || self.touching) && self.gone.x.abs() + self.gone.y.abs() < SLOP;
 
-        if !self.touching && idle {
+        if self.early || idle && !self.touching {
             self.holder = None;
         }
 
+        self.gone = match self.holder {
+            _ if self.early && self.touching => self.gone + by,
+            Some(_) if self.touching => self.gone,
+            // While there is nothing that the fingers can move, they may turn to another way.
+            _ => by,
+        };
+
         self
     }
+
+    /// Whether what was at `from` and is at `to` has moved the way the gesture goes, which may be
+    /// as much across as down.
+    fn along(&self, from: Point<Pixels>, to: Point<Pixels>) -> bool {
+        let (x, y) = (self.gone.x.abs(), self.gone.y.abs());
+
+        x >= y && from.x != to.x || y >= x && from.y != to.y
+    }
 }
+
+/// How far fingers go before that says which way they go.
+const SLOP: Pixels = px(8.);
 
 /// How long after its last event a gesture with no fingers down is over.
 const IDLE: Duration = Duration::from_millis(150);
@@ -238,11 +274,18 @@ pub fn gesture(event: &ScrollEvent) {
         hold(ROOT);
     }
 
-    GESTURE.set(
-        GESTURE
-            .get()
-            .after(event.touch_phase, event.delta.precise(), idle),
+    let gesture = GESTURE.get().after(
+        event.touch_phase,
+        event.delta.precise(),
+        idle,
+        event.delta.pixel_delta(px(1.)),
     );
+
+    GESTURE.set(gesture);
+
+    if event.touch_phase == TouchPhase::Started || !gesture.early {
+        MOVED.take();
+    }
 }
 
 /// The window calls this once for each wheel event too, after everything in it, if nothing there
@@ -261,6 +304,22 @@ pub fn hold(id: u32) {
     GESTURE.set(Gesture {
         holder: Some(id),
         ..GESTURE.get()
+    });
+}
+
+/// Notes that the first pixels of a swipe have moved a view from where it was. The one they moved
+/// before goes back if that was not the way they go: a list would no longer stay at its end.
+fn lead(id: u32, scroll: &Scroll, was: Point<Pixels>) {
+    MOVED.with_borrow_mut(|moved| {
+        if moved.as_ref().is_some_and(|(last, ..)| *last == id) {
+            return;
+        }
+
+        if let Some((_, last, from)) = moved.replace((id, scroll.clone(), was))
+            && !GESTURE.get().along(from, last.at())
+        {
+            last.go(from);
+        }
     });
 }
 
@@ -397,6 +456,7 @@ impl Element for Scrolled {
             axes,
             listens,
             rows,
+            ..
         }) = &self.scroll
         else {
             self.inner.prepaint(window, cx);
@@ -456,41 +516,62 @@ impl Element for Scrolled {
     ) {
         // GPUI gives the wheel to every scrolling view under the pointer, and each moves. This is
         // heard after this view has moved and before the views around it are told. The first
-        // view a gesture moves holds it: the wheel goes no further out, and a view that does
-        // not hold the gesture is put back where it was.
+        // view that moves the way a gesture goes holds it: the wheel goes no further out, and a
+        // view that does not hold the gesture is put back where it was.
         if let Some(scroller) = &self.scroll {
             let (id, scroll, listens) = (self.id, scroller.scroll.clone(), scroller.listens);
+            let free = scroller.free;
             let before = Cell::new(Point::default());
 
             window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
-                let at = scroll.at();
+                let moved = scroll.at();
 
                 if phase == DispatchPhase::Capture {
-                    before.set(at);
+                    before.set(moved);
 
                     return;
                 }
 
-                match holder() {
-                    Some(holder) if holder != id => {
-                        scroll.go(before.get());
+                let (was, mut at) = (before.get(), moved);
 
-                        return;
-                    }
-                    None if at == before.get() => return,
-                    // GPUI's list has no way to leave a swipe across to what is around it.
-                    None if scroll.list().is_some() && across(event) => {
-                        scroll.go(before.get());
+                // GPUI moves a view that scrolls one way by the wheel's other way too.
+                if !free {
+                    let by = event.delta.pixel_delta(px(1.));
 
-                        return;
+                    if by.x == px(0.) {
+                        at.x = was.x;
                     }
-                    _ => {
-                        hold(id);
-                        cx.stop_propagation();
+                    if by.y == px(0.) {
+                        at.y = was.y;
                     }
                 }
 
-                if at != before.get() {
+                let gesture = GESTURE.get();
+                let holds = gesture.holder.map_or_else(
+                    || at != was && (free || gesture.along(was, at)),
+                    |holder| holder == id,
+                );
+
+                if !holds {
+                    if gesture.holder.is_some() || moved != was {
+                        scroll.go(was);
+                    }
+
+                    return;
+                }
+
+                if gesture.early {
+                    lead(id, &scroll, was);
+                }
+
+                hold(id);
+                cx.stop_propagation();
+
+                if moved != at {
+                    scroll.go(at);
+                }
+
+                if at != was {
                     if let Some(rows) = &scroll.rows {
                         rows.moved();
                     }
@@ -518,13 +599,6 @@ impl Element for Scrolled {
         self.inner.paint(window, cx);
         paint_unseen(&mut placed.unseen, false, window, cx);
     }
-}
-
-/// Whether a wheel event goes more across than up or down.
-fn across(event: &ScrollEvent) -> bool {
-    let by = event.delta.pixel_delta(px(1.));
-
-    by.x.abs() > by.y.abs()
 }
 
 /// How far a view that scrolls is to move for what is at `target` to show in it.
@@ -605,17 +679,31 @@ mod tests {
         let held = |touching| Gesture {
             holder: Some(1),
             touching,
+            gone: point(px(0.), SLOP),
+            ..Gesture::default()
+        };
+        let after = |held: Gesture, phase, precise, idle| {
+            held.after(phase, precise, idle, Point::default())
         };
 
         // Fingers down, however long they rest, and the glide after they lift.
-        assert_eq!(held(true).after(Moved, true, true), held(true));
-        assert_eq!(held(true).after(Ended, true, false), held(false));
-        assert_eq!(held(false).after(Moved, true, false), held(false));
+        assert_eq!(after(held(true), Moved, true, true).holder, Some(1));
+        assert_eq!(after(held(true), Ended, true, false).holder, Some(1));
+        assert_eq!(after(held(false), Moved, true, false).holder, Some(1));
         // Over once the glide has stopped, or fingers come down again.
-        assert_eq!(held(false).after(Moved, true, true).holder, None);
-        assert_eq!(held(false).after(Started, true, false).holder, None);
+        assert_eq!(after(held(false), Moved, true, true).holder, None);
+        assert_eq!(after(held(false), Started, true, false).holder, None);
         // A wheel has only the pause.
-        assert_eq!(held(false).after(Moved, false, false), held(false));
-        assert_eq!(held(true).after(Moved, false, true).holder, None);
+        assert_eq!(after(held(false), Moved, false, false).holder, Some(1));
+        assert_eq!(after(held(true), Moved, false, true).holder, None);
+
+        // A long swipe that nothing could move by can still turn to another way.
+        let stuck = Gesture {
+            holder: None,
+            ..held(true)
+        };
+        let turned = stuck.after(Moved, true, false, point(px(5.), px(0.)));
+
+        assert!(turned.along(Point::default(), point(px(1.), px(0.))));
     }
 }

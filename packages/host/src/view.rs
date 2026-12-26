@@ -901,14 +901,12 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         overflow.y == Some(Overflow::Scroll),
     );
 
-    // GPUI has a view that scrolls one way take the wheel's other way for its own, and the gesture
-    // would then be this view's and not that of what is around it.
-    if axes.x != axes.y {
-        view.style().restrict_scroll_to_axis.get_or_insert(true);
-    }
-
     // Of a list it is the rows that scroll: see `rows.rs`.
     let list = matches!(node.kind.as_str(), "list" | "uniform-list");
+    // GPUI has a view that scrolls one way take the wheel's other way for its own, and the gesture
+    // would then be this view's and not that of what is around it. What GPUI has against that holds
+    // a slow swipe to the way of its first pixel, so `scroll.rs` sees to it.
+    let free = axes.x != axes.y && view.style().restrict_scroll_to_axis.take() == Some(false);
     let scroll = (!list && (axes.x || axes.y)).then(|| {
         let scroll = state.scroll(id);
 
@@ -917,6 +915,7 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         scroll::Scroller {
             scroll,
             axes,
+            free,
             listens: node.hears("scroll"),
             rows: None,
         }

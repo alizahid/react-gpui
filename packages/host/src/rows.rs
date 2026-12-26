@@ -561,7 +561,7 @@ pub fn draw(
             // It is one of these that GPUI measures: a row that has not been made has no height.
             let measured = made.keys().min().copied();
 
-            let mut list = uniform_list(
+            uniform_list(
                 ("rows", id),
                 // Without one there is nothing to measure, and all the rows would show at once.
                 measured.map_or(0, |_| rows.count.get()),
@@ -575,16 +575,14 @@ pub fn draw(
             .with_width_from_item(measured)
             .flex_1()
             .min_h_0()
-            .w_full();
-
-            // A swipe across is for what is around it: see `viewed`.
-            list.style().restrict_scroll_to_axis = Some(true);
-            list.into_any_element()
+            .w_full()
+            .into_any_element()
         }
     };
     let scroller = Scroller {
         scroll,
         axes: point(false, true),
+        free: false,
         listens: node.hears("scroll"),
         rows: Some(beyond),
     };
@@ -1130,9 +1128,76 @@ mod tests {
         }
     }
 
+    /// The view around the list in the tests of swipes.
+    const AROUND: u32 = 900;
+
+    /// A list or a view that scrolls along one axis, in a view that scrolls along another or the
+    /// same, both with room.
+    fn nested(kind: &str, own: &str, other: &str) -> Harness {
+        let box_of = |size: &str| {
+            json!({
+                "size": { "width": size, "height": size },
+                "flex_shrink": 0,
+            })
+        };
+        let scrolls = |axis: &str| {
+            let mut style = box_of("100px");
+
+            style["overflow"] = json!({ axis: "Scroll" });
+            json!({ "events": ["scroll"], "style": [{ "d": style }] })
+        };
+        let mut inner = list(kind, &scrolls(own));
+
+        inner[2] = json!(["append", AROUND, LIST]);
+
+        // More than shows in either. A list has its rows.
+        for (id, view) in [(AROUND + 1, AROUND), (AROUND + 2, LIST)] {
+            if view == AROUND || kind == "view" {
+                inner.extend([
+                    json!(["create", id, "view"]),
+                    json!(["props", id, { "style": [{ "d": box_of("900px") }] }]),
+                    json!(["append", view, id]),
+                ]);
+            }
+        }
+
+        if kind != "view" {
+            inner.extend(rows(0..40, 20.));
+        }
+
+        let mut window = Harness::new(100., 100.);
+
+        window.commit(json!([
+            ["create", AROUND, "view"],
+            ["props", AROUND, scrolls(other)],
+            ["append", WINDOW, AROUND],
+        ]));
+        window.commit(inner.into());
+        window.draw();
+        window.heard();
+        window
+    }
+
+    /// Moves the fingers, and gives which of the two views have moved.
+    fn swipe(window: &mut Harness, touch_phase: TouchPhase, x: f32, y: f32) -> Vec<Json> {
+        window.input(ScrollEvent {
+            position: at(50., 50.),
+            delta: ScrollDelta::Pixels(at(-x, -y)),
+            touch_phase,
+            ..ScrollEvent::default()
+        });
+
+        window
+            .heard()
+            .iter()
+            .filter(|event| event["type"] == "scroll")
+            .map(|event| event["id"].clone())
+            .collect()
+    }
+
     #[test]
     fn a_swipe_goes_to_the_nearest_view_that_scrolls_its_way() {
-        const AROUND: u32 = 900;
+        use TouchPhase::{Ended, Moved, Started};
 
         for (kind, down) in [
             ("list", false),
@@ -1140,69 +1205,66 @@ mod tests {
             ("view", false),
             ("view", true),
         ] {
-            // How the one under the pointer scrolls, and the one around it.
-            let (own, other) = if down { ("x", "y") } else { ("y", "x") };
-            let box_of = |size: &str| {
-                json!({
-                    "size": { "width": size, "height": size },
-                    "flex_shrink": 0,
-                })
+            let mut window = if down {
+                nested(kind, "x", "y")
+            } else {
+                nested(kind, "y", "x")
             };
-            let scrolls = |axis: &str| {
-                let mut style = box_of("100px");
+            // How far the way of the view around it, and how far its own.
+            let mut swipe = |phase, other, own| {
+                let (x, y) = if down { (own, other) } else { (other, own) };
 
-                style["overflow"] = json!({ axis: "Scroll" });
-                json!({ "events": ["scroll"], "style": [{ "d": style }] })
+                swipe(&mut window, phase, x, y)
             };
-            let mut inner = list(kind, &scrolls(own));
 
-            inner[2] = json!(["append", AROUND, LIST]);
+            assert_eq!(swipe(Started, 40., 1.), [AROUND], "{kind}");
+            assert_eq!(swipe(Started, 1., 40.), [LIST], "{kind}");
 
-            // More than shows in either. A list has its rows.
-            for (id, view) in [(AROUND + 1, AROUND), (AROUND + 2, LIST)] {
-                if view == AROUND || kind == "view" {
-                    inner.extend([
-                        json!(["create", id, "view"]),
-                        json!(["props", id, { "style": [{ "d": box_of("900px") }] }]),
-                        json!(["append", view, id]),
-                    ]);
-                }
+            // A slow one whose first pixel goes the other way.
+            swipe(Started, 1., 0.);
+            swipe(Moved, 0., 3.);
+
+            for _ in 0..4 {
+                assert_eq!(swipe(Moved, 0., 3.), [LIST], "{kind}");
             }
 
-            if kind != "view" {
-                inner.extend(rows(0..40, 20.));
+            // Fingers that tremble before they go have gone nowhere by that.
+            swipe(Started, 0., 1.);
+
+            for own in [-1., 1., -1., 1., -1., 1., -1.] {
+                swipe(Moved, 0., own);
             }
 
-            let mut window = Harness::new(100., 100.);
+            assert_eq!(swipe(Moved, 9., 0.), [AROUND], "{kind}");
+            assert_eq!(swipe(Moved, 9., 0.), [AROUND], "{kind}");
 
-            window.commit(json!([
-                ["create", AROUND, "view"],
-                ["props", AROUND, scrolls(other)],
-                ["append", WINDOW, AROUND],
-            ]));
-            window.commit(inner.into());
-            window.draw();
-            window.heard();
+            // Back, so that the pointer is still over the one inside.
+            swipe(Started, -99., 0.);
 
-            // Which of them move by a swipe that goes mostly one way.
-            let mut swipe = |x: f32, y: f32| -> Vec<_> {
-                window.input(ScrollEvent {
-                    position: at(50., 50.),
-                    delta: ScrollDelta::Pixels(if down { at(-y, -x) } else { at(-x, -y) }),
-                    touch_phase: TouchPhase::Started,
-                    ..ScrollEvent::default()
-                });
+            // The glide after a flick too light to say which way it goes says so itself.
+            swipe(Started, 2., 0.);
+            swipe(Ended, 0., 0.);
+            assert_eq!(swipe(Moved, 0., 9.), [LIST], "{kind}");
 
-                window
-                    .heard()
-                    .iter()
-                    .filter(|event| event["type"] == "scroll")
-                    .map(|event| event["id"].clone())
-                    .collect()
-            };
+            // What the first pixels moved goes back.
+            assert_eq!(swipe(Started, 0., 1.), [LIST], "{kind}");
+            assert_eq!(swipe(Moved, 9., 0.), [AROUND, LIST], "{kind}");
+            assert_eq!(swipe(Moved, 9., 0.), [AROUND], "{kind}");
+        }
+    }
 
-            assert_eq!(swipe(40., 1.), [AROUND], "{kind}");
-            assert_eq!(swipe(1., 40.), [LIST], "{kind}");
+    #[test]
+    fn a_pixel_across_does_not_take_a_swipe_from_its_view() {
+        use TouchPhase::{Moved, Started};
+
+        for kind in ["list", "uniform-list", "view"] {
+            let mut window = nested(kind, "y", "y");
+
+            // Just as the swipe has gone far enough for a view to hold it.
+            assert_eq!(swipe(&mut window, Started, 0., 7.), [LIST], "{kind}");
+            assert!(swipe(&mut window, Moved, 1., 0.).is_empty(), "{kind}");
+            assert_eq!(swipe(&mut window, Moved, 0., 9.), [LIST], "{kind}");
+            assert_eq!(swipe(&mut window, Moved, 0., 9.), [LIST], "{kind}");
         }
     }
 
