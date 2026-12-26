@@ -161,6 +161,7 @@ export function Remember() {
           height: 16,
           borderRadius: 4,
           borderWidth: 1,
+          borderColor: '#94a3b8',
           background: {
             ':checked': '#2563eb',
           },
@@ -200,3 +201,11 @@ export function Notifications() {
   )
 }
 ```
+
+What opens, such as a `Popover` or a `Dialog`, does the same with `open`, `defaultOpen` and `onChange`. A `Select`, a `Combobox` and a `DatePicker` have a value too, which `onChange` is for, so there it is `onOpenChange`.
+
+An `Input` and the other fields, a `Select`, a `Combobox` and a `DatePicker` take `invalid`, for when what is in them is wrong. All it does is turn on `:invalid`, in the style of the field or of the trigger. A screen reader is not told, so say in a text what is wrong.
+
+## Parts
+
+Most components are made of parts, such as a `Popover` with its `PopoverTrigger` and `PopoverPopup`. A part that has to be told something by its whole throws an error outside of it, which names both: `PopoverTrigger goes in a Popover`.

@@ -53,7 +53,7 @@ The components of [`@react-gpui/ui`](/docs/packages/ui) have states of their own
 | `:dragging` | the pointer has hold of it: a [`DockTab`](/docs/ui/dock), a [`DockHandle`](/docs/ui/dock), a [`ResizableHandle`](/docs/ui/resizable), a [`GridItem`](/docs/ui/grid-layout), or a [`Scrollbar`](/docs/ui/scrollbar) and its thumb |
 | `:entering` | for the first frame of a [`Presence`](/docs/ui/presence), a [`Toast`](/docs/ui/toast) or a [`NavPage`](/docs/ui/nav-stack) |
 | `:exiting` | for as long as one of those three stays once it is taken away |
-| `:invalid` | what is in it is wrong: an [`Input`](/docs/ui/input), a [`Textarea`](/docs/ui/textarea), a [`NumberInput`](/docs/ui/number-input), an [`OtpInput`](/docs/ui/otp-input), a [`TimeField`](/docs/ui/time-field), a [`Select`](/docs/ui/select), a [`Combobox`](/docs/ui/combobox) or a [`DatePicker`](/docs/ui/date-picker) that is `invalid`, a [`ColorInput`](/docs/ui/color-picker) with no colour in it, or a [`QuestionnaireItem`](/docs/ui/questionnaire) with an error |
+| `:invalid` | what is in it is wrong: an [`Input`](/docs/ui/input), a [`Textarea`](/docs/ui/textarea), an [`Editor`](/docs/ui/editor), a [`NumberInput`](/docs/ui/number-input), an [`OtpInput`](/docs/ui/otp-input), a [`TimeField`](/docs/ui/time-field), a [`Select`](/docs/ui/select), a [`Combobox`](/docs/ui/combobox) or a [`DatePicker`](/docs/ui/date-picker) that is `invalid`, a [`ColorInput`](/docs/ui/color-picker) with no colour in it, or a [`QuestionnaireItem`](/docs/ui/questionnaire) with an error |
 
 When more than one matches, the lowest in this table wins. Each of them wins over a breakpoint, and the states in the table above win over all of these.
 
