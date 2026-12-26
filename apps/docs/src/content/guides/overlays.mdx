@@ -2,58 +2,20 @@ export const description = 'Show something over the rest of the window.'
 
 [`@react-gpui/ui`](/docs/packages/ui) has what most apps want, with the keyboard and the screen reader taken care of. None of them has a look of its own:
 
-- [`Popover`](/docs/ui/popover) opens beside what is pressed.
-- [`HoverCard`](/docs/ui/hover-card) says more about something while the pointer is on it.
-- [`Tooltip`](/docs/ui/tooltip) says what a control is for, in a few words.
-- [`Dialog`](/docs/ui/dialog) has to be done or closed before the window is used again.
-- [`AlertDialog`](/docs/ui/alert-dialog) is a dialog that wants an answer.
-- [`Sheet`](/docs/ui/sheet) is a dialog at a side of the window.
-- [`Toast`](/docs/ui/toast) says for a while that something has happened.
+| Component | What it is |
+| --- | --- |
+| [`Popover`](/docs/ui/popover) | Something that opens beside what is pressed |
+| [`HoverCard`](/docs/ui/hover-card) | More about something, while the pointer is on it |
+| [`Tooltip`](/docs/ui/tooltip) | What a control is for, in a few words |
+| [`Dialog`](/docs/ui/dialog) | Something that has to be done or closed first |
+| [`AlertDialog`](/docs/ui/alert-dialog) | A dialog that wants an answer |
+| [`Sheet`](/docs/ui/sheet) | A dialog at a side of the window |
+| [`ToastStack`](/docs/ui/toast) | What has happened, said for a while |
+| [`Select`](/docs/ui/select) | A list to choose from |
+| [`Combobox`](/docs/ui/combobox) | A field with a list that narrows as you type |
+| [`DatePicker`](/docs/ui/date-picker) | A button that opens a calendar |
 
-```tsx
-import { Text } from '@react-gpui/core'
-import {
-  Popover,
-  PopoverPopup,
-  PopoverTrigger,
-} from '@react-gpui/ui'
-
-export function Help() {
-  return (
-    <Popover>
-      <PopoverTrigger>
-        <Text>Help</Text>
-      </PopoverTrigger>
-      <PopoverPopup
-        animation={{
-          duration: 150,
-          from: { opacity: 0 },
-        }}
-        aria-label="Help"
-        offset={4}
-        style={{
-          padding: 12,
-          borderWidth: 1,
-          background: '#ffffff',
-          opacity: 1,
-        }}
-      >
-        <Text>Press Escape to close</Text>
-      </PopoverPopup>
-    </Popover>
-  )
-}
-```
-
-All but the toast work in the same way:
-
-- Each keeps whether it is open, or has `open` and `onChange` for your app to.
-- What is open is what is rendered. The `animation` of a popup runs as it opens, and it is gone at once as it closes.
-- Escape closes what was opened last, and nothing else.
-- A popover and a dialog take the keyboard as they open and give it back as they close.
-- One can be opened from inside another.
-
-The rest of this page is what `@react-gpui/core` has by itself.
+There is no menu among them. A `Popover` with a [`Toolbar`](/docs/ui/toolbar) in it is one, as [below](#context-menus). The rest of this page is what `@react-gpui/core` has by itself.
 
 ## A tooltip of any view
 
@@ -86,7 +48,7 @@ It draws nothing of its own, so style it yourself. It inherits no colour or font
 
 ## Anchored
 
-An `<Anchored>` is drawn over the window and pinned to the view it is in. It is open for as long as it is rendered. It leaves the keyboard where it is, and Escape does not close it:
+For what is none of these, an `<Anchored>` is drawn over the window and pinned to the view it is in. It is open for as long as it is rendered. It leaves the keyboard where it is, and Escape does not close it:
 
 ```tsx
 import {
@@ -94,50 +56,45 @@ import {
   Text,
   View,
 } from '@react-gpui/core'
+import { Input } from '@react-gpui/ui'
 import { useState } from 'react'
 
-export function Sizes() {
-  const [open, setOpen] =
-    useState(false)
-  const [size, setSize] =
-    useState('Medium')
+export function FileName() {
+  const [name, setName] = useState('')
+  const wrong = name.includes('/')
 
   return (
-    <View
-      onClick={() => setOpen(!open)}
-      style={{
-        alignSelf: 'flex-start',
-      }}
-    >
-      <Text>Size: {size}</Text>
-      {open ? (
+    <View>
+      <Input
+        aria-label="File name"
+        invalid={wrong}
+        onChange={(event) =>
+          setName(event.value)
+        }
+        style={{
+          padding: 8,
+          borderWidth: 1,
+          borderColor: {
+            default: '#cbd5e1',
+            ':invalid': '#dc2626',
+          },
+        }}
+        value={name}
+      />
+      {wrong ? (
         <Anchored
           attach="bottom-left"
           offset={{ y: 4 }}
-          onMouseDownOut={() =>
-            setOpen(false)
-          }
           style={{
-            padding: 4,
-            borderWidth: 1,
-            background: '#ffffff',
+            padding: 8,
+            background: '#dc2626',
           }}
         >
-          {[
-            'Small',
-            'Medium',
-            'Large',
-          ].map((option) => (
-            <View
-              key={option}
-              onClick={() => {
-                setSize(option)
-                setOpen(false)
-              }}
-            >
-              <Text>{option}</Text>
-            </View>
-          ))}
+          <Text
+            style={{ color: '#ffffff' }}
+          >
+            A name has no slash in it
+          </Text>
         </Anchored>
       ) : null}
     </View>
@@ -145,19 +102,45 @@ export function Sizes() {
 }
 ```
 
-`attach` is the point on the view, and `anchor` the point on the popover that goes there. If it does not fit it moves to the other side, or slides along the window's edge with `snap`.
+`attach` is the point on the view, and `anchor` the point on the `<Anchored>` that goes there. If it does not fit it moves to the other side, or slides along the window's edge with `snap`. `position` puts it at a place in the window. `onMouseDownOut` hears a press anywhere else, to close it by.
 
 ## Context menus
 
-`onContextMenu` says where the press was, and `position` puts an `<Anchored>` there:
+`onContextMenu` says where the press was. A [`Popover`](/docs/ui/popover) in an `<Anchored>` there is the menu, and a [`Toolbar`](/docs/ui/toolbar) has the arrow keys go from one item to the next:
 
 ```tsx
 import {
   Anchored,
+  StyleSheet,
   Text,
   View,
 } from '@react-gpui/core'
+import {
+  Popover,
+  PopoverClose,
+  PopoverPopup,
+  Toolbar,
+} from '@react-gpui/ui'
 import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  menu: {
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    background: '#ffffff',
+  },
+  item: {
+    justifyContent: 'flex-start',
+    padding: 4,
+    background: {
+      ':hover': '#f1f5f9',
+      ':focus': '#dbeafe',
+    },
+  },
+})
+
+const actions = ['Open', 'Rename', 'Delete']
 
 export function File({
   name,
@@ -183,23 +166,43 @@ export function File({
       <Text>{name}</Text>
       {menu ? (
         <Anchored
-          onMouseDownOut={() =>
-            setMenu(null)
-          }
+          key={`${menu.x}, ${menu.y}`}
           position={menu}
-          style={{
-            padding: 4,
-            borderWidth: 1,
-            background: '#ffffff',
-          }}
         >
-          <View
-            onClick={() =>
+          <Popover
+            onChange={() =>
               setMenu(null)
             }
+            open
           >
-            <Text>Delete</Text>
-          </View>
+            <PopoverPopup
+              align="start"
+              aria-label={name}
+              role="Menu"
+              style={styles.menu}
+            >
+              <Toolbar
+                orientation="vertical"
+                role="GenericContainer"
+              >
+                {actions.map((action) => (
+                  <PopoverClose
+                    key={action}
+                    onClick={() =>
+                      console.log(
+                        action,
+                        name
+                      )
+                    }
+                    role="MenuItem"
+                    style={styles.item}
+                  >
+                    <Text>{action}</Text>
+                  </PopoverClose>
+                ))}
+              </Toolbar>
+            </PopoverPopup>
+          </Popover>
         </Anchored>
       ) : null}
     </View>
@@ -207,32 +210,15 @@ export function File({
 }
 ```
 
-The file has another background while its menu is open, as `menu` says.
+The `role` of the toolbar keeps it from a screen reader, so that the items are those of the menu. The first item has the keyboard as the menu opens. `:focus` shows that, where `:focus-visible` would not after a press.
+
+A right press while a menu is open says where the next one goes, and only then closes the open one. The `key` makes them two menus, so that the new one stays.
+
+A drop-down menu is the same popup in a `Popover` with a `PopoverTrigger`, and with no `open` and no `<Anchored>`.
 
 ## The system's own
 
-For a question with buttons, [`Alert`](/docs/apis/alert) shows the system's:
-
-```tsx
-<View
-  onClick={async () => {
-    const pressed = await Alert.alert({
-      message: 'Delete this note?',
-      detail: 'You cannot undo this.',
-      level: 'warning',
-      buttons: ['Delete', 'Cancel'],
-    })
-
-    if (pressed === 0) {
-      console.log('deleted')
-    }
-  }}
->
-  <Text>Delete</Text>
-</View>
-```
-
-For a dialog that is a window, and blocks the one it opens over, render a [`<Window kind="dialog">`](/docs/components/window).
+For a question with buttons, [`Alert`](/docs/apis/alert) shows the system's. For a dialog that is a window, and blocks the one it opens over, render a [`<Window kind="dialog">`](/docs/components/window).
 
 ## Order
 
