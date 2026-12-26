@@ -248,7 +248,9 @@ assert.deepEqual(heard(), [{ selected: ['g'], type: 'select' }])
 await send('open a', 'click')
 assert.equal(shown(), 'a b c e f >g* h i k')
 assert.equal(last() !== undefined, true)
-await send('open a', 'click')
+// As a screen reader does on Windows.
+await send('a', 'turn')
+assert.equal(shown(), 'a f >g* h i k')
 heard()
 // It is gone into what is closed over it.
 await send('open f', 'click')

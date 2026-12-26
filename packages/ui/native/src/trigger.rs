@@ -161,6 +161,39 @@ mod tests {
     }
 
     #[test]
+    fn a_screen_reader_can_open_it_and_close_it() {
+        for (kind, props, wanted) in [
+            ("ui.trigger", json!({ "open": false }), Some("Expand")),
+            ("ui.trigger", json!({ "open": true }), Some("Collapse")),
+            (
+                "ui.trigger",
+                json!({ "open": false, "disabled": true }),
+                None,
+            ),
+            (
+                "ui.button",
+                json!({ "aria-expanded": false }),
+                Some("Expand"),
+            ),
+            ("ui.button", json!({}), None),
+        ] {
+            let commit = node(2, kind, WINDOW, &props);
+            let tree = spoken(&[crate::module], commit.into(), 2);
+            let trigger = tree["nodes"].as_object().unwrap().values();
+            let trigger = trigger
+                .map(|node| &node["aria"])
+                .find(|aria| aria["role"] == "Button")
+                .unwrap();
+            let asks = trigger["on_action"].as_array().cloned().unwrap_or_default();
+            let found = ["Expand", "Collapse"]
+                .into_iter()
+                .find(|&name| asks.contains(&json!(name)));
+
+            assert_eq!(found, wanted, "{tree}");
+        }
+    }
+
+    #[test]
     fn a_screen_reader_hears_the_date_as_the_value() {
         let props = json!({
             "aria-label": "Due",

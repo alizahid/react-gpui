@@ -44,9 +44,20 @@ pub fn pressable<E>(control: E, node: Node, cx: &App) -> E
 where
     E: StatefulInteractiveElement + FluentBuilder,
 {
+    let open = |name: &str| node.prop(name, cx).as_bool();
+    // On Windows it has this in place of a press for what says whether it is open.
+    let turn = open("aria-expanded").or(open("open")).map(|open| {
+        if open {
+            AccessibleAction::Collapse
+        } else {
+            AccessibleAction::Expand
+        }
+    });
+    let asks = [Some(AccessibleAction::Click), turn];
+
     control.when(!node.flag("disabled", cx), |control| {
-        control.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            node.press(window, cx);
+        asks.into_iter().flatten().fold(control, |control, ask| {
+            control.on_a11y_action(ask, move |_, window, cx| node.press(window, cx))
         })
     })
 }

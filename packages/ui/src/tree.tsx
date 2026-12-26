@@ -621,6 +621,7 @@ const NativeItem = requireNativeComponent<
       count: number
       highlighted: boolean
       onPress: Handler<Held>
+      onTurn: Handler<unknown>
       position: number
     }
 >('ui.tree-item')
@@ -649,6 +650,7 @@ export function TreeItem(props: TreeItemProps) {
       disabled={disabled}
       highlighted={highlighted}
       onPress={(held, app) => acts.current?.press(item.id, held, app)}
+      onTurn={(_event, app) => acts.current?.turn(item.id, app)}
       open={open}
       selected={selected}
     />

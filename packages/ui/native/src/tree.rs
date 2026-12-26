@@ -137,6 +137,17 @@ pub fn item(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
 
             node.send("press", json!({ "secondary": false, "shift": false }), cx);
         })
+        // On Windows a screen reader has these in place of a press for what opens and closes.
+        .when_some(node.prop("aria-expanded", cx).as_bool(), |item, open| {
+            item.on_a11y_action(
+                if open {
+                    AccessibleAction::Collapse
+                } else {
+                    AccessibleAction::Expand
+                },
+                move |_, _, cx| node.send("turn", json!({}), cx),
+            )
+        })
         .children(node.contents(window, cx));
 
     node.view(kept(element), window, cx)
@@ -324,6 +335,13 @@ mod tests {
         assert_eq!(row["aria"]["level"], 2, "{read}");
         assert_eq!(row["aria"]["selected"], true, "{read}");
         assert_eq!(row["aria"]["size_of_set"], 2, "{read}");
+        assert!(
+            row["aria"]["on_action"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("Expand")),
+            "{read}"
+        );
         assert_eq!(read["active_descendant_focus"], active.as_str(), "{read}");
     }
 }

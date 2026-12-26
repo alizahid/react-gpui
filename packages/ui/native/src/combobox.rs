@@ -134,7 +134,11 @@ pub fn text(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
                     } else {
                         AccessibleAction::Expand
                     },
-                    move |_, _, cx| around.send("change", json!({ "open": !open }), cx),
+                    // The list has its keys by the keyboard being here.
+                    move |_, window, cx| {
+                        window.focus(&written.focus(cx), cx);
+                        around.send("change", json!({ "open": !open }), cx);
+                    },
                 )
         });
 
