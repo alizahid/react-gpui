@@ -170,6 +170,43 @@ Some things cannot change in a window that is open, such as whether its title ba
 
 A save that does not bundle leaves the app running the code it had, with the error in the terminal. `console.log` and errors go to the terminal you ran `bun dev` in. After adding or removing a package that has Rust in it, stop `bun dev` and start it again.
 
+## When something throws
+
+An error that a component throws as it renders, or in an effect, closes every window of the app, unless something catches it. It is in the terminal too, with a stack that points into `dist/index.js` and not into your files. What catches one is an error boundary, which React has only as a class:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  Component,
+  type ReactNode,
+} from 'react'
+
+export class Boundary extends Component<
+  { children: ReactNode },
+  { error?: Error }
+> {
+  state: { error?: Error } = {}
+
+  static getDerivedStateFromError(
+    error: Error
+  ) {
+    return { error }
+  }
+
+  render() {
+    const { error } = this.state
+
+    return error ? (
+      <Text>{error.message}</Text>
+    ) : (
+      this.props.children
+    )
+  }
+}
+```
+
+Put one inside each `<Window>`, and an error in one window leaves the others as they are. An error in a handler, such as an `onClick`, closes nothing.
+
 ## The React Compiler
 
 Your components go through the [React Compiler](https://react.dev/learn/react-compiler). When something changes, only what depends on it renders again, without `memo`, `useMemo` or `useCallback`.
