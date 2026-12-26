@@ -446,7 +446,15 @@ impl List {
         let list = self.clone();
 
         window.defer(cx, move |window, _| {
-            let active = number(&list.path.take(), window);
+            let path = list.path.take();
+
+            // Drawn more than once in a frame, as the first row of a uniform list is, and known by
+            // now.
+            if path.is_empty() && list.on.get().is_some() {
+                return;
+            }
+
+            let active = number(&path, window);
 
             // What has the keyboard has been drawn by now.
             if list.active.replace(active) != active {
@@ -1648,6 +1656,30 @@ pub mod tests {
                 ACTIVE.get().unwrap().0.to_string()
             );
         }
+    }
+
+    /// With a frame asked for again and again, this does not come back.
+    #[test]
+    fn what_is_highlighted_is_known_in_a_row_that_is_drawn_twice() {
+        let mut made = Made::new(3, &CITIES);
+
+        made.parent = 51;
+        made.opener = with(sized([100., 20.], GREEN, &[]), json!({ "open": true }));
+        made.options[1]["selected"] = json!(true);
+
+        let rows = with(sized([100., 100.], BLUE, &[]), json!({ "count": 1 }));
+        let mut commit = node(50, "uniform-list", WINDOW, &rows);
+
+        commit.extend(node(51, "row", 50, &json!({ "index": 0 })));
+        commit.extend(made.nodes().concat());
+        commit.extend(made.json()["shown"].as_array().unwrap().clone());
+
+        let read = spoken(&[crate::module], commit.into(), 3);
+
+        assert_eq!(
+            having(&read, "ListBoxOption")[1]["accesskit_id"],
+            ACTIVE.get().unwrap().0.to_string()
+        );
     }
 
     /// What a long list costs, as React would make it. It checks nothing:
