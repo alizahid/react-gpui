@@ -1809,6 +1809,35 @@ for (const folder of ['src', '.']) {
       windows: {},
     }
   )
+
+  // A host that is to be built, on a computer without Rust, says so and no more.
+  const host = join(app, 'node_modules/@react-gpui/host')
+
+  mkdirSync(host)
+  writeFileSync(join(host, 'package.json'), '{}')
+  writeFileSync(join(host, 'Cargo.toml'), '')
+  writeFileSync(join(app, 'package.json'), '{}')
+
+  const start = spawnSync(
+    [
+      process.execPath,
+      join(import.meta.dir, 'bin/react-gpui.ts'),
+      'start',
+      app,
+    ],
+    {
+      env: {
+        ...process.env,
+        PATH: '',
+      },
+    }
+  )
+
+  assert.equal(start.exitCode, 1)
+  assert.match(
+    start.stderr.toString(),
+    /^react-gpui: .* needs Rust; see .*\n$/u
+  )
   rmSync(app, {
     recursive: true,
   })

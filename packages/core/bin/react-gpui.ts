@@ -29,7 +29,7 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { build, spawn, spawnSync } from 'bun'
+import { build, spawn, spawnSync, which } from 'bun'
 import { transform } from 'esbuild'
 import { config, pack, publicEnv, signer } from './app'
 import { ahead, env, link, setups, TARGET } from './link'
@@ -218,6 +218,13 @@ function cargo(
     toolchain?: string
   }
 ) {
+  if (!which('cargo')) {
+    console.error(
+      'react-gpui: the host of this app is built from source, which needs Rust; see https://react-gpui.dev/docs/installation'
+    )
+    process.exit(1)
+  }
+
   return {
     command: [
       'cargo',
