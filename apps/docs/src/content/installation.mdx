@@ -42,7 +42,7 @@ A window opens. Go on to [your first app](/docs/first-app) to see what is in the
 Install the packages:
 
 ```bash
-bun add @react-gpui/core react
+bun add @react-gpui/core @react-gpui/ui react
 bun add -d \
   @react-gpui/host \
   @types/react typescript
@@ -55,7 +55,8 @@ Add the scripts to `package.json`:
   "scripts": {
     "dev": "react-gpui start",
     "build": "react-gpui build",
-    "package": "react-gpui package"
+    "package": "react-gpui package",
+    "typecheck": "tsc --noEmit"
   }
 }
 ```
