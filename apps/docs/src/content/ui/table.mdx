@@ -74,6 +74,129 @@ A screen reader is told of a table, its rows, its cells and the head of each col
 
 A `TableRow` with an `onClick` is still a row to a screen reader. Tab stops at it, and Return and Space click it.
 
+## Many rows
+
+A table renders all of its rows. For more than a few hundred, put a [`<UniformList>`](/docs/components/uniform-list) in the `TableBody`, which renders only those near the view, and give the table a height. An `onClick` on a `TableHead` is for sorting:
+
+```tsx
+import {
+  StyleSheet,
+  Text,
+  UniformList,
+} from '@react-gpui/core'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, minHeight: 0 },
+  head: {
+    padding: 4,
+    background: {
+      ':focus-visible': '#dbeafe',
+    },
+  },
+  cell: { padding: 4 },
+  name: {
+    flex: 1,
+    overflow: 'hidden',
+    textOverflow: { truncate: '…' },
+    whiteSpace: 'nowrap',
+  },
+  size: { width: 80 },
+})
+
+export function Folder({
+  files,
+}: {
+  files: {
+    name: string
+    size: number
+  }[]
+}) {
+  const [by, setBy] = useState<
+    'name' | 'size'
+  >('name')
+  const sorted = files.toSorted((a, b) =>
+    by === 'name'
+      ? a.name.localeCompare(b.name)
+      : a.size - b.size
+  )
+
+  return (
+    <Table
+      aria-label="Files"
+      style={styles.fill}
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHead
+            onClick={() => setBy('name')}
+            style={[
+              styles.head,
+              styles.name,
+            ]}
+          >
+            <Text>Name</Text>
+          </TableHead>
+          <TableHead
+            onClick={() => setBy('size')}
+            style={[
+              styles.head,
+              styles.size,
+            ]}
+          >
+            <Text>Size</Text>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody style={styles.fill}>
+        <UniformList
+          count={sorted.length}
+          itemKey={(index) =>
+            sorted[index].name
+          }
+          renderItem={(index) => (
+            <TableRow>
+              <TableCell
+                style={[
+                  styles.cell,
+                  styles.name,
+                ]}
+              >
+                <Text>
+                  {sorted[index].name}
+                </Text>
+              </TableCell>
+              <TableCell
+                style={[
+                  styles.cell,
+                  styles.size,
+                ]}
+              >
+                <Text>
+                  {sorted[index].size}
+                </Text>
+              </TableCell>
+            </TableRow>
+          )}
+          role="GenericContainer"
+          style={{ flex: 1 }}
+        />
+      </TableBody>
+    </Table>
+  )
+}
+```
+
+The `role` keeps the list itself from a screen reader, so that its rows are those of the table. The rows have to be of one height, so a long name is cut and does not wrap. When they differ, use a [`<List>`](/docs/components/list).
+
 ## Props
 
 `Table`, `TableCaption`, `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell` take what a [`<View>`](/docs/components/view) does.
