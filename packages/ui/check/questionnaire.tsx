@@ -528,5 +528,19 @@ set({ disabled: true })
 await seen()
 assert.equal(text('title'), 'Size?')
 assert.equal(heard().length, 1)
+
+// A question with no field is answered by a text too, which another control in it gave the app.
+const since = { label: 'Since when?', name: 'since', required: true }
+
+render(<Asked items={[since, tools]} key="four" value={{}} />)
+await settle()
+await press('next')
+assert.equal(text('error'), 'This has to be answered')
+set({ value: { since: { text: '2026-12-26' } } })
+await settle()
+assert.equal(find('error'), undefined)
+heard()
+await press('next')
+assert.deepEqual(heard(), [moved('tools')])
 render(null)
 await settle()

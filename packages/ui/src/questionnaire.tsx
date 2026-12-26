@@ -31,7 +31,7 @@ export interface QuestionnaireAnswer {
   choices: string[]
   /** Whether the question was skipped. There is nothing in the others then. */
   skipped: boolean
-  /** What was typed, or nothing. */
+  /** What was typed, or what the app stored for a control of its own, or nothing. */
   text: string
 }
 
@@ -227,7 +227,6 @@ function answerTo(
   {
     choices = [],
     disabled,
-    input,
     multiple,
     name,
     required,
@@ -235,7 +234,7 @@ function answerTo(
   value: QuestionnaireValue
 ): QuestionnaireAnswer {
   const kept = whole(disabled ? undefined : value[name])
-  const text = input !== undefined && kept.text.trim() ? kept.text : ''
+  const text = kept.text.trim() ? kept.text : ''
   const chosen = choices
     .filter((one) => !one.disabled && kept.choices.includes(one.value))
     .map((one) => one.value)

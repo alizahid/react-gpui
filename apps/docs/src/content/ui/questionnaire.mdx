@@ -163,6 +163,152 @@ The `QuestionnaireChoices` draws what is in it for each choice. Put a function i
 
 Nothing goes on by itself while somebody types, or as the arrow keys go from choice to choice.
 
+## Another control for an answer
+
+Put any other control in the question, and store what it gives in the `value`. A [`Select`](/docs/ui/select) stores the `choices` of the question. A [`DatePicker`](/docs/ui/date-picker) or a [`Slider`](/docs/ui/slider) stores its value as the `text`:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import {
+  CalendarDay,
+  CalendarDays,
+  CalendarWeek,
+  DatePicker,
+  DatePickerPopup,
+  DatePickerTrigger,
+  DatePickerValue,
+  Questionnaire,
+  QuestionnaireError,
+  QuestionnaireItem,
+  type QuestionnaireItemDefinition,
+  QuestionnaireNext,
+  QuestionnaireSubmit,
+  type QuestionnaireValue,
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@react-gpui/ui'
+import { useState } from 'react'
+
+const items: QuestionnaireItemDefinition[] = [
+  {
+    name: 'city',
+    label: 'Where do you live?',
+    required: true,
+    choices: [
+      { value: 'berlin', label: 'Berlin' },
+      { value: 'lisbon', label: 'Lisbon' },
+    ],
+  },
+  {
+    name: 'since',
+    label: 'Since when?',
+    required: true,
+  },
+]
+
+export function Home() {
+  const [value, setValue] =
+    useState<QuestionnaireValue>({})
+
+  return (
+    <Questionnaire
+      items={items}
+      onChange={(event) =>
+        setValue(event.value)
+      }
+      value={value}
+    >
+      <QuestionnaireItem>
+        {(item) => (
+          <>
+            <Text>{item.label}</Text>
+            {item.name === 'city' ? (
+              <Select
+                onChange={(event) =>
+                  setValue({
+                    ...value,
+                    city: {
+                      choices: event.value
+                        ? [event.value]
+                        : [],
+                    },
+                  })
+                }
+                value={
+                  value.city?.choices?.[0] ??
+                  null
+                }
+              >
+                <SelectTrigger
+                  aria-label={item.label}
+                >
+                  <SelectValue placeholder="No city" />
+                </SelectTrigger>
+                <SelectPopup>
+                  {item.choices?.map(
+                    (choice) => (
+                      <SelectItem
+                        key={choice.value}
+                        value={choice.value}
+                      >
+                        <Text>
+                          {choice.label}
+                        </Text>
+                      </SelectItem>
+                    )
+                  )}
+                </SelectPopup>
+              </Select>
+            ) : (
+              <DatePicker
+                onChange={(event) =>
+                  setValue({
+                    ...value,
+                    since: {
+                      text: event.value ?? '',
+                    },
+                  })
+                }
+                value={
+                  value.since?.text || null
+                }
+              >
+                <DatePickerTrigger
+                  aria-label={item.label}
+                >
+                  <DatePickerValue placeholder="No date" />
+                </DatePickerTrigger>
+                <DatePickerPopup
+                  aria-label={item.label}
+                >
+                  <CalendarDays>
+                    <CalendarWeek>
+                      <CalendarDay />
+                    </CalendarWeek>
+                  </CalendarDays>
+                </DatePickerPopup>
+              </DatePicker>
+            )}
+          </>
+        )}
+      </QuestionnaireItem>
+      <QuestionnaireError />
+      <QuestionnaireNext>
+        <Text>Next</Text>
+      </QuestionnaireNext>
+      <QuestionnaireSubmit>
+        <Text>Send</Text>
+      </QuestionnaireSubmit>
+    </Questionnaire>
+  )
+}
+```
+
+The next question does not come by itself after one of these.
+
 ## What is wrong with an answer
 
 A question that is not `required` is to be answered or skipped. For more than that, give it a `validate`, which returns what is wrong. It gets the answer to each question that is asked too, for one that depends on another:
@@ -204,7 +350,7 @@ The two messages for a question without an answer are in English. Give `messages
 
 ## The answers
 
-`onSubmit` gets the answer to each question by its `name`: the `choices` that are chosen, the `text` that was typed, and whether it was `skipped`. What comes after the last question is yours to show. To start again, give the `Questionnaire` another `key`.
+`onSubmit` gets the answer to each question by its `name`: the `choices` that are chosen, the `text` that was typed or stored, and whether it was `skipped`. What comes after the last question is yours to show. To start again, give the `Questionnaire` another `key`.
 
 Leave `value` out and it keeps the answers itself, starting from `defaultValue`. With `value`, an answer changes only if `onChange` stores what it gets. The question that is shown is the same with `current`, `defaultCurrent` and `onCurrentChange`.
 
