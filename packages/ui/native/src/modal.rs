@@ -1,3 +1,5 @@
+use std::{cell::Cell, rc::Rc};
+
 use react_gpui::{
     Node,
     gpui::{
@@ -6,7 +8,7 @@ use react_gpui::{
     },
 };
 
-use crate::layer::{CONTEXT, Layer, Place, Placed, close, key};
+use crate::layer::{CONTEXT, Layer, Place, Placed, close, closes_first, key};
 
 /// A dialog: in the middle of the window, or at a `side` of it, and in front of all of it.
 pub fn modal(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -36,6 +38,7 @@ pub fn modal(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let backdrop = node.prop("backdrop", cx);
     let side = node.prop("side", cx);
     let closes = node.flag("closeOnPressOutside", cx);
+    let other = node.keep(cx, |_| Rc::new(Cell::new(false)));
 
     layer.over(move |_, window, cx| {
         let size = window.viewport_size();
@@ -65,12 +68,19 @@ pub fn modal(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
             .on_key_up(|_, _, cx| cx.stop_propagation())
             .when(closes, |around| {
                 // By the click and not the press, or what is behind would hear the button let go.
-                around.on_click(move |_, _, cx| {
-                    // A button may hang over its edge.
-                    if !node.pressed_inside(cx) {
-                        close(node, cx);
-                    }
-                })
+                // What the press closes, such as a list, is gone by then.
+                let pressed = other.clone();
+
+                around
+                    .capture_any_mouse_down(move |_, window, cx| {
+                        pressed.set(closes_first(node, window, cx));
+                    })
+                    .on_click(move |_, _, cx| {
+                        // A button may hang over its edge.
+                        if !other.get() && !node.pressed_inside(cx) {
+                            close(node, cx);
+                        }
+                    })
             })
             .map(|around| match side.as_str() {
                 Some("left") => around,
@@ -416,16 +426,13 @@ mod tests {
         left(&mut window, 170., 110.);
         assert_eq!(changes(&mut window), [] as [&str; 0]);
 
-        // A press is outside of a popover and of the dialog it is in, and not of one behind that.
-        for popups in [&[10][..], &[8, 6], &[4]] {
+        // A press beside a dialog closes only what is open in it, if there is something.
+        for popup in [10, 8, 6, 4] {
             left(&mut window, 290., 190.);
-
-            let closed: Vec<_> = popups
-                .iter()
-                .map(|popup| format!("change {popup} {{\"open\":false}}"))
-                .collect();
-
-            assert_eq!(changes(&mut window), closed);
+            assert_eq!(
+                changes(&mut window),
+                [format!("change {popup} {{\"open\":false}}")]
+            );
         }
     }
 

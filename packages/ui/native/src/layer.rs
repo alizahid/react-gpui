@@ -655,6 +655,15 @@ fn holds(node: Node, window: &Window, cx: &App) -> bool {
             .any(|layer| layer.node != node && inside(layer.node, node, cx))
 }
 
+/// Whether a press outside closes something that was opened from inside a layer.
+pub fn closes_first(node: Node, window: &Window, cx: &App) -> bool {
+    open(window, cx).iter().any(|layer| {
+        layer.node != node
+            && layer.node.flag("closeOnPressOutside", cx)
+            && inside(layer.node, node, cx)
+    })
+}
+
 /// Whether a popup with this flag is open in a window.
 pub fn shows(flag: &str, window: &Window, cx: &App) -> bool {
     open(window, cx)

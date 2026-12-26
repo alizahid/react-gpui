@@ -137,7 +137,7 @@ export function Failed({
 
 - A `DialogClose`, which is a [`Button`](/docs/ui/button), after its own `onClick`.
 - Escape. Only what was opened last closes.
-- A press beside it.
+- A press beside it. While something that was opened from it is open, such as the list of a [`Select`](/docs/ui/select), the press closes only that.
 
 `closeOnEscape={false}` and `closeOnPressOutside={false}` turn two of them off.
 

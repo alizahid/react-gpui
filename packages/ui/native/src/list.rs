@@ -694,7 +694,7 @@ pub mod tests {
     use super::List;
     use crate::{
         common::tests::{node, told, window},
-        layer::tests::{BLUE, GREEN, RED, boxed, focused, left, place, sized, stop, with},
+        layer::tests::{BLUE, GREEN, RED, boxed, changes, focused, left, place, sized, stop, with},
     };
 
     thread_local! {
@@ -1413,6 +1413,15 @@ pub mod tests {
             assert_eq!(told(&mut window), [chose(4, "Dublin")], "{kind}");
             window.key("down");
             assert_eq!(told(&mut window), [r#"change 3 {"open":true}"#], "{kind}");
+
+            // By a press beside a dialog. One beside a popover is outside of that too.
+            if kind == "ui.modal" {
+                left(&mut window, 290., 190.);
+                assert_eq!(changes(&mut window), [r#"change 4 {"open":false}"#]);
+                window.key("down");
+                assert_eq!(told(&mut window), [r#"change 3 {"open":true}"#]);
+            }
+
             // With nothing in it to see, too.
             window.commit(json!([["props", 4, { "anchor": "3", "filter": true, "query": "x" }]]));
             window.key("escape");
