@@ -204,13 +204,25 @@ function Launcher() {
       ) : null}
 
       {state.preferences ? (
-        <Window height={160} kind="floating" title="Preferences" width={380}>
+        <Window
+          height={160}
+          kind="floating"
+          onClose={() => patch({ preferences: false })}
+          title="Preferences"
+          width={380}
+        >
           <Preferences onForget={() => setRecent([])} />
         </Window>
       ) : null}
 
       {state.confirm ? (
-        <Window height={130} kind="dialog" title="Quit Palette?" width={320}>
+        <Window
+          height={130}
+          kind="dialog"
+          onClose={() => patch({ confirm: false })}
+          title="Quit Palette?"
+          width={320}
+        >
           <View
             focusable
             onKeyDown={({ key }) =>

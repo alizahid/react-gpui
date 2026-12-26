@@ -16,10 +16,14 @@ const READONLY = /\breadonly (?=[\w[{(])/gu
 // What a package calls a handler for itself, which nobody else can look up.
 const HANDLER = /\bHandler<(?<event>\w+)>/gu
 
+// Another of react-gpui's own, which comes to this for a reader.
+const OPENS_ALONE = 'OpensAlone<Id>'
+
 const tidy = (type: string) =>
   type
     .replace(SPACE, ' ')
     .replace(HANDLER, '(event: $<event>, app: Application) => void')
+    .replace(OPENS_ALONE, 'boolean')
     .replace(READONLY, '')
     .replace(DOUBLE_QUOTED, "'$<text>'")
 const BAR_AT_START = /^\| /u

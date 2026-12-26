@@ -414,6 +414,10 @@ export const nav = [
         title: 'Notifications',
       },
       {
+        slug: 'apis/open-window',
+        title: 'openWindow',
+      },
+      {
         slug: 'apis/platform',
         title: 'platform',
       },

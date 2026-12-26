@@ -1,0 +1,164 @@
+export const description = 'Open a window by its id, and get an answer from it.'
+
+```tsx
+import {
+  openWindow,
+  Text,
+} from '@react-gpui/core'
+
+export function Settings() {
+  return (
+    <Text
+      onClick={() =>
+        openWindow('settings')
+      }
+    >
+      Settings
+    </Text>
+  )
+}
+```
+
+`openWindow(id)` opens the [`<Window>`](/docs/components/window) that has this `id`. Call it from a handler, an effect or any other code. The `<Window>` has to be in the app, once, and until it is opened nothing in it is rendered.
+
+## The windows of an app
+
+Render every window there is in `<App>`, each with an `id`. The ones with `initial` are open from the start:
+
+```tsx
+import {
+  App,
+  render,
+  Text,
+  Window,
+} from '@react-gpui/core'
+
+declare module '@react-gpui/core' {
+  interface Windows {
+    main: () => void
+    settings: () => void
+  }
+}
+
+function MainWindow() {
+  return (
+    <Window
+      id="main"
+      initial
+      title="Notes"
+    >
+      <Text>Hello</Text>
+    </Window>
+  )
+}
+
+function SettingsWindow() {
+  return (
+    <Window
+      id="settings"
+      title="Settings"
+    >
+      <Text>Nothing to set yet.</Text>
+    </Window>
+  )
+}
+
+render(
+  <App>
+    <MainWindow />
+    <SettingsWindow />
+  </App>
+)
+```
+
+`Windows` tells TypeScript which windows there are, so an `id` that is not one of them is an error. Without it, any string is an `id`, and params and answers are `unknown`. It can be in one place or next to each window, in a file that has an `import` or an `export`.
+
+A component of its own can use hooks for its window's title, such as the one of your translations. The providers those need go around `<App>`, or in it.
+
+`initial` counts when the `<Window>` is first rendered. For an app that asks who you are first, render the window once you know, and give each `initial`: `{session ? <MainWindow /> : <LoginWindow />}`.
+
+## Params and an answer
+
+In `Windows`, each window is a function: the one value it takes is what it is opened with, and what it returns is what it answers with. In the window, [`useWindow`](/docs/hooks/use-window) gives you the first as `params`, and a `close` that takes the second:
+
+```tsx
+import {
+  openWindow,
+  useWindow,
+  Window,
+} from '@react-gpui/core'
+import { TextField } from '@react-gpui/ui'
+import { useState } from 'react'
+
+declare module '@react-gpui/core' {
+  interface Windows {
+    rename: (params: {
+      name: string
+    }) => string
+  }
+}
+
+function Rename() {
+  const { close, params } =
+    useWindow('rename')
+  const [name, setName] = useState(
+    params.name
+  )
+
+  return (
+    <TextField
+      autoFocus
+      onChange={(event) =>
+        setName(event.value)
+      }
+      onSubmit={() => close(name)}
+      value={name}
+    />
+  )
+}
+
+export function RenameWindow() {
+  return (
+    <Window
+      height={120}
+      id="rename"
+      title={({ name }) =>
+        `Rename ${name}`
+      }
+      width={320}
+    >
+      <Rename />
+    </Window>
+  )
+}
+
+export async function rename(
+  name: string
+) {
+  const next = await openWindow(
+    'rename',
+    { name }
+  )
+
+  // Nothing when the user closed it.
+  if (next !== undefined) {
+    console.log(`${name} is ${next}`)
+  }
+}
+```
+
+The params say which window it is, as an address does for a page:
+
+- Opened again with the same params, the window comes to the front. The answer goes to the last call, and the ones before it get `undefined`.
+- Opened with other params, it is another window. Two objects are the same when they have the same values. A list, a date, or an object in an object is another one each time you make it.
+
+So give a window the id or the path of what it shows. What can change while it is open, such as which tab is chosen, belongs in the state of your app.
+
+## Good to know
+
+- The promise rejects when no `<Window>` with the `id` is rendered, or more than one. One that was just added is there once React has rendered it: not yet in the handler that adds it, nor right after `render`. One in a hidden `<Activity>` may not open until that is shown, so keep it outside.
+- When the `<Window>` is taken out, its open windows close.
+- An app that quits with its last window, as on Windows and Linux, quits when there is none for a moment. Open the next one as soon as you have the answer, and do what takes time after that. When the user closes the last one, the app quits, whatever you open then, unless the `quitMode` of [`<App>`](/docs/components/app) is `explicit`.
+- When `bun dev` reloads the app, only the windows with `initial` open again.
+
+For a window that follows the state of a component, leave out the `id`. See [Open and close](/docs/components/window#open-and-close).

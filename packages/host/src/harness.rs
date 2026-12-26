@@ -1245,6 +1245,52 @@ fn a_drag_is_told_to_be_over_and_escape_ends_it_and_does_nothing_else() {
 }
 
 #[test]
+fn a_window_comes_to_the_front_and_says_it_has_closed() {
+    let mut window = Harness::new(100., 100.);
+
+    // As an app does when it starts.
+    window.cx.update(|cx| {
+        cx.on_window_closed(|cx, id| {
+            // The one that is on its way by then is open: an app may quit with its last.
+            assert_eq!(cx.windows().len(), 2);
+            crate::host::closed(cx, id);
+        })
+        .detach();
+    });
+
+    let front = |window: &mut Harness| {
+        let front = window.cx.update(|cx| cx.active_window()).unwrap();
+        let state = window.host.state.borrow();
+
+        *state
+            .windows
+            .iter()
+            .find(|(_, its)| **its == front)
+            .unwrap()
+            .0
+    };
+
+    // One that is still opening does what it is asked once it is open.
+    window.commit(json!([["create", 2, "window"], ["append", ROOT, 2]]));
+    window.call("window", json!({ "id": 2, "action": "focus" }));
+    assert_eq!(front(&mut window), 2);
+    window.activate();
+    assert_eq!(front(&mut window), WINDOW);
+    window.call("window", json!({ "id": 2, "action": "focus" }));
+    assert_eq!(front(&mut window), 2);
+
+    window.commit(json!([["create", 3, "window"], ["append", ROOT, 3]]));
+    window.heard();
+    window.call("window", json!({ "id": 2, "action": "close" }));
+    assert!(
+        window
+            .heard()
+            .contains(&json!({ "id": 2, "type": "close" }))
+    );
+    assert!(!window.host.state.borrow().windows.contains_key(&2));
+}
+
+#[test]
 fn a_drag_of_files_that_leaves_the_window_is_over_when_the_system_says_so() {
     use gpui::{ExternalPaths, FileDropEvent};
 

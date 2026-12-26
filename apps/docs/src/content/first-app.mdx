@@ -113,51 +113,57 @@ export function Notes() {
 
 ## Open a second window
 
-A window is open for as long as it is rendered, so state opens and closes it:
+Give each window an `id`. The one with `initial` is open from the start, and [`openWindow`](/docs/apis/open-window) opens another:
 
 ```tsx
 import {
   App,
+  openWindow,
+  render,
   Text,
   View,
   Window,
 } from '@react-gpui/core'
-import { useState } from 'react'
 
-export function Notes() {
-  const [settings, setSettings] =
-    useState(false)
-
-  return (
-    <App>
-      <Window title="Notes">
-        <View
-          onClick={() =>
-            setSettings(!settings)
-          }
-        >
-          <Text>Settings</Text>
-        </View>
-      </Window>
-      {settings ? (
-        <Window
-          height={300}
-          title="Settings"
-          width={400}
-        >
-          <Text>
-            Nothing to set yet.
-          </Text>
-        </Window>
-      ) : null}
-    </App>
-  )
+declare module '@react-gpui/core' {
+  interface Windows {
+    main: () => void
+    settings: () => void
+  }
 }
+
+render(
+  <App>
+    <Window
+      id="main"
+      initial
+      title="Notes"
+    >
+      <View
+        onClick={() =>
+          openWindow('settings')
+        }
+      >
+        <Text>Settings</Text>
+      </View>
+    </Window>
+    <Window
+      height={300}
+      id="settings"
+      title="Settings"
+      width={400}
+    >
+      <Text>Nothing to set yet.</Text>
+    </Window>
+  </App>
+)
 ```
+
+`declare module` tells TypeScript which windows there are. A window without an `id`, as in [The shape of an app](#the-shape-of-an-app), is [open for as long as it is rendered](/docs/components/window#open-and-close).
 
 ## Reloading
 
-`bun dev` watches your files and live reloads the app. There is no Fast Refresh or hot module replacement: your JavaScript starts again from the beginning, so state is not kept.
+`bun dev` watches your files and live reloads the app. There is no Fast Refresh or hot module replacement: your JavaScript starts again from the beginning, so state is not kept, and a window that `openWindow` opened is closed.
 
 | What you save | What happens |
 | --- | --- |

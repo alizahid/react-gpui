@@ -2,8 +2,10 @@ import type { KeyEvent, MouseEvent, ViewHandle } from '@react-gpui/core'
 import {
   App,
   Files,
+  openWindow,
   render,
   Text,
+  useWindow,
   useWindowSize,
   View,
   Window,
@@ -27,10 +29,16 @@ import {
   Thumb,
 } from './gallery'
 
+declare module '@react-gpui/core' {
+  interface Windows {
+    photo: (photo: Photo) => void
+  }
+}
+
 const SIDEBAR = 160
 const ALBUMS = ['Favorites', 'Rejects']
 
-function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
+function Gallery() {
   const window = useWindowSize()
   const [library, setLibrary] = useState<Photo[]>([])
   const [albums, setAlbums] = useState<Record<string, Set<string>>>({})
@@ -262,7 +270,7 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
               setZoom(1)
             }
           }}
-          onPopOut={() => popOut(shown)}
+          onPopOut={() => openWindow('photo', shown)}
           photo={shown}
           zoom={zoom}
           zoomTo={setZoom}
@@ -272,22 +280,22 @@ function Gallery({ popOut }: { popOut: (photo: Photo) => void }) {
   )
 }
 
+/** What is in the window a photo is popped out to. */
+function Popped() {
+  const { params: photo } = useWindow('photo')
+
+  return (
+    <View style={{ flex: 1, background: '#000000' }}>
+      <Thumb fit="contain" photo={photo} />
+    </View>
+  )
+}
+
 function Root() {
   const [extra, setExtra] = useState<ReactNode>(null)
   const [page, setPage] = useState(process.env.PUBLIC_PAGE ?? 'checks')
 
-  // ponytail: one extra window. React is not told when the user closes a window, so pressing
-  // "Window" again for the same photo does nothing until another photo is popped out.
-  const popOut = (photo: Photo) =>
-    setExtra(
-      <Window key={photo.path} title={name(photo.path)}>
-        <View style={{ flex: 1, background: '#000000' }}>
-          <Thumb fit="contain" photo={photo} />
-        </View>
-      </Window>
-    )
-
-  let content = <Gallery popOut={popOut} />
+  let content = <Gallery />
   if (page === 'checks') {
     content = <Checks done={() => setPage('gallery')} window={setExtra} />
   } else if (page === 'bench') {
@@ -305,6 +313,10 @@ function Root() {
         y={Number(process.env.PUBLIC_Y) || undefined}
       >
         {content}
+      </Window>
+      {/* One for each photo, which comes to the front when it is popped out again. */}
+      <Window id="photo" title={({ path }) => name(path)}>
+        <Popped />
       </Window>
       {extra}
     </App>

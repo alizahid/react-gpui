@@ -212,7 +212,7 @@ pub enum Effect {
     /// The id is JavaScript's, so it can match the answer to the promise. Then what is asked
     /// for: `text`, `image` or `files`.
     ClipboardRead(u32, String),
-    /// `close`, `minimize`, `zoom` or `toggleFullscreen`.
+    /// `focus`, `minimize`, `zoom` or `toggleFullscreen`.
     Window(AnyWindowHandle, String),
     /// `Files.pick(options)`, with the id JavaScript has for the answer among them.
     OpenDialog(Json),

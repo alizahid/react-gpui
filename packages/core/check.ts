@@ -37,6 +37,9 @@ import type { Runtime } from './src/style'
 import { normalizeMotion, normalizeStyle, StyleSheet } from './src/style'
 import { currentTheme, setSystemTheme, setTheme, subscribe } from './src/theme'
 
+const ELSEWHERE = /inside <Window id="main">/u
+const HIDDEN = /\["hidden",\d+,true\]/u
+
 // Conditions nest, and rules come out narrowest breakpoint first.
 const rules = normalizeStyle({
   borderColor: {
@@ -625,6 +628,306 @@ assert.deepEqual(
   assert.doesNotMatch(calls.at(-1) ?? '', /"self"/u)
   render(null)
   await settled()
+}
+
+// A window opens at the root of the host's tree from wherever it is rendered. One with an `id`
+// opens when `openWindow` says so, once for each thing it is opened with, and answers it.
+{
+  const react = await import('react')
+  const { App, useWindow, View, Window } = await import('./src/components')
+  const { render } = await import('./src/reconciler')
+  const { openWindow } = await import('./src/windows')
+  const { createElement, StrictMode, Suspense, useState } = react
+  const from = calls.length
+  const said: unknown[] = []
+  const settled = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms))
+  const open = (id: string, params?: unknown) =>
+    openWindow(id, params).then(
+      (answer) => said.push([id, answer]),
+      (error: Error) => said.push(error.message)
+    )
+
+  /** The ids and titles of the windows at the root, from every commit since the start. */
+  const windows = () => {
+    const root = new Set<number>()
+    const names = new Map<number, string>()
+
+    for (const [kind, id, child] of calls
+      .slice(from)
+      .filter((call) => call.startsWith('commit '))
+      .flatMap((call) => JSON.parse(call.slice(7)))) {
+      if (kind === 'props' && child.title) {
+        names.set(id, child.title)
+      } else if (id === 0) {
+        root[kind === 'remove' ? 'delete' : 'add'](child)
+      }
+    }
+
+    return [...root].map((id) => [id, names.get(id)] as const)
+  }
+  const titles = () => windows().map(([, title]) => title)
+
+  /** What the host says once a window has closed, by its button or by `close()`. */
+  const closed = async (title: string) => {
+    const [id] = windows().find(([, its]) => its === title) ?? []
+    const host = globalThis as unknown as {
+      __dispatch: (...args: string[]) => void
+    }
+
+    host.__dispatch('event', JSON.stringify({ id, type: 'close' }))
+    await settled()
+  }
+  const asked = (action: string) =>
+    calls.slice(from).filter((call) => call.includes(`"action":"${action}"`))
+      .length
+
+  const closers = new Map<string, (...args: unknown[]) => void>()
+  let early = true
+  let again: (waits: boolean) => void = () => undefined
+  let nest: (open: boolean) => void = () => undefined
+  let start: (act: () => Promise<void>) => void = () => undefined
+
+  // What is around the app loads, and so do the windows in it, as with a locale that is changed.
+  function Loads({ children }: { children?: unknown }) {
+    const [waits, setWaits] = useState(false)
+
+    again = setWaits
+
+    if (waits) {
+      react.use(new Promise(() => undefined))
+    }
+
+    return children as never
+  }
+
+  function Rename() {
+    const window = useWindow('rename' as never) as unknown as ReturnType<
+      typeof useWindow
+    > & { params: { name: string } }
+
+    closers.set(window.params.name, window.close)
+    // It is not in the other one, whose params it would take for its own.
+    assert.throws(
+      // biome-ignore lint/correctness/useHookAtTopLevel: it only reads a context
+      () => useWindow('main' as never),
+      ELSEWHERE
+    )
+
+    return null
+  }
+
+  // It asks as soon as it can, and stands before the window it asks for.
+  function Early() {
+    react.useEffect(() => {
+      if (early) {
+        early = false
+        open('number', 0)
+      }
+    }, [])
+
+    return null
+  }
+
+  function Loading() {
+    return react.use(new Promise<never>(() => undefined))
+  }
+
+  function Main() {
+    const [nested, setNested] = useState(false)
+    const [, transition] = react.useTransition()
+
+    nest = setNested
+    start = transition
+
+    return createElement(
+      View,
+      null,
+      nested
+        ? createElement(Window, {
+            onClose: () => setNested(false),
+            title: 'In',
+          })
+        : null
+    )
+  }
+
+  const window = (props: object, children?: unknown) =>
+    createElement(Window as never, props as never, children as never)
+  const closes: string[] = []
+  let back: () => void = () => undefined
+  const app = (extra?: unknown) =>
+    createElement(
+      StrictMode,
+      null,
+      createElement(
+        Suspense,
+        { fallback: null },
+        createElement(
+          Loads,
+          null,
+          createElement(
+            App,
+            null,
+            createElement(Early),
+            window(
+              { id: 'main', initial: true, title: 'Main' },
+              createElement(Main)
+            ),
+            window(
+              {
+                id: 'rename',
+                onClose: () => {
+                  closes.push('rename')
+                  back()
+                },
+                title: ({ name }: { name: string }) => `Rename ${name}`,
+              },
+              createElement(Rename)
+            ),
+            window({ id: 'number', title: String }, createElement(Loading)),
+            extra as never
+          )
+        )
+      )
+    )
+
+  // The first is there from the start, and the others once they are asked for.
+  render(app())
+  await settled()
+  assert.deepEqual(titles(), ['Main', '0'])
+  await closed('0')
+
+  // Asked for twice, it comes to the front, and the answer goes to the one who asked last.
+  open('rename', { name: 'Ada' })
+  open('rename', { name: 'Ada' })
+  await settled()
+  open('rename', { name: 'Ada' })
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'Rename Ada'])
+  assert.equal(asked('focus'), 1)
+
+  // Opened with something else, it is another window. A value is told from another as well.
+  open('number', 1)
+  open('number', 2)
+  open('rename', { name: 'Bob' })
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'Rename Ada', 'Rename Bob', '1', '2'])
+  // The host opens them by their ids, so that the one asked for last is in front.
+  assert.deepEqual(
+    windows()
+      .sort(([a], [b]) => a - b)
+      .map(([, title]) => title),
+    ['Main', 'Rename Ada', '1', '2', 'Rename Bob']
+  )
+  // What is in one of them is still loading, which hides none of the others.
+  assert.doesNotMatch(calls.slice(from).join(''), HIDDEN)
+  await closed('1')
+  await closed('2')
+  said.length = 0
+
+  closers.get('Ada')?.('Eve')
+  closers.get('Ada')?.('Too late')
+  await settled()
+  // It answers at once, so that what is opened next is on its way before this one is gone.
+  assert.deepEqual(said, [
+    ['rename', undefined],
+    ['rename', undefined],
+    ['rename', 'Eve'],
+  ])
+  assert.equal(asked('close'), 1)
+  // One on its way out is not brought back.
+  open('rename', { name: 'Ada' })
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'Rename Ada', 'Rename Bob', 'Rename Ada'])
+  await closed('Rename Ada')
+  await closed('Rename Ada')
+  assert.deepEqual(titles(), ['Main', 'Rename Bob'])
+
+  // A button that closes the window gives it an event, which is not an answer.
+  closers.get('Bob')?.({ type: 'click' }, { window: {} })
+  await closed('Rename Bob')
+  assert.deepEqual(said.at(-1), ['rename', undefined])
+  assert.deepEqual(closes, ['rename', 'rename', 'rename'])
+
+  // The user closes one: nothing is the answer, and it can be opened again.
+  open('rename', { name: 'Ada' })
+  await settled()
+  await closed('Rename Ada')
+  assert.equal(said.length, 6)
+  assert.deepEqual(said.at(-1), ['rename', undefined])
+
+  // It is gone by the time `onClose` hears of it, which may open it again.
+  open('rename', { name: 'Ada' })
+  await settled()
+  back = () => {
+    back = () => undefined
+    open('rename', { name: 'Ada' })
+  }
+  await closed('Rename Ada')
+  assert.deepEqual(titles(), ['Main', 'Rename Ada'])
+  await closed('Rename Ada')
+
+  // One without an `id` is open while it is rendered, here inside another.
+  nest(true)
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'In'])
+  await closed('In')
+  assert.deepEqual(titles(), ['Main'])
+
+  // A transition that waits for the answer does not hold back the window that gives it.
+  start(async () => {
+    await open('rename', { name: 'Ada' })
+  })
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'Rename Ada'])
+  await closed('Rename Ada')
+
+  // `initial` is for the first time alone: a window that was closed is not opened again when what
+  // is around it has loaded.
+  await closed('Main')
+  assert.deepEqual(titles(), [])
+  open('rename', { name: 'Ada' })
+  await settled()
+  said.length = 0
+  again(true)
+  await settled()
+  // It comes to the front while what is around it loads, too.
+  open('rename', { name: 'Ada' })
+  assert.equal(asked('focus'), 2)
+  again(false)
+  await settled()
+  assert.deepEqual(titles(), ['Rename Ada'])
+  // One that was open still is, and has not been answered.
+  assert.deepEqual(said, [])
+  await closed('Rename Ada')
+
+  // Of two with one `id`, neither is it. One that is taken out leaves the other.
+  said.length = 0
+  render(app(window({ id: 'main', title: 'Other' })))
+  await settled()
+  open('main')
+  open('gone')
+  await settled()
+  assert.deepEqual(said, [
+    'react-gpui: more than one <Window id="main"> is rendered',
+    'react-gpui: no <Window id="gone"> is rendered',
+  ])
+  render(app())
+  await settled()
+  open('main')
+  open('rename', { name: 'Ada' })
+  await settled()
+  assert.deepEqual(titles(), ['Main', 'Rename Ada'])
+
+  // Taken out while it is open, it closes, and whoever waits for it is told.
+  said.length = 0
+  render(null)
+  await settled()
+  assert.deepEqual(titles(), [])
+  assert.deepEqual(said, [
+    ['main', undefined],
+    ['rename', undefined],
+  ])
 }
 
 // The app is in front while any of its windows is, and going from one to another is not leaving.

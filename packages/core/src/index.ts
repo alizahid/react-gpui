@@ -29,6 +29,7 @@ export {
   type Animation,
   App,
   type AppProps,
+  type DeclaredWindowProps,
   type DragEvent,
   type DragMoveEvent,
   type DropEvent,
@@ -109,3 +110,9 @@ export type {
 export { type Platform, StyleSheet } from './style'
 export type * from './style.gen'
 export { type Theme, useTheme } from './theme'
+export {
+  type OpenedWindow,
+  openWindow,
+  type WindowId,
+  type Windows,
+} from './windows'

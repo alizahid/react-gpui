@@ -18,3 +18,45 @@ export function Close() {
   )
 }
 ```
+
+## In a window with an id
+
+Give it the window's `id`, and it also has the `params` the window was opened with, and a `close` that takes the answer for [`openWindow`](/docs/apis/open-window#params-and-an-answer):
+
+```tsx
+import {
+  Text,
+  useWindow,
+  View,
+} from '@react-gpui/core'
+
+declare module '@react-gpui/core' {
+  interface Windows {
+    rename: (params: {
+      name: string
+    }) => string
+  }
+}
+
+export function Upper() {
+  const { close, params } =
+    useWindow('rename')
+  const upper =
+    params.name.toUpperCase()
+
+  return (
+    <View>
+      <Text
+        onClick={() => close(upper)}
+      >
+        {upper}
+      </Text>
+      <Text onClick={() => close()}>
+        Cancel
+      </Text>
+    </View>
+  )
+}
+```
+
+The component has to be inside the `<Window>` with that `id`. In another window, also in one that is inside it, the hook throws.

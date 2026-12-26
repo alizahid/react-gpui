@@ -460,9 +460,11 @@ impl Host {
         };
 
         // Windows are closed last, once it is known whether others are on their way.
-        let (closes, effects): (Vec<_>, Vec<_>) = effects
+        let (closes, mut effects): (Vec<_>, Vec<_>) = effects
             .into_iter()
             .partition(|effect| matches!(effect, Effect::CloseWindow(_)));
+
+        outside_in(&mut effects);
 
         for effect in effects.into_iter().chain(closes) {
             self.perform(cx, effect);
@@ -750,7 +752,7 @@ impl Host {
             }),
             Effect::Window(window, action) => {
                 with_window(cx, window, move |window| match action.as_str() {
-                    "close" => window.remove_window(),
+                    "focus" => window.activate_window(),
                     "minimize" => window.minimize_window(),
                     "zoom" => window.zoom_window(),
                     "toggleFullscreen" => window.toggle_fullscreen(),
@@ -1001,6 +1003,25 @@ fn opened_one(cx: &mut App, state: &RefCell<State>, id: Option<u32>) {
     }
 }
 
+/// React puts what is inside a window there first, a window too, which would open behind the one
+/// it is in. Ids count up from the outside in. What else is asked for stays where it is.
+fn outside_in(effects: &mut [Effect]) {
+    let mut opens: Vec<_> = effects
+        .iter_mut()
+        .filter_map(|effect| match effect {
+            Effect::OpenWindow(id) => Some(id),
+            _ => None,
+        })
+        .collect();
+    let mut ids: Vec<_> = opens.iter().map(|id| **id).collect();
+
+    ids.sort_unstable();
+
+    for (open, id) in opens.iter_mut().zip(ids) {
+        **open = id;
+    }
+}
+
 /// What a call on a window's ref, or `app.window`, asks of it.
 fn window_effect(window: AnyWindowHandle, payload: &Json) -> Effect {
     match payload["action"].as_str().unwrap_or_default() {
@@ -1008,6 +1029,7 @@ fn window_effect(window: AnyWindowHandle, payload: &Json) -> Effect {
             window,
             payload["title"].as_str().unwrap_or_default().to_owned(),
         ),
+        "close" => Effect::CloseWindow(window),
         action => Effect::Window(window, action.to_owned()),
     }
 }
@@ -1262,6 +1284,29 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_window_in_another_opens_after_it() {
+        use super::Effect;
+
+        let mut effects = [
+            Effect::OpenWindow(9),
+            Effect::QuitMode(String::new()),
+            Effect::OpenWindow(4),
+            Effect::OpenWindow(12),
+        ];
+
+        super::outside_in(&mut effects);
+        assert!(matches!(
+            effects,
+            [
+                Effect::OpenWindow(4),
+                Effect::QuitMode(_),
+                Effect::OpenWindow(9),
+                Effect::OpenWindow(12),
+            ]
+        ));
+    }
+
     #[test]
     fn half_an_emoji_does_not_lose_the_rest_of_what_was_sent() {
         let read = |payload: &str| super::read("commit", payload);

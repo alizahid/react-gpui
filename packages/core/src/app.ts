@@ -14,6 +14,11 @@ export interface WindowHandle {
   close: () => void
   /** `active` while the window is the one in use, `background` while it is not. */
   readonly currentState: AppStateStatus
+  /**
+   * Brings the window to the front of the app's others, with the keyboard. While another app is
+   * in front, it is up to the system whether this one comes before it.
+   */
+  focus: () => void
   minimize: () => void
   setTitle: (title: string) => void
   toggleFullscreen: () => void
@@ -74,6 +79,7 @@ export function windowApp(id: number): Application {
         return state.currentState
       },
       close: action('close'),
+      focus: action('focus'),
       minimize: action('minimize'),
       zoom: action('zoom'),
       toggleFullscreen: action('toggleFullscreen'),

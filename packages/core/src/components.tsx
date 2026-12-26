@@ -8,9 +8,11 @@ import type {
 import {
   createContext,
   createElement,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
+  useInsertionEffect,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -18,10 +20,19 @@ import type { Application, WindowHandle } from './app'
 import { nodeId, windowApp } from './app'
 import type { AppStateStatus } from './app-state'
 import { call } from './host'
+import { atRoot } from './reconciler'
 import type { Role } from './role.gen'
 import type { Breakpoints, Motion, Runtime, StyleProp } from './style'
 import { setBreakpoints } from './style'
 import type { Color } from './style.gen'
+import type {
+  OpenedWindow,
+  Opening,
+  OpensAlone,
+  WindowId,
+  WindowParams,
+} from './windows'
+import { openings, sayIfNone, seen } from './windows'
 
 // --- Motion ---
 
@@ -464,7 +475,7 @@ export interface AppProps {
   quitMode?: 'default' | 'lastWindowClosed' | 'explicit'
 }
 
-/** The root of every app. Its children are `<Window>`s. */
+/** The root of every app. A `<Window>` can be anywhere in it, also inside another one. */
 export function App({ quitMode = 'default', breakpoints, children }: AppProps) {
   // Styles are normalised when React commits, which is after this runs.
   setBreakpoints(breakpoints)
@@ -473,6 +484,17 @@ export function App({ quitMode = 'default', breakpoints, children }: AppProps) {
     call('app', {
       quitMode,
     })
+  }, [quitMode])
+
+  // One that is told when to quit may have no window, as one in the menu bar.
+  useEffect(() => {
+    if (quitMode === 'explicit') {
+      return
+    }
+
+    const timer = setTimeout(sayIfNone, 3000)
+
+    return () => clearTimeout(timer)
   }, [quitMode])
 
   return children
@@ -509,8 +531,8 @@ export interface WindowProps {
   movable?: boolean
   /**
    * The window was closed: by its close button, a system shortcut or `close()`. Not called
-   * when you take the `<Window>` out. It is gone already, so take the `<Window>` out, or give
-   * it a new `key` to open it again.
+   * when you take the `<Window>` out. It is gone already, so take a `<Window>` without an `id`
+   * out here, or give it a new `key` to open it again.
    */
   onClose?: (app: Application) => void
   onResize?: (size: Size, app: Application) => void
@@ -564,6 +586,24 @@ export interface WindowProps {
   y?: number
 }
 
+/** What a `<Window>` with an `id` takes, which `openWindow` opens. */
+export interface DeclaredWindowProps<Id extends WindowId = WindowId>
+  extends Omit<WindowProps, 'ref' | 'title'> {
+  /**
+   * What `openWindow` opens it by. Until it is opened, nothing in it is rendered.
+   * Without an `id`, a window is open for as long as it is rendered.
+   */
+  id: Id
+  /**
+   * Opens the window as soon as it is rendered, as an app's first one has to. Only what it is
+   * then counts: it cannot be set later to open the window. Not for one that needs params.
+   * @default false
+   */
+  initial?: OpensAlone<Id>
+  /** A function gets what the window was opened with. */
+  title?: string | ((params: WindowParams<Id>) => string)
+}
+
 type TrafficLights = Runtime['window']['trafficLights']
 
 const WindowSize = createContext<Size | null>(null)
@@ -571,51 +611,136 @@ const WindowSize = createContext<Size | null>(null)
 const Lights = createContext<TrafficLights | undefined>(undefined)
 const Handle = createContext<WindowHandle | null>(null)
 
-/** A native window. Only `title` and `remSize` can change after it opens. */
-export function Window({ children, onClose, onResize, ...props }: WindowProps) {
+/**
+ * A native window. With an `id`, it opens when `openWindow` is called with that. Without one, it
+ * is open for as long as it is rendered. It can be anywhere in the app, also inside another
+ * window. Only `title` and `remSize` can change after it opens.
+ */
+export function Window<Id extends WindowId>(
+  props:
+    | (WindowProps & { id?: undefined; initial?: undefined })
+    | DeclaredWindowProps<Id>
+): ReactNode {
+  const { id } = props as { id?: string }
+
+  // One with another `id` is another window.
+  return id === undefined
+    ? createElement(NativeWindow, props as WindowProps)
+    : createElement(DeclaredWindow, {
+        ...(props as unknown as DeclaredWindowProps),
+        key: id,
+      })
+}
+
+/** A window that is there to be opened, as often as it is asked for with other params. */
+function DeclaredWindow({
+  id,
+  initial,
+  onClose,
+  title,
+  ...props
+}: DeclaredWindowProps) {
+  const [{ declare, get, gone, subscribe }] = useState(() =>
+    openings(id, initial)
+  )
+  const all = useSyncExternalStore(subscribe, get)
+
+  // Not an effect that runs again when what is around it is shown again. This is once, for as
+  // long as it is there, and before any effect that may call `openWindow`.
+  useInsertionEffect(declare, [declare])
+
+  return all.map((opening) =>
+    createElement(NativeWindow, {
+      ...props,
+      key: opening.key,
+      onClose: (app) => {
+        // Gone first: asked for again in `onClose`, it is another window.
+        gone(opening)
+        onClose?.(app)
+      },
+      opening,
+      title:
+        typeof title === 'function' ? title(opening.params as never) : title,
+    })
+  )
+}
+
+/** A window that is open while it is rendered. */
+function NativeWindow({
+  children,
+  onClose,
+  onResize,
+  opening,
+  ...props
+}: WindowProps & { opening?: Opening }) {
   const [size, setSize] = useState<Size>({
     width: props.width ?? 800,
     height: props.height ?? 600,
   })
   const [lights, setLights] = useState<TrafficLights>(null)
   const [self] = useState(() => {
-    const id = nodeId()
+    // The one from when it was asked for: the host opens windows in the order of their ids.
+    const id = opening?.key ?? nodeId()
+    const app = windowApp(id)
 
-    return { id, app: windowApp(id) }
+    seen.window = true
+
+    if (opening) {
+      const { close, focus } = app.window
+
+      opening.focus = focus
+
+      Object.assign(app.window, {
+        id: opening.id,
+        params: opening.params,
+        // As the `onClick` of a button it is given an event and the app, and no result.
+        close: (result?: unknown, from?: Application) => {
+          if (!opening.answered) {
+            opening.answer(from?.window ? undefined : result)
+            close()
+          }
+        },
+      })
+    }
+
+    return { id, app }
   })
 
-  return createElement(
-    'window',
-    {
-      ...props,
-      self,
-      onClose: (_event: unknown, app: Application) => onClose?.(app),
-      onResize: (next: Size, app: Application) => {
-        setSize(next)
-        onResize?.(next, app)
-      },
-      // The host says how the window is whenever any of it changes, and this is one part.
-      onRuntime: ({ trafficLights: next }: Runtime['window']) =>
-        setLights((last) =>
-          JSON.stringify(last) === JSON.stringify(next) ? last : next
-        ),
-    },
+  return atRoot(
     createElement(
-      WindowSize.Provider,
+      'window',
       {
-        value: size,
+        ...props,
+        self,
+        onClose: (_event: unknown, app: Application) => onClose?.(app),
+        onResize: (next: Size, app: Application) => {
+          setSize(next)
+          onResize?.(next, app)
+        },
+        // The host says how the window is whenever any of it changes, and this is one part.
+        onRuntime: ({ trafficLights: next }: Runtime['window']) =>
+          setLights((last) =>
+            JSON.stringify(last) === JSON.stringify(next) ? last : next
+          ),
       },
       createElement(
-        Lights.Provider,
+        WindowSize.Provider,
         {
-          value: lights,
+          value: size,
         },
         createElement(
-          Handle.Provider,
+          Lights.Provider,
           {
-            value: self.app.window,
+            value: lights,
           },
-          children
+          createElement(
+            Handle.Provider,
+            {
+              value: self.app.window,
+            },
+            // One whose content is loading leaves the others, and what it is in, as they are.
+            createElement(Suspense, { fallback: null }, children)
+          )
         )
       )
     )
@@ -666,9 +791,22 @@ function useHandle(hook: string) {
  * The handle of the window this component is in, the same one as the window's `ref`: `close`,
  * `setTitle` and the rest. The window opens when its first render is shown, so call these from
  * an effect or a handler.
+ *
+ * In a window with an `id`, give it that `id` for what the window was opened with, as `params`,
+ * and a `close` that takes what to answer `openWindow` with.
  */
-export function useWindow(): WindowHandle {
-  return useHandle('useWindow')
+export function useWindow(): WindowHandle
+export function useWindow<Id extends WindowId>(id: Id): OpenedWindow<Id>
+export function useWindow(id?: string): WindowHandle {
+  const handle: WindowHandle & { id?: string } = useHandle('useWindow')
+
+  if (id !== undefined && id !== handle.id) {
+    throw new Error(
+      `react-gpui: useWindow('${id}') must be used inside <Window id="${id}">`
+    )
+  }
+
+  return handle
 }
 
 /**

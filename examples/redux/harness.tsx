@@ -64,7 +64,7 @@ class Boundary extends Component<
 
 export const stage: {
   show: (node: ReactNode) => void
-  /** Puts a `<Window>` beside the app's: one inside another is never opened. */
+  /** Puts a `<Window>` beside the app's. */
   open: (window: ReactNode) => void
 } = {
   show: () => undefined,

@@ -1,4 +1,4 @@
-export const description = 'A native window. It is open for as long as it is rendered.'
+export const description = 'A native window. It is open while it is rendered, or opened by its id.'
 
 ```tsx
 <Window
@@ -14,9 +14,56 @@ export const description = 'A native window. It is open for as long as it is ren
 
 Only `title` and `remSize` can change while a window is open. The other props are read when it opens.
 
+## Open and close
+
+There are two ways to have more than one window:
+
+- With an `id`, a window is opened by [`openWindow`](/docs/apis/open-window), from anywhere in the app, and can answer whoever opened it. This is for the windows an app has, such as its settings.
+- Without an `id`, it is open for as long as it is rendered. This is for one that follows the state of a component.
+
+A `<Window>` can be anywhere in the app, also inside another window. It is still a window of its own, with the React context of where it is. When a window with an `id` closes, the windows inside it close too.
+
+While what is in a window waits for something, as with React's `use`, the window is open and empty. Put a `<Suspense>` with a `fallback` in it to show something else.
+
+For one without an `id`, `onClose` is where your state hears that the user closed it. Take it out there, or it cannot be opened again:
+
+```tsx
+import {
+  Text,
+  View,
+  Window,
+} from '@react-gpui/core'
+import { useState } from 'react'
+
+export function Help() {
+  const [open, setOpen] =
+    useState(false)
+
+  return (
+    <View onClick={() => setOpen(true)}>
+      <Text>Help</Text>
+      {open ? (
+        <Window
+          onClose={() => setOpen(false)}
+          title="Help"
+        >
+          <Text>Ask us anything.</Text>
+        </Window>
+      ) : null}
+    </View>
+  )
+}
+```
+
 ## Props
 
 <Props of="WindowProps" />
+
+## With an id
+
+A `<Window>` with an `id` takes the same props without `ref`, and these:
+
+<Props of="DeclaredWindowProps" without="WindowProps" />
 
 ## Rem size
 

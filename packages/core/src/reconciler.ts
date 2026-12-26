@@ -683,7 +683,14 @@ const report = (kind: string) => (error: unknown) =>
 
 let container: unknown
 
-/** Mounts the app. Call it once, with an `<App>` at the root. */
+/** What React knows a portal by. The host has one root, whatever this is. */
+const PORTAL = {}
+
+/** Puts this at the root of the host's tree, wherever in the app it is rendered. */
+export const atRoot = (child: ReactNode): ReactNode =>
+  reconciler.createPortal(child, PORTAL, null, null)
+
+/** Mounts the app. Call it once, with an `<App>` in it. */
 export function render(element: ReactNode) {
   container ??= reconciler.createContainer(
     {},

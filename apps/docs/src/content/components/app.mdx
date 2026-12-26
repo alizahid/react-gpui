@@ -1,4 +1,4 @@
-export const description = 'The root of every app. Its children are windows and the menu bar.'
+export const description = 'The root of every app, with its windows and menu bar in it.'
 
 ```tsx
 import {
@@ -16,6 +16,8 @@ render(
   </App>
 )
 ```
+
+The [windows](/docs/components/window) can be anywhere in it. What they all need, such as translations or a store, goes around `<App>` or in it, above them.
 
 ## Props
 
