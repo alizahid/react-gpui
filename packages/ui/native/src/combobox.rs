@@ -33,15 +33,26 @@ pub fn combobox(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .items_center()
         // A press beside the field is one on it, unless something else there has taken it.
         .when(!node.flag("disabled", cx), |element| {
-            element.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                if !window.default_prevented()
-                    && let Some(field) = &*list.field.borrow()
-                {
-                    window.prevent_default();
-                    window.focus(field, cx);
-                    node.send("change", json!({ "open": true }), cx);
-                }
-            })
+            let clicked = list.clone();
+
+            element
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    if !window.default_prevented()
+                        && let Some(field) = &*list.field.borrow()
+                    {
+                        window.prevent_default();
+                        window.focus(field, cx);
+                        node.send("change", json!({ "open": true }), cx);
+                    }
+                })
+                // A button beside the field took the keyboard by the press, and may be gone by now.
+                .on_click(move |event, window, cx| {
+                    if matches!(event, ClickEvent::Mouse(_))
+                        && let Some(field) = &*clicked.field.borrow()
+                    {
+                        window.focus(field, cx);
+                    }
+                })
         })
         .children(node.contents(window, cx));
     let element = node.view(element, window, cx);
@@ -378,6 +389,27 @@ mod tests {
         left(&mut window, 200., 30.);
         assert!(open(&mut window, 3));
         assert_eq!(focused(&mut window), ["focus 5"]);
+    }
+
+    #[test]
+    fn a_button_beside_the_field_that_goes_by_a_press_leaves_the_field_the_keyboard() {
+        for shown in [false, true] {
+            let mut window = made(|_| ());
+
+            window.commit(stop(101, 3).into());
+            window.commit(json!([["insert", 3, 101, 5]]));
+
+            if shown {
+                window.key("down");
+            }
+
+            told(&mut window);
+            left(&mut window, 25., 30.);
+            assert_eq!(focused(&mut window), ["focus 101", "focus 5"]);
+            window.commit(json!([["remove", 3, 101]]));
+            window.key("b");
+            assert_eq!(lit(&mut window, 3).unwrap(), "Berlin");
+        }
     }
 
     #[test]
