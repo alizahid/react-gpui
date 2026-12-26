@@ -1199,8 +1199,8 @@ fn call(state: &mut State, started: Instant, op: &str, payload: Json) -> Option<
         "rows" => {
             let id = payload["id"].as_u64().unwrap_or(0) as u32;
             let pixels = |name: &str| px(payload[name].as_f64().unwrap_or(0.) as f32);
-            // Half of an odd count is a row too.
-            let index = payload["index"].as_f64().unwrap_or(0.) as usize;
+            // Half of an odd count is a row too, and JSON has no Infinity, which is the last.
+            let index = payload["index"].as_f64().unwrap_or(f64::MAX) as usize;
 
             match payload["to"].as_str() {
                 Some("row") => state.move_rows(id, |rows| rows.go(index, pixels("offset"))),

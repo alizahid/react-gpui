@@ -832,6 +832,27 @@ mod tests {
     }
 
     #[test]
+    fn a_place_past_the_end_of_a_list_is_its_end() {
+        for (kind, to) in [
+            ("list", "row"),
+            ("list", "nearest"),
+            ("uniform-list", "start"),
+        ] {
+            // Infinity is null in JSON.
+            for index in [Json::Null, json!(5000)] {
+                let mut window = window(kind, &json!({}), 980..1000, 20.);
+
+                window.call("rows", json!({ "id": LIST, "to": to, "index": index }));
+                window.draw();
+
+                let told = told(&mut window);
+
+                assert!(told.last().unwrap().ends_with("..1000"), "{to} {told:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_list_that_had_no_rows_shows_the_first_of_those_that_come() {
         for (props, shown) in [
             (json!({}), "0..5"),
