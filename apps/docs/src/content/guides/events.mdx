@@ -42,6 +42,8 @@ Every handler gets the event and then the app, with the window the event came fr
 
 `onMouseDownOut` is a press anywhere else in the window. It is what closes a [popover](/docs/guides/overlays).
 
+There are no events for the wheel, a pinch or the middle button. To follow the pointer while it is held, use a [drag](/docs/guides/drag-and-drop) without a `dragPreview`.
+
 ## Keyboard focus
 
 A view with an `onClick` takes focus: Tab reaches it, and Return or Space clicks it. Give any other view `focusable`, or a `tabIndex` to set its place in the order.
