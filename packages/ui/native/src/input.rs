@@ -53,7 +53,7 @@ pub struct Field<M: InputModeKind> {
     wide: Rc<Cell<Pixels>>,
     /// Where in the text a press on the padding was, while the button is held.
     from: Rc<Cell<Option<usize>>>,
-    _heard: [Subscription; 2],
+    _heard: [Subscription; 3],
 }
 
 impl<M: InputModeKind> Field<M> {
@@ -112,6 +112,25 @@ pub fn field<M: InputModeKind>(
                     && (!M::MULTI_LINE || *secondary || !shift && node.flag("submitOnEnter", cx))
                 {
                     node.send("submit", json!({ "value": state.read(cx).value() }), cx);
+                }
+            }),
+            // Tab selects all of one line, so that what is typed next takes its place. What gives
+            // the keyboard back, such as a dialog that closes, leaves the caret where it was.
+            // Not `observe_keystrokes`, which does not hear a Tab that has moved the keyboard.
+            cx.intercept_keystrokes({
+                let state = state.downgrade();
+
+                move |event, window, cx| {
+                    let Some(state) = state.upgrade() else { return };
+                    let focus = state.focus_handle(cx);
+
+                    if !M::MULTI_LINE && event.keystroke.key == "tab" && !focus.is_focused(window) {
+                        window.defer(cx, move |window, cx| {
+                            if focus.is_focused(window) {
+                                state.update(cx, |state, cx| state.select_all(window, cx));
+                            }
+                        });
+                    }
                 }
             }),
         ];
@@ -751,6 +770,7 @@ pub mod tests {
     };
 
     use super::*;
+    use crate::layer::tests::{answers, changes, dialog, triggers, turn};
 
     const RED: Option<[u8; 3]> = Some([255, 0, 0]);
     const GREEN: Option<[u8; 3]> = Some([0, 255, 0]);
@@ -872,8 +892,10 @@ pub mod tests {
             "value = /^\\d*$/.test(value) ? value : '12'",
         );
 
-        window.key("tab");
-        keys(&mut window, &["left", "a", "3", "cmd-z", "enter"]);
+        keys(
+            &mut window,
+            &["tab", "end", "left", "a", "3", "cmd-z", "enter"],
+        );
         assert_eq!(
             told(&mut window),
             [
@@ -888,6 +910,34 @@ pub mod tests {
     }
 
     #[test]
+    fn tab_into_one_line_selects_it_and_a_dialog_that_closes_does_not() {
+        let props = json!({ "defaultValue": "ab", "events": ["change"] });
+        let fields = ["ui.input", "ui.textarea", "ui.input"];
+        let fields = (5..).zip(fields).map(|(id, kind)| node(id, kind, &props));
+        let opens = [dialog(3, WINDOW, [200., 0.])];
+        let mut window = answers(fields.chain(triggers(&opens)).collect(), &opens);
+
+        keys(&mut window, &["tab", "x", "tab", "x", "tab", "tab"]);
+        keys(&mut window, &["shift-tab", "x", "y"]);
+        // Opened and closed over the last one.
+        turn(&mut window, 4, true);
+        window.key("escape");
+        window.draw();
+        window.key("z");
+        assert_eq!(
+            changes(&mut window),
+            [
+                r#"change 5 {"value":"x"}"#,
+                r#"change 6 {"value":"xab"}"#,
+                r#"change 7 {"value":"x"}"#,
+                r#"change 7 {"value":"xy"}"#,
+                r#"change 4 {"open":false}"#,
+                r#"change 7 {"value":"xyz"}"#,
+            ]
+        );
+    }
+
+    #[test]
     fn a_field_with_no_value_keeps_its_own_text() {
         let mut window = Harness::with(300., 200., &[crate::module]);
 
@@ -897,8 +947,10 @@ pub mod tests {
             "ui.input",
             &props(json!({ "defaultValue": "ab" })),
         )));
-        window.key("tab");
-        keys(&mut window, &["c", "shift-left", "backspace", "d"]);
+        keys(
+            &mut window,
+            &["tab", "end", "c", "shift-left", "backspace", "d"],
+        );
         assert_eq!(
             told(&mut window),
             ["focus 2", "change abc", "change ab", "change abd"]
@@ -1209,7 +1261,7 @@ pub mod tests {
             field.commit(json!([["props", 2, props(json!({ "value": "hi there" }))]]));
             field.draw();
             assert_eq!(
-                typed(&mut field, &["tab", "x"])[1..],
+                typed(&mut field, &["tab", "end", "x"])[1..],
                 ["change hi therex"],
                 "{kind}"
             );
@@ -1240,7 +1292,7 @@ pub mod tests {
 
         let state = kept::<input::InputMode>(&mut window);
 
-        window.key("tab");
+        keys(&mut window, &["tab", "end"]);
 
         for text in ["k", "ka", "か"] {
             window.update(|window, cx| {
@@ -1313,7 +1365,7 @@ pub mod tests {
         ] {
             let mut window = window("ui.input", &props(json!({ "value": "1234" })), with);
 
-            window.key("tab");
+            typed(&mut window, &["tab", "end"]);
             assert_eq!(typed(&mut window, all).last().unwrap(), last, "{all:?}");
         }
     }
@@ -1694,7 +1746,7 @@ pub mod tests {
         ] {
             let mut window = window("ui.input", &props(json!({ "value": value })), "");
 
-            window.key("tab");
+            typed(&mut window, &["tab", "end"]);
             assert_eq!(typed(&mut window, keys).last().unwrap(), last, "{keys:?}");
         }
     }
@@ -1705,7 +1757,7 @@ pub mod tests {
         let props = props(json!({ "value": value, "secure": true }));
         let mut window = window("ui.input", &props, "");
 
-        window.key("tab");
+        typed(&mut window, &["tab", "end"]);
         assert_eq!(
             typed(&mut window, &["left", "!"]).last().unwrap(),
             "change \u{5d0}\u{5d1}!\u{5d2}"
