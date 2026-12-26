@@ -19,7 +19,7 @@ export interface ChartHoverEvent {
   /** Which row of the data it is, or which slice, and null once the pointer is on none. */
   index: number | null
   type: 'hover'
-  /** What `ChartTooltip` gets, and empty once the pointer is on none. */
+  /** What `Chart.Tooltip` gets, and empty once the pointer is on none. */
   values: (number | null)[]
 }
 
@@ -58,14 +58,14 @@ const NativeTooltip = requireNativeComponent<
 >('ui.chart-tooltip')
 
 /** The error of a part that React was left to render, as no chart has read it. */
-export const lost = (part: string, chart = 'Chart') =>
+export const lost = (part: string) =>
   new Error(
-    `a <${part}> has to be right inside a <${chart}>, and not in another component there`
+    `the ${part} of a chart has to be right inside its Root, and not in another component there`
   )
 
 /** What shows by the pointer, over a chart. */
 export function ChartTooltip(_: ChartTooltipProps): ReactNode {
-  throw lost('ChartTooltip')
+  throw lost('Tooltip')
 }
 
 /** What Rust is given of every chart, besides what it draws. */

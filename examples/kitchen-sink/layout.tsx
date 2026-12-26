@@ -1,18 +1,6 @@
 import { StyleSheet, Text, View } from '@react-gpui/core'
 import type { GridArea } from '@react-gpui/ui'
-import {
-  GridDragHandle,
-  GridItem,
-  GridLayout,
-  GridPlaceholder,
-  GridResizeHandle,
-  NavPage,
-  NavStack,
-  Presence,
-  Resizable,
-  ResizableHandle,
-  ResizablePanel,
-} from '@react-gpui/ui'
+import { GridLayout, NavStack, Presence, Resizable } from '@react-gpui/ui'
 import { useContext, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
 
@@ -52,8 +40,8 @@ function Panels() {
           onPress={() => setFiles(!files)}
         />
       </View>
-      <Resizable style={[styles.frame, { borderColor: colors.border }]}>
-        <ResizablePanel
+      <Resizable.Root style={[styles.frame, { borderColor: colors.border }]}>
+        <Resizable.Panel
           defaultSize={200}
           fixed
           maxSize="50%"
@@ -63,26 +51,30 @@ function Panels() {
           style={styles.panel}
         >
           <Text style={{ color: colors.muted }}>{`Files, ${size} pixels`}</Text>
-        </ResizablePanel>
-        <ResizableHandle
+        </Resizable.Panel>
+        <Resizable.Handle
           aria-label="Width of the files"
           style={{ width: 5, background: handle }}
         />
-        <ResizablePanel>
-          <Resizable orientation="vertical">
-            <ResizablePanel minSize={60} style={styles.panel}>
+        <Resizable.Panel>
+          <Resizable.Root orientation="vertical">
+            <Resizable.Panel minSize={60} style={styles.panel}>
               <Text style={{ color: colors.text }}>Text</Text>
-            </ResizablePanel>
-            <ResizableHandle
+            </Resizable.Panel>
+            <Resizable.Handle
               aria-label="Height of the terminal"
               style={{ height: 5, background: handle }}
             />
-            <ResizablePanel defaultSize="35%" minSize={40} style={styles.panel}>
+            <Resizable.Panel
+              defaultSize="35%"
+              minSize={40}
+              style={styles.panel}
+            >
               <Text style={{ color: colors.muted }}>Terminal</Text>
-            </ResizablePanel>
-          </Resizable>
-        </ResizablePanel>
-      </Resizable>
+            </Resizable.Panel>
+          </Resizable.Root>
+        </Resizable.Panel>
+      </Resizable.Root>
     </Card>
   )
 }
@@ -108,7 +100,7 @@ function Dashboard() {
         />
         <Button label="Reset" onPress={() => setAreas(boxes)} />
       </View>
-      <GridLayout
+      <GridLayout.Root
         areas={areas}
         cols={6}
         duration={150}
@@ -116,11 +108,11 @@ function Dashboard() {
         onChange={(event) => setAreas(event.areas)}
         style={{ gap: spacing.sm }}
       >
-        <GridPlaceholder
+        <GridLayout.Placeholder
           style={{ borderRadius: 8, background: colors.border }}
         />
         {areas.map(({ id }) => (
-          <GridItem
+          <GridLayout.Item
             aria-label={id}
             id={id}
             key={id}
@@ -136,16 +128,18 @@ function Dashboard() {
               opacity: { default: 1, ':dragging': 0.9 },
             }}
           >
-            <GridDragHandle
+            <GridLayout.DragHandle
               style={{
                 padding: spacing.sm,
                 cursor: locked ? 'arrow' : 'open-hand',
               }}
             >
               <Text style={{ color: colors.text }}>{id}</Text>
-            </GridDragHandle>
+            </GridLayout.DragHandle>
             {locked ? null : (
-              <GridResizeHandle style={{ width: 16, height: 16, padding: 4 }}>
+              <GridLayout.ResizeHandle
+                style={{ width: 16, height: 16, padding: 4 }}
+              >
                 <View
                   style={{
                     flex: 1,
@@ -153,11 +147,11 @@ function Dashboard() {
                     background: colors.muted,
                   }}
                 />
-              </GridResizeHandle>
+              </GridLayout.ResizeHandle>
             )}
-          </GridItem>
+          </GridLayout.Item>
         ))}
-      </GridLayout>
+      </GridLayout.Root>
     </Card>
   )
 }
@@ -204,12 +198,12 @@ function Folders() {
 
   return (
     <Card title="a stack of pages">
-      <NavStack
+      <NavStack.Root
         duration={400}
         style={[styles.frame, { height: 160, borderColor: colors.border }]}
       >
         {path.map((name, at) => (
-          <NavPage
+          <NavStack.Page
             aria-label={name}
             // biome-ignore lint/suspicious/noArrayIndexKey: a page is known by how deep it is
             key={at}
@@ -239,9 +233,9 @@ function Folders() {
                 />
               )}
             </View>
-          </NavPage>
+          </NavStack.Page>
         ))}
-      </NavStack>
+      </NavStack.Root>
     </Card>
   )
 }

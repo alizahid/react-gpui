@@ -7,22 +7,7 @@ import {
   View,
 } from '@react-gpui/core'
 import type { ChartHover } from '@react-gpui/ui'
-import {
-  Chart,
-  ChartArea,
-  ChartBar,
-  ChartGrid,
-  ChartLine,
-  ChartTooltip,
-  ChartXAxis,
-  ChartYAxis,
-  PieChart,
-  PieSlice,
-  RadarChart,
-  SankeyChart,
-  SankeyLink,
-  SankeyNode,
-} from '@react-gpui/ui'
+import { Chart, PieChart, RadarChart, SankeyChart } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useContext, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
@@ -78,7 +63,7 @@ function tip(
   say: (hover: ChartHover) => ReactNode
 ) {
   return (
-    <ChartTooltip
+    <Chart.Tooltip
       cursor={colors.muted}
       style={{
         paddingX: spacing.sm,
@@ -92,7 +77,7 @@ function tip(
       {(hover) => (
         <Text style={{ color: colors.text, fontSize: 13 }}>{say(hover)}</Text>
       )}
-    </ChartTooltip>
+    </Chart.Tooltip>
   )
 }
 
@@ -133,11 +118,11 @@ function Lines() {
 
   return (
     <Card title="a chart, by the day" wide>
-      <Chart aria-label="Visits by day" data={data} style={style} x="at">
-        <ChartGrid stroke={colors.border} />
-        <ChartXAxis stroke={colors.muted} />
-        <ChartYAxis format={(visits) => `${visits / 1000}k`} />
-        <ChartArea
+      <Chart.Root aria-label="Visits by day" data={data} style={style} x="at">
+        <Chart.Grid stroke={colors.border} />
+        <Chart.XAxis stroke={colors.muted} />
+        <Chart.YAxis format={(visits) => `${visits / 1000}k`} />
+        <Chart.Area
           curve="smooth"
           fill={linearGradient(
             180,
@@ -155,7 +140,7 @@ function Lines() {
         )}
         {/* What is no part of the chart is drawn over it. */}
         {empty ? <Text>Nobody was here yet</Text> : null}
-      </Chart>
+      </Chart.Root>
       <View style={{ flexDirection: 'row' }}>
         <Button
           label={empty ? 'Show the visits' : 'Show none'}
@@ -171,25 +156,25 @@ function Bars() {
 
   return (
     <Card title="bars, stacked and beside each other">
-      <Chart
+      <Chart.Root
         aria-label="Sales by quarter"
         barGap={2}
         data={quarters}
         style={style}
         x="quarter"
       >
-        <ChartGrid stroke={colors.border} />
-        <ChartXAxis />
-        <ChartYAxis />
-        <ChartBar fill={hues.blue} stack="sales" y="desktop" />
-        <ChartBar fill={hues.green} radius={4} stack="sales" y="mobile" />
-        <ChartBar fill={hues.orange} radius={4} y="change" />
+        <Chart.Grid stroke={colors.border} />
+        <Chart.XAxis />
+        <Chart.YAxis />
+        <Chart.Bar fill={hues.blue} stack="sales" y="desktop" />
+        <Chart.Bar fill={hues.green} radius={4} stack="sales" y="mobile" />
+        <Chart.Bar fill={hues.orange} radius={4} y="change" />
         {tip(
           colors,
           ({ index, values: [desktop, mobile, change] }) =>
             `${quarters[index]?.quarter}: ${desktop} + ${mobile}, ${change}%`
         )}
-      </Chart>
+      </Chart.Root>
       <Legend
         items={{
           Desktop: hues.blue,
@@ -216,7 +201,7 @@ function Ring() {
 
   return (
     <Card title="a ring">
-      <PieChart
+      <PieChart.Root
         aria-label="Costs"
         gap={2}
         innerRadius="65%"
@@ -224,7 +209,7 @@ function Ring() {
         style={style}
       >
         {costs.map((cost) => (
-          <PieSlice
+          <PieChart.Slice
             aria-label={cost.name}
             fill={cost.fill}
             key={cost.name}
@@ -235,7 +220,7 @@ function Ring() {
           <Text style={{ color: colors.text, fontSize: 24 }}>{value}</Text>
           <Text>{name}</Text>
         </View>
-      </PieChart>
+      </PieChart.Root>
       <Legend
         items={Object.fromEntries(costs.map((cost) => [cost.name, cost.fill]))}
       />
@@ -248,16 +233,21 @@ function Radar() {
 
   return (
     <Card title="around a middle">
-      <RadarChart aria-label="Skills" data={skills} style={style} x="skill">
-        <ChartGrid axis="both" stroke={colors.border} />
-        <ChartXAxis />
-        <ChartArea
+      <RadarChart.Root
+        aria-label="Skills"
+        data={skills}
+        style={style}
+        x="skill"
+      >
+        <RadarChart.Grid axis="both" stroke={colors.border} />
+        <RadarChart.XAxis />
+        <RadarChart.Area
           fill={`${hues.blue}44`}
           stroke={hues.blue}
           strokeWidth={2}
           y="now"
         />
-        <ChartLine
+        <RadarChart.Line
           dash={[4, 3]}
           stroke={hues.orange}
           strokeWidth={2}
@@ -268,7 +258,7 @@ function Radar() {
           ({ index, values: [now, last] }) =>
             `${skills[index]?.skill}: ${now}, and ${last} last year`
         )}
-      </RadarChart>
+      </RadarChart.Root>
       <Legend items={{ Now: hues.blue, 'Last year': hues.orange }} />
     </Card>
   )
@@ -290,16 +280,21 @@ function Flows() {
 
   return (
     <Card title="from where to where" wide>
-      <SankeyChart aria-label="Visitors" gap={24} nodeWidth={8} style={style}>
+      <SankeyChart.Root
+        aria-label="Visitors"
+        gap={24}
+        nodeWidth={8}
+        style={style}
+      >
         {places.map((place) => (
-          <SankeyNode
+          <SankeyChart.Node
             fill={place === 'Left' ? colors.muted : hues.blue}
             id={place}
             key={place}
           />
         ))}
         {flows.map(({ source, target, value }) => (
-          <SankeyLink
+          <SankeyChart.Link
             fill={target === 'Left' ? `${colors.muted}44` : `${hues.blue}44`}
             key={`${source} ${target}`}
             source={source}
@@ -315,7 +310,7 @@ function Flows() {
             ? `${flow.source} to ${flow.target}: ${values[0]}`
             : `${places[index]}: ${values[0]}`
         })}
-      </SankeyChart>
+      </SankeyChart.Root>
     </Card>
   )
 }

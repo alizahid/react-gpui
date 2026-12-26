@@ -3,7 +3,7 @@
 
 import type { ListHandle } from '@react-gpui/core'
 import { App, List, render, Text, View, Window } from '@react-gpui/core'
-import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import { Scrollbar, TextField } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Provider } from 'react-redux'
@@ -109,7 +109,7 @@ function Todos() {
           </View>
         ))
       )}
-      <Input
+      <TextField
         onChange={(event) => setTitle(event.value)}
         onSubmit={() => {
           add(title)
@@ -196,7 +196,7 @@ function Results() {
           }}
           style={{ flex: 1 }}
         />
-        <Scrollbar
+        <Scrollbar.Root
           style={{
             position: 'absolute',
             top: 0,
@@ -206,10 +206,10 @@ function Results() {
           }}
           target={list}
         >
-          <ScrollbarThumb
+          <Scrollbar.Thumb
             style={{ borderRadius: 3, background: colors.muted }}
           />
-        </Scrollbar>
+        </Scrollbar.Root>
       </View>
       <View style={{ height: 130, overflow: 'hidden' }}>{shown}</View>
     </View>

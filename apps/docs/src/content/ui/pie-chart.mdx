@@ -2,11 +2,7 @@ export const description = 'The parts of a whole, as a pie or a ring'
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import {
-  ChartTooltip,
-  PieChart,
-  PieSlice,
-} from '@react-gpui/ui'
+import { PieChart } from '@react-gpui/ui'
 
 const costs = [
   {
@@ -28,14 +24,14 @@ const costs = [
 
 export function Costs() {
   return (
-    <PieChart
+    <PieChart.Root
       aria-label="Costs"
       gap={2}
       innerRadius="60%"
       style={{ height: 200 }}
     >
       {costs.map(({ color, name, value }) => (
-        <PieSlice
+        <PieChart.Slice
           aria-label={name}
           fill={color}
           key={name}
@@ -43,7 +39,7 @@ export function Costs() {
         />
       ))}
       <Text>1500 in all</Text>
-      <ChartTooltip
+      <PieChart.Tooltip
         style={{
           padding: 8,
           background: '#ffffff',
@@ -54,8 +50,8 @@ export function Costs() {
             {`${costs[index]?.name}: ${values[0]}`}
           </Text>
         )}
-      </ChartTooltip>
-    </PieChart>
+      </PieChart.Tooltip>
+    </PieChart.Root>
   )
 }
 ```
@@ -66,23 +62,23 @@ The slices go clockwise from the top, in their order. Each is as big as its `val
 
 With an `innerRadius` it is a ring. What is not a part of the chart is drawn over it, in the middle, which is where the text goes here.
 
-The slices have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns a `PieSlice` throws an error. There is no text on the slices, and nothing moves when they change.
+The slices have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns a `PieChart.Slice` throws an error. There is no text on the slices, and nothing moves when they change.
 
-The `ChartTooltip` shows by the pointer while that is on a slice. What it takes is in [Chart](/docs/ui/chart#charttooltip). The `index` is that of the slice, those of 0 counted too, and `values` has its one value.
+The `PieChart.Tooltip` shows by the pointer while that is on a slice. What it takes is in [Chart](/docs/ui/chart#charttooltip). The `index` is that of the slice, those of 0 counted too, and `values` has its one value.
 
 A screen reader finds a figure, called by the `aria-label` of the chart, with a line for each slice, such as `Rent: 900`.
 
 ## Props
 
-### PieChart
+### PieChart.Root
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="PieChartProps" without="Interactions AccessibilityProps Moves" />
+<Props of="PieChartRootProps" without="Interactions AccessibilityProps Moves" />
 
-### PieSlice
+### PieChart.Slice
 
-<Props of="PieSliceProps" />
+<Props of="PieChartSliceProps" />
 
 ## Event
 

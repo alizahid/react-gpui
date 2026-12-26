@@ -102,9 +102,9 @@ function Place({
  * behind each other, the last in front, and apart by the `gap` of its style while the pointer or
  * the keyboard is in them. Give it a `width`.
  *
- * What is directly in it, or in a fragment there, are `Toast`s, or components of the app's that
- * are one, each with a `key`. One the app no longer has there stays until its exit is over, as it
- * was last.
+ * What is directly in it, or in a fragment there, are `Toast.Root`s, or components of the app's
+ * that are one, each with a `key`. One the app no longer has there stays until its exit is over, as
+ * it was last.
  */
 export function ToastStack({
   align = 'end',
@@ -158,11 +158,11 @@ export interface ToastEvent {
 }
 
 // It keeps Escape, and it is never off.
-export interface ToastProps
+export interface ToastRootProps
   extends Omit<ControlProps, 'disabled' | 'onKeyDown' | 'role' | 'spring'> {
   /**
    * When its time is up, or Escape is pressed with the keyboard in it. It stays until the app
-   * takes it out of the `ToastStack`.
+   * takes it out of the `Toast.Stack`.
    */
   onClose?: Handler<ToastEvent>
   /**
@@ -185,7 +185,7 @@ export interface ToastProps
 }
 
 const NativeToast = requireNativeComponent<
-  Omit<ToastProps, 'role' | 'spring' | 'timeout'> & {
+  Omit<ToastRootProps, 'role' | 'spring' | 'timeout'> & {
     alert: boolean
     closes: boolean
     entering: boolean
@@ -195,17 +195,17 @@ const NativeToast = requireNativeComponent<
 >('ui.toast')
 
 /**
- * Something that has happened, in a `ToastStack`. `:entering` is for the frame it is first drawn
+ * Something that has happened, in a `Toast.Stack`. `:entering` is for the frame it is first drawn
  * in, and `:exiting` for as long as it goes. Tab comes to it, and a press on it leaves the keyboard
  * where it is.
  */
-export function Toast({
+export function ToastRoot({
   onClose,
   role = 'Status',
   spring,
   timeout,
   ...props
-}: ToastProps) {
+}: ToastRootProps) {
   const { held } = useContext(InStack)
   const exiting = useContext(Exiting)
   const entering = useEntering(true)

@@ -1,6 +1,6 @@
 import { StyleSheet, Svg, Text, View } from '@react-gpui/core'
 import type { TreeHandle } from '@react-gpui/ui'
-import { Tree, TreeItem, TreeItemTrigger } from '@react-gpui/ui'
+import { Tree } from '@react-gpui/ui'
 import { useContext, useRef, useState } from 'react'
 import { Bar, Button, Card, Colors, spacing } from './kit'
 
@@ -83,7 +83,7 @@ export function Trees() {
   return (
     <Card title="a tree of a hundred thousand files" wide>
       <View style={{ height: 260, flexDirection: 'row', gap: 4 }}>
-        <Tree
+        <Tree.Root
           aria-label="Files"
           defaultExpanded={['src']}
           items={items}
@@ -97,7 +97,7 @@ export function Trees() {
           onSelect={(event) => setChosen(event.selected)}
           ref={tree}
           renderItem={({ depth, item, open, selected }) => (
-            <TreeItem
+            <Tree.Item
               style={[
                 styles.row,
                 {
@@ -115,7 +115,7 @@ export function Trees() {
                 },
               ]}
             >
-              <TreeItemTrigger style={styles.arrow}>
+              <Tree.ItemTrigger style={styles.arrow}>
                 <Svg
                   fill="none"
                   stroke="currentColor"
@@ -124,12 +124,12 @@ export function Trees() {
                 >
                   <path d={open ? 'm6 9 6 6 6-6' : 'm9 6 6 6-6 6'} />
                 </Svg>
-              </TreeItemTrigger>
+              </Tree.ItemTrigger>
               <Text>{item.name}</Text>
               {open && item.children?.length === 0 && (
                 <Text style={{ opacity: 0.6 }}>Loading</Text>
               )}
-            </TreeItem>
+            </Tree.Item>
           )}
           selected={chosen}
           style={{ flex: 1 }}

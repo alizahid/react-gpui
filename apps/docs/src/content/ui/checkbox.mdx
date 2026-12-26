@@ -5,17 +5,14 @@ import {
   Svg,
   Text,
 } from '@react-gpui/core'
-import {
-  Checkbox,
-  CheckboxIndicator,
-} from '@react-gpui/ui'
+import { Checkbox } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function News() {
   const [on, setOn] = useState(false)
 
   return (
-    <Checkbox
+    <Checkbox.Root
       checked={on}
       onChange={(event) =>
         setOn(event.checked)
@@ -31,7 +28,7 @@ export function News() {
         },
       }}
     >
-      <CheckboxIndicator
+      <Checkbox.Indicator
         style={{
           width: 16,
           height: 16,
@@ -54,9 +51,9 @@ export function News() {
         >
           <path d="m4 8 3 3 5-6" />
         </Svg>
-      </CheckboxIndicator>
+      </Checkbox.Indicator>
       <Text>Send me news</Text>
-    </Checkbox>
+    </Checkbox.Root>
   )
 }
 ```
@@ -81,11 +78,17 @@ To a screen reader it is a checkbox, named by the text in it. One with no text n
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="CheckboxProps" without="Interactions AccessibilityProps Moves" />
+### Checkbox.Root
 
-A `CheckboxIndicator` takes what a [`<View>`](/docs/components/view) does.
+<Props of="CheckboxRootProps" without="Interactions AccessibilityProps Moves" />
+
+### Checkbox.Indicator
+
+It takes what a [`<View>`](/docs/components/view) does.
 
 ## Handle
+
+What a `ref` on a `Checkbox.Root` gives
 
 <Props of="FocusHandle" />
 

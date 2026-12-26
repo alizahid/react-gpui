@@ -10,7 +10,7 @@ export const description = 'Show something over the rest of the window.'
 | [`Dialog`](/docs/ui/dialog) | Something that has to be done or closed first |
 | [`AlertDialog`](/docs/ui/alert-dialog) | A dialog that wants an answer |
 | [`Sheet`](/docs/ui/sheet) | A dialog at a side of the window |
-| [`ToastStack`](/docs/ui/toast) | What has happened, said for a while |
+| [`Toast`](/docs/ui/toast) | What has happened, said for a while |
 | [`Select`](/docs/ui/select) | A list to choose from |
 | [`Combobox`](/docs/ui/combobox) | A field with a list that narrows as you type |
 | [`DatePicker`](/docs/ui/date-picker) | A button that opens a calendar |
@@ -56,7 +56,7 @@ import {
   Text,
   View,
 } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function FileName() {
@@ -65,7 +65,7 @@ export function FileName() {
 
   return (
     <View>
-      <Input
+      <TextField
         aria-label="File name"
         invalid={wrong}
         onChange={(event) =>
@@ -117,8 +117,6 @@ import {
 } from '@react-gpui/core'
 import {
   Popover,
-  PopoverClose,
-  PopoverPopup,
   Toolbar,
 } from '@react-gpui/ui'
 import { useState } from 'react'
@@ -169,24 +167,24 @@ export function File({
           key={`${menu.x}, ${menu.y}`}
           position={menu}
         >
-          <Popover
+          <Popover.Root
             onChange={() =>
               setMenu(null)
             }
             open
           >
-            <PopoverPopup
+            <Popover.Popup
               align="start"
               aria-label={name}
               role="Menu"
               style={styles.menu}
             >
-              <Toolbar
+              <Toolbar.Root
                 orientation="vertical"
                 role="GenericContainer"
               >
                 {actions.map((action) => (
-                  <PopoverClose
+                  <Popover.Close
                     key={action}
                     onClick={() =>
                       console.log(
@@ -198,11 +196,11 @@ export function File({
                     style={styles.item}
                   >
                     <Text>{action}</Text>
-                  </PopoverClose>
+                  </Popover.Close>
                 ))}
-              </Toolbar>
-            </PopoverPopup>
-          </Popover>
+              </Toolbar.Root>
+            </Popover.Popup>
+          </Popover.Root>
         </Anchored>
       ) : null}
     </View>
@@ -214,7 +212,7 @@ The `role` of the toolbar keeps it from a screen reader, so that the items are t
 
 A right press while a menu is open says where the next one goes, and only then closes the open one. The `key` makes them two menus, so that the new one stays.
 
-A drop-down menu is the same popup in a `Popover` with a `PopoverTrigger`, and with no `open` and no `<Anchored>`.
+A drop-down menu is the same popup in a `Popover.Root` with a `Popover.Trigger`, and with no `open` and no `<Anchored>`.
 
 ## The system's own
 

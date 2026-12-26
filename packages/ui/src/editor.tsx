@@ -3,7 +3,7 @@ import { native, requireNativeComponent } from '@react-gpui/core'
 import type { ReactNode, Ref } from 'react'
 import { useImperativeHandle, useMemo, useRef } from 'react'
 import type { Handler } from './control'
-import type { FieldProps } from './input'
+import type { FieldProps } from './text-field'
 
 /**
  * Two places in the text of an `Editor`, counted as JavaScript counts them:

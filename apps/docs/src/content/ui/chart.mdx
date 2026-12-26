@@ -2,15 +2,7 @@ export const description = 'Lines, areas and bars of the same rows, on two axes'
 
 ```tsx
 import { StyleSheet, Text } from '@react-gpui/core'
-import {
-  Chart,
-  ChartBar,
-  ChartGrid,
-  ChartLine,
-  ChartTooltip,
-  ChartXAxis,
-  ChartYAxis,
-} from '@react-gpui/ui'
+import { Chart } from '@react-gpui/ui'
 
 const months = [
   { month: 'Jan', sales: 40, visits: 120 },
@@ -35,26 +27,26 @@ const styles = StyleSheet.create({
 
 export function Year() {
   return (
-    <Chart
+    <Chart.Root
       aria-label="Visits and sales"
       data={months}
       style={styles.chart}
       x="month"
     >
-      <ChartGrid stroke="#e2e8f0" />
-      <ChartXAxis stroke="#94a3b8" />
-      <ChartYAxis />
-      <ChartBar
+      <Chart.Grid stroke="#e2e8f0" />
+      <Chart.XAxis stroke="#94a3b8" />
+      <Chart.YAxis />
+      <Chart.Bar
         fill="#93c5fd"
         radius={4}
         y="visits"
       />
-      <ChartLine
+      <Chart.Line
         stroke="#db2777"
         strokeWidth={2}
         y="sales"
       />
-      <ChartTooltip
+      <Chart.Tooltip
         cursor="#94a3b8"
         style={styles.tooltip}
       >
@@ -63,8 +55,8 @@ export function Year() {
             {`${months[index]?.month}: ${values.join(', ')}`}
           </Text>
         )}
-      </ChartTooltip>
-    </Chart>
+      </Chart.Tooltip>
+    </Chart.Root>
   )
 }
 ```
@@ -73,7 +65,7 @@ A chart is as big as its style says, so give it a `height`. Its text has the fon
 
 `data` is one object for each row. `x` is the field that says where a row is, and `y` the field that a line, an area or a bar draws. They are drawn in their order, the last on top. The grid is behind them all.
 
-The parts have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns a `ChartLine` does not work, and throws an error that says so. A function that returns one does. The parts take no `style` and no events, but for the `ChartTooltip`, which is a view.
+The parts have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns a `Chart.Line` does not work, and throws an error that says so. A function that returns one does. The parts take no `style` and no events, but for the `Chart.Tooltip`, which is a view.
 
 Anything else inside the chart is drawn over it, in the middle. That is a place for what to say when there are no rows.
 
@@ -90,19 +82,14 @@ What the x axis does goes by what is in the field:
 | text | A name for each row, one after the other. `min` and `max` do nothing. |
 | numbers | From the lowest to the highest, each row where its number is |
 | `Date`s | The same, with ticks at the start of a day, a month and so on |
-| anything, with a `ChartBar` in the chart | A place for each row, all as wide |
+| anything, with a `Chart.Bar` in the chart | A place for each row, all as wide |
 
 Sort the rows by a number or a date yourself. A line goes from one to the next in the order they are in.
 
 `format` says what is written for a value. Without it a number is written as JavaScript does, and a date in no language: `2024`, `2024-02`, `02-05` or `14:30`, by how far apart the ticks are. Dates that are all at midnight in UTC, as `new Date('2024-02-05')` is, are read in UTC. Others are in the time zone of the system.
 
 ```tsx
-import {
-  Chart,
-  ChartArea,
-  ChartXAxis,
-  ChartYAxis,
-} from '@react-gpui/ui'
+import { Chart } from '@react-gpui/ui'
 
 const days = [
   { at: new Date('2024-02-05'), price: 41.5 },
@@ -113,30 +100,30 @@ const days = [
 
 export function Price() {
   return (
-    <Chart
+    <Chart.Root
       aria-label="Price"
       data={days}
       style={{ height: 160 }}
       x="at"
     >
-      <ChartXAxis
+      <Chart.XAxis
         format={(at: Date) =>
           `${at.getUTCDate()}.`
         }
       />
-      <ChartYAxis
+      <Chart.YAxis
         format={(price) =>
           `$${price.toFixed(2)}`
         }
         ticks={3}
       />
-      <ChartArea
+      <Chart.Area
         curve="smooth"
         fill="#2563eb33"
         stroke="#2563eb"
         y="price"
       />
-    </Chart>
+    </Chart.Root>
   )
 }
 ```
@@ -154,7 +141,7 @@ Bars are beside each other, `barGap` apart. Those with the same `stack` are on t
 `fill` can be a function of a bar's row, for one that has a colour of its own:
 
 ```tsx
-import { Chart, ChartBar } from '@react-gpui/ui'
+import { Chart } from '@react-gpui/ui'
 
 const weeks = [
   { change: 12 },
@@ -164,12 +151,12 @@ const weeks = [
 
 export function Changes() {
   return (
-    <Chart
+    <Chart.Root
       aria-label="Changes by week"
       data={weeks}
       style={{ height: 80 }}
     >
-      <ChartBar
+      <Chart.Bar
         fill={(row: { change: number }) =>
           row.change < 0
             ? '#dc2626'
@@ -177,14 +164,14 @@ export function Changes() {
         }
         y="change"
       />
-    </Chart>
+    </Chart.Root>
   )
 }
 ```
 
 ## The tooltip
 
-`ChartTooltip` shows beside the row that the pointer is nearest to, and follows the pointer up and down. Its child is a function of what is there: the `index` of the row, and one value for each line, area and bar, in their order. It is drawn over the window and stays in it, on the other side of the row where there is no room.
+`Chart.Tooltip` shows beside the row that the pointer is nearest to, and follows the pointer up and down. Its child is a function of what is there: the `index` of the row, and one value for each line, area and bar, in their order. It is drawn over the window and stays in it, on the other side of the row where there is no room.
 
 `onHover` on the chart tells the same, for a legend or anything else outside. It is called when the pointer comes to another row, and with an `index` of `null` when it leaves them, as it does over the text of an axis. A chart that is `disabled` has no tooltip and calls nothing.
 
@@ -196,7 +183,7 @@ A chart of 10,000 rows is drawn in a few milliseconds: of the rows in one pixel,
 
 ## Screen readers
 
-Give the chart an `aria-label`. A screen reader then finds a figure with that name, and in it a line for each row, such as `Jan: visits 120, sales 40`. It is written with the `format` of each axis, whether that is shown or not. The names are those of the fields, unless the `ChartLine`, `ChartArea` or `ChartBar` has an `aria-label`. Of more than 100 rows it gets every second one, or every third, and so on.
+Give the chart an `aria-label`. A screen reader then finds a figure with that name, and in it a line for each row, such as `Jan: visits 120, sales 40`. It is written with the `format` of each axis, whether that is shown or not. The names are those of the fields, unless the `Chart.Line`, `Chart.Area` or `Chart.Bar` has an `aria-label`. Of more than 100 rows it gets every second one, or every third, and so on.
 
 The keyboard does not go from row to row.
 
@@ -208,35 +195,35 @@ For parts of a whole there is [`PieChart`](/docs/ui/pie-chart), for the same row
 
 ## Props
 
-### Chart
+### Chart.Root
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="ChartProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ChartRootProps" without="Interactions AccessibilityProps Moves" />
 
-### ChartLine
+### Chart.Line
 
 <Props of="ChartLineProps" />
 
-### ChartArea
+### Chart.Area
 
 <Props of="ChartAreaProps" />
 
-### ChartBar
+### Chart.Bar
 
 <Props of="ChartBarProps" />
 
-### ChartXAxis and ChartYAxis
+### Chart.XAxis and Chart.YAxis
 
 `Value` is what is in the field: a number, text or a `Date` along the x axis, and a number up the y axis.
 
 <Props of="ChartAxisProps" />
 
-### ChartGrid
+### Chart.Grid
 
 <Props of="ChartGridProps" />
 
-### ChartTooltip
+### Chart.Tooltip
 
 As well as what a [`<View>`](/docs/components/view) takes:
 

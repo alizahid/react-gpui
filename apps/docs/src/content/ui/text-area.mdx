@@ -1,11 +1,11 @@
 export const description = 'A text field of many lines'
 
 ```tsx
-import { Textarea } from '@react-gpui/ui'
+import { TextArea } from '@react-gpui/ui'
 
 export function Message() {
   return (
-    <Textarea
+    <TextArea
       autoResize
       maxRows={8}
       onSubmit={({ value }) =>
@@ -25,7 +25,7 @@ export function Message() {
 
 The text wraps, Return starts a line, and Command with Return submits, or Control with Return on Windows and Linux. With `submitOnEnter`, Return submits and Shift with Return starts a line. Tab goes to the next field.
 
-It has no look of its own, as an [`Input`](/docs/ui/input) has none, and `value` and `defaultValue` work as they do there. `textAlign` does nothing here: a line starts at the left, or at the right in a language that is written from there.
+It has no look of its own, as a [`TextField`](/docs/ui/text-field) has none, and `value` and `defaultValue` work as they do there. `textAlign` does nothing here: a line starts at the left, or at the right in a language that is written from there.
 
 ## Height
 
@@ -39,7 +39,7 @@ A row is as tall as the `lineHeight` of the style.
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="TextareaProps" without="Interactions AccessibilityProps Moves" />
+<Props of="TextAreaProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
@@ -49,4 +49,4 @@ As well as the [events and tooltip](/docs/components/shared-props#events-and-too
 
 What `onChange` and `onSubmit` get
 
-<Props of="InputEvent" />
+<Props of="TextFieldEvent" />

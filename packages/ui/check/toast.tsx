@@ -22,7 +22,7 @@ let showMore: (more: boolean) => void = () => undefined
 /** A component of the app's own that is a toast. */
 function Message({ name }: { name: string }) {
   return (
-    <ui.Toast
+    <ui.Toast.Root
       aria-label={name}
       onClose={tell}
       spring={{ damping: 30, from: { opacity: 0 }, stiffness: 300 }}
@@ -48,12 +48,12 @@ function Toasts() {
   return (
     <App>
       <Window title="toasts">
-        <ui.ToastStack aria-label="stack" duration={60}>
+        <ui.Toast.Stack aria-label="stack" duration={60}>
           {toasts.map((name) => (
             <Message key={name} name={name} />
           ))}
           {pair}
-        </ui.ToastStack>
+        </ui.Toast.Stack>
       </Window>
     </App>
   )

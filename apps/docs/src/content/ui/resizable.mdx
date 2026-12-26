@@ -5,11 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Resizable,
-  ResizableHandle,
-  ResizablePanel,
-} from '@react-gpui/ui'
+import { Resizable } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   panel: {
@@ -28,8 +24,8 @@ const styles = StyleSheet.create({
 
 export function Editor() {
   return (
-    <Resizable>
-      <ResizablePanel
+    <Resizable.Root>
+      <Resizable.Panel
         defaultSize={240}
         fixed
         maxSize="50%"
@@ -37,20 +33,20 @@ export function Editor() {
         style={styles.panel}
       >
         <Text>Files</Text>
-      </ResizablePanel>
-      <ResizableHandle
+      </Resizable.Panel>
+      <Resizable.Handle
         aria-label="Width of the files"
         style={styles.handle}
       />
-      <ResizablePanel style={styles.panel}>
+      <Resizable.Panel style={styles.panel}>
         <Text>Text</Text>
-      </ResizablePanel>
-    </Resizable>
+      </Resizable.Panel>
+    </Resizable.Root>
   )
 }
 ```
 
-The panels and the handles go right in the `Resizable`, and not in a `<View>` in it. A component that renders one of them is fine. The `Resizable` fills what it is in, which has to have a size.
+The panels and the handles go right in the `Resizable.Root`, and not in a `<View>` in it. A component that renders one of them is fine. The `Resizable.Root` fills what it is in, which has to have a size.
 
 With `orientation="vertical"` the panels are in a column, and a handle has a `height` in place of a `width`.
 
@@ -86,21 +82,21 @@ To a screen reader a handle is a splitter. Its value is how much of the whole th
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Resizable
+### Resizable.Root
 
-<Props of="ResizableProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ResizableRootProps" without="Interactions AccessibilityProps Moves" />
 
-### ResizablePanel
+### Resizable.Panel
 
 <Props of="ResizablePanelProps" without="Interactions AccessibilityProps Moves" />
 
-### ResizableHandle
+### Resizable.Handle
 
 <Props of="ResizableHandleProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on a `ResizableHandle` gives
+What a `ref` on a `Resizable.Handle` gives
 
 <Props of="FocusHandle" />
 

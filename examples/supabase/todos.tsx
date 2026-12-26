@@ -3,7 +3,7 @@
 
 import { Files, Text, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import type { Todo } from './client'
@@ -25,13 +25,13 @@ function SignIn() {
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontWeight: 700 }}>Sign in</Text>
-      <Input
+      <TextField
         onChange={(event) => setEmail(event.value)}
         placeholder="Email"
         style={field}
         value={email}
       />
-      <Input
+      <TextField
         onChange={(event) => setPassword(event.value)}
         onSubmit={() => go('signInWithPassword')}
         placeholder="Password"
@@ -93,7 +93,7 @@ function Todos() {
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontWeight: 700 }}>Todos</Text>
-      <Input
+      <TextField
         onChange={(event) => setTitle(event.value)}
         onSubmit={add}
         placeholder="What needs doing?"
@@ -146,7 +146,7 @@ function Room({ name }: { name: string }) {
         // biome-ignore lint/suspicious/noArrayIndexKey: lines are only appended
         <Text key={i}>{line}</Text>
       ))}
-      <Input
+      <TextField
         onChange={(event) => setDraft(event.value)}
         onSubmit={() => {
           channel?.send({

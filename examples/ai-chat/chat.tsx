@@ -6,7 +6,7 @@ import type { ListHandle } from '@react-gpui/core'
 import { Files, List, Text, View } from '@react-gpui/core'
 import { File } from '@react-gpui/networking'
 import { storage } from '@react-gpui/storage'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import type { FileUIPart, UIMessage } from 'ai'
 import {
   DefaultChatTransport,
@@ -185,7 +185,7 @@ export function Chat() {
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        <Input
+        <TextField
           onChange={(event) => setInput(event.value)}
           onSubmit={send}
           placeholder="Message"

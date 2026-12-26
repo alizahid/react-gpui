@@ -168,7 +168,7 @@ fn floating(
     Some(node.defer(placed, 0, cx))
 }
 
-/// What a `ChartTooltip` is: a view, which the chart it is in puts in its place.
+/// What a `Chart.Tooltip` is: a view, which the chart it is in puts in its place.
 pub fn tooltip(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
     let view = div()
         .id(node.id())

@@ -1,28 +1,7 @@
 import type { Color, Style } from '@react-gpui/core'
 import { checkerboard, linearGradient, Text, View } from '@react-gpui/core'
-import type { CalendarValue, ColorSliderInfo } from '@react-gpui/ui'
-import {
-  Calendar,
-  CalendarDay,
-  CalendarDays,
-  CalendarHeading,
-  CalendarMonth,
-  CalendarMonths,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarViewTrigger,
-  CalendarWeek,
-  CalendarWeekday,
-  CalendarWeekdays,
-  CalendarYear,
-  CalendarYears,
-  ColorInput,
-  ColorPicker,
-  ColorSlider,
-  ColorSwatch,
-  SliderThumb,
-  SliderTrack,
-} from '@react-gpui/ui'
+import type { CalendarValue, ColorPickerSliderInfo } from '@react-gpui/ui'
+import { Calendar, ColorPicker, Slider } from '@react-gpui/ui'
 import { useContext, useState } from 'react'
 import { Card, Colors, spacing } from './kit'
 
@@ -68,8 +47,8 @@ function Weekdays() {
   const colors = useContext(Colors)
 
   return (
-    <CalendarWeekdays>
-      <CalendarWeekday
+    <Calendar.Weekdays>
+      <Calendar.Weekday
         style={{
           flex: 1,
           alignItems: 'center',
@@ -77,7 +56,7 @@ function Weekdays() {
           fontSize: 12,
         }}
       />
-    </CalendarWeekdays>
+    </Calendar.Weekdays>
   )
 }
 
@@ -95,7 +74,7 @@ function OneDate() {
   }
 
   return (
-    <Calendar
+    <Calendar.Root
       defaultValue="2026-12-24"
       max="2030-12-31"
       min="2020-01-01"
@@ -109,29 +88,29 @@ function OneDate() {
           justifyContent: 'space-between',
         }}
       >
-        <CalendarPrevious aria-label="Earlier" style={arrow}>
+        <Calendar.Previous aria-label="Earlier" style={arrow}>
           <Text>‹</Text>
-        </CalendarPrevious>
+        </Calendar.Previous>
         <View
           style={{
             flexDirection: 'row',
           }}
         >
-          <CalendarViewTrigger style={title} view="months" />
-          <CalendarViewTrigger style={title} view="years" />
+          <Calendar.ViewTrigger style={title} view="months" />
+          <Calendar.ViewTrigger style={title} view="years" />
         </View>
-        <CalendarNext aria-label="Later" style={arrow}>
+        <Calendar.Next aria-label="Later" style={arrow}>
           <Text>›</Text>
-        </CalendarNext>
+        </Calendar.Next>
       </View>
-      <CalendarDays
+      <Calendar.Days
         style={{
           rowGap: 4,
         }}
       >
         <Weekdays />
-        <CalendarWeek>
-          <CalendarDay
+        <Calendar.Week>
+          <Calendar.Day
             style={{
               ...cell,
               flex: 1,
@@ -140,24 +119,24 @@ function OneDate() {
               },
             }}
           />
-        </CalendarWeek>
-      </CalendarDays>
+        </Calendar.Week>
+      </Calendar.Days>
       {/* Each of these is there only once its button has been pressed, and the days then are not. */}
-      <CalendarMonths
+      <Calendar.Months
         style={{
           gap: 4,
         }}
       >
-        <CalendarMonth style={cell} />
-      </CalendarMonths>
-      <CalendarYears
+        <Calendar.Month style={cell} />
+      </Calendar.Months>
+      <Calendar.Years
         style={{
           gap: 4,
         }}
       >
-        <CalendarYear style={cell} />
-      </CalendarYears>
-    </Calendar>
+        <Calendar.Year style={cell} />
+      </Calendar.Years>
+    </Calendar.Root>
   )
 }
 
@@ -177,7 +156,7 @@ function Range() {
   }
 
   return (
-    <Calendar
+    <Calendar.Root
       isDisabled={isWeekend}
       months={2}
       onChange={(event) => setRange(event.value)}
@@ -213,12 +192,12 @@ function Range() {
             >
               <View style={side}>
                 {index === 0 ? (
-                  <CalendarPrevious aria-label="The month before" style={cell}>
+                  <Calendar.Previous aria-label="The month before" style={cell}>
                     <Text>‹</Text>
-                  </CalendarPrevious>
+                  </Calendar.Previous>
                 ) : null}
               </View>
-              <CalendarHeading
+              <Calendar.Heading
                 index={index}
                 style={{
                   fontWeight: 600,
@@ -226,20 +205,20 @@ function Range() {
               />
               <View style={side}>
                 {index === 1 ? (
-                  <CalendarNext aria-label="The month after" style={cell}>
+                  <Calendar.Next aria-label="The month after" style={cell}>
                     <Text>›</Text>
-                  </CalendarNext>
+                  </Calendar.Next>
                 ) : null}
               </View>
             </View>
-            <CalendarDays
+            <Calendar.Days
               index={index}
               style={{
                 rowGap: 4,
               }}
             >
               <Weekdays />
-              <CalendarWeek>
+              <Calendar.Week>
                 {({ end, outside, start }) =>
                   // A day that is in the other month too is left out of this one.
                   outside ? (
@@ -252,7 +231,7 @@ function Range() {
                       }}
                     />
                   ) : (
-                    <CalendarDay
+                    <Calendar.Day
                       style={{
                         ...cell,
                         flex: 1,
@@ -266,8 +245,8 @@ function Range() {
                     />
                   )
                 }
-              </CalendarWeek>
-            </CalendarDays>
+              </Calendar.Week>
+            </Calendar.Days>
           </View>
         ))}
       </View>
@@ -278,16 +257,16 @@ function Range() {
       >
         {range.join(' to ')}
       </Text>
-    </Calendar>
+    </Calendar.Root>
   )
 }
 
 /** What a slider of a colour goes along: a gradient from each of its colours to the next. */
-function Along({ colors: along }: Pick<ColorSliderInfo, 'colors'>) {
+function Along({ colors: along }: Pick<ColorPickerSliderInfo, 'colors'>) {
   const colors = useContext(Colors)
 
   return (
-    <SliderTrack
+    <Slider.Track
       style={{
         height: 12,
         flexDirection: 'row',
@@ -310,7 +289,7 @@ function Along({ colors: along }: Pick<ColorSliderInfo, 'colors'>) {
           }}
         />
       ))}
-    </SliderTrack>
+    </Slider.Track>
   )
 }
 
@@ -328,7 +307,7 @@ function OneColor() {
   const [color, setColor] = useState<Color>('#6366f1')
 
   return (
-    <ColorPicker
+    <ColorPicker.Root
       onChange={(event) => setColor(event.value)}
       style={{
         gap: spacing.sm,
@@ -336,7 +315,7 @@ function OneColor() {
       value={color}
     >
       {(['hue', 'saturation', 'lightness', 'alpha'] as const).map((channel) => (
-        <ColorSlider
+        <ColorPicker.Slider
           channel={channel}
           key={channel}
           style={{
@@ -346,7 +325,7 @@ function OneColor() {
           {({ color: here, colors: along }) => (
             <>
               <Along colors={along} />
-              <SliderThumb
+              <Slider.Thumb
                 style={{
                   width: 18,
                   height: 18,
@@ -362,7 +341,7 @@ function OneColor() {
               />
             </>
           )}
-        </ColorSlider>
+        </ColorPicker.Slider>
       ))}
       <View
         style={{
@@ -379,7 +358,7 @@ function OneColor() {
             background: color,
           }}
         />
-        <ColorInput
+        <ColorPicker.Input
           style={{
             flex: 1,
             paddingX: 12,
@@ -405,7 +384,7 @@ function OneColor() {
         }}
       >
         {swatches.map((swatch) => (
-          <ColorSwatch
+          <ColorPicker.Swatch
             key={swatch}
             style={{
               width: 28,
@@ -422,7 +401,7 @@ function OneColor() {
           />
         ))}
       </View>
-    </ColorPicker>
+    </ColorPicker.Root>
   )
 }
 

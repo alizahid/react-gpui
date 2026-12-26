@@ -5,7 +5,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Text, View } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import {
   environmentManager,
   QueryClient,
@@ -254,7 +254,7 @@ function Form({ done }: { done: Done }) {
           key={name}
           name={name}
           render={({ field: { ref, onBlur, onChange, value } }) => (
-            <Input
+            <TextField
               onBlur={onBlur}
               onChange={(event) => onChange(event.value)}
               onFocus={() => log.push('focus')}
@@ -279,7 +279,7 @@ function Registered({ done }: { done: Done }) {
   const form = useForm({ defaultValues: { name: '' } })
   useEffect(() => {
     const { onChange } = form.register('name')
-    // What an Input hands `onChange` when typed in.
+    // What a TextField hands `onChange` when typed in.
     onChange({ type: 'change', value: 'typed' } as never)
     const got = form.getValues('name')
     done(
@@ -364,6 +364,6 @@ export const libraryChecks: Checks = {
   },
   'react-hook-form: Controller + zodResolver': () =>
     probe((done) => <Form done={done} />),
-  'react-hook-form: register() on Input': () =>
+  'react-hook-form: register() on TextField': () =>
     probe((done) => <Registered done={done} />),
 }

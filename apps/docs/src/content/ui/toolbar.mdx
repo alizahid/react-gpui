@@ -8,7 +8,6 @@ import {
 import {
   Button,
   Toolbar,
-  ToolbarGroup,
 } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
@@ -29,11 +28,11 @@ const styles = StyleSheet.create({
 
 export function Editing() {
   return (
-    <Toolbar
+    <Toolbar.Root
       aria-label="Editing"
       style={styles.toolbar}
     >
-      <ToolbarGroup aria-label="History">
+      <Toolbar.Group aria-label="History">
         <Button
           onClick={() => console.log('undo')}
           style={styles.button}
@@ -46,21 +45,21 @@ export function Editing() {
         >
           <Text>Redo</Text>
         </Button>
-      </ToolbarGroup>
+      </Toolbar.Group>
       <Button
         onClick={() => console.log('share')}
         style={styles.button}
       >
         <Text>Share</Text>
       </Button>
-    </Toolbar>
+    </Toolbar.Root>
   )
 }
 ```
 
 Anything that takes the keyboard can be in it, and in views of your own too.
 
-A `ToolbarGroup` is some of the controls, in a row. In a `vertical` toolbar, give it a `flexDirection` of `column` for a column.
+A `Toolbar.Group` is some of the controls, in a row. In a `vertical` toolbar, give it a `flexDirection` of `column` for a column.
 
 A screen reader is told of the toolbar and of each group in it. An `aria-label` on each says what its controls are for.
 
@@ -72,7 +71,7 @@ Left and Right go from one control to the next, and round from the last to the f
 
 Tab goes through the controls as it does outside of a toolbar, and on to what comes after it.
 
-A control that has its own use for an arrow key keeps it: a [`Slider`](/docs/ui/slider) for its value, and a [`RadioGroup`](/docs/ui/radio-group), or a [`TabList`](/docs/ui/tabs) that goes the same way, to go round in. Tab goes on from there. A text field keeps one for its caret until that is at the end of the text, and then the key goes on to the next control.
+A control that has its own use for an arrow key keeps it: a [`Slider`](/docs/ui/slider) for its value, and a [`RadioGroup`](/docs/ui/radio-group), or a [`Tabs.List`](/docs/ui/tabs) that goes the same way, to go round in. Tab goes on from there. A text field keeps one for its caret until that is at the end of the text, and then the key goes on to the next control.
 
 A [`ToggleGroup`](/docs/ui/toggle) does not: the arrow keys go through its toggles and on to the next control.
 
@@ -80,6 +79,10 @@ A [`ToggleGroup`](/docs/ui/toggle) does not: the arrow keys go through its toggl
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="ToolbarProps" without="Interactions AccessibilityProps Moves" />
+### Toolbar.Root
 
-A `ToolbarGroup` takes what a [`<View>`](/docs/components/view) does.
+<Props of="ToolbarRootProps" without="Interactions AccessibilityProps Moves" />
+
+### Toolbar.Group
+
+It takes what a [`<View>`](/docs/components/view) does.

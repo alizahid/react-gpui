@@ -3,8 +3,8 @@ import { requireNativeComponent } from '@react-gpui/core'
 import { createContext, useContext } from 'react'
 import type { ControlProps, States } from './control'
 import { useControlled } from './control'
-import type { ToolbarProps } from './toolbar'
-import { Toolbar } from './toolbar'
+import type { ToolbarRootProps } from './toolbar'
+import { ToolbarRoot } from './toolbar'
 
 export interface ToggleEvent {
   /** Whether it is pressed in now. */
@@ -79,7 +79,7 @@ export interface ToggleGroupEvent {
   value: string[]
 }
 
-export interface ToggleGroupProps extends ToolbarProps {
+export interface ToggleGroupProps extends ToolbarRootProps {
   /** Those that start pressed in, when it has no `value`. */
   defaultValue?: string[]
   /** Turns off every toggle in it. */
@@ -128,8 +128,8 @@ export function ToggleGroup({
   }
 
   return (
-    <Toolbar {...props} {...state}>
+    <ToolbarRoot {...props} {...state}>
       <InGroup value={group}>{children}</InGroup>
-    </Toolbar>
+    </ToolbarRoot>
   )
 }

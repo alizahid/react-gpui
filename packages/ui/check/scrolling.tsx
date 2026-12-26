@@ -27,15 +27,15 @@ const widths = (index: number) => (index % 2 ? 100 : 50)
 function Strip({ count }: { count: number }) {
   return (
     <Window height={300} width={400}>
-      <ui.Scrollbar
+      <ui.Scrollbar.Root
         aria-label="bar"
         mode="hover"
         orientation="horizontal"
         style={{ background: '#ff0000' }}
         target={list}
       >
-        <ui.ScrollbarThumb aria-label="thumb" />
-      </ui.Scrollbar>
+        <ui.Scrollbar.Thumb aria-label="thumb" />
+      </ui.Scrollbar.Root>
       <ui.VirtualList
         aria-label="strip"
         count={count}

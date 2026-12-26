@@ -1,15 +1,11 @@
 export const description = 'What flows from where to where, and how much'
 
 ```tsx
-import {
-  SankeyChart,
-  SankeyLink,
-  SankeyNode,
-} from '@react-gpui/ui'
+import { SankeyChart } from '@react-gpui/ui'
 
 export function Visitors() {
   return (
-    <SankeyChart
+    <SankeyChart.Root
       aria-label="Where visitors go"
       gap={16}
       nodeWidth={8}
@@ -18,86 +14,86 @@ export function Visitors() {
         fontSize: 12,
       }}
     >
-      <SankeyNode
+      <SankeyChart.Node
         fill="#2563eb"
         id="search"
         label="Search"
       />
-      <SankeyNode
+      <SankeyChart.Node
         fill="#db2777"
         id="ads"
         label="Ads"
       />
-      <SankeyNode
+      <SankeyChart.Node
         fill="#0f172a"
         id="site"
         label="Our site"
       />
-      <SankeyNode
+      <SankeyChart.Node
         fill="#16a34a"
         id="signed-up"
         label="Signed up"
       />
-      <SankeyNode
+      <SankeyChart.Node
         fill="#94a3b8"
         id="left"
         label="Left"
       />
-      <SankeyLink
+      <SankeyChart.Link
         source="search"
         target="site"
         value={300}
       />
-      <SankeyLink
+      <SankeyChart.Link
         source="ads"
         target="site"
         value={120}
       />
-      <SankeyLink
+      <SankeyChart.Link
         source="site"
         target="signed-up"
         value={90}
       />
-      <SankeyLink
+      <SankeyChart.Link
         fill="#94a3b855"
         source="site"
         target="left"
         value={330}
       />
-    </SankeyChart>
+    </SankeyChart.Root>
   )
 }
 ```
 
 A chart is as big as its style says, so give it a `height`.
 
-A `SankeyNode` is somewhere that something comes from or goes to, and a `SankeyLink` is how much goes from one to another. The chart puts the nodes in columns, from left to right, and as high as what goes through them. A node that nothing goes through is not there, nor is a link of 0 or less.
+A `SankeyChart.Node` is somewhere that something comes from or goes to, and a `SankeyChart.Link` is how much goes from one to another. The chart puts the nodes in columns, from left to right, and as high as what goes through them. A node that nothing goes through is not there, nor is a link of 0 or less.
 
 The `label` of a node is written beside it, in the font and the colour of the chart. Where the nodes are too close for that, some have none. Without a `label` it is the `id`. An empty one writes nothing.
 
-Everything goes one way. A `SankeyLink` that leads back to where it came from throws an error, and so does one to a node that is not there.
+Everything goes one way. A `SankeyChart.Link` that leads back to where it came from throws an error, and so does one to a node that is not there.
 
 The nodes and the links have to be right inside the chart, or in a fragment there. The chart reads their props and draws them itself, so a component of your own that returns one throws an error. Anything else is drawn over the chart, in the middle.
 
-A [`ChartTooltip`](/docs/ui/chart#charttooltip) in it shows by the pointer. In its `index`, and in that of `onHover`, the nodes are counted first and then the links, each in their order. With five nodes, 5 is the first link. `values` has one value: what a link carries, or what goes through a node.
+A `SankeyChart.Tooltip`, which takes what a [`Chart.Tooltip`](/docs/ui/chart#charttooltip) does, shows by the pointer. In its `index`, and in that of `onHover`, the nodes are counted first and then the links, each in their order. With five nodes, 5 is the first link. `values` has one value: what a link carries, or what goes through a node.
 
 A screen reader finds a figure, called by the `aria-label` of the chart, with a line for each link, such as `Search, Our site: 300`.
 
 ## Props
 
-### SankeyChart
+### SankeyChart.Root
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="SankeyChartProps" without="Interactions AccessibilityProps Moves" />
+<Props of="SankeyChartRootProps" without="Interactions AccessibilityProps Moves" />
 
-### SankeyNode
+### SankeyChart.Node
 
-<Props of="SankeyNodeProps" />
+<Props of="SankeyChartNodeProps" />
 
-### SankeyLink
+### SankeyChart.Link
 
-<Props of="SankeyLinkProps" />
+<Props of="SankeyChartLinkProps" />
 
 ## Event
 

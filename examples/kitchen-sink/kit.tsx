@@ -1,7 +1,7 @@
 import type { Application, Color, Style } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
-import type { ScrollbarProps } from '@react-gpui/ui'
-import { Button as Pressable, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import type { ScrollbarRootProps } from '@react-gpui/ui'
+import { Button as Pressable, Scrollbar } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -102,12 +102,12 @@ const over: Style = {
  * A scrollbar for what it is given the `ref` of. Without a `style` it is over the right edge of
  * the box that both are in.
  */
-export function Bar({ style = over, ...props }: ScrollbarProps) {
+export function Bar({ style = over, ...props }: ScrollbarRootProps) {
   const colors = useContext(Colors)
 
   return (
-    <Scrollbar style={style} {...props}>
-      <ScrollbarThumb
+    <Scrollbar.Root style={style} {...props}>
+      <Scrollbar.Thumb
         style={{
           borderRadius: 4,
           background: {
@@ -117,7 +117,7 @@ export function Bar({ style = over, ...props }: ScrollbarProps) {
           },
         }}
       />
-    </Scrollbar>
+    </Scrollbar.Root>
   )
 }
 

@@ -6,7 +6,7 @@ export const description = 'What VoiceOver and other screen readers are told.'
 
 - Text is read.
 - What has an `onClick` is a button, named by the text in it.
-- An `<Input>` or a `<Textarea>` is a field with its text and placeholder. A `secure` one does not give its text.
+- A `<TextField>` or a `<TextArea>` is a field with its text and placeholder. A `secure` one does not give its text.
 - The other controls of [`@react-gpui/ui`](/docs/packages/ui) say what they are and how they are set. One with no text in it needs an `aria-label`.
 
 ## What you draw yourself
@@ -45,7 +45,7 @@ export function Battery({
 }
 ```
 
-`aria-toggled` is for what is on or off, and `aria-selected` for what is chosen. A screen reader presses what has an `onClick`, as Return does, and scrolls what it comes to into view. It cannot move a slider that you draw, as it can a [`<Slider>`](/docs/ui/slider).
+`aria-toggled` is for what is on or off, and `aria-selected` for what is chosen. A screen reader presses what has an `onClick`, as Return does, and scrolls what it comes to into view. It cannot move a slider that you draw, as it can a [`<Slider.Root>`](/docs/ui/slider).
 
 ## What the system leaves out
 

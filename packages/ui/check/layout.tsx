@@ -17,16 +17,7 @@ import {
   wait,
 } from './host'
 
-const {
-  GridItem,
-  GridLayout,
-  NavPage,
-  NavStack,
-  Presence,
-  Resizable,
-  ResizableHandle,
-  ResizablePanel,
-} = ui
+const { GridLayout, NavStack, Presence, Resizable } = ui
 
 {
   let rendered = 0
@@ -44,15 +35,15 @@ const {
     off = setDisabled
 
     return (
-      <Resizable>
-        <ResizablePanel aria-label="Files" defaultSize="25%" onResize={tell}>
+      <Resizable.Root>
+        <Resizable.Panel aria-label="Files" defaultSize="25%" onResize={tell}>
           <Heavy />
-        </ResizablePanel>
-        <ResizableHandle aria-label="Width" disabled={disabled} />
-        <ResizablePanel>
+        </Resizable.Panel>
+        <Resizable.Handle aria-label="Width" disabled={disabled} />
+        <Resizable.Panel>
           <Heavy />
-        </ResizablePanel>
-      </Resizable>
+        </Resizable.Panel>
+      </Resizable.Root>
     )
   }
 
@@ -93,14 +84,14 @@ for (const controlled of [false, true]) {
   const moved = start.map((area, at) => ({ ...area, ...sent[at] }))
 
   render(
-    <GridLayout
+    <GridLayout.Root
       aria-label="Boxes"
       onChange={tell}
       {...(controlled ? { areas: start } : { defaultAreas: start })}
     >
-      <GridItem aria-label="Orders" id="a" />
-      <GridItem id="b" />
-    </GridLayout>
+      <GridLayout.Item aria-label="Orders" id="a" />
+      <GridLayout.Item id="b" />
+    </GridLayout.Root>
   )
   // biome-ignore lint/performance/noAwaitInLoops: one is done before the next
   await settle()
@@ -168,7 +159,7 @@ for (const controlled of [false, true]) {
     })
 
     return (
-      <NavPage
+      <NavStack.Page
         aria-label={name}
         spring={{
           damping: 20,
@@ -183,11 +174,11 @@ for (const controlled of [false, true]) {
 
   const show = async (names: string, duration?: number) => {
     render(
-      <NavStack aria-label="Pages" duration={duration}>
+      <NavStack.Root aria-label="Pages" duration={duration}>
         {[...names].map((name) => (
           <Counted key={name} name={name} />
         ))}
-      </NavStack>
+      </NavStack.Root>
     )
     await settle()
   }

@@ -5,7 +5,7 @@ import { flat, isPart, partsOf } from './children'
 import type { FigureProps, NativeFigureProps } from './figure'
 import { ChartTooltip, Figure, lost } from './figure'
 
-export interface PieChartProps extends FigureProps {
+export interface PieChartRootProps extends FigureProps {
   /**
    * How far the slices are from each other, in pixels.
    * @default 0
@@ -18,7 +18,7 @@ export interface PieChartProps extends FigureProps {
   innerRadius?: number | `${number}%`
 }
 
-export interface PieSliceProps {
+export interface PieChartSliceProps {
   /** What a screen reader calls it. */
   'aria-label'?: string
   /**
@@ -42,19 +42,19 @@ const NativePie = requireNativeComponent<NativeFigureProps & Own>(
 )
 
 /** A part of the whole that a `PieChart` is. */
-export function PieSlice(_: PieSliceProps): ReactNode {
-  throw lost('PieSlice', 'PieChart')
+export function PieChartSlice(_: PieChartSliceProps): ReactNode {
+  throw lost('Slice')
 }
 
-/** What a whole is made of: a `PieSlice` for each part, clockwise from the top. */
-export function PieChart({
+/** What a whole is made of: a `PieChart.Slice` for each part, clockwise from the top. */
+export function PieChartRoot({
   children: given,
   gap,
   innerRadius,
   ...props
-}: PieChartProps) {
+}: PieChartRootProps) {
   const children = flat(given)
-  const slices = partsOf(children, PieSlice).map((slice) => slice.props)
+  const slices = partsOf(children, PieChartSlice).map((slice) => slice.props)
   const [tooltip] = partsOf(children, ChartTooltip)
 
   return (
@@ -77,7 +77,8 @@ export function PieChart({
       }
     >
       {children.filter(
-        (child) => !(isPart(child, PieSlice) || isPart(child, ChartTooltip))
+        (child) =>
+          !(isPart(child, PieChartSlice) || isPart(child, ChartTooltip))
       )}
     </Figure>
   )

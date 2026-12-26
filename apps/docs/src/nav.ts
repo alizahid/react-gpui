@@ -249,10 +249,6 @@ export const nav = [
         title: 'HoverCard',
       },
       {
-        slug: 'ui/input',
-        title: 'Input',
-      },
-      {
         slug: 'ui/link',
         title: 'Link',
       },
@@ -349,8 +345,12 @@ export const nav = [
         title: 'Tabs',
       },
       {
-        slug: 'ui/textarea',
-        title: 'Textarea',
+        slug: 'ui/text-area',
+        title: 'TextArea',
+      },
+      {
+        slug: 'ui/text-field',
+        title: 'TextField',
       },
       {
         slug: 'ui/time-field',

@@ -8,13 +8,13 @@ import { requireNativeComponent } from '@react-gpui/core'
 import type { Ref } from 'react'
 import type { DragProps } from './control'
 
-export interface InputEvent {
+export interface TextFieldEvent {
   type: 'change' | 'submit'
   /** The field's text, after the change. */
   value: string
 }
 
-/** What `Input`, `Textarea` and `Editor` all take. */
+/** What `TextField`, `TextArea` and `Editor` all take. */
 export interface FieldProps
   extends Omit<
     ViewProps,
@@ -50,7 +50,7 @@ export interface FieldProps
    */
   invalid?: boolean
   /** After every edit, with the new text as `event.value`. */
-  onChange?: (event: InputEvent, app: Application) => void
+  onChange?: (event: TextFieldEvent, app: Application) => void
   /**
    * A key pressed while the field has the keyboard. One that types is heard too, before
    * `onChange`, but not one the field does something else with, such as Left and Backspace.
@@ -80,9 +80,9 @@ export interface FieldProps
   value?: string
 }
 
-export interface InputProps extends FieldProps {
+export interface TextFieldProps extends FieldProps {
   /** When Return is pressed. */
-  onSubmit?: (event: InputEvent, app: Application) => void
+  onSubmit?: (event: TextFieldEvent, app: Application) => void
   /**
    * Shows a dot for each character and keeps the text off the clipboard and from screen
    * readers, for a password.
@@ -92,9 +92,9 @@ export interface InputProps extends FieldProps {
 }
 
 /** A text field of one line. Tab and Shift-Tab move between fields. */
-export const Input = requireNativeComponent<InputProps>('ui.input')
+export const TextField = requireNativeComponent<TextFieldProps>('ui.input')
 
-export interface TextareaProps extends FieldProps {
+export interface TextAreaProps extends FieldProps {
   /**
    * Makes the field as tall as its text, from `rows` to `maxRows`, growing and shrinking as that
    * changes. Give it no `height` or `maxHeight`.
@@ -107,7 +107,7 @@ export interface TextareaProps extends FieldProps {
    * When Return is pressed with Command, or with Control on Windows and Linux, or alone in one
    * with `submitOnEnter`.
    */
-  onSubmit?: (event: InputEvent, app: Application) => void
+  onSubmit?: (event: TextFieldEvent, app: Application) => void
   /**
    * How many rows tall the field is, unless its style gives it a `height`. With `autoResize`, the
    * fewest it has, which is 1 without this.
@@ -122,4 +122,4 @@ export interface TextareaProps extends FieldProps {
 }
 
 /** A text field of many lines. The text wraps, and scrolls when it does not fit. */
-export const Textarea = requireNativeComponent<TextareaProps>('ui.textarea')
+export const TextArea = requireNativeComponent<TextAreaProps>('ui.textarea')

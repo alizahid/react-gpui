@@ -7,30 +7,24 @@ import { Placeholder, useFrom } from './control'
 import type { ChoiceEvent, ChoiceProps, ListPopupProps } from './list'
 import { calledOf, InChoices, ListPopup, useChoices } from './list'
 
-export {
-  Item as SelectItem,
-  ItemGroup as SelectGroup,
-  ItemGroupLabel as SelectGroupLabel,
-  ItemIndicator as SelectItemIndicator,
-  type ItemProps as SelectItemProps,
-} from './list'
+export type { ItemProps as SelectItemProps } from './list'
 
 export type SelectEvent<Multiple extends boolean = false> =
   ChoiceEvent<Multiple>
 
-export interface SelectProps<Multiple extends boolean = false>
+export interface SelectRootProps<Multiple extends boolean = false>
   extends ChoiceProps<Multiple> {
   children?: ReactNode
 }
 
 /**
- * One of several things, chosen from a list that opens: a `SelectTrigger` and a `SelectPopup`. It
+ * One of several things, chosen from a list that opens: a `Select.Trigger` and a `Select.Popup`. It
  * draws nothing itself.
  */
-export function Select<Multiple extends boolean = false>({
+export function SelectRoot<Multiple extends boolean = false>({
   children,
   ...props
-}: SelectProps<Multiple>) {
+}: SelectRootProps<Multiple>) {
   const { change, choose, set: _, ...choices } = useChoices(props, children)
 
   return (
@@ -69,7 +63,7 @@ const NativeTrigger = requireNativeComponent<
  * and its style can have `:open`.
  */
 export function SelectTrigger(props: SelectTriggerProps) {
-  const select = useFrom(InChoices, 'SelectTrigger', 'a Select')
+  const select = useFrom(InChoices, 'Select.Trigger', 'a Select.Root')
 
   return (
     <NativeTrigger
@@ -107,14 +101,18 @@ export interface SelectValueProps extends TextProps {
   placeholderColor?: Color
 }
 
-/** The text of what is chosen, for the `SelectTrigger`. */
+/** The text of what is chosen, for the `Select.Trigger`. */
 export function SelectValue({
   children,
   placeholder,
   placeholderColor,
   ...props
 }: SelectValueProps) {
-  const { chosen, textFor } = useFrom(InChoices, 'SelectValue', 'a Select')
+  const { chosen, textFor } = useFrom(
+    InChoices,
+    'Select.Value',
+    'a Select.Root'
+  )
 
   if (chosen.length === 0) {
     return (

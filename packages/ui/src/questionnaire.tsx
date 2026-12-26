@@ -16,14 +16,14 @@ import {
   useState,
 } from 'react'
 import { Button } from './button'
-import { Checkbox, CheckboxIndicator } from './checkbox'
+import { CheckboxIndicator, CheckboxRoot } from './checkbox'
 import type { ControlProps, GroupProps, Handler } from './control'
 import { each, Part, useControlled, useFrom } from './control'
-import type { InputProps } from './input'
-import { Input } from './input'
-import type { ProgressProps } from './progress'
-import { Progress } from './progress'
-import { Radio, RadioGroup, RadioIndicator } from './radio'
+import type { ProgressRootProps } from './progress'
+import { ProgressRoot } from './progress'
+import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from './radio'
+import type { TextFieldProps } from './text-field'
+import { TextField } from './text-field'
 
 /** What a question was answered with. */
 export interface QuestionnaireAnswer {
@@ -46,7 +46,7 @@ export interface QuestionnaireChoiceDefinition {
   description?: string
   /** It cannot be chosen, and does not count while it is. */
   disabled?: boolean
-  /** What it says, unless you put something else in its `QuestionnaireChoice`. */
+  /** What it says, unless you put something else in its `Questionnaire.Choice`. */
   label: string
   /** What it is called in the answer. No other choice of the question has the same. */
   value: string
@@ -59,7 +59,7 @@ export interface QuestionnaireItemDefinition {
   description?: string
   /** It is not asked, as for one that another answer has made pointless. */
   disabled?: boolean
-  /** What a screen reader calls the `QuestionnaireInput`. Without this the question has none. */
+  /** What a screen reader calls the `Questionnaire.Input`. Without this the question has none. */
   input?: string
   /** What is asked, which is what a screen reader calls it. */
   label: string
@@ -100,7 +100,7 @@ export interface QuestionnaireSubmitEvent {
   value: QuestionnaireAnswers
 }
 
-export interface QuestionnaireProps extends GroupProps {
+export interface QuestionnaireRootProps extends GroupProps {
   /**
    * The question that is shown, by its `name`. With it that is controlled: another is shown only if
    * `onCurrentChange` stores it. Leave it out and the questionnaire keeps its own.
@@ -139,7 +139,7 @@ export interface QuestionnaireProps extends GroupProps {
   value?: QuestionnaireValue
 }
 
-/** A question, as a function that is the child of a `QuestionnaireItem` is told of it. */
+/** A question, as a function that is the child of a `Questionnaire.Item` is told of it. */
 export interface QuestionnaireItemInfo extends QuestionnaireItemDefinition {
   /** Which it is of those that are asked, from 1. */
   current: number
@@ -147,7 +147,7 @@ export interface QuestionnaireItemInfo extends QuestionnaireItemDefinition {
   total: number
 }
 
-/** A choice, as a function that is the child of the `QuestionnaireChoices` is told of it. */
+/** A choice, as a function that is the child of the `Questionnaire.Choices` is told of it. */
 export interface QuestionnaireChoiceInfo extends QuestionnaireChoiceDefinition {
   /** Whether it is chosen. */
   checked: boolean
@@ -374,10 +374,10 @@ const Native = requireNativeComponent<
 >('ui.questionnaire')
 
 /**
- * Questions that are asked one after another. In it go a `QuestionnaireItem`, which is the question
- * that is shown, and what goes from one to another.
+ * Questions that are asked one after another. In it go a `Questionnaire.Item`, which is the
+ * question that is shown, and what goes from one to another.
  */
-export function Questionnaire({
+export function QuestionnaireRoot({
   children,
   current: shown,
   defaultCurrent,
@@ -392,7 +392,7 @@ export function Questionnaire({
   shortcuts,
   value: stored,
   ...props
-}: QuestionnaireProps) {
+}: QuestionnaireRootProps) {
   check(items)
 
   const [value, setValue] = useControlled<QuestionnaireValue>(
@@ -767,7 +767,7 @@ function Shown({
 
 export interface QuestionnaireChoicesProps
   extends Omit<GroupProps, 'children' | 'disabled'> {
-  /** A `QuestionnaireChoice` that is drawn for each choice, or a function of one that has it. */
+  /** A `Questionnaire.Choice` that is drawn for each choice, or a function of one that has it. */
   children?: ReactNode | ((choice: QuestionnaireChoiceInfo) => ReactNode)
 }
 
@@ -796,7 +796,7 @@ export function QuestionnaireChoices({
       {drawn}
     </Part>
   ) : (
-    <RadioGroup
+    <RadioGroupRoot
       aria-label={item.label}
       {...props}
       disabled={disabled}
@@ -804,7 +804,7 @@ export function QuestionnaireChoices({
       value={answer.choices[0] ?? null}
     >
       {drawn}
-    </RadioGroup>
+    </RadioGroupRoot>
   )
 }
 
@@ -812,15 +812,15 @@ export interface QuestionnaireChoiceProps
   extends Omit<ControlProps, 'autoFocus' | 'disabled' | 'tabIndex'> {}
 
 /**
- * One of the choices: a `Radio`, or a `Checkbox` where more than one can be chosen. It has the
- * label of the choice in it, unless you put something else there. `:checked` is for one that is
- * chosen.
+ * One of the choices: a `RadioGroup.Item`, or a `Checkbox` where more than one can be chosen. It
+ * has the label of the choice in it, unless you put something else there. `:checked` is for one
+ * that is chosen.
  */
 export function QuestionnaireChoice({
   children,
   ...props
 }: QuestionnaireChoiceProps) {
-  const where = ['QuestionnaireChoice', 'a QuestionnaireChoices'] as const
+  const where = ['Questionnaire.Choice', 'a Questionnaire.Choices'] as const
   const state = useFrom(InQuestionnaire, ...where)
   const choice = useFrom(Choice, ...where)
   const { answer, choose, disabled, handles, item } = state
@@ -843,13 +843,13 @@ export function QuestionnaireChoice({
   }
 
   return item.multiple ? (
-    <Checkbox
+    <CheckboxRoot
       {...control}
       checked={choice.checked}
       onChange={(_event, app) => choose(value, app)}
     />
   ) : (
-    <Radio
+    <RadioGroupItem
       {...control}
       // The group hears of another that is chosen, which is after this. Of the same it does not.
       onClick={(event, app) => {
@@ -869,13 +869,13 @@ export function QuestionnaireChoiceIndicator(props: ViewProps) {
   return useContext(InQuestionnaire)?.item.multiple ? (
     <CheckboxIndicator {...props} />
   ) : (
-    <RadioIndicator {...props} />
+    <RadioGroupIndicator {...props} />
   )
 }
 
 export interface QuestionnaireInputProps
   extends Omit<
-    InputProps,
+    TextFieldProps,
     'defaultValue' | 'disabled' | 'invalid' | 'onSubmit' | 'value'
   > {}
 
@@ -901,7 +901,7 @@ function Field({
   })
 
   return (
-    <Input
+    <TextField
       aria-label={item.input}
       {...props}
       {...keyboard}
@@ -928,8 +928,8 @@ export function QuestionnaireError(props: Omit<TextProps, 'children'>) {
 }
 
 export interface QuestionnaireProgressProps
-  extends Omit<ProgressProps, 'children' | 'max' | 'value'> {
-  /** A `ProgressTrack`, or a function of which question it is, from 1, and how many there are. */
+  extends Omit<ProgressRootProps, 'children' | 'max' | 'value'> {
+  /** A `Progress.Track`, or a function of which question it is, from 1, and how many there are. */
   children?: ReactNode | ((place: QuestionnairePlace) => ReactNode)
 }
 
@@ -952,14 +952,14 @@ export function QuestionnaireProgress({
   const { current, total } = state
 
   return (
-    <Progress
+    <ProgressRoot
       aria-label={placeOf(state)}
       {...props}
       max={total}
       value={current + 1}
     >
       {each(children, { current: current + 1, total })}
-    </Progress>
+    </ProgressRoot>
   )
 }
 
@@ -994,7 +994,7 @@ export function QuestionnairePrevious(props: ControlProps) {
 
 /**
  * Goes on to the question after, if nothing is wrong with the answer. It is not there at the last,
- * where the `QuestionnaireSubmit` is.
+ * where the `Questionnaire.Submit` is.
  */
 export function QuestionnaireNext(props: ControlProps) {
   return <Action {...props} act="next" there={(state) => !isLast(state)} />

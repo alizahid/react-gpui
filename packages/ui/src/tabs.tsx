@@ -10,7 +10,7 @@ export interface TabsEvent {
   value: string
 }
 
-export interface TabsProps extends Omit<ViewProps, 'disabled'> {
+export interface TabsRootProps extends Omit<ViewProps, 'disabled'> {
   /** The tab selected to start with, when it has no `value`. Without one, none is. */
   defaultValue?: string
   /** When another tab is selected. */
@@ -29,14 +29,14 @@ interface Selection {
 
 const Selected = createContext<Selection | null>(null)
 
-/** Tabs and what each of them shows: a `TabList` of `Tab`s, and a `TabPanel` for each. */
-export function Tabs({
+/** Tabs and what each of them shows: a `Tabs.List` of `Tabs.Tab`s, and a `Tabs.Panel` for each. */
+export function TabsRoot({
   children,
   defaultValue,
   onChange,
   value: given,
   ...props
-}: TabsProps) {
+}: TabsRootProps) {
   const [value, setValue] = useControlled<string | null | undefined>(
     given,
     defaultValue
@@ -58,7 +58,7 @@ export function Tabs({
   )
 }
 
-export interface TabListProps extends Omit<GroupProps, 'disabled'> {
+export interface TabsListProps extends Omit<GroupProps, 'disabled'> {
   /**
    * The way the tabs go, which says which arrow keys move between them and has them in a row or a
    * column.
@@ -72,26 +72,26 @@ export interface TabListProps extends Omit<GroupProps, 'disabled'> {
  * and Down in a `vertical` one, go from one to the next, and Home and End to the first and the
  * last. Return or Space selects the one they come to.
  */
-export const TabList = requireNativeComponent<TabListProps>('ui.tab-list')
+export const TabsList = requireNativeComponent<TabsListProps>('ui.tab-list')
 
 // gpui-base keeps the press to itself, so nothing would tell of it.
-export interface TabProps
+export interface TabsTabProps
   extends Omit<ControlProps, 'onMouseDown' | 'tabIndex'> {
-  /** What it is called in the `value` of its `Tabs`, and the `TabPanel` it shows. */
+  /** What it is called in the `value` of its `Tabs.Root`, and the `Tabs.Panel` it shows. */
   value: string
 }
 
 const Native = requireNativeComponent<
-  Omit<TabProps, 'value'> &
+  Omit<TabsTabProps, 'value'> &
     States & { onChange: Handler<{ selected: boolean }> }
 >('ui.tab')
 
 /**
- * What is pressed to show a `TabPanel`. What is inside it is in a row, in its middle. `:selected`
+ * What is pressed to show a `Tabs.Panel`. What is inside it is in a row, in its middle. `:selected`
  * is for the one that is.
  */
-export function Tab({ value, ...props }: TabProps) {
-  const tabs = useFrom(Selected, 'Tab', 'a Tabs')
+export function TabsTab({ value, ...props }: TabsTabProps) {
+  const tabs = useFrom(Selected, 'Tabs.Tab', 'a Tabs.Root')
 
   return (
     <Native
@@ -103,14 +103,14 @@ export function Tab({ value, ...props }: TabProps) {
   )
 }
 
-export interface TabPanelProps extends ViewProps {
-  /** The `value` of the `Tab` it is for. */
+export interface TabsPanelProps extends ViewProps {
+  /** The `value` of the `Tabs.Tab` it is for. */
   value: string
 }
 
 /** What a tab shows. It is there only while the tab is selected. */
-export function TabPanel({ value, ...props }: TabPanelProps) {
-  return useFrom(Selected, 'TabPanel', 'a Tabs').value === value ? (
+export function TabsPanel({ value, ...props }: TabsPanelProps) {
+  return useFrom(Selected, 'Tabs.Panel', 'a Tabs.Root').value === value ? (
     <View role="TabPanel" {...props} />
   ) : null
 }

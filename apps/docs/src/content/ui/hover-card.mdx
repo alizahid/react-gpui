@@ -7,8 +7,6 @@ import {
 } from '@react-gpui/core'
 import {
   HoverCard,
-  HoverCardPopup,
-  HoverCardTrigger,
   Link,
 } from '@react-gpui/ui'
 
@@ -38,8 +36,8 @@ const styles = StyleSheet.create({
 
 export function Author() {
   return (
-    <HoverCard>
-      <HoverCardTrigger
+    <HoverCard.Root>
+      <HoverCard.Trigger
         style={styles.trigger}
       >
         <Link
@@ -48,20 +46,20 @@ export function Author() {
         >
           <Text>Ada</Text>
         </Link>
-      </HoverCardTrigger>
-      <HoverCardPopup
+      </HoverCard.Trigger>
+      <HoverCard.Popup
         offset={4}
         style={styles.popup}
       >
         <Text>Ada Lovelace</Text>
         <Text>12 projects</Text>
-      </HoverCardPopup>
-    </HoverCard>
+      </HoverCard.Popup>
+    </HoverCard.Root>
   )
 }
 ```
 
-A `HoverCardTrigger` goes around what the card is about. It is a view of its own, in a column, and takes a `style`, where `:open` is for while the card is open.
+A `HoverCard.Trigger` goes around what the card is about. It is a view of its own, in a column, and takes a `style`, where `:open` is for while the card is open.
 
 The card opens once the pointer has been on the trigger for `openDelay`, and closes once the pointer has left for `closeDelay`. It stays while the pointer is on the card, so what is in it can be pressed, and while something opened from inside the card is open. Escape closes it too.
 
@@ -73,15 +71,15 @@ The keyboard does not open it and does not move into it as it opens, and a scree
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### HoverCard
+### HoverCard.Root
 
-<Props of="HoverCardProps" />
+<Props of="HoverCardRootProps" />
 
-### HoverCardTrigger
+### HoverCard.Trigger
 
 <Props of="HoverCardTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### HoverCardPopup
+### HoverCard.Popup
 
 <Props of="HoverCardPopupProps" without="Interactions AccessibilityProps Moves" />
 

@@ -5,14 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Sheet,
-  SheetBackdrop,
-  SheetClose,
-  SheetPopup,
-  SheetTitle,
-  SheetTrigger,
-} from '@react-gpui/ui'
+import { Sheet } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   button: {
@@ -37,16 +30,16 @@ const styles = StyleSheet.create({
 
 export function Filters() {
   return (
-    <Sheet>
-      <SheetTrigger
+    <Sheet.Root>
+      <Sheet.Trigger
         style={styles.button}
       >
         <Text>Filters</Text>
-      </SheetTrigger>
-      <SheetBackdrop
+      </Sheet.Trigger>
+      <Sheet.Backdrop
         style={styles.backdrop}
       />
-      <SheetPopup
+      <Sheet.Popup
         animation={{
           duration: 200,
           easing: 'ease-out-quint',
@@ -54,14 +47,14 @@ export function Filters() {
         }}
         style={styles.popup}
       >
-        <SheetTitle>Filters</SheetTitle>
-        <SheetClose
+        <Sheet.Title>Filters</Sheet.Title>
+        <Sheet.Close
           style={styles.button}
         >
           <Text>Done</Text>
-        </SheetClose>
-      </SheetPopup>
-    </Sheet>
+        </Sheet.Close>
+      </Sheet.Popup>
+    </Sheet.Root>
   )
 }
 ```
@@ -78,17 +71,17 @@ It is over the whole window, the title bar too. With a [`titlebarTransparent`](/
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Sheet
+### Sheet.Root
 
-<Props of="DialogProps" />
+<Props of="DialogRootProps" />
 
-### SheetPopup
+### Sheet.Popup
 
 <Props of="SheetPopupProps" without="Interactions AccessibilityProps Moves" />
 
 ### The rest
 
-`SheetTrigger`, `SheetBackdrop`, `SheetTitle`, `SheetDescription` and `SheetClose` take what the [parts of a `Dialog`](/docs/ui/dialog#props) do.
+`Sheet.Trigger`, `Sheet.Backdrop`, `Sheet.Title`, `Sheet.Description` and `Sheet.Close` take what the [parts of a `Dialog`](/docs/ui/dialog#props) do.
 
 ## Event
 

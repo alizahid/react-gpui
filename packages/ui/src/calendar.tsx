@@ -49,7 +49,7 @@ export interface CalendarMonthEvent {
   type: 'monthChange'
 }
 
-export interface CalendarProps<Range extends boolean = false>
+export interface CalendarRootProps<Range extends boolean = false>
   extends ViewProps {
   /**
    * Has the keyboard come to the day that Tab does as the calendar first appears, as for one in a
@@ -84,7 +84,7 @@ export interface CalendarProps<Range extends boolean = false>
    */
   month?: string
   /**
-   * How many months are shown at a time, each by a `CalendarDays` of its own.
+   * How many months are shown at a time, each by a `Calendar.Days` of its own.
    * @default 1
    */
   months?: number
@@ -105,7 +105,7 @@ export interface CalendarProps<Range extends boolean = false>
   value?: CalendarValue<Range> | null
 }
 
-/** A day, as a function that is the child of a `CalendarWeek` is told of it. */
+/** A day, as a function that is the child of a `Calendar.Week` is told of it. */
 export interface CalendarDayInfo {
   /** `'2026-12-26'` */
   date: string
@@ -126,7 +126,7 @@ export interface CalendarDayInfo {
   today: boolean
 }
 
-/** A day of the week, as a function that is the child of `CalendarWeekdays` is told of it. */
+/** A day of the week, as a function that is the child of `Calendar.Weekdays` is told of it. */
 export interface CalendarWeekdayInfo {
   /** `Monday` */
   long: string
@@ -138,7 +138,7 @@ export interface CalendarWeekdayInfo {
   weekday: number
 }
 
-/** A month, as a function that is the child of `CalendarMonths` is told of it. */
+/** A month, as a function that is the child of `Calendar.Months` is told of it. */
 export interface CalendarMonthInfo {
   /** Whether no day of it can be chosen, by `min` and `max`. */
   disabled: boolean
@@ -152,7 +152,7 @@ export interface CalendarMonthInfo {
   short: string
 }
 
-/** A year, as a function that is the child of `CalendarYears` is told of it. */
+/** A year, as a function that is the child of `Calendar.Years` is told of it. */
 export interface CalendarYearInfo {
   /** Whether no day of it can be chosen, by `min` and `max`. */
   disabled: boolean
@@ -316,15 +316,16 @@ function useToday() {
 
 /**
  * A month of days, or more than one side by side, of which a date or a `range` is chosen. In it go
- * a `CalendarDays` for each month, and what goes from one month to another.
+ * a `Calendar.Days` for each month, and what goes from one month to another.
  */
-export function Calendar<Range extends boolean = false>(
-  props: CalendarProps<Range>
+export function CalendarRoot<Range extends boolean = false>(
+  props: CalendarRootProps<Range>
 ) {
   return <CalendarIn {...props} />
 }
 
-interface CalendarInProps<Range extends boolean> extends CalendarProps<Range> {
+interface CalendarInProps<Range extends boolean>
+  extends CalendarRootProps<Range> {
   /** Draws what it is in, which is a `<View>` without this. */
   box?: (parts: ReactNode) => ReactNode
 }
@@ -613,7 +614,7 @@ export function CalendarNext(props: ControlProps) {
 }
 
 export interface CalendarViewTriggerProps extends ControlProps {
-  /** What it shows in place of the days: `CalendarMonths` or `CalendarYears`. */
+  /** What it shows in place of the days: `Calendar.Months` or `Calendar.Years`. */
   view: 'months' | 'years'
 }
 
@@ -654,7 +655,7 @@ const Native = requireNativeComponent<
 >('ui.calendar')
 
 export interface CalendarDaysProps extends KeysProps {
-  /** A `CalendarWeekdays` and a `CalendarWeek`, which is what is in it without any. */
+  /** A `Calendar.Weekdays` and a `Calendar.Week`, which is what is in it without any. */
   children?: ReactNode
   /**
    * Which of the `months` it is, from 0.
@@ -665,7 +666,7 @@ export interface CalendarDaysProps extends KeysProps {
 
 /**
  * The days of a month, in weeks. It is there only while days are what is chosen from, and not
- * `CalendarMonths` or `CalendarYears`.
+ * `Calendar.Months` or `Calendar.Years`.
  */
 export function CalendarDays({
   children = (
@@ -696,7 +697,7 @@ export function CalendarDays({
 const Weekday = createContext<CalendarWeekdayInfo | null>(null)
 
 export interface CalendarWeekdaysProps extends Omit<ViewProps, 'children'> {
-  /** What is drawn for each: a `CalendarWeekday`, or a function that returns one. */
+  /** What is drawn for each: a `Calendar.Weekday`, or a function that returns one. */
   children?: ReactNode | ((info: CalendarWeekdayInfo) => ReactNode)
 }
 
@@ -750,7 +751,7 @@ interface Day extends CalendarDayInfo {
 const InWeek = createContext<Day | null>(null)
 
 export interface CalendarWeekProps extends Omit<ViewProps, 'children'> {
-  /** What is drawn for each day: a `CalendarDay`, or a function that returns one. */
+  /** What is drawn for each day: a `Calendar.Day`, or a function that returns one. */
   children?: ReactNode | ((info: CalendarDayInfo) => ReactNode)
 }
 
@@ -937,13 +938,13 @@ function ChoiceCell({ children, ...props }: CellProps) {
 }
 
 export interface CalendarMonthsProps extends Omit<KeysProps, 'children'> {
-  /** What is drawn for each month: a `CalendarMonth`, or a function that returns one. */
+  /** What is drawn for each month: a `Calendar.Month`, or a function that returns one. */
   children?: ReactNode | ((info: CalendarMonthInfo) => ReactNode)
 }
 
 /**
  * The months of the year, to choose the one to show. They are in rows of three, and there only
- * once a `CalendarViewTrigger` has been pressed for them.
+ * once a `Calendar.ViewTrigger` has been pressed for them.
  */
 export function CalendarMonths({
   children = <CalendarMonth />,
@@ -989,13 +990,13 @@ export function CalendarMonth(props: CalendarMonthProps) {
 }
 
 export interface CalendarYearsProps extends Omit<KeysProps, 'children'> {
-  /** What is drawn for each year: a `CalendarYear`, or a function that returns one. */
+  /** What is drawn for each year: a `Calendar.Year`, or a function that returns one. */
   children?: ReactNode | ((info: CalendarYearInfo) => ReactNode)
 }
 
 /**
  * Twenty years, to choose the one to show. They are in rows of five, and there only once a
- * `CalendarViewTrigger` has been pressed for them.
+ * `Calendar.ViewTrigger` has been pressed for them.
  */
 export function CalendarYears({
   children = <CalendarYear />,

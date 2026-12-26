@@ -8,10 +8,7 @@ import {
   type UniformListHandle,
   View,
 } from '@react-gpui/core'
-import {
-  Scrollbar,
-  ScrollbarThumb,
-} from '@react-gpui/ui'
+import { Scrollbar } from '@react-gpui/ui'
 import { useRef } from 'react'
 
 const styles = StyleSheet.create({
@@ -48,18 +45,20 @@ export function Rows() {
         )}
         style={{ flex: 1 }}
       />
-      <Scrollbar
+      <Scrollbar.Root
         style={styles.scrollbar}
         target={list}
       >
-        <ScrollbarThumb style={styles.thumb} />
-      </Scrollbar>
+        <Scrollbar.Thumb
+          style={styles.thumb}
+        />
+      </Scrollbar.Root>
     </View>
   )
 }
 ```
 
-`target` is the `ref` of what it scrolls: a [`<View>`](/docs/components/view) with `overflow`, a [`<List>`](/docs/components/list), a [`<UniformList>`](/docs/components/uniform-list), a [`<VirtualList>`](/docs/ui/virtual-list) or a [`<Tree>`](/docs/ui/tree). None of them shows a scrollbar by itself.
+`target` is the `ref` of what it scrolls: a [`<View>`](/docs/components/view) with `overflow`, a [`<List>`](/docs/components/list), a [`<UniformList>`](/docs/components/uniform-list), a [`<VirtualList>`](/docs/ui/virtual-list) or a [`<Tree.Root>`](/docs/ui/tree). None of them shows a scrollbar by itself.
 
 The scrollbar goes anywhere in the same window. Here it is over the list, in the `<View>` around both. In a row beside the list it takes room of its own, and the wheel over it does nothing. It has no size until its style gives it one: a `width`, and a height from its style or from what it is in. Its style is the track, and may have a `background` and a `padding`.
 
@@ -91,10 +90,7 @@ import {
   View,
   type ViewHandle,
 } from '@react-gpui/core'
-import {
-  Scrollbar,
-  ScrollbarThumb,
-} from '@react-gpui/ui'
+import { Scrollbar } from '@react-gpui/ui'
 import { useRef } from 'react'
 
 export function Code({
@@ -117,19 +113,19 @@ export function Code({
           {line}
         </Text>
       </View>
-      <Scrollbar
+      <Scrollbar.Root
         mode="always"
         orientation="horizontal"
         style={{ height: 8 }}
         target={view}
       >
-        <ScrollbarThumb
+        <Scrollbar.Thumb
           style={{
             borderRadius: 4,
             background: '#94a3b8',
           }}
         />
-      </Scrollbar>
+      </Scrollbar.Root>
     </View>
   )
 }
@@ -145,10 +141,10 @@ Tab does not come to a scrollbar, and a screen reader is not told of it. A view 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Scrollbar
+### Scrollbar.Root
 
-<Props of="ScrollbarProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ScrollbarRootProps" without="Interactions AccessibilityProps Moves" />
 
-### ScrollbarThumb
+### Scrollbar.Thumb
 
 It takes what a [`<View>`](/docs/components/view) does. The scrollbar says where it is and how long.

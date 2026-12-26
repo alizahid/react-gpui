@@ -8,17 +8,7 @@ import {
 } from '@react-gpui/core'
 import {
   Questionnaire,
-  QuestionnaireChoice,
-  QuestionnaireChoiceIndicator,
-  QuestionnaireChoices,
-  QuestionnaireError,
-  QuestionnaireInput,
-  QuestionnaireItem,
   type QuestionnaireItemDefinition,
-  QuestionnaireNext,
-  QuestionnairePrevious,
-  QuestionnaireSkip,
-  QuestionnaireSubmit,
 } from '@react-gpui/ui'
 
 const items: QuestionnaireItemDefinition[] = [
@@ -97,66 +87,66 @@ const styles = StyleSheet.create({
 
 export function Survey() {
   return (
-    <Questionnaire
+    <Questionnaire.Root
       items={items}
       onSubmit={(event) =>
         console.log(event.value)
       }
     >
-      <QuestionnaireItem style={styles.item}>
+      <Questionnaire.Item style={styles.item}>
         {(item) => (
           <>
             <Text style={styles.title}>
               {item.label}
             </Text>
-            <QuestionnaireChoices>
+            <Questionnaire.Choices>
               {(choice) => (
-                <QuestionnaireChoice
+                <Questionnaire.Choice
                   style={styles.choice}
                 >
-                  <QuestionnaireChoiceIndicator
+                  <Questionnaire.ChoiceIndicator
                     style={styles.indicator}
                   />
                   <Text>{choice.label}</Text>
-                </QuestionnaireChoice>
+                </Questionnaire.Choice>
               )}
-            </QuestionnaireChoices>
-            <QuestionnaireInput
+            </Questionnaire.Choices>
+            <Questionnaire.Input
               placeholder={item.input}
               style={styles.field}
             />
-            <QuestionnaireError
+            <Questionnaire.Error
               style={styles.error}
             />
           </>
         )}
-      </QuestionnaireItem>
+      </Questionnaire.Item>
       <View style={styles.actions}>
-        <QuestionnairePrevious>
+        <Questionnaire.Previous>
           <Text>Back</Text>
-        </QuestionnairePrevious>
-        <QuestionnaireSkip>
+        </Questionnaire.Previous>
+        <Questionnaire.Skip>
           <Text>Skip</Text>
-        </QuestionnaireSkip>
-        <QuestionnaireNext>
+        </Questionnaire.Skip>
+        <Questionnaire.Next>
           <Text>Next</Text>
-        </QuestionnaireNext>
-        <QuestionnaireSubmit>
+        </Questionnaire.Next>
+        <Questionnaire.Submit>
           <Text>Send</Text>
-        </QuestionnaireSubmit>
+        </Questionnaire.Submit>
       </View>
-    </Questionnaire>
+    </Questionnaire.Root>
   )
 }
 ```
 
-The questions are the `items`, in the order they are asked. One is shown at a time, in the `QuestionnaireItem`, which is drawn again for each. Put a function in it to draw what the question says. The buttons go anywhere in the `Questionnaire`, and each is there only while it does something: `QuestionnaireNext` until the last question, `QuestionnaireSubmit` at the last, and `QuestionnaireSkip` for a question that is not `required`.
+The questions are the `items`, in the order they are asked. One is shown at a time, in the `Questionnaire.Item`, which is drawn again for each. Put a function in it to draw what the question says. The buttons go anywhere in the `Questionnaire.Root`, and each is there only while it does something: `Questionnaire.Next` until the last question, `Questionnaire.Submit` at the last, and `Questionnaire.Skip` for a question that is not `required`.
 
 ## Choices and a field
 
-A question has `choices`, an `input` to type in, or both. The `input` is the name of the field for a screen reader. Without it the `QuestionnaireInput` is not there for that question.
+A question has `choices`, an `input` to type in, or both. The `input` is the name of the field for a screen reader. Without it the `Questionnaire.Input` is not there for that question.
 
-The `QuestionnaireChoices` draws what is in it for each choice. Put a function in it to be told of the choice. A `QuestionnaireChoice` is a [`Radio`](/docs/ui/radio-group), or a [`Checkbox`](/docs/ui/checkbox) in a question that is `multiple`, and it has the `label` in it if you put nothing there.
+The `Questionnaire.Choices` draws what is in it for each choice. Put a function in it to be told of the choice. A `Questionnaire.Choice` is a [`RadioGroup.Item`](/docs/ui/radio-group), or a [`Checkbox`](/docs/ui/checkbox) in a question that is `multiple`, and it has the `label` in it if you put nothing there.
 
 - Where one can be chosen, a choice is shown for a moment, and then the next question comes by itself. A press on the choice that is chosen already goes on at once. What is typed takes the place of the choice.
 - With `multiple`, a press chooses or lets go and stays. What is typed is there as well as the choices.
@@ -170,25 +160,12 @@ Put any other control in the question, and store what it gives in the `value`. A
 ```tsx
 import { Text } from '@react-gpui/core'
 import {
-  CalendarDay,
-  CalendarDays,
-  CalendarWeek,
+  Calendar,
   DatePicker,
-  DatePickerPopup,
-  DatePickerTrigger,
-  DatePickerValue,
   Questionnaire,
-  QuestionnaireError,
-  QuestionnaireItem,
   type QuestionnaireItemDefinition,
-  QuestionnaireNext,
-  QuestionnaireSubmit,
   type QuestionnaireValue,
   Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -214,19 +191,19 @@ export function Home() {
     useState<QuestionnaireValue>({})
 
   return (
-    <Questionnaire
+    <Questionnaire.Root
       items={items}
       onChange={(event) =>
         setValue(event.value)
       }
       value={value}
     >
-      <QuestionnaireItem>
+      <Questionnaire.Item>
         {(item) => (
           <>
             <Text>{item.label}</Text>
             {item.name === 'city' ? (
-              <Select
+              <Select.Root
                 onChange={(event) =>
                   setValue({
                     ...value,
@@ -242,28 +219,30 @@ export function Home() {
                   null
                 }
               >
-                <SelectTrigger
+                <Select.Trigger
                   aria-label={item.label}
                 >
-                  <SelectValue placeholder="No city" />
-                </SelectTrigger>
-                <SelectPopup>
+                  <Select.Value
+                    placeholder="No city"
+                  />
+                </Select.Trigger>
+                <Select.Popup>
                   {item.choices?.map(
                     (choice) => (
-                      <SelectItem
+                      <Select.Item
                         key={choice.value}
                         value={choice.value}
                       >
                         <Text>
                           {choice.label}
                         </Text>
-                      </SelectItem>
+                      </Select.Item>
                     )
                   )}
-                </SelectPopup>
-              </Select>
+                </Select.Popup>
+              </Select.Root>
             ) : (
-              <DatePicker
+              <DatePicker.Root
                 onChange={(event) =>
                   setValue({
                     ...value,
@@ -276,33 +255,35 @@ export function Home() {
                   value.since?.text || null
                 }
               >
-                <DatePickerTrigger
+                <DatePicker.Trigger
                   aria-label={item.label}
                 >
-                  <DatePickerValue placeholder="No date" />
-                </DatePickerTrigger>
-                <DatePickerPopup
+                  <DatePicker.Value
+                    placeholder="No date"
+                  />
+                </DatePicker.Trigger>
+                <DatePicker.Popup
                   aria-label={item.label}
                 >
-                  <CalendarDays>
-                    <CalendarWeek>
-                      <CalendarDay />
-                    </CalendarWeek>
-                  </CalendarDays>
-                </DatePickerPopup>
-              </DatePicker>
+                  <Calendar.Days>
+                    <Calendar.Week>
+                      <Calendar.Day />
+                    </Calendar.Week>
+                  </Calendar.Days>
+                </DatePicker.Popup>
+              </DatePicker.Root>
             )}
           </>
         )}
-      </QuestionnaireItem>
-      <QuestionnaireError />
-      <QuestionnaireNext>
+      </Questionnaire.Item>
+      <Questionnaire.Error />
+      <Questionnaire.Next>
         <Text>Next</Text>
-      </QuestionnaireNext>
-      <QuestionnaireSubmit>
+      </Questionnaire.Next>
+      <Questionnaire.Submit>
         <Text>Send</Text>
-      </QuestionnaireSubmit>
-    </Questionnaire>
+      </Questionnaire.Submit>
+    </Questionnaire.Root>
   )
 }
 ```
@@ -314,7 +295,9 @@ The next question does not come by itself after one of these.
 A question that is not `required` is to be answered or skipped. For more than that, give it a `validate`, which returns what is wrong. It gets the answer to each question that is asked too, for one that depends on another:
 
 ```tsx
-import type { QuestionnaireItemDefinition } from '@react-gpui/ui'
+import type {
+  QuestionnaireItemDefinition,
+} from '@react-gpui/ui'
 
 export const items: QuestionnaireItemDefinition[] =
   [
@@ -342,7 +325,7 @@ export const items: QuestionnaireItemDefinition[] =
   ]
 ```
 
-The `QuestionnaireError` says it once somebody has tried to go on, and then for as long as it is so. The keyboard goes to the answer. At the end every question is looked at again, and the first that has something wrong is shown.
+The `Questionnaire.Error` says it once somebody has tried to go on, and then for as long as it is so. The keyboard goes to the answer. At the end every question is looked at again, and the first that has something wrong is shown.
 
 `validate` is called as the questionnaire is drawn, and cannot wait for anything. For what a server says, put it in `errors` by the `name` of the question. It is shown at once, and the question is not done until you take it out, so clear it as the answer changes.
 
@@ -350,7 +333,7 @@ The two messages for a question without an answer are in English. Give `messages
 
 ## The answers
 
-`onSubmit` gets the answer to each question by its `name`: the `choices` that are chosen, the `text` that was typed or stored, and whether it was `skipped`. What comes after the last question is yours to show. To start again, give the `Questionnaire` another `key`.
+`onSubmit` gets the answer to each question by its `name`: the `choices` that are chosen, the `text` that was typed or stored, and whether it was `skipped`. What comes after the last question is yours to show. To start again, give the `Questionnaire.Root` another `key`.
 
 Leave `value` out and it keeps the answers itself, starting from `defaultValue`. With `value`, an answer changes only if `onChange` stores what it gets. The question that is shown is the same with `current`, `defaultCurrent` and `onCurrentChange`.
 
@@ -370,7 +353,7 @@ export function Asked() {
     value.pets?.choices?.includes('yes')
 
   return (
-    <Questionnaire
+    <Questionnaire.Root
       items={[
         {
           name: 'pets',
@@ -404,21 +387,21 @@ export function Asked() {
 
 ## Where one is
 
-The `QuestionnaireProgress` is a [`Progress`](/docs/ui/progress), which takes a `ProgressTrack`. Put a function in it to write it instead:
+The `Questionnaire.Progress` is a [`Progress.Root`](/docs/ui/progress), which takes a `Progress.Track`. Put a function in it to write it instead:
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import { QuestionnaireProgress } from '@react-gpui/ui'
+import { Questionnaire } from '@react-gpui/ui'
 
 export function Place() {
   return (
-    <QuestionnaireProgress>
+    <Questionnaire.Progress>
       {({ current, total }) => (
         <Text>
           {`${current} of ${total}`}
         </Text>
       )}
-    </QuestionnaireProgress>
+    </Questionnaire.Progress>
   )
 }
 ```
@@ -437,13 +420,13 @@ export function Place() {
 
 Where one can be chosen, the arrow keys choose as they go. In the field, Up and Down go on only while it is empty, and all else is typed.
 
-With `shortcuts` as `letters`, A is for the first choice that is not `disabled`, and with `numbers` it is 1. There are 26 of one and 9 of the other. The function in the `QuestionnaireChoices` gets the `shortcut` of each choice, to draw it.
+With `shortcuts` as `letters`, A is for the first choice that is not `disabled`, and with `numbers` it is 1. There are 26 of one and 9 of the other. The function in the `Questionnaire.Choices` gets the `shortcut` of each choice, to draw it.
 
 Something else in the question, such as a `Slider` or a field of your own, has its own keys first.
 
 ## Screen readers
 
-The `Questionnaire` has the role `Form`. Each question is a `Group` with its `label` for a name, and has what is wrong, its `description` and which it is of how many, such as `2 / 5`, for a description. The keyboard goes to it as it comes, unless it is somewhere else in the window, so it is read out then. The `QuestionnaireError` has the role `Alert`.
+The `Questionnaire.Root` has the role `Form`. Each question is a `Group` with its `label` for a name, and has what is wrong, its `description` and which it is of how many, such as `2 / 5`, for a description. The keyboard goes to it as it comes, unless it is somewhere else in the window, so it is read out then. The `Questionnaire.Error` has the role `Alert`.
 
 A choice is called by its `label`, whatever is drawn in it.
 
@@ -455,31 +438,31 @@ The moment that a choice is shown for is 150 milliseconds, and there is no prop 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Questionnaire
+### Questionnaire.Root
 
-<Props of="QuestionnaireProps" without="Interactions AccessibilityProps Moves" />
+<Props of="QuestionnaireRootProps" without="Interactions AccessibilityProps Moves" />
 
-### QuestionnaireItem
+### Questionnaire.Item
 
 <Props of="QuestionnaireItemProps" without="Interactions AccessibilityProps Moves" />
 
-### QuestionnaireChoices
+### Questionnaire.Choices
 
 <Props of="QuestionnaireChoicesProps" without="Interactions AccessibilityProps Moves" />
 
-### QuestionnaireChoice
+### Questionnaire.Choice
 
 <Props of="QuestionnaireChoiceProps" without="Interactions AccessibilityProps Moves" />
 
-### QuestionnaireInput
+### Questionnaire.Input
 
 <Props of="QuestionnaireInputProps" without="Interactions AccessibilityProps Moves" />
 
-### QuestionnaireProgress
+### Questionnaire.Progress
 
 <Props of="QuestionnaireProgressProps" without="Interactions AccessibilityProps Moves" />
 
-`QuestionnaireChoiceIndicator` takes the props of a [`View`](/docs/components/view), and `QuestionnaireError` those of a [`Text`](/docs/components/text). The four buttons take those of a [`Button`](/docs/ui/button).
+`Questionnaire.ChoiceIndicator` takes the props of a [`View`](/docs/components/view), and `Questionnaire.Error` those of a [`Text`](/docs/components/text). The four buttons take those of a [`Button`](/docs/ui/button).
 
 ## A question
 
@@ -493,15 +476,15 @@ What there is in its `choices`
 
 ## What a function is told
 
-In a `QuestionnaireItem`, all that the question has and
+In a `Questionnaire.Item`, all that the question has and
 
 <Props of="QuestionnaireItemInfo" without="QuestionnaireItemDefinition" />
 
-In the `QuestionnaireChoices`, all that the choice has and
+In the `Questionnaire.Choices`, all that the choice has and
 
 <Props of="QuestionnaireChoiceInfo" without="QuestionnaireChoiceDefinition" />
 
-In a `QuestionnaireProgress`
+In a `Questionnaire.Progress`
 
 <Props of="QuestionnairePlace" />
 

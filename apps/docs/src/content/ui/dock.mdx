@@ -7,14 +7,7 @@ import {
 } from '@react-gpui/core'
 import {
   Dock,
-  DockContent,
-  DockDropIndicator,
-  DockHandle,
   type DockLayout,
-  DockPanel,
-  DockTab,
-  DockTabClose,
-  DockTabList,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -84,14 +77,14 @@ export function Editor() {
   ])
 
   return (
-    <Dock
+    <Dock.Root
       defaultLayout={initial}
       empty={<Text>No file is open</Text>}
       renderGroup={({ panels }) => (
         <>
-          <DockTabList style={styles.list}>
+          <Dock.TabList style={styles.list}>
             {panels.map(({ id, title }) => (
-              <DockTab
+              <Dock.Tab
                 dragPreview={
                   <Text>{title}</Text>
                 }
@@ -100,37 +93,37 @@ export function Editor() {
                 style={styles.tab}
               >
                 <Text>{title}</Text>
-                <DockTabClose
+                <Dock.TabClose
                   aria-label={`Close ${title}`}
                 >
                   <Text>×</Text>
-                </DockTabClose>
-              </DockTab>
+                </Dock.TabClose>
+              </Dock.Tab>
             ))}
-            <DockDropIndicator
+            <Dock.DropIndicator
               style={styles.line}
             />
-          </DockTabList>
-          <DockContent>
-            <DockDropIndicator
+          </Dock.TabList>
+          <Dock.Content>
+            <Dock.DropIndicator
               style={styles.cover}
             />
-          </DockContent>
+          </Dock.Content>
         </>
       )}
       renderHandle={() => (
-        <DockHandle
+        <Dock.Handle
           aria-label="Resize"
           style={styles.handle}
         />
       )}
       style={styles.dock}
     >
-      <DockPanel id="files" title="Files">
+      <Dock.Panel id="files" title="Files">
         <Text>All your files</Text>
-      </DockPanel>
+      </Dock.Panel>
       {open.map((file) => (
-        <DockPanel
+        <Dock.Panel
           id={file}
           key={file}
           onClose={() =>
@@ -143,18 +136,18 @@ export function Editor() {
           title={file}
         >
           <Text>What is in {file}</Text>
-        </DockPanel>
+        </Dock.Panel>
       ))}
-    </Dock>
+    </Dock.Root>
   )
 }
 ```
 
-The `DockPanel`s are what there is to show, and go directly in the `Dock`, or in an array or a fragment there. The layout says where each of them is. `renderGroup` draws the panels that share a place: their tabs, and the `DockContent` that one of them shows in. `renderHandle` draws what is between two places, and without it their sizes cannot be changed.
+The `Dock.Panel`s are what there is to show, and go directly in the `Dock.Root`, or in an array or a fragment there. The layout says where each of them is. `renderGroup` draws the panels that share a place: their tabs, and the `Dock.Content` that one of them shows in. `renderHandle` draws what is between two places, and without it their sizes cannot be changed.
 
 Give the dock a height, or a `flex` in something that has one.
 
-A tab is dragged to another place among the tabs, to those of another group, or onto a `DockContent`. Near an edge of that it splits the group, and in the middle it joins it. A `DockDropIndicator` shows which. It is there only while a tab is over the `DockTabList` or `DockContent` it is in and would go somewhere from there. Escape calls the drag off. What follows the pointer is the `dragPreview` of the tab, and without one nothing does.
+A tab is dragged to another place among the tabs, to those of another group, or onto a `Dock.Content`. Near an edge of that it splits the group, and in the middle it joins it. A `Dock.DropIndicator` shows which. It is there only while a tab is over the `Dock.TabList` or `Dock.Content` it is in and would go somewhere from there. Escape calls the drag off. What follows the pointer is the `dragPreview` of the tab, and without one nothing does.
 
 A view in a panel that has an `onDrop` hears of a tab too, as of anything that is dragged. An `accept` without `dock-panel` in it keeps tabs out.
 
@@ -162,11 +155,11 @@ What is in a panel keeps its state wherever the panel goes, and while another ta
 
 ## Opening and closing
 
-A panel opens once you render a `DockPanel` that the layout does not have. It goes to the end of the first group in the `center`, and shows. To have it elsewhere, change the layout with `moveDockPanel` as you render it.
+A panel opens once you render a `Dock.Panel` that the layout does not have. It goes to the end of the first group in the `center`, and shows. To have it elsewhere, change the layout with `moveDockPanel` as you render it.
 
-It closes once you stop rendering it. `onClose` is where to do that, and is called by a `DockTabClose` and by the Delete key. Leave `onClose` out and the panel cannot be closed: its `DockTabClose` draws nothing. In its place the next tab shows, or the last.
+It closes once you stop rendering it. `onClose` is where to do that, and is called by a `Dock.TabClose` and by the Delete key. Leave `onClose` out and the panel cannot be closed: its `Dock.TabClose` draws nothing. In its place the next tab shows, or the last.
 
-A group with no panels left is gone, and what was beside it takes its room. The `center` stays, and shows what `empty` is. A tab can be dropped on that, and a `DockDropIndicator` in it shows so.
+A group with no panels left is gone, and what was beside it takes its room. The `center` stays, and shows what `empty` is. A tab can be dropped on that, and a `Dock.DropIndicator` in it shows so.
 
 ## Saving the layout
 
@@ -175,9 +168,7 @@ A group with no panels left is gone, and what was beside it takes its room. The 
 ```tsx
 import {
   Dock,
-  DockContent,
   type DockLayout,
-  DockPanel,
 } from '@react-gpui/ui'
 
 export function Saved({
@@ -188,21 +179,24 @@ export function Saved({
   save: (layout: DockLayout) => void
 }) {
   return (
-    <Dock
+    <Dock.Root
       defaultLayout={layout}
       onChange={(event) => save(event.layout)}
-      renderGroup={() => <DockContent />}
+      renderGroup={() => <Dock.Content />}
     >
-      <DockPanel id="files" title="Files" />
-      <DockPanel id="search" title="Search" />
-    </Dock>
+      <Dock.Panel id="files" title="Files" />
+      <Dock.Panel
+        id="search"
+        title="Search"
+      />
+    </Dock.Root>
   )
 }
 ```
 
 A stored layout can be from another version of your app, or from before a file was deleted. A panel it names that is not rendered is left out, and one it lacks goes where a panel that opens does. A panel in two places stays in the first. `onChange` is then called with what came of it, so what you store is what shows. The dock does not check that a layout has this shape, so look at one that comes from elsewhere before you pass it on.
 
-So render the panels of a stored layout from the start. One that comes later, such as a file that is still being read, has lost its place by then: render its `DockPanel` at once, with something in it that says so.
+So render the panels of a stored layout from the start. One that comes later, such as a file that is still being read, has lost its place by then: render its `Dock.Panel` at once, with something in it that says so.
 
 In a split, `weight` is how much a group takes next to the others there: 2 is twice as much as 1. They share what there is as the window changes. The `size` of a side is in pixels, and it keeps that.
 
@@ -217,9 +211,7 @@ import { Text } from '@react-gpui/core'
 import {
   Button,
   Dock,
-  DockContent,
   type DockLayout,
-  DockPanel,
   moveDockPanel,
   selectDockPanel,
 } from '@react-gpui/ui'
@@ -273,17 +265,20 @@ export function Sides() {
       >
         <Text>Split to the right</Text>
       </Button>
-      <Dock
+      <Dock.Root
         layout={layout}
         onChange={(event) =>
           setLayout(event.layout)
         }
-        renderGroup={() => <DockContent />}
+        renderGroup={() => <Dock.Content />}
       >
-        <DockPanel id="files" title="Files" />
-        <DockPanel id="one" title="One" />
-        <DockPanel id="two" title="Two" />
-      </Dock>
+        <Dock.Panel
+          id="files"
+          title="Files"
+        />
+        <Dock.Panel id="one" title="One" />
+        <Dock.Panel id="two" title="Two" />
+      </Dock.Root>
     </>
   )
 }
@@ -297,13 +292,13 @@ A side with no panels left is gone from the layout, and a drag cannot bring it b
 
 Tab comes to the tab that shows in each group, and Left, Right, Home and End go between the tabs there. Return or Space shows the one they come to, and Delete or Backspace closes it. The keyboard goes to the tab that shows in its place, and along with one that is moved. When a group closes with its last tab, nothing has the keyboard.
 
-Tab comes to each `DockHandle` too. Left and Right move one between two groups side by side, and Up and Down one between two that are one above the other, by 10 pixels. Home and End move it as far as it goes.
+Tab comes to each `Dock.Handle` too. Left and Right move one between two groups side by side, and Up and Down one between two that are one above the other, by 10 pixels. Home and End move it as far as it goes.
 
 No key moves a tab to another place. Give people a [menu](/docs/components/menu-bar), buttons or [keys](/docs/guides/events#keys) of your own for that, with `moveDockPanel`. Without them, someone who does not use a mouse cannot do it.
 
 ## Screen readers
 
-Tabs are read as in [`Tabs`](/docs/ui/tabs#screen-readers). A panel is named by its `title`. A `DockHandle` is a splitter, read with how much of the room is before it in percent, and moved by a screen reader too. Give it an `aria-label`, and one to a `DockTabClose` with only an icon in it.
+Tabs are read as in [`Tabs`](/docs/ui/tabs#screen-readers). A panel is named by its `title`. A `Dock.Handle` is a splitter, read with how much of the room is before it in percent, and moved by a screen reader too. Give it an `aria-label`, and one to a `Dock.TabClose` with only an icon in it.
 
 What a drag does is not read out.
 
@@ -319,37 +314,37 @@ Nothing gets smaller than 100 pixels. That goes for a split in another as a whol
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Dock
+### Dock.Root
 
-<Props of="DockProps" without="Interactions AccessibilityProps Moves" />
+<Props of="DockRootProps" without="Interactions AccessibilityProps Moves" />
 
-### DockPanel
+### Dock.Panel
 
 <Props of="DockPanelProps" without="Interactions AccessibilityProps Moves" />
 
-### DockTabList
+### Dock.TabList
 
 <Props of="DockTabListProps" without="Interactions AccessibilityProps Moves" />
 
-### DockTab
+### Dock.Tab
 
 It takes no `onMouseDown`, and no `tabIndex`: Tab stops once in the list.
 
 <Props of="DockTabProps" without="Interactions AccessibilityProps Moves" />
 
-### DockTabClose
+### Dock.TabClose
 
 It takes what a [`Button`](/docs/ui/button) does.
 
-### DockContent
+### Dock.Content
 
 It takes what a [`<View>`](/docs/components/view) does.
 
-### DockDropIndicator
+### Dock.DropIndicator
 
-It takes what a [`<View>`](/docs/components/view) does. In a `DockContent` it covers what the panel would have there. In a `DockTabList` it is as tall as that, and its `width` is its own.
+It takes what a [`<View>`](/docs/components/view) does. In a `Dock.Content` it covers what the panel would have there. In a `Dock.TabList` it is as tall as that, and its `width` is its own.
 
-### DockHandle
+### Dock.Handle
 
 `flexBasis` is how thick it is, whichever way it goes.
 
@@ -391,7 +386,7 @@ What `renderGroup` gets
 
 ## Handle
 
-What the `ref` of a `DockTab` and a `DockHandle` gives
+What the `ref` of a `Dock.Tab` and a `Dock.Handle` gives
 
 <Props of="FocusHandle" />
 

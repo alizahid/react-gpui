@@ -1,24 +1,6 @@
 import type { Color } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
-import {
-  Button,
-  Combobox,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxItemIndicator,
-  ComboboxPopup,
-  ComboboxTrigger,
-  Select,
-  SelectGroup,
-  SelectGroupLabel,
-  SelectItem,
-  SelectItemIndicator,
-  SelectPopup,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '@react-gpui/ui'
+import { Button, Combobox, Select } from '@react-gpui/ui'
 import { useContext, useState } from 'react'
 import { Card, Colors, spacing } from './kit'
 
@@ -79,12 +61,12 @@ export function Selects() {
 
   return (
     <Card title="one of a list, by name or by typing">
-      <Select defaultValue="Berlin">
-        <SelectTrigger
+      <Select.Root defaultValue="Berlin">
+        <Select.Trigger
           aria-label="City"
           style={box(colors.border, colors.brand)}
         >
-          <SelectValue
+          <Select.Value
             placeholder="A city"
             style={{
               flex: 1,
@@ -98,12 +80,12 @@ export function Selects() {
           >
             ▾
           </Text>
-        </SelectTrigger>
-        <SelectPopup aria-label="Cities" offset={4} style={popup}>
+        </Select.Trigger>
+        <Select.Popup aria-label="Cities" offset={4} style={popup}>
           {Object.entries(cities).map(([where, names], index) => (
-            <SelectGroup key={where}>
+            <Select.Group key={where}>
               {index > 0 && (
-                <SelectSeparator
+                <Select.Separator
                   style={{
                     height: 1,
                     marginY: 4,
@@ -111,7 +93,7 @@ export function Selects() {
                   }}
                 />
               )}
-              <SelectGroupLabel
+              <Select.GroupLabel
                 style={{
                   paddingX: spacing.sm,
                   paddingY: 4,
@@ -125,26 +107,26 @@ export function Selects() {
                 >
                   {where}
                 </Text>
-              </SelectGroupLabel>
+              </Select.GroupLabel>
               {names.map((name) => (
-                <SelectItem
+                <Select.Item
                   disabled={name === 'Perth'}
                   key={name}
                   style={item}
                   value={name}
                 >
                   <Text>{name}</Text>
-                  <SelectItemIndicator style={mark}>
+                  <Select.ItemIndicator style={mark}>
                     <Text>✓</Text>
-                  </SelectItemIndicator>
-                </SelectItem>
+                  </Select.ItemIndicator>
+                </Select.Item>
               ))}
-            </SelectGroup>
+            </Select.Group>
           ))}
-        </SelectPopup>
-      </Select>
-      <Combobox style={box(colors.border, colors.brand)}>
-        <ComboboxInput
+        </Select.Popup>
+      </Select.Root>
+      <Combobox.Root style={box(colors.border, colors.brand)}>
+        <Combobox.Input
           aria-label="City by name"
           placeholder="Type a city"
           style={{
@@ -152,7 +134,7 @@ export function Selects() {
             color: colors.text,
           }}
         />
-        <ComboboxTrigger aria-label="Cities">
+        <Combobox.Trigger aria-label="Cities">
           <Text
             style={{
               color: colors.muted,
@@ -160,19 +142,19 @@ export function Selects() {
           >
             ▾
           </Text>
-        </ComboboxTrigger>
-        <ComboboxPopup aria-label="Cities" offset={4} style={popup}>
+        </Combobox.Trigger>
+        <Combobox.Popup aria-label="Cities" offset={4} style={popup}>
           {all.map((name) => (
-            <ComboboxItem key={name} style={item} value={name}>
+            <Combobox.Item key={name} style={item} value={name}>
               <Text>{name}</Text>
-            </ComboboxItem>
+            </Combobox.Item>
           ))}
-          <ComboboxEmpty style={{ padding: spacing.sm }}>
+          <Combobox.Empty style={{ padding: spacing.sm }}>
             <Text>There is no such city here</Text>
-          </ComboboxEmpty>
-        </ComboboxPopup>
-      </Combobox>
-      <Combobox
+          </Combobox.Empty>
+        </Combobox.Popup>
+      </Combobox.Root>
+      <Combobox.Root
         multiple
         onChange={(event) => setTags(event.value)}
         style={[
@@ -206,7 +188,7 @@ export function Selects() {
             </Button>
           </View>
         ))}
-        <ComboboxInput
+        <Combobox.Input
           aria-label="Cities by name"
           placeholder="Add a city"
           style={{
@@ -215,21 +197,21 @@ export function Selects() {
             color: colors.text,
           }}
         />
-        <ComboboxPopup
+        <Combobox.Popup
           aria-label="Cities"
           offset={4}
           style={[popup, { maxHeight: 180 }]}
         >
           {all.map((name) => (
-            <ComboboxItem key={name} style={item} value={name}>
+            <Combobox.Item key={name} style={item} value={name}>
               <Text>{name}</Text>
-              <ComboboxItemIndicator style={mark}>
+              <Combobox.ItemIndicator style={mark}>
                 <Text>✓</Text>
-              </ComboboxItemIndicator>
-            </ComboboxItem>
+              </Combobox.ItemIndicator>
+            </Combobox.Item>
           ))}
-        </ComboboxPopup>
-      </Combobox>
+        </Combobox.Popup>
+      </Combobox.Root>
     </Card>
   )
 }

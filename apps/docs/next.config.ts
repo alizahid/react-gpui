@@ -44,7 +44,7 @@ const config: NextConfig = {
     },
     // A page that has moved.
     {
-      destination: '/docs/ui/input',
+      destination: '/docs/ui/text-field',
       permanent: true,
       source: '/docs/components/text-box',
     },

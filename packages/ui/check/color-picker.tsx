@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import type { Color } from '@react-gpui/core'
-import type { ColorSliderInfo } from '../src/color-picker'
+import type { ColorPickerSliderInfo } from '../src/color-picker'
 import type { Hsla } from '../src/hsla'
 import { BLACK, read, write } from '../src/hsla'
 import {
@@ -19,25 +19,25 @@ import {
   useState,
 } from './host'
 
-let painted: ColorSliderInfo = { color: '#000', colors: [] }
+let painted: ColorPickerSliderInfo = { color: '#000', colors: [] }
 let hues: Color[] = []
 let give: (color: Color) => void = () => undefined
 
 const sliders = (name: string) => (
   <>
-    <ui.ColorSlider channel="hue">
+    <ui.ColorPicker.Slider channel="hue">
       {({ colors }) => {
         hues = colors
 
-        return <ui.SliderThumb aria-label={`${name} hue`} />
+        return <ui.Slider.Thumb aria-label={`${name} hue`} />
       }}
-    </ui.ColorSlider>
+    </ui.ColorPicker.Slider>
     {(['saturation', 'lightness', 'alpha'] as const).map((channel) => (
-      <ui.ColorSlider channel={channel} key={channel}>
-        <ui.SliderThumb aria-label={`${name} ${channel}`} />
-      </ui.ColorSlider>
+      <ui.ColorPicker.Slider channel={channel} key={channel}>
+        <ui.Slider.Thumb aria-label={`${name} ${channel}`} />
+      </ui.ColorPicker.Slider>
     ))}
-    <ui.ColorInput aria-label={`${name} hex`} />
+    <ui.ColorPicker.Input aria-label={`${name} hex`} />
   </>
 )
 
@@ -46,34 +46,34 @@ function Given() {
   give = setColor
 
   return (
-    <ui.ColorPicker onChange={tell} value={color}>
-      <ui.ColorInput aria-label="given" />
-      <ui.ColorSlider channel="hue">
-        <ui.SliderThumb aria-label="given hue" />
-      </ui.ColorSlider>
-    </ui.ColorPicker>
+    <ui.ColorPicker.Root onChange={tell} value={color}>
+      <ui.ColorPicker.Input aria-label="given" />
+      <ui.ColorPicker.Slider channel="hue">
+        <ui.Slider.Thumb aria-label="given hue" />
+      </ui.ColorPicker.Slider>
+    </ui.ColorPicker.Root>
   )
 }
 
 render(
   <>
-    <ui.ColorPicker defaultValue="#336699" onChange={tell}>
+    <ui.ColorPicker.Root defaultValue="#336699" onChange={tell}>
       {sliders('own')}
-      <ui.ColorSlider channel="lightness">
+      <ui.ColorPicker.Slider channel="lightness">
         {(info) => {
           painted = info
 
           return null
         }}
-      </ui.ColorSlider>
-      <ui.ColorSwatch aria-label="grey" value="#808080" />
-      <ui.ColorSwatch value="#F008" />
-    </ui.ColorPicker>
+      </ui.ColorPicker.Slider>
+      <ui.ColorPicker.Swatch aria-label="grey" value="#808080" />
+      <ui.ColorPicker.Swatch value="#F008" />
+    </ui.ColorPicker.Root>
     <Given />
-    <ui.ColorPicker disabled>
+    <ui.ColorPicker.Root disabled>
       {sliders('off')}
-      <ui.ColorSwatch aria-label="off swatch" value="#fff" />
-    </ui.ColorPicker>
+      <ui.ColorPicker.Swatch aria-label="off swatch" value="#fff" />
+    </ui.ColorPicker.Root>
   </>
 )
 await settle()

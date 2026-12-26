@@ -7,7 +7,7 @@ import type {
   EditorMatches,
   EditorSelection,
 } from '@react-gpui/ui'
-import { Editor, Input, Toolbar, ToolbarGroup } from '@react-gpui/ui'
+import { Editor, TextField, Toolbar } from '@react-gpui/ui'
 import { useContext, useMemo, useRef, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
 
@@ -98,14 +98,14 @@ export function CodeEditor() {
   return (
     <Card title="a code editor" wide>
       {/* The arrow keys go from the field to the buttons too, once the caret is at its end. */}
-      <Toolbar
+      <Toolbar.Root
         aria-label="Find and go to"
         style={{
           flexWrap: 'wrap',
           gap: spacing.sm,
         }}
       >
-        <Input
+        <TextField
           aria-label="Find"
           onChange={async ({ value }) =>
             setFound(await editor.current?.search(value))
@@ -126,7 +126,7 @@ export function CodeEditor() {
             borderWidth: 1,
           }}
         />
-        <ToolbarGroup
+        <Toolbar.Group
           aria-label="Go to"
           style={{
             gap: spacing.sm,
@@ -144,7 +144,7 @@ export function CodeEditor() {
               editor.current?.focus()
             }}
           />
-        </ToolbarGroup>
+        </Toolbar.Group>
         <Text
           style={{
             color: colors.muted,
@@ -153,7 +153,7 @@ export function CodeEditor() {
           {found ? `${found.current} of ${found.count}. ` : ''}
           Line {caret?.line ?? 1}, column {caret?.column ?? 1}
         </Text>
-      </Toolbar>
+      </Toolbar.Root>
       {/* Tab indents. Escape and then Tab goes on to what is next. */}
       <Editor
         activeLineColor={`${colors.border}80`}

@@ -25,7 +25,7 @@ type Moved<Value extends SliderValue> = Value extends number
   : [start: number, end: number]
 
 // A thumb keeps the keys that move it, so `onKeyDown` is for the thumb.
-export interface SliderProps<Value extends SliderValue = number>
+export interface SliderRootProps<Value extends SliderValue = number>
   extends Omit<GroupProps, DragProps | 'onKeyDown' | 'role'> {
   // What is `never` here goes on the thumb. TypeScript lets any `aria-*` by unless it is declared.
   'aria-description'?: never
@@ -83,7 +83,10 @@ interface Sent {
 }
 
 const Native = requireNativeComponent<
-  Omit<SliderProps<SliderValue>, 'aria-label' | 'onChange' | 'onRelease'> & {
+  Omit<
+    SliderRootProps<SliderValue>,
+    'aria-label' | 'onChange' | 'onRelease'
+  > & {
     onChange: Handler<Sent>
     onRelease: Handler<Sent>
   }
@@ -94,10 +97,10 @@ const State = createContext<States & { 'aria-label'?: string }>({})
  * A value, or a range of them, chosen along a line: by a press anywhere on it, by dragging a
  * thumb, or by the arrow keys, Page Up, Page Down, Home and End while a thumb has the keyboard.
  *
- * All of its box takes a press, so give it a height even where its `SliderTrack` is thin. In it
- * go that, with a `SliderIndicator` in it, and a `SliderThumb`, or two for a range.
+ * All of its box takes a press, so give it a height even where its `Slider.Track` is thin. In it
+ * go that, with a `Slider.Indicator` in it, and a `Slider.Thumb`, or two for a range.
  */
-export function Slider<Value extends SliderValue = number>({
+export function SliderRoot<Value extends SliderValue = number>({
   'aria-label': label,
   children,
   defaultValue,
@@ -109,7 +112,7 @@ export function Slider<Value extends SliderValue = number>({
   step = 1,
   value: given,
   ...props
-}: SliderProps<Value>) {
+}: SliderRootProps<Value>) {
   const [value, setValue] = useControlled<SliderValue>(
     given,
     defaultValue ?? min
@@ -150,7 +153,7 @@ const NativeIndicator = requireNativeComponent<ViewProps>('ui.slider-indicator')
 
 /**
  * What of the track is chosen: from its start to the thumb, or from one thumb to the other. Put it
- * in the `SliderTrack`. The slider says where it is and how long, and its style the rest.
+ * in the `Slider.Track`. The slider says where it is and how long, and its style the rest.
  */
 export function SliderIndicator(props: ViewProps) {
   const { disabled } = useContext(State)
@@ -164,9 +167,9 @@ export interface SliderThumbProps
 const NativeThumb = requireNativeComponent<SliderThumbProps>('ui.slider-thumb')
 
 /**
- * What is dragged, with its middle where the value is. Put it in the `Slider`, beside the track. It
- * has the keyboard, so `:focus-visible` is for its style. Of two, the first is a range's start:
- * give each an `aria-label`.
+ * What is dragged, with its middle where the value is. Put it in the `Slider.Root`, beside the
+ * track. It has the keyboard, so `:focus-visible` is for its style. Of two, the first is a range's
+ * start: give each an `aria-label`.
  */
 export function SliderThumb(props: SliderThumbProps) {
   const state = useContext(State)

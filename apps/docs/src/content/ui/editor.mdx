@@ -31,7 +31,7 @@ export function Script() {
 }
 ```
 
-It has no look of its own, as an [`Input`](/docs/ui/input) has none, and `value` and `defaultValue` work as they do there. Give it a `fontFamily` whose letters are all as wide: Menlo comes with macOS and Consolas with Windows, and an app can bring [one of its own](/docs/guides/assets#fonts).
+It has no look of its own, as a [`TextField`](/docs/ui/text-field) has none, and `value` and `defaultValue` work as they do there. Give it a `fontFamily` whose letters are all as wide: Menlo comes with macOS and Consolas with Windows, and an app can bring [one of its own](/docs/guides/assets#fonts).
 
 The numbers of the lines, the marks that fold and the current line are there only when you ask for them. The marks have the colour of the numbers, the caret that of the text, and `selectionColor` is what is behind what is selected.
 
@@ -188,7 +188,7 @@ import { View } from '@react-gpui/core'
 import {
   Editor,
   type EditorHandle,
-  Input,
+  TextField,
 } from '@react-gpui/ui'
 import { useRef } from 'react'
 
@@ -197,7 +197,7 @@ export function Searched() {
 
   return (
     <View>
-      <Input
+      <TextField
         onChange={(event) =>
           editor.current?.search(event.value)
         }

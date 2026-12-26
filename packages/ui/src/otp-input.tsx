@@ -11,7 +11,7 @@ export interface OtpInputEvent {
   value: string
 }
 
-export interface OtpInputProps extends Omit<ControlProps, 'role'> {
+export interface OtpInputRootProps extends Omit<ControlProps, 'role'> {
   /**
    * What can be typed: digits, or the letters from A to Z too, as they are typed.
    * @default 'numeric'
@@ -57,7 +57,10 @@ interface Code {
 const InCode = createContext<Code | null>(null)
 
 const Native = requireNativeComponent<
-  Omit<OtpInputProps, 'defaultValue' | 'length' | 'onChange' | 'onComplete'> & {
+  Omit<
+    OtpInputRootProps,
+    'defaultValue' | 'length' | 'onChange' | 'onComplete'
+  > & {
     at: number
     onKey: Handler<{ key: string }>
     onWrite: Handler<{ pasted: boolean; text: string }>
@@ -65,11 +68,11 @@ const Native = requireNativeComponent<
 >('ui.otp-input')
 
 /**
- * A code of so many characters, such as one that was sent in a message, with an `OtpCell` for
+ * A code of so many characters, such as one that was sent in a message, with an `OtpInput.Cell` for
  * each. They are in a row. It has the keyboard as a whole, and a paste fills it, spaces and dashes
  * left out.
  */
-export function OtpInput({
+export function OtpInputRoot({
   children,
   defaultValue = '',
   length,
@@ -79,7 +82,7 @@ export function OtpInput({
   onFocus,
   value: given,
   ...props
-}: OtpInputProps) {
+}: OtpInputRootProps) {
   const { disabled, invalid, secure } = props
   const [value, setValue] = useControlled(given, defaultValue)
   const characters = [...value].slice(0, length)
@@ -160,7 +163,8 @@ export function OtpInput({
   )
 }
 
-export interface OtpCellProps extends Omit<ViewProps, 'children' | 'disabled'> {
+export interface OtpInputCellProps
+  extends Omit<ViewProps, 'children' | 'disabled'> {
   /**
    * What to show in it, in place of its character: a caret of your own, say. The `character` is
    * empty while there is none, and `selected` says whether it takes what is typed next.
@@ -174,13 +178,13 @@ export interface OtpCellProps extends Omit<ViewProps, 'children' | 'disabled'> {
  * One character of the code. `:selected` is for the one that takes what is typed next, while the
  * input has the keyboard.
  */
-export function OtpCell({
+export function OtpInputCell({
   children,
   index,
   onMouseDown,
   ...props
-}: OtpCellProps) {
-  const code = useFrom(InCode, 'OtpCell', 'an OtpInput')
+}: OtpInputCellProps) {
+  const code = useFrom(InCode, 'OtpInput.Cell', 'an OtpInput.Root')
   const typed = code.characters[index] ?? ''
   const character = code.secure && typed ? '•' : typed
   const selected = code.next === index

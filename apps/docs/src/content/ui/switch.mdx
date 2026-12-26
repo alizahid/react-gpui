@@ -1,18 +1,14 @@
 export const description = 'A setting that is on or off'
 
 ```tsx
-import {
-  Switch,
-  SwitchThumb,
-  SwitchTrack,
-} from '@react-gpui/ui'
+import { Switch } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function Sounds() {
   const [on, setOn] = useState(true)
 
   return (
-    <Switch
+    <Switch.Root
       aria-label="Sounds"
       checked={on}
       onChange={(event) =>
@@ -28,7 +24,7 @@ export function Sounds() {
         },
       }}
     >
-      <SwitchTrack
+      <Switch.Track
         style={{
           width: 36,
           padding: 2,
@@ -39,7 +35,7 @@ export function Sounds() {
           },
         }}
       >
-        <SwitchThumb
+        <Switch.Thumb
           spring={{
             damping: 40,
             phase: on,
@@ -54,8 +50,8 @@ export function Sounds() {
             background: '#ffffff',
           }}
         />
-      </SwitchTrack>
-    </Switch>
+      </Switch.Track>
+    </Switch.Root>
   )
 }
 ```
@@ -74,11 +70,17 @@ To a screen reader it is a switch, named by the text in it. One with no text, as
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="SwitchProps" without="Interactions AccessibilityProps Moves" />
+### Switch.Root
 
-A `SwitchTrack` and a `SwitchThumb` take what a [`<View>`](/docs/components/view) does.
+<Props of="SwitchRootProps" without="Interactions AccessibilityProps Moves" />
+
+### Switch.Track and Switch.Thumb
+
+They take what a [`<View>`](/docs/components/view) does.
 
 ## Handle
+
+What a `ref` on a `Switch.Root` gives
 
 <Props of="FocusHandle" />
 

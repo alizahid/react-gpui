@@ -17,7 +17,7 @@ import {
   Window,
 } from '@react-gpui/core'
 import { useStorage } from '@react-gpui/storage'
-import { Input, Textarea } from '@react-gpui/ui'
+import { TextArea, TextField } from '@react-gpui/ui'
 import { onSaved, readText, writeText } from 'notes-module'
 import { useEffect, useRef, useState } from 'react'
 import { Checks } from './checks'
@@ -45,7 +45,7 @@ function Editor({
   onRef?: (handle: FocusHandle | null) => void
 }) {
   return (
-    <Textarea
+    <TextArea
       // A field of its own for each note: one field kept across notes would undo into the
       // text of the note before.
       key={note.id}
@@ -311,7 +311,7 @@ function Notes() {
               onKeyDown={(event) => event.key === 'escape' && setQuery('')}
               style={styles.input}
             >
-              <Input
+              <TextField
                 onChange={(event) => setQuery(event.value)}
                 onSubmit={() => shown[0] && setChosen(shown[0].id)}
                 placeholder="Search"

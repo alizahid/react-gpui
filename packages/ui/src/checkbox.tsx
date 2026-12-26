@@ -10,7 +10,7 @@ export interface CheckboxEvent {
   type: 'change'
 }
 
-export interface CheckboxProps extends ControlProps {
+export interface CheckboxRootProps extends ControlProps {
   /**
    * Whether it is on, which the `:checked` condition is for. With it the checkbox is controlled:
    * a press changes it only if `onChange` stores it. Leave it out and the checkbox keeps its own.
@@ -31,7 +31,7 @@ export interface CheckboxProps extends ControlProps {
   onChange?: (event: CheckboxEvent, app: Application) => void
 }
 
-const Native = requireNativeComponent<CheckboxProps>('ui.checkbox')
+const Native = requireNativeComponent<CheckboxRootProps>('ui.checkbox')
 const State = createContext<States>({})
 
 /**
@@ -39,7 +39,7 @@ const State = createContext<States>({})
  * in a row, and a press on any of it counts, but for one on a link or a button, so put its label
  * in it.
  */
-export function Checkbox({
+export function CheckboxRoot({
   checked: given,
   children,
   defaultChecked = false,
@@ -47,7 +47,7 @@ export function Checkbox({
   indeterminate,
   onChange,
   ...props
-}: CheckboxProps) {
+}: CheckboxRootProps) {
   const [on, setOn] = useControlled(given, defaultChecked)
   const state = { checked: on && !indeterminate, disabled, indeterminate }
 

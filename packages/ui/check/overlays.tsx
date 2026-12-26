@@ -25,62 +25,62 @@ function Asked() {
   rename = setTitle
 
   return (
-    <ui.AlertDialog onChange={() => setLeft(left - 1)} open={left > 0}>
-      <ui.AlertDialogBackdrop aria-label="alert backdrop" />
-      <ui.AlertDialogPopup testID="alert">
-        <ui.AlertDialogTitle aria-label="alert title">
+    <ui.AlertDialog.Root onChange={() => setLeft(left - 1)} open={left > 0}>
+      <ui.AlertDialog.Backdrop aria-label="alert backdrop" />
+      <ui.AlertDialog.Popup testID="alert">
+        <ui.AlertDialog.Title aria-label="alert title">
           {title} <Text>{3}</Text> files
-        </ui.AlertDialogTitle>
-        <ui.AlertDialogDescription>
+        </ui.AlertDialog.Title>
+        <ui.AlertDialog.Description>
           They are gone for good
-        </ui.AlertDialogDescription>
-        <ui.AlertDialogCancel
+        </ui.AlertDialog.Description>
+        <ui.AlertDialog.Cancel
           aria-label="cancel"
           onClick={() => tell({ type: 'click' }, { openUrl: tell })}
         />
-        <ui.AlertDialogAction aria-label="delete" />
-      </ui.AlertDialogPopup>
-    </ui.AlertDialog>
+        <ui.AlertDialog.Action aria-label="delete" />
+      </ui.AlertDialog.Popup>
+    </ui.AlertDialog.Root>
   )
 }
 
 const app = (
   <>
-    <ui.Popover onChange={tell}>
-      <ui.PopoverTrigger aria-label="popover trigger" />
-      <ui.PopoverPopup aria-label="popover" side="right">
-        <ui.PopoverClose aria-label="done" />
-      </ui.PopoverPopup>
-    </ui.Popover>
-    <ui.Popover closeOnEscape={false} closeOnPressOutside={false} open>
-      <ui.PopoverPopup aria-label="stays" />
-    </ui.Popover>
-    <ui.HoverCard openDelay={50}>
-      <ui.HoverCardTrigger aria-label="card trigger" />
-      <ui.HoverCardPopup aria-label="card" />
-    </ui.HoverCard>
-    <ui.Tooltip>
-      <ui.TooltipTrigger aria-label="tooltip trigger">
+    <ui.Popover.Root onChange={tell}>
+      <ui.Popover.Trigger aria-label="popover trigger" />
+      <ui.Popover.Popup aria-label="popover" side="right">
+        <ui.Popover.Close aria-label="done" />
+      </ui.Popover.Popup>
+    </ui.Popover.Root>
+    <ui.Popover.Root closeOnEscape={false} closeOnPressOutside={false} open>
+      <ui.Popover.Popup aria-label="stays" />
+    </ui.Popover.Root>
+    <ui.HoverCard.Root openDelay={50}>
+      <ui.HoverCard.Trigger aria-label="card trigger" />
+      <ui.HoverCard.Popup aria-label="card" />
+    </ui.HoverCard.Root>
+    <ui.Tooltip.Root>
+      <ui.Tooltip.Trigger aria-label="tooltip trigger">
         <ui.Button aria-label="save" />
-      </ui.TooltipTrigger>
-      <ui.TooltipPopup aria-label="tooltip">
+      </ui.Tooltip.Trigger>
+      <ui.Tooltip.Popup aria-label="tooltip">
         <Text>
           Save <Text>it</Text>
         </Text>
         <Text>Cmd S</Text>
-      </ui.TooltipPopup>
-    </ui.Tooltip>
-    <ui.Dialog defaultOpen>
-      <ui.DialogTrigger aria-label="dialog trigger" />
-      <ui.DialogPopup aria-label="dialog">
-        <ui.DialogTitle>Not this</ui.DialogTitle>
-        <ui.DialogClose aria-label="close" />
-      </ui.DialogPopup>
-    </ui.Dialog>
-    <ui.Sheet>
-      <ui.SheetTrigger aria-label="sheet trigger" />
-      <ui.SheetPopup aria-label="sheet" />
-    </ui.Sheet>
+      </ui.Tooltip.Popup>
+    </ui.Tooltip.Root>
+    <ui.Dialog.Root defaultOpen>
+      <ui.Dialog.Trigger aria-label="dialog trigger" />
+      <ui.Dialog.Popup aria-label="dialog">
+        <ui.Dialog.Title>Not this</ui.Dialog.Title>
+        <ui.Dialog.Close aria-label="close" />
+      </ui.Dialog.Popup>
+    </ui.Dialog.Root>
+    <ui.Sheet.Root>
+      <ui.Sheet.Trigger aria-label="sheet trigger" />
+      <ui.Sheet.Popup aria-label="sheet" />
+    </ui.Sheet.Root>
     <Asked />
   </>
 )
@@ -170,24 +170,24 @@ global.__host = (op, payload) => {
   wrong = JSON.parse(payload ?? '').message
 }
 
-const dialog = 'a Dialog, an AlertDialog or a Sheet'
+const dialog = 'a Dialog.Root, an AlertDialog.Root or a Sheet.Root'
 
 // A part that is in nothing it could be a part of, as one of another component's is, says so.
 for (const [Stray, said] of [
-  [ui.DialogClose, `DialogClose goes in ${dialog}`],
-  [ui.SheetPopup, `DialogPopup goes in ${dialog}`],
-  [ui.PopoverClose, 'PopoverClose goes in a Popover'],
-  [ui.HoverCardPopup, 'HoverCardPopup goes in a HoverCard'],
-  [ui.TooltipPopup, 'TooltipPopup goes in a Tooltip'],
-  [ui.TabPanel, 'TabPanel goes in a Tabs'],
-  [ui.CollapsiblePanel, 'CollapsiblePanel goes in a Collapsible'],
-  [ui.AccordionPanel, 'AccordionPanel goes in an AccordionItem'],
-  [ui.SelectTrigger, 'SelectTrigger goes in a Select'],
-  [ui.ComboboxInput, 'ComboboxInput goes in a Combobox'],
-  [ui.DatePickerPopup, 'DatePickerPopup goes in a DatePicker'],
-  [ui.TreeItem, 'TreeItem goes in what renderItem draws'],
-  [ui.NumberInputField, 'NumberInputField goes in a NumberInput'],
-  [ui.Radio, 'Radio goes in a RadioGroup'],
+  [ui.Dialog.Close, `Dialog.Close goes in ${dialog}`],
+  [ui.Sheet.Popup, `Dialog.Popup goes in ${dialog}`],
+  [ui.Popover.Close, 'Popover.Close goes in a Popover.Root'],
+  [ui.HoverCard.Popup, 'HoverCard.Popup goes in a HoverCard.Root'],
+  [ui.Tooltip.Popup, 'Tooltip.Popup goes in a Tooltip.Root'],
+  [ui.Tabs.Panel, 'Tabs.Panel goes in a Tabs.Root'],
+  [ui.Collapsible.Panel, 'Collapsible.Panel goes in a Collapsible.Root'],
+  [ui.Accordion.Panel, 'Accordion.Panel goes in an Accordion.Item'],
+  [ui.Select.Trigger, 'Select.Trigger goes in a Select.Root'],
+  [ui.Combobox.Input, 'Combobox.Input goes in a Combobox.Root'],
+  [ui.DatePicker.Popup, 'DatePicker.Popup goes in a DatePicker.Root'],
+  [ui.Tree.Item, 'Tree.Item goes in what renderItem draws'],
+  [ui.NumberInput.Field, 'NumberInput.Field goes in a NumberInput.Root'],
+  [ui.RadioGroup.Item, 'RadioGroup.Item goes in a RadioGroup.Root'],
 ] as const) {
   render(<Stray value="a" />)
   // biome-ignore lint/performance/noAwaitInLoops: one is done before the next

@@ -6,13 +6,7 @@ import {
   Text,
 } from '@react-gpui/core'
 import type { GridArea } from '@react-gpui/ui'
-import {
-  GridDragHandle,
-  GridItem,
-  GridLayout,
-  GridPlaceholder,
-  GridResizeHandle,
-} from '@react-gpui/ui'
+import { GridLayout } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -69,7 +63,7 @@ export function Dashboard() {
   const [areas, setAreas] = useState(start)
 
   return (
-    <GridLayout
+    <GridLayout.Root
       areas={areas}
       onChange={(event) =>
         setAreas(event.areas)
@@ -77,32 +71,32 @@ export function Dashboard() {
       style={styles.grid}
       duration={150}
     >
-      <GridPlaceholder
+      <GridLayout.Placeholder
         style={styles.placeholder}
       />
       {areas.map(({ id }) => (
-        <GridItem
+        <GridLayout.Item
           aria-label={id}
           id={id}
           key={id}
           style={styles.box}
         >
-          <GridDragHandle
+          <GridLayout.DragHandle
             style={styles.title}
           >
             <Text>{id}</Text>
-          </GridDragHandle>
-          <GridResizeHandle
+          </GridLayout.DragHandle>
+          <GridLayout.ResizeHandle
             style={styles.corner}
           />
-        </GridItem>
+        </GridLayout.Item>
       ))}
-    </GridLayout>
+    </GridLayout.Root>
   )
 }
 ```
 
-Each `GridItem` is where the area with its `id` says, and one without an area does not show. The items go right in the `GridLayout`, and not in a `<View>` in it. An area without an item keeps its place empty, so take the area away with the item.
+Each `GridLayout.Item` is where the area with its `id` says, and one without an area does not show. The items go right in the `GridLayout.Root`, and not in a `<View>` in it. An area without an item keeps its place empty, so take the area away with the item.
 
 The columns are as wide as each other, and the grid is as wide as what it is in. A row is `rowHeight` tall, and the grid is as tall as its rows. Put it in a `<View>` that scrolls when there can be more of them than fit. Dragging a box to the edge does not scroll it.
 
@@ -110,7 +104,7 @@ The `gap` in the style of the grid is what is between the boxes. A `gap` in perc
 
 ## Moving
 
-A box is dragged by any part of it that does not take a press itself, as a button or a field does. A press on a [`SelectableText`](/docs/ui/selectable-text) moves the box, so give an item with one a `GridDragHandle`. With a `GridDragHandle` in it, it is dragged only by that. While it is dragged it is `:dragging`, and it follows the pointer. The `GridPlaceholder` shows where it would go.
+A box is dragged by any part of it that does not take a press itself, as a button or a field does. A press on a [`SelectableText`](/docs/ui/selectable-text) moves the box, so give an item with one a `GridLayout.DragHandle`. With a `GridLayout.DragHandle` in it, it is dragged only by that. While it is dragged it is `:dragging`, and it follows the pointer. The `GridLayout.Placeholder` shows where it would go.
 
 The others make room for it, and go up to fill what is empty. With `compaction="horizontal"` they go to the left instead, and with `none` they stay where they are put. With `preventCollision` a box pushes no other away, and goes only where there is room.
 
@@ -122,7 +116,7 @@ A `locked` area stays where it is, and the others go around it. `locked` on the 
 
 ## Resizing
 
-A box with a `GridResizeHandle` in it is resized by that, and one without keeps its size. The handle is in the lower right corner, unless its style puts it somewhere else. Without a size and a colour it does not show, and takes no press. `minColSpan`, `minRowSpan`, `maxColSpan` and `maxRowSpan` in the area say how far it goes.
+A box with a `GridLayout.ResizeHandle` in it is resized by that, and one without keeps its size. The handle is in the lower right corner, unless its style puts it somewhere else. Without a size and a colour it does not show, and takes no press. `minColSpan`, `minRowSpan`, `maxColSpan` and `maxRowSpan` in the area say how far it goes.
 
 ## Keys
 
@@ -146,25 +140,25 @@ There is no layout for a narrow window made from the one for a wide window. Keep
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### GridLayout
+### GridLayout.Root
 
 `Area` is a `GridArea`, with whatever else you keep in it.
 
-<Props of="GridLayoutProps" without="Interactions AccessibilityProps Moves" />
+<Props of="GridLayoutRootProps" without="Interactions AccessibilityProps Moves" />
 
-### GridItem
+### GridLayout.Item
 
-<Props of="GridItemProps" without="Interactions AccessibilityProps Moves" />
+<Props of="GridLayoutItemProps" without="Interactions AccessibilityProps Moves" />
 
-### GridDragHandle
-
-It takes what a [`<View>`](/docs/components/view) does.
-
-### GridResizeHandle
+### GridLayout.DragHandle
 
 It takes what a [`<View>`](/docs/components/view) does.
 
-### GridPlaceholder
+### GridLayout.ResizeHandle
+
+It takes what a [`<View>`](/docs/components/view) does.
+
+### GridLayout.Placeholder
 
 It takes what a [`<View>`](/docs/components/view) does. It is there only while a box is dragged.
 
@@ -174,7 +168,7 @@ It takes what a [`<View>`](/docs/components/view) does. It is there only while a
 
 ## Handle
 
-What a `ref` on a `GridItem` gives
+What a `ref` on a `GridLayout.Item` gives
 
 <Props of="FocusHandle" />
 

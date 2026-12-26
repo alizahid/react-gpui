@@ -21,7 +21,7 @@ export interface TimeFieldEvent {
   value: string | null
 }
 
-export interface TimeFieldProps extends Omit<ControlProps, 'role'> {
+export interface TimeFieldRootProps extends Omit<ControlProps, 'role'> {
   /** The time it starts with, when it has no `value`. */
   defaultValue?: string | null
   /** Takes no key and no press. */
@@ -176,7 +176,7 @@ const InTime = createContext<Time | null>(null)
 
 const Native = requireNativeComponent<
   Omit<
-    TimeFieldProps,
+    TimeFieldRootProps,
     'defaultValue' | 'hourCycle' | 'onChange' | 'precision' | 'value'
   > & {
     onEdit: Handler<{ key: string; next: TimeFieldPart | null }>
@@ -188,9 +188,9 @@ const Native = requireNativeComponent<
 
 /**
  * A time of the day that is typed, or stepped by the arrow keys, a part at a time. In it go a
- * `TimeFieldSegment` for each part, in a row, with what is to be between them.
+ * `TimeField.Segment` for each part, in a row, with what is to be between them.
  */
-export function TimeField({
+export function TimeFieldRoot({
   children,
   defaultValue = null,
   hourCycle,
@@ -200,7 +200,7 @@ export function TimeField({
   precision = 'minute',
   value: given,
   ...props
-}: TimeFieldProps) {
+}: TimeFieldRootProps) {
   const { disabled } = props
   const cycle = hourCycle ?? systemCycle()
   const [value, setValue] = useControlled<string | null>(given, defaultValue)
@@ -343,7 +343,7 @@ export function TimeFieldSegment({
   part,
   ...props
 }: TimeFieldSegmentProps) {
-  const time = useFrom(InTime, 'TimeFieldSegment', 'a TimeField')
+  const time = useFrom(InTime, 'TimeField.Segment', 'a TimeField.Root')
 
   if (
     (part === 'period' && time.cycle === 'h23') ||

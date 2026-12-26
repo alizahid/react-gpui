@@ -5,13 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  AccordionTrigger,
-} from '@react-gpui/ui'
+import { Accordion } from '@react-gpui/ui'
 
 const questions = [
   {
@@ -44,26 +38,28 @@ const styles = StyleSheet.create({
 
 export function Questions() {
   return (
-    <Accordion>
+    <Accordion.Root>
       {questions.map(({ answer, question }) => (
-        <AccordionItem
+        <Accordion.Item
           key={question}
           style={styles.item}
           value={question}
         >
-          <AccordionHeader>
-            <AccordionTrigger
+          <Accordion.Header>
+            <Accordion.Trigger
               style={styles.trigger}
             >
               <Text>{question}</Text>
-            </AccordionTrigger>
-          </AccordionHeader>
-          <AccordionPanel style={styles.panel}>
+            </Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel
+            style={styles.panel}
+          >
             <Text>{answer}</Text>
-          </AccordionPanel>
-        </AccordionItem>
+          </Accordion.Panel>
+        </Accordion.Item>
       ))}
-    </Accordion>
+    </Accordion.Root>
   )
 }
 ```
@@ -74,9 +70,9 @@ Opening an item closes the one that was open, and a press on that one closes it.
 
 Leave `value` out and the accordion keeps which are open. `defaultValue` is those it starts with, and without it they are all closed. Without `multiple`, give either no more than one. With `value`, a press opens and closes nothing unless `onChange` stores what it gets.
 
-`:open` is for while the item is open, in the style of the `AccordionItem`, the `AccordionHeader` and the `AccordionTrigger`. `disabled` on the accordion, an item or a trigger turns off the triggers there, and what is open stays open.
+`:open` is for while the item is open, in the style of the `Accordion.Item`, the `Accordion.Header` and the `Accordion.Trigger`. `disabled` on the accordion, an item or a trigger turns off the triggers there, and what is open stays open.
 
-An `AccordionPanel` is there only while its item is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the accordion.
+An `Accordion.Panel` is there only while its item is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the accordion.
 
 To a screen reader each trigger is a button, named by the text in it, and it is in a heading. One with only an icon in it needs an `aria-label`. `level` is how deep that heading is among those around the accordion. On Windows a screen reader is told that, and whether the item is open. The panel is a region, which an `aria-label` names.
 
@@ -84,29 +80,29 @@ To a screen reader each trigger is a button, named by the text in it, and it is 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Accordion
+### Accordion.Root
 
-<Props of="AccordionProps" without="Interactions AccessibilityProps Moves" />
+<Props of="AccordionRootProps" without="Interactions AccessibilityProps Moves" />
 
-### AccordionItem
+### Accordion.Item
 
 <Props of="AccordionItemProps" without="Interactions AccessibilityProps Moves" />
 
-### AccordionHeader
+### Accordion.Header
 
 <Props of="AccordionHeaderProps" without="Interactions AccessibilityProps Moves" />
 
-### AccordionTrigger
+### Accordion.Trigger
 
 <Props of="AccordionTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### AccordionPanel
+### Accordion.Panel
 
 It takes what a [`<View>`](/docs/components/view) does.
 
 ## Handle
 
-What a `ref` on an `AccordionTrigger` gives
+What a `ref` on an `Accordion.Trigger` gives
 
 <Props of="FocusHandle" />
 

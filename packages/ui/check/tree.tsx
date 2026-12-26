@@ -1,7 +1,7 @@
 // Which rows a tree has, where the keys go in it, and which row they are at as the rows change.
 
 import assert from 'node:assert/strict'
-import type { TreeHandle, TreeProps } from '../src/index'
+import type { TreeHandle, TreeRootProps } from '../src/index'
 import {
   dispatch,
   find,
@@ -123,17 +123,17 @@ world.__host = (op, payload) => {
 
 const tree: { current: TreeHandle | null } = { current: null }
 const drawn: string[] = []
-let set: (props: Partial<TreeProps<File>>) => void
+let set: (props: Partial<TreeRootProps<File>>) => void
 const first = files('a(b c(d) !e) f(g h) !i k')
 
 function Files() {
-  const [given, setGiven] = useState<Partial<TreeProps<File>>>({})
+  const [given, setGiven] = useState<Partial<TreeRootProps<File>>>({})
 
   set = setGiven
 
   return (
     <Window height={300} width={400}>
-      <ui.Tree
+      <ui.Tree.Root
         aria-label="tree"
         items={first}
         onExpandedChange={tell}
@@ -150,16 +150,16 @@ const renderItem = ({ item }: { item: File }) => {
   drawn.push(item.id)
 
   return (
-    <ui.TreeItem aria-label={item.id}>
-      <ui.TreeItemTrigger aria-label={`open ${item.id}`} />
-    </ui.TreeItem>
+    <ui.Tree.Item aria-label={item.id}>
+      <ui.Tree.ItemTrigger aria-label={`open ${item.id}`} />
+    </ui.Tree.Item>
   )
 }
 
 render(<Files />)
 await settle()
 
-const change = async (given: Partial<TreeProps<File>>) => {
+const change = async (given: Partial<TreeRootProps<File>>) => {
   set(given)
   await settle()
 }

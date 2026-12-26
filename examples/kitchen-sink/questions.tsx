@@ -6,32 +6,10 @@ import type {
 } from '@react-gpui/ui'
 import {
   Button,
-  CalendarDay,
-  CalendarDays,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeek,
-  CalendarWeekday,
-  CalendarWeekdays,
+  Calendar,
   DatePicker,
-  DatePickerPopup,
-  DatePickerTrigger,
-  DatePickerValue,
-  ProgressIndicator,
-  ProgressTrack,
+  Progress,
   Questionnaire,
-  QuestionnaireChoice,
-  QuestionnaireChoiceIndicator,
-  QuestionnaireChoices,
-  QuestionnaireError,
-  QuestionnaireInput,
-  QuestionnaireItem,
-  QuestionnaireNext,
-  QuestionnairePrevious,
-  QuestionnaireProgress,
-  QuestionnaireSkip,
-  QuestionnaireSubmit,
 } from '@react-gpui/ui'
 import { useContext, useState } from 'react'
 import { Card, Colors, spacing } from './kit'
@@ -125,25 +103,25 @@ function Month() {
           justifyContent: 'space-between',
         }}
       >
-        <CalendarPrevious aria-label="The month before" style={arrow}>
+        <Calendar.Previous aria-label="The month before" style={arrow}>
           <Text>‹</Text>
-        </CalendarPrevious>
-        <CalendarHeading
+        </Calendar.Previous>
+        <Calendar.Heading
           style={{
             fontWeight: 600,
           }}
         />
-        <CalendarNext aria-label="The month after" style={arrow}>
+        <Calendar.Next aria-label="The month after" style={arrow}>
           <Text>›</Text>
-        </CalendarNext>
+        </Calendar.Next>
       </View>
-      <CalendarDays
+      <Calendar.Days
         style={{
           rowGap: 4,
         }}
       >
-        <CalendarWeekdays>
-          <CalendarWeekday
+        <Calendar.Weekdays>
+          <Calendar.Weekday
             style={{
               width: 36,
               alignItems: 'center',
@@ -151,16 +129,16 @@ function Month() {
               fontSize: 12,
             }}
           />
-        </CalendarWeekdays>
-        <CalendarWeek>
-          <CalendarDay
+        </Calendar.Weekdays>
+        <Calendar.Week>
+          <Calendar.Day
             style={{
               ...cell,
               width: 36,
             }}
           />
-        </CalendarWeek>
-      </CalendarDays>
+        </Calendar.Week>
+      </Calendar.Days>
     </>
   )
 }
@@ -178,7 +156,7 @@ function Due() {
         gap: spacing.sm,
       }}
     >
-      <DatePicker
+      <DatePicker.Root
         defaultMonth="2026-12"
         min="2026-12-01"
         onChange={(event) => setDate(event.value)}
@@ -186,19 +164,19 @@ function Due() {
         open={open}
         value={date}
       >
-        <DatePickerTrigger
+        <DatePicker.Trigger
           aria-label="Due"
           style={{
             ...field,
             width: 200,
           }}
         >
-          <DatePickerValue
+          <DatePicker.Value
             placeholder="When it is due"
             placeholderColor={colors.muted}
           />
-        </DatePickerTrigger>
-        <DatePickerPopup
+        </DatePicker.Trigger>
+        <DatePicker.Popup
           align="start"
           aria-label="When it is due"
           offset={4}
@@ -218,8 +196,8 @@ function Due() {
           >
             <Text>The end of the year</Text>
           </Button>
-        </DatePickerPopup>
-      </DatePicker>
+        </DatePicker.Popup>
+      </DatePicker.Root>
       <Button
         disabled={date === null}
         onClick={() => setDate(null)}
@@ -242,27 +220,27 @@ function Stay() {
   const { field, popup } = useLooks()
 
   return (
-    <DatePicker<true> defaultValue={['2026-12-24', '2027-01-02']} range>
-      <DatePickerTrigger
+    <DatePicker.Root<true> defaultValue={['2026-12-24', '2027-01-02']} range>
+      <DatePicker.Trigger
         aria-label="Stay"
         style={{
           ...field,
           alignSelf: 'flex-start',
         }}
       >
-        <DatePickerValue>
+        <DatePicker.Value>
           {(start, end) => `from ${start} until ${end}`}
-        </DatePickerValue>
-      </DatePickerTrigger>
-      <DatePickerPopup
+        </DatePicker.Value>
+      </DatePicker.Trigger>
+      <DatePicker.Popup
         align="start"
         aria-label="The first and the last night"
         offset={4}
         style={popup}
       >
         <Month />
-      </DatePickerPopup>
-    </DatePicker>
+      </DatePicker.Popup>
+    </DatePicker.Root>
   )
 }
 
@@ -354,7 +332,7 @@ function Survey() {
   }
 
   return (
-    <Questionnaire
+    <Questionnaire.Root
       items={items}
       onSubmit={(event) => setAnswers(event.value)}
       shortcuts="letters"
@@ -363,23 +341,23 @@ function Survey() {
         color: colors.text,
       }}
     >
-      <QuestionnaireProgress>
-        <ProgressTrack
+      <Questionnaire.Progress>
+        <Progress.Track
           style={{
             height: 4,
             borderRadius: 2,
             background: colors.border,
           }}
         >
-          <ProgressIndicator
+          <Progress.Indicator
             style={{
               borderRadius: 2,
               background: colors.brand,
             }}
           />
-        </ProgressTrack>
-      </QuestionnaireProgress>
-      <QuestionnaireItem
+        </Progress.Track>
+      </Questionnaire.Progress>
+      <Questionnaire.Item
         animation={{
           duration: 150,
           from: {
@@ -410,13 +388,13 @@ function Survey() {
                 {item.description}
               </Text>
             ) : null}
-            <QuestionnaireChoices
+            <Questionnaire.Choices
               style={{
                 gap: spacing.sm,
               }}
             >
               {(choice) => (
-                <QuestionnaireChoice
+                <Questionnaire.Choice
                   style={{
                     ...field,
                     gap: spacing.sm,
@@ -430,7 +408,7 @@ function Survey() {
                     },
                   }}
                 >
-                  <QuestionnaireChoiceIndicator
+                  <Questionnaire.ChoiceIndicator
                     style={{
                       width: 16,
                       height: 16,
@@ -455,10 +433,10 @@ function Survey() {
                   >
                     {choice.shortcut}
                   </Text>
-                </QuestionnaireChoice>
+                </Questionnaire.Choice>
               )}
-            </QuestionnaireChoices>
-            <QuestionnaireInput
+            </Questionnaire.Choices>
+            <Questionnaire.Input
               placeholder={item.input}
               style={{
                 ...field,
@@ -471,44 +449,44 @@ function Survey() {
                 },
               }}
             />
-            <QuestionnaireError
+            <Questionnaire.Error
               style={{
                 color: '#f87171',
               }}
             />
           </>
         )}
-      </QuestionnaireItem>
+      </Questionnaire.Item>
       <View
         style={{
           flexDirection: 'row',
           gap: spacing.sm,
         }}
       >
-        <QuestionnairePrevious style={action}>
+        <Questionnaire.Previous style={action}>
           <Text>Back</Text>
-        </QuestionnairePrevious>
+        </Questionnaire.Previous>
         <View
           style={{
             flex: 1,
           }}
         />
-        <QuestionnaireSkip style={action}>
+        <Questionnaire.Skip style={action}>
           <Text>Skip</Text>
-        </QuestionnaireSkip>
-        <QuestionnaireNext style={action}>
+        </Questionnaire.Skip>
+        <Questionnaire.Next style={action}>
           <Text>Next</Text>
-        </QuestionnaireNext>
-        <QuestionnaireSubmit
+        </Questionnaire.Next>
+        <Questionnaire.Submit
           style={{
             ...action,
             background: colors.brand,
           }}
         >
           <Text>Send</Text>
-        </QuestionnaireSubmit>
+        </Questionnaire.Submit>
       </View>
-    </Questionnaire>
+    </Questionnaire.Root>
   )
 }
 

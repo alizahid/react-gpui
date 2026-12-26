@@ -32,7 +32,7 @@ export const Trigger = requireNativeComponent<
     }
 >('ui.trigger')
 
-export interface CollapsibleProps extends ViewProps {
+export interface CollapsibleRootProps extends ViewProps {
   /**
    * Whether it starts open, when it has no `open`.
    * @default false
@@ -56,15 +56,15 @@ interface State extends States {
 
 const Collapse = createContext<State | null>(null)
 
-/** Something that can be put away: a `CollapsibleTrigger` and the `CollapsiblePanel` it shows. */
-export function Collapsible({
+/** Something that can be put away: a `Collapsible.Trigger` and the `Collapsible.Panel` it shows. */
+export function CollapsibleRoot({
   children,
   defaultOpen = false,
   disabled,
   onChange,
   open: given,
   ...props
-}: CollapsibleProps) {
+}: CollapsibleRootProps) {
   const [open, setOpen] = useControlled(given, defaultOpen)
   const state: State = {
     disabled,
@@ -91,8 +91,8 @@ export interface CollapsibleTriggerProps extends ControlProps {}
 export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
   const { disabled, onChange, open } = useFrom(
     Collapse,
-    'CollapsibleTrigger',
-    'a Collapsible'
+    'Collapsible.Trigger',
+    'a Collapsible.Root'
   )
 
   return (
@@ -107,7 +107,7 @@ export function CollapsibleTrigger(props: CollapsibleTriggerProps) {
 
 /** What it shows. It is there only while it is open. */
 export function CollapsiblePanel(props: ViewProps) {
-  return useFrom(Collapse, 'CollapsiblePanel', 'a Collapsible').open ? (
+  return useFrom(Collapse, 'Collapsible.Panel', 'a Collapsible.Root').open ? (
     <Part open {...props} />
   ) : null
 }

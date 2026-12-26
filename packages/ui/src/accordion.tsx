@@ -11,7 +11,7 @@ export interface AccordionEvent {
   value: string[]
 }
 
-export interface AccordionProps extends ViewProps {
+export interface AccordionRootProps extends ViewProps {
   /** The items that start open, when it has no `value`. */
   defaultValue?: string[]
   /** Turns off the trigger of each item. What is open stays open. */
@@ -38,8 +38,8 @@ interface Items {
 
 const Open = createContext<Items | null>(null)
 
-/** Items that open and close in place, one under the other. Each is an `AccordionItem`. */
-export function Accordion({
+/** Items that open and close in place, one under the other. Each is an `Accordion.Item`. */
+export function AccordionRoot({
   children,
   defaultValue = [],
   disabled,
@@ -47,7 +47,7 @@ export function Accordion({
   onChange,
   value: given,
   ...props
-}: AccordionProps) {
+}: AccordionRootProps) {
   const [value, setValue] = useControlled(given, defaultValue)
   const items: Items = {
     disabled,
@@ -71,7 +71,7 @@ export function Accordion({
 export interface AccordionItemProps extends ViewProps {
   /** Turns off its trigger. */
   disabled?: boolean
-  /** What it is called in the `value` of its `Accordion`. */
+  /** What it is called in the `value` of its `Accordion.Root`. */
   value: string
 }
 
@@ -80,8 +80,8 @@ const Item = createContext<
 >(null)
 
 /**
- * One item: an `AccordionHeader` with an `AccordionTrigger` in it, and an `AccordionPanel`. `:open`
- * is for while it is open, here and on each of those.
+ * One item: an `Accordion.Header` with an `Accordion.Trigger` in it, and an `Accordion.Panel`.
+ * `:open` is for while it is open, here and on each of those.
  */
 export function AccordionItem({
   children,
@@ -89,7 +89,7 @@ export function AccordionItem({
   value,
   ...props
 }: AccordionItemProps) {
-  const items = useFrom(Open, 'AccordionItem', 'an Accordion')
+  const items = useFrom(Open, 'Accordion.Item', 'an Accordion.Root')
   const state = {
     disabled: disabled || items.disabled,
     open: items.value.includes(value),
@@ -121,8 +121,8 @@ export interface AccordionHeaderProps extends ViewProps {
 export function AccordionHeader({ level = 3, ...props }: AccordionHeaderProps) {
   const { turn: _, ...state } = useFrom(
     Item,
-    'AccordionHeader',
-    'an AccordionItem'
+    'Accordion.Header',
+    'an Accordion.Item'
   )
 
   return <Part aria-level={level} role="Heading" {...state} {...props} />
@@ -134,8 +134,8 @@ export interface AccordionTriggerProps extends ControlProps {}
 export function AccordionTrigger(props: AccordionTriggerProps) {
   const { turn, ...state } = useFrom(
     Item,
-    'AccordionTrigger',
-    'an AccordionItem'
+    'Accordion.Trigger',
+    'an Accordion.Item'
   )
 
   return (
@@ -150,7 +150,7 @@ export function AccordionTrigger(props: AccordionTriggerProps) {
 
 /** What the item shows. It is there only while the item is open. */
 export function AccordionPanel(props: ViewProps) {
-  return useFrom(Item, 'AccordionPanel', 'an AccordionItem').open ? (
+  return useFrom(Item, 'Accordion.Panel', 'an Accordion.Item').open ? (
     <Part open role="Region" {...props} />
   ) : null
 }

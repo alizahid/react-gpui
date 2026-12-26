@@ -62,7 +62,7 @@ export interface DockPanelProps extends Omit<ViewProps, 'id'> {
   /** What it is called in a layout. No two panels of a dock have the same one. */
   id: string
   /**
-   * When it is to be closed, by a `DockTabClose` or the Delete key. The panel goes once the app no
+   * When it is to be closed, by a `Dock.TabClose` or the Delete key. The panel goes once the app no
    * longer renders it. Without this it cannot be closed.
    */
   onClose?: (event: DockCloseEvent, app: Application) => void
@@ -76,8 +76,8 @@ const Placed = Part as (
 ) => ReactNode
 
 /**
- * Something to show in a `Dock`, and directly in it. What is inside it is kept, with its state,
- * wherever the panel is moved and while it does not show.
+ * Something to show in a `Dock.Root`, and directly in it. What is inside it is kept, with its
+ * state, wherever the panel is moved and while it does not show.
  */
 export function DockPanel({
   id,
@@ -97,9 +97,9 @@ export function DockPanel({
   )
 }
 
-export interface DockProps
+export interface DockRootProps
   extends Omit<ViewProps, 'children' | 'disabled' | 'onScroll'> {
-  /** The `DockPanel`s, wherever in the dock they are. */
+  /** The `Dock.Panel`s, wherever in the dock they are. */
   children?: ReactNode
   /** Where they are to start with, when it has no `layout`. */
   defaultLayout?: DockLayout
@@ -116,12 +116,12 @@ export interface DockProps
    */
   onChange?: (event: DockEvent, app: Application) => void
   /**
-   * Draws panels that are in one place: a `DockTabList` with a `DockTab` for each, and the
-   * `DockContent`.
+   * Draws panels that are in one place: a `Dock.TabList` with a `Dock.Tab` for each, and the
+   * `Dock.Content`.
    */
   renderGroup: (group: DockGroup) => ReactNode
   /**
-   * Draws what is between two things in the dock, a `DockHandle`, given the way they go. Without
+   * Draws what is between two things in the dock, a `Dock.Handle`, given the way they go. Without
    * it their sizes cannot be changed.
    */
   renderHandle?: (orientation: 'horizontal' | 'vertical') => ReactNode
@@ -165,7 +165,7 @@ const panelsIn = (children: ReactNode) =>
     }
 
     throw new Error(
-      'what is directly in a Dock is a DockPanel, with what it shows inside it'
+      'what is directly in a Dock.Root is a Dock.Panel, with what it shows inside it'
     )
   })
 
@@ -173,7 +173,7 @@ const panelsIn = (children: ReactNode) =>
  * Panels in tabs and splits, as in a code editor. A tab is dragged to another place in its bar, to
  * another group, or to an edge of one to split it, and what is between two of them to size them.
  */
-export function Dock({
+export function DockRoot({
   children,
   defaultLayout = {},
   empty,
@@ -182,7 +182,7 @@ export function Dock({
   renderGroup,
   renderHandle,
   ...props
-}: DockProps) {
+}: DockRootProps) {
   const [stored, setStored] = useControlled(given, defaultLayout)
   const [dragging, setDragging] = useState<string>()
   const drawn = useRef(false)
@@ -366,7 +366,7 @@ function Split({
   orientation,
   panes,
 }: {
-  handle?: DockProps['renderHandle']
+  handle?: DockRootProps['renderHandle']
   onChange: (sizes: Sizes, app: Application) => void
   orientation: 'horizontal' | 'vertical'
   panes: Pane[]
@@ -408,7 +408,7 @@ const idsOf = ({ panels }: DockGroup) => panels.map(({ id }) => id)
  * that is selected, Left, Right, Home and End go between them, and Return or Space selects one.
  */
 export function DockTabList(props: DockTabListProps) {
-  const group = useFrom(Group, 'DockTabList', 'what renderGroup draws')
+  const group = useFrom(Group, 'Dock.TabList', 'what renderGroup draws')
 
   return <NativeList {...props} panels={idsOf(group)} />
 }
@@ -454,8 +454,8 @@ export function DockTab({
   ref,
   ...props
 }: DockTabProps) {
-  const dock = useFrom(Docked, 'DockTab', 'a Dock')
-  const group = useFrom(Group, 'DockTab', 'what renderGroup draws')
+  const dock = useFrom(Docked, 'Dock.Tab', 'a Dock.Root')
+  const group = useFrom(Group, 'Dock.Tab', 'what renderGroup draws')
   const own = useRef<FocusHandle>(null)
   const focused = useRef(false)
   const info = group.panels.find(({ id }) => id === panel)
@@ -529,7 +529,7 @@ export function DockTab({
 }
 
 /**
- * Closes the panel of the `DockTab` it is in, by its `onClose`. There is none for a panel without
+ * Closes the panel of the `Dock.Tab` it is in, by its `onClose`. There is none for a panel without
  * one. Tab does not come to it: the Delete key on the tab does the same.
  */
 export function DockTabClose({
@@ -538,8 +538,12 @@ export function DockTabClose({
   onFocus,
   ...props
 }: ButtonProps) {
-  const dock = useFrom(Docked, 'DockTabClose', 'a Dock')
-  const { closable, focused, id } = useFrom(TabOf, 'DockTabClose', 'a DockTab')
+  const dock = useFrom(Docked, 'Dock.TabClose', 'a Dock.Root')
+  const { closable, focused, id } = useFrom(
+    TabOf,
+    'Dock.TabClose',
+    'a Dock.Tab'
+  )
 
   return closable ? (
     <Button
@@ -570,7 +574,7 @@ const NativeContent = requireNativeComponent<
  * its middle joins it.
  */
 export function DockContent(props: ViewProps) {
-  const group = useFrom(Group, 'DockContent', 'what renderGroup draws')
+  const group = useFrom(Group, 'Dock.Content', 'what renderGroup draws')
 
   return (
     <NativeContent {...props} panels={idsOf(group)} shown={group.selected} />
@@ -579,7 +583,7 @@ export function DockContent(props: ViewProps) {
 
 /**
  * Shows where a tab would go if it were dropped now, and is there only while there is such a
- * place. In a `DockContent` it covers what the panel would have, and in a `DockTabList` it is as
+ * place. In a `Dock.Content` it covers what the panel would have, and in a `Dock.TabList` it is as
  * tall as that and in the middle of where the tab would go, with a `width` of its own.
  */
 export const DockDropIndicator = requireNativeComponent<ViewProps>(
@@ -605,8 +609,8 @@ const NativeHandle = requireNativeComponent<
 export function DockHandle(props: DockHandleProps) {
   const { at, onChange } = useFrom(
     Edge,
-    'DockHandle',
-    'what the renderHandle of a Dock draws'
+    'Dock.Handle',
+    'what the renderHandle of a Dock.Root draws'
   )
 
   return (

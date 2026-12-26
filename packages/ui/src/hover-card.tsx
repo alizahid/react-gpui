@@ -3,7 +3,7 @@ import { useFrom } from './control'
 import type { OpenProps, Overlay, PlacementProps, PopupProps } from './overlay'
 import { HoverTrigger, Popup, useOverlay } from './overlay'
 
-export interface HoverCardProps extends OpenProps {
+export interface HoverCardRootProps extends OpenProps {
   /**
    * How long after the pointer has left it closes, in milliseconds.
    * @default 300
@@ -21,14 +21,14 @@ const Around = createContext<
 >(null)
 
 /**
- * More about something, while the pointer is on it: a `HoverCardTrigger` and a `HoverCardPopup`.
+ * More about something, while the pointer is on it: a `HoverCard.Trigger` and a `HoverCard.Popup`.
  */
-export function HoverCard({
+export function HoverCardRoot({
   children,
   closeDelay = 300,
   openDelay = 600,
   ...props
-}: HoverCardProps) {
+}: HoverCardRootProps) {
   const card = useOverlay(props)
 
   return <Around value={{ ...card, closeDelay, openDelay }}>{children}</Around>
@@ -40,8 +40,8 @@ export interface HoverCardTriggerProps extends PopupProps {}
 export function HoverCardTrigger(props: HoverCardTriggerProps) {
   const { anchor, change, closeDelay, open, openDelay } = useFrom(
     Around,
-    'HoverCardTrigger',
-    'a HoverCard'
+    'HoverCard.Trigger',
+    'a HoverCard.Root'
   )
 
   return (
@@ -62,8 +62,8 @@ export interface HoverCardPopupProps extends PopupProps, PlacementProps {}
 export function HoverCardPopup(props: HoverCardPopupProps) {
   const { anchor, change, closeOnEscape, open } = useFrom(
     Around,
-    'HoverCardPopup',
-    'a HoverCard'
+    'HoverCard.Popup',
+    'a HoverCard.Root'
   )
 
   return open ? (

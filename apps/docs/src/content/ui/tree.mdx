@@ -5,11 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Tree,
-  TreeItem,
-  TreeItemTrigger,
-} from '@react-gpui/ui'
+import { Tree } from '@react-gpui/ui'
 
 interface File {
   children?: File[]
@@ -56,23 +52,25 @@ const styles = StyleSheet.create({
 
 export function Files() {
   return (
-    <Tree
+    <Tree.Root
       aria-label="Files"
       defaultExpanded={['src']}
       items={files}
       itemText={(file) => file.name}
       renderItem={({ depth, item, open }) => (
-        <TreeItem
+        <Tree.Item
           style={[
             styles.row,
             { paddingLeft: 8 + depth * 16 },
           ]}
         >
-          <TreeItemTrigger style={styles.arrow}>
+          <Tree.ItemTrigger
+            style={styles.arrow}
+          >
             <Text>{open ? '▾' : '▸'}</Text>
-          </TreeItemTrigger>
+          </Tree.ItemTrigger>
           <Text>{item.name}</Text>
-        </TreeItem>
+        </Tree.Item>
       )}
       style={styles.tree}
     />
@@ -84,9 +82,9 @@ export function Files() {
 
 An item with `children` can be opened, if the list is empty too. One without can not.
 
-A press on an item selects it, and opens or closes it if it can be. With `openOnPress={false}` it only selects, and a `TreeItemTrigger` opens. A press on that never selects. In an item that cannot be opened it is `:disabled` and keeps its place, so that names stay in line.
+A press on an item selects it, and opens or closes it if it can be. With `openOnPress={false}` it only selects, and a `Tree.ItemTrigger` opens. A press on that never selects. In an item that cannot be opened it is `:disabled` and keeps its place, so that names stay in line.
 
-`:open` in the style of a `TreeItem` is for one that is open, `:selected` for one that is selected, and `:highlighted` for the one the keys are at, while the keyboard is used. What is inside a `TreeItem` is in a row. The tree gives it no padding: `depth` is how many items it is in, to make one from.
+`:open` in the style of a `Tree.Item` is for one that is open, `:selected` for one that is selected, and `:highlighted` for the one the keys are at, while the keyboard is used. What is inside a `Tree.Item` is in a row. The tree gives it no padding: `depth` is how many items it is in, to make one from.
 
 Leave `expanded` and `selected` out and the tree keeps them. `defaultExpanded` and `defaultSelected` are what it starts with. With them, nothing opens or is selected unless `onExpandedChange` and `onSelect` store what they get. Both are lists of ids. What is open inside something that is closed is open again with it.
 
@@ -100,7 +98,7 @@ Give an item that has more to load an empty list of `children`. `opened` in what
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import { Tree, TreeItem } from '@react-gpui/ui'
+import { Tree } from '@react-gpui/ui'
 import { useState } from 'react'
 
 interface Folder {
@@ -137,7 +135,7 @@ export function Remote({
   const [items, setItems] = useState(roots)
 
   return (
-    <Tree
+    <Tree.Root
       items={items}
       onExpandedChange={({ opened }) => {
         for (const id of opened) {
@@ -149,13 +147,13 @@ export function Remote({
         }
       }}
       renderItem={({ item, open }) => (
-        <TreeItem>
+        <Tree.Item>
           <Text>{item.id}</Text>
           {open &&
             item.children?.length === 0 && (
               <Text>Loading</Text>
             )}
-        </TreeItem>
+        </Tree.Item>
       )}
       style={{ flex: 1 }}
     />
@@ -180,7 +178,6 @@ import { Text, View } from '@react-gpui/core'
 import {
   Tree,
   type TreeHandle,
-  TreeItem,
   type TreeNode,
 } from '@react-gpui/ui'
 import { useRef, useState } from 'react'
@@ -207,16 +204,16 @@ export function Outline({
       >
         <Text>Show where I am</Text>
       </View>
-      <Tree
+      <Tree.Root
         items={items}
         onSelect={(event) =>
           setSelected(event.selected)
         }
         ref={tree}
         renderItem={({ item }) => (
-          <TreeItem>
+          <Tree.Item>
             <Text>{item.id}</Text>
-          </TreeItem>
+          </Tree.Item>
         )}
         selected={selected}
         style={{ flex: 1 }}
@@ -226,7 +223,7 @@ export function Outline({
 }
 ```
 
-The `ref` is also what a [`Scrollbar`](/docs/ui/scrollbar) takes as its `target`. A tree shows none by itself.
+The `ref` is also what a [`Scrollbar.Root`](/docs/ui/scrollbar) takes as its `target`. A tree shows none by itself.
 
 ## Keys
 
@@ -254,21 +251,20 @@ The keys stay at the same item when others open, close, come, go or are sorted. 
 
 ## Screen readers
 
-It is told of a tree and of the items near the ones that show, each named by the text in it, with how deep it is, whether it is open, whether it is selected, and which one the keys are at. A press on an item from a screen reader does what one with the mouse does. A `TreeItemTrigger` and what is inside it are kept from it, since the item says whether it is open. Give the tree an `aria-label`.
+It is told of a tree and of the items near the ones that show, each named by the text in it, with how deep it is, whether it is open, whether it is selected, and which one the keys are at. A press on an item from a screen reader does what one with the mouse does. A `Tree.ItemTrigger` and what is inside it are kept from it, since the item says whether it is open. Give the tree an `aria-label`.
 
 With `multiple` it says that more than one can be selected, which VoiceOver on macOS is not told.
 
-On macOS it does not hear how deep an item is, where it is among the others or whether it is open: AccessKit, which GPUI goes through, does not pass those on there yet. Put it in the `aria-description` of the `TreeItem` if it matters.
+On macOS it does not hear how deep an item is, where it is among the others or whether it is open: AccessKit, which GPUI goes through, does not pass those on there yet. Put it in the `aria-description` of the `Tree.Item` if it matters.
 
 ## Drag an item
 
-A `TreeItem` takes what makes a `<View>` one that can be [dragged and dropped on](/docs/guides/drag-and-drop). What a drop does is up to you: give the tree the `items` as they are after it, and do not put one inside itself.
+A `Tree.Item` takes what makes a `<View>` one that can be [dragged and dropped on](/docs/guides/drag-and-drop). What a drop does is up to you: give the tree the `items` as they are after it, and do not put one inside itself.
 
 ```tsx
 import { Text } from '@react-gpui/core'
 import {
   Tree,
-  TreeItem,
   type TreeNode,
 } from '@react-gpui/ui'
 
@@ -280,10 +276,10 @@ export function Movable({
   onMove: (id: string, into: string) => void
 }) {
   return (
-    <Tree
+    <Tree.Root
       items={items}
       renderItem={({ branch, item }) => (
-        <TreeItem
+        <Tree.Item
           drag={item.id}
           onDrop={
             branch
@@ -298,7 +294,7 @@ export function Movable({
           }}
         >
           <Text>{item.id}</Text>
-        </TreeItem>
+        </Tree.Item>
       )}
       style={{ flex: 1 }}
     />
@@ -316,15 +312,15 @@ Only the items near the ones that show are rendered, so a tree can have 100,000 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Tree
+### Tree.Root
 
-<Props of="TreeProps" without="Interactions AccessibilityProps Moves" />
+<Props of="TreeRootProps" without="Interactions AccessibilityProps Moves" />
 
-### TreeItem
+### Tree.Item
 
 <Props of="TreeItemProps" without="Interactions AccessibilityProps Moves" />
 
-### TreeItemTrigger
+### Tree.ItemTrigger
 
 It takes the props of a [`<View>`](/docs/components/view). The keyboard does not stop at it, since Left and Right do what it does.
 

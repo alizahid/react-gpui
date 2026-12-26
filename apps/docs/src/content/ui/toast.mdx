@@ -5,11 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Button,
-  Toast,
-  ToastStack,
-} from '@react-gpui/ui'
+import { Button, Toast } from '@react-gpui/ui'
 import { useRef, useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -71,12 +67,12 @@ export function Save() {
       >
         <Text>Save</Text>
       </Button>
-      <ToastStack
+      <Toast.Stack
         offset={16}
         style={styles.stack}
       >
         {toasts.map(({ id, text }) => (
-          <Toast
+          <Toast.Root
             key={id}
             onClose={() => close(id)}
             spring={{
@@ -88,17 +84,17 @@ export function Save() {
             timeout={4000}
           >
             <Text>{text}</Text>
-          </Toast>
+          </Toast.Root>
         ))}
-      </ToastStack>
+      </Toast.Stack>
     </>
   )
 }
 ```
 
-The app keeps the list of toasts in its state, as `useToasts` does here, and renders a `Toast` for each. To show them from anywhere in the window, put the hook and the `ToastStack` around the rest of it, and give `show` to what is inside by a context.
+The app keeps the list of toasts in its state, as `useToasts` does here, and renders a `Toast.Root` for each. To show them from anywhere in the window, put the hook and the `Toast.Stack` around the rest of it, and give `show` to what is inside by a context.
 
-The `ToastStack` is over everything else in the window, wherever it is written. `side` and `align` say where in the window it is, and `offset` how far from the edges. Give it a `width`: the toasts are as wide as the stack.
+The `Toast.Stack` is over everything else in the window, wherever it is written. `side` and `align` say where in the window it is, and `offset` how far from the edges. Give it a `width`: the toasts are as wide as the stack.
 
 The newest toast is in front, and the ones before it show a little behind it, by `peek`, each a twentieth narrower than the one in front of it. While the pointer or the keyboard is in the stack they are apart, by the `gap` of its style. There is no scrolling: more of them than there is room for go past the edge of the window.
 
@@ -134,17 +130,17 @@ Do not put what someone has to do only in a toast that goes by itself.
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### ToastStack
+### Toast.Stack
 
 <Props of="ToastStackProps" without="Interactions AccessibilityProps Moves" />
 
-### Toast
+### Toast.Root
 
-<Props of="ToastProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ToastRootProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on a `Toast` gives
+What a `ref` on a `Toast.Root` gives
 
 <Props of="FocusHandle" />
 

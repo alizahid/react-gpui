@@ -1,5 +1,5 @@
 import { Text, View } from '@react-gpui/core'
-import { Button as Pressable, Toast, ToastStack } from '@react-gpui/ui'
+import { Button as Pressable, Toast } from '@react-gpui/ui'
 import { useContext, useRef, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
 
@@ -49,7 +49,7 @@ export function Toasts() {
           onPress={() => show('The disk is full. Nothing was saved.', true)}
         />
       </View>
-      <ToastStack
+      <Toast.Stack
         offset={spacing.md}
         style={{
           width: 320,
@@ -57,7 +57,7 @@ export function Toasts() {
         }}
       >
         {toasts.map(({ id, text, urgent }) => (
-          <Toast
+          <Toast.Root
             key={id}
             onClose={() => close(id)}
             role={urgent ? 'Alert' : 'Status'}
@@ -109,9 +109,9 @@ export function Toasts() {
                 ✕
               </Text>
             </Pressable>
-          </Toast>
+          </Toast.Root>
         ))}
-      </ToastStack>
+      </Toast.Stack>
     </Card>
   )
 }

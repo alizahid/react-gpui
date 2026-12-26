@@ -11,12 +11,12 @@ import type {
 } from './overlay'
 import { Close, Popup, useOverlay } from './overlay'
 
-export interface PopoverProps extends OverlayProps {}
+export interface PopoverRootProps extends OverlayProps {}
 
 const Around = createContext<Overlay | null>(null)
 
-/** Something that opens beside what is pressed: a `PopoverTrigger` and a `PopoverPopup`. */
-export function Popover({ children, ...props }: PopoverProps) {
+/** Something that opens beside what is pressed: a `Popover.Trigger` and a `Popover.Popup`. */
+export function PopoverRoot({ children, ...props }: PopoverRootProps) {
   return <Around value={useOverlay(props)}>{children}</Around>
 }
 
@@ -29,8 +29,8 @@ export interface PopoverTriggerProps extends ControlProps {}
 export function PopoverTrigger(props: PopoverTriggerProps) {
   const { anchor, change, open } = useFrom(
     Around,
-    'PopoverTrigger',
-    'a Popover'
+    'Popover.Trigger',
+    'a Popover.Root'
   )
 
   return <Trigger {...props} anchor={anchor} onChange={change} open={open} />
@@ -45,8 +45,8 @@ export interface PopoverPopupProps extends PopupProps, PlacementProps {}
 export function PopoverPopup(props: PopoverPopupProps) {
   const { anchor, change, closeOnEscape, closeOnPressOutside, open } = useFrom(
     Around,
-    'PopoverPopup',
-    'a Popover'
+    'Popover.Popup',
+    'a Popover.Root'
   )
 
   return open ? (
@@ -65,7 +65,7 @@ export function PopoverPopup(props: PopoverPopupProps) {
 
 /** A `Button` that closes it, after its `onClick`. */
 export function PopoverClose(props: ButtonProps) {
-  const { change } = useFrom(Around, 'PopoverClose', 'a Popover')
+  const { change } = useFrom(Around, 'Popover.Close', 'a Popover.Root')
 
   return <Close {...props} change={change} />
 }

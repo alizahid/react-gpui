@@ -10,7 +10,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 - There are no CSS files and no class names. Styles are objects on `style`, and states such as `:hover` go [inside a value](/docs/guides/styling#conditions).
 - Only text styles are inherited.
 - A handler gets the event and then [the app](/docs/apis/app), with the window the event came from. There is no `preventDefault` or `stopPropagation`.
-- A view that scrolls shows no scrollbar by itself. Put a [`<Scrollbar>`](/docs/ui/scrollbar) from `@react-gpui/ui` over it or beside it.
+- A view that scrolls shows no scrollbar by itself. Put a [`<Scrollbar.Root>`](/docs/ui/scrollbar) from `@react-gpui/ui` over it or beside it.
 - `position: 'fixed'` and `z-index` do not exist. [What goes over the window](/docs/guides/overlays), such as a popover or a dialog, has a component of its own.
 - npm packages work when they need no DOM and no Node. State libraries, date libraries and data fetching libraries usually do.
 
@@ -20,7 +20,7 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | --- | --- |
 | `AppRegistry.registerComponent` | `render(<App>…</App>)` |
 | `Pressable`, `TouchableOpacity` | [`Button`](/docs/ui/button), or `<View onClick>`, with `:hover` and `:active` styles |
-| `TextInput` | `<Input>` and `<Textarea>` from [`@react-gpui/ui`](/docs/packages/ui) |
+| `TextInput` | `<TextField>` and `<TextArea>` from [`@react-gpui/ui`](/docs/packages/ui) |
 | `onChangeText={setText}` | `onChange={(event) => setText(event.value)}` |
 | `ScrollView` | `<View style={{ overflow: 'scroll' }}>`, which shows no scrollbar by itself |
 | `FlatList` | [`<List>`](/docs/components/list), or [`<UniformList>`](/docs/components/uniform-list) when the rows are of one height |

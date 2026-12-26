@@ -33,11 +33,11 @@ The package has the parts of an interface that are hard to get right: the keyboa
 | [`Combobox`](/docs/ui/combobox) | A field whose list narrows as you type |
 | [`DatePicker`](/docs/ui/date-picker) | A button with a date on it, which opens a calendar |
 | [`Editor`](/docs/ui/editor) | A text field for code |
-| [`Input`](/docs/ui/input) | A text field of one line |
 | [`NumberInput`](/docs/ui/number-input) | A number, typed or changed a step at a time |
 | [`OtpInput`](/docs/ui/otp-input) | A code, with a cell for each character |
 | [`Questionnaire`](/docs/ui/questionnaire) | Questions that are answered one after the other |
-| [`Textarea`](/docs/ui/textarea) | A text field of many lines |
+| [`TextArea`](/docs/ui/text-area) | A text field of many lines |
+| [`TextField`](/docs/ui/text-field) | A text field of one line |
 | [`TimeField`](/docs/ui/time-field) | A time of the day, typed a part at a time |
 
 ### Over the window
@@ -49,7 +49,7 @@ The package has the parts of an interface that are hard to get right: the keyboa
 | [`HoverCard`](/docs/ui/hover-card) | More about something, while the pointer is on it |
 | [`Popover`](/docs/ui/popover) | Something that opens beside what is pressed |
 | [`Sheet`](/docs/ui/sheet) | A dialog at a side of the window |
-| [`ToastStack`](/docs/ui/toast) | What has happened, said for a while |
+| [`Toast`](/docs/ui/toast) | What has happened, said for a while |
 | [`Tooltip`](/docs/ui/tooltip) | What a control is for, in a few words |
 
 ### To arrange
@@ -96,6 +96,32 @@ The package has the parts of an interface that are hard to get right: the keyboa
 
 There is no menu in it. [Context menus](/docs/guides/overlays#context-menus) says how to make one, and an app's own menus are a [`<MenuBar>`](/docs/components/menu-bar).
 
+## Parts
+
+A component that is one thing, such as `Button` or `TextField`, is an element by itself. Most are made of parts, which are all in the one you import:
+
+```tsx
+import { Text } from '@react-gpui/core'
+import { Collapsible } from '@react-gpui/ui'
+
+export function Details() {
+  return (
+    <Collapsible.Root>
+      <Collapsible.Trigger>
+        <Text>More</Text>
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <Text>Version 1.2.0</Text>
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  )
+}
+```
+
+`Root` is the component as a whole, and the other parts go in it. Only `Toast.Stack` is around its `Toast.Root`s. A part that has to be told something by another throws an error outside of it, which names both: `Collapsible.Trigger goes in a Collapsible.Root`.
+
+A part with props of its own has a type for them, most by both names: `CollapsibleRootProps` is for `Collapsible.Root`. Parts that are alike share one, such as `ChartTooltipProps` for the `Tooltip` of every chart.
+
 ## Styles
 
 Each takes a `style`, as a `<View>` does, with the same [conditions](/docs/reference/conditions). They come with no border, padding or colour:
@@ -138,24 +164,21 @@ export function Save() {
 
 Give what has the keyboard a style too, under `:focus` or `:focus-visible`. There is none unless you do.
 
-What a component is in is a condition as well, such as `:checked`, `:open`, `:selected` or `:dragging`. Its page says which it has, and [Conditions](/docs/reference/conditions#states-of-a-component) lists them all. It is one for its own parts too, such as a `CheckboxIndicator`, but not for a `<View>` or a `<Text>` in it. So the box of a checkbox can fill as the checkbox is turned on, though the press was on its label:
+What a component is in is a condition as well, such as `:checked`, `:open`, `:selected` or `:dragging`. Its page says which it has, and [Conditions](/docs/reference/conditions#states-of-a-component) lists them all. It is one for its own parts too, such as a `Checkbox.Indicator`, but not for a `<View>` or a `<Text>` in it. So the box of a checkbox can fill as the checkbox is turned on, though the press was on its label:
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import {
-  Checkbox,
-  CheckboxIndicator,
-} from '@react-gpui/ui'
+import { Checkbox } from '@react-gpui/ui'
 
 export function Remember() {
   return (
-    <Checkbox
+    <Checkbox.Root
       defaultChecked
       style={{
         gap: 8,
       }}
     >
-      <CheckboxIndicator
+      <Checkbox.Indicator
         style={{
           width: 16,
           height: 16,
@@ -168,12 +191,12 @@ export function Remember() {
         }}
       />
       <Text>Remember me</Text>
-    </Checkbox>
+    </Checkbox.Root>
   )
 }
 ```
 
-On an `Input` or a `Textarea`, `:active` is for a press on the padding, not on the text.
+On a `TextField` or a `TextArea`, `:active` is for a press on the padding, not on the text.
 
 The components take the rest of what a `<View>` does as well: [events](/docs/guides/events), a [tooltip](/docs/guides/overlays), [accessibility props](/docs/guides/accessibility) and [animation](/docs/guides/animation).
 
@@ -190,22 +213,18 @@ export function Notifications() {
   const [on, setOn] = useState(false)
 
   return (
-    <Switch
+    <Switch.Root
       checked={on}
       onChange={(event) => setOn(event.checked)}
     >
       <Text>
         Notifications are {on ? 'on' : 'off'}
       </Text>
-    </Switch>
+    </Switch.Root>
   )
 }
 ```
 
 What opens, such as a `Popover` or a `Dialog`, does the same with `open`, `defaultOpen` and `onChange`. A `Select`, a `Combobox` and a `DatePicker` have a value too, which `onChange` is for, so there it is `onOpenChange`.
 
-An `Input` and the other fields, a `Select`, a `Combobox` and a `DatePicker` take `invalid`, for when what is in them is wrong. All it does is turn on `:invalid`, in the style of the field or of the trigger. A screen reader is not told, so say in a text what is wrong.
-
-## Parts
-
-Most components are made of parts, such as a `Popover` with its `PopoverTrigger` and `PopoverPopup`. A part that has to be told something by its whole throws an error outside of it, which names both: `PopoverTrigger goes in a Popover`.
+A `TextField` and the other fields, a `Select`, a `Combobox` and a `DatePicker` take `invalid`, for when what is in them is wrong. All it does is turn on `:invalid`, in the style of the field or of the trigger. A screen reader is not told, so say in a text what is wrong.

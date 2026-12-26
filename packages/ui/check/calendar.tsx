@@ -239,9 +239,9 @@ function Given() {
   set = setGiven as typeof set
 
   return (
-    <ui.Calendar {...given} onChange={tell} onMonthChange={tell}>
-      <ui.CalendarDays aria-label="given" />
-    </ui.Calendar>
+    <ui.Calendar.Root {...given} onChange={tell} onMonthChange={tell}>
+      <ui.Calendar.Days aria-label="given" />
+    </ui.Calendar.Root>
   )
 }
 
@@ -259,25 +259,25 @@ function Held() {
   hold = setValue
 
   return (
-    <ui.Calendar range value={value}>
-      <ui.CalendarDays aria-label="held" />
-    </ui.Calendar>
+    <ui.Calendar.Root range value={value}>
+      <ui.Calendar.Days aria-label="held" />
+    </ui.Calendar.Root>
   )
 }
 
 render(
   <>
     {[0, 1, 2, 3, 4, 5, 6].map((first) => (
-      <ui.Calendar
+      <ui.Calendar.Root
         defaultMonth="2026-02"
         firstDayOfWeek={first}
         isDisabled={() => true}
         key={first}
       >
-        <ui.CalendarDays aria-label={`first ${first}`} />
-      </ui.Calendar>
+        <ui.Calendar.Days aria-label={`first ${first}`} />
+      </ui.Calendar.Root>
     ))}
-    <ui.Calendar
+    <ui.Calendar.Root
       defaultValue="2024-02-29"
       firstDayOfWeek={1}
       isDisabled={(date) => date === '2024-03-01'}
@@ -286,71 +286,71 @@ render(
       onChange={tell}
       onMonthChange={tell}
     >
-      <ui.CalendarPrevious aria-label="one back" />
-      <ui.CalendarNext aria-label="one on" />
-      <ui.CalendarHeading aria-label="one heading" />
-      <ui.CalendarViewTrigger aria-label="one months" view="months" />
-      <ui.CalendarViewTrigger aria-label="one years" view="years" />
-      <ui.CalendarDays aria-label="one" />
-      <ui.CalendarMonths aria-label="months" />
-      <ui.CalendarYears aria-label="years" />
-    </ui.Calendar>
-    <ui.Calendar
+      <ui.Calendar.Previous aria-label="one back" />
+      <ui.Calendar.Next aria-label="one on" />
+      <ui.Calendar.Heading aria-label="one heading" />
+      <ui.Calendar.ViewTrigger aria-label="one months" view="months" />
+      <ui.Calendar.ViewTrigger aria-label="one years" view="years" />
+      <ui.Calendar.Days aria-label="one" />
+      <ui.Calendar.Months aria-label="months" />
+      <ui.Calendar.Years aria-label="years" />
+    </ui.Calendar.Root>
+    <ui.Calendar.Root
       defaultMonth="2026-11"
       firstDayOfWeek={0}
       months={2}
       onChange={tell}
       range
     >
-      <ui.CalendarNext aria-label="two on" />
+      <ui.Calendar.Next aria-label="two on" />
       {[0, 1].map((index) => (
-        <ui.CalendarDays aria-label={`two ${index}`} index={index} key={index}>
-          <ui.CalendarWeek>
+        <ui.Calendar.Days aria-label={`two ${index}`} index={index} key={index}>
+          <ui.Calendar.Week>
             {(info) => (
-              <ui.CalendarDay
+              <ui.Calendar.Day
                 ref={null}
                 style={{
                   borderWidth: Number(info.start) + 2 * Number(info.end),
                 }}
               />
             )}
-          </ui.CalendarWeek>
-        </ui.CalendarDays>
+          </ui.Calendar.Week>
+        </ui.Calendar.Days>
       ))}
-    </ui.Calendar>
-    <ui.Calendar defaultMonth="0001-01" firstDayOfWeek={1}>
-      <ui.CalendarPrevious aria-label="early back" />
-      <ui.CalendarDays aria-label="early" />
-      <ui.CalendarViewTrigger aria-label="early years" view="years" />
-      <ui.CalendarYears aria-label="first years" />
-    </ui.Calendar>
-    <ui.Calendar autoFocus defaultMonth="9999-12" firstDayOfWeek={1}>
-      <ui.CalendarNext aria-label="late on" />
-      <ui.CalendarDays aria-label="late" />
-      <ui.CalendarViewTrigger aria-label="late years" view="years" />
-      <ui.CalendarYears />
-      <ui.CalendarViewTrigger aria-label="late months" view="months" />
-      <ui.CalendarMonths />
-    </ui.Calendar>
-    <ui.Calendar defaultValue="2026-12-26" disabled>
-      <ui.CalendarNext aria-label="off on" />
-      <ui.CalendarDays aria-label="off" />
-    </ui.Calendar>
-    <ui.Calendar
+    </ui.Calendar.Root>
+    <ui.Calendar.Root defaultMonth="0001-01" firstDayOfWeek={1}>
+      <ui.Calendar.Previous aria-label="early back" />
+      <ui.Calendar.Days aria-label="early" />
+      <ui.Calendar.ViewTrigger aria-label="early years" view="years" />
+      <ui.Calendar.Years aria-label="first years" />
+    </ui.Calendar.Root>
+    <ui.Calendar.Root autoFocus defaultMonth="9999-12" firstDayOfWeek={1}>
+      <ui.Calendar.Next aria-label="late on" />
+      <ui.Calendar.Days aria-label="late" />
+      <ui.Calendar.ViewTrigger aria-label="late years" view="years" />
+      <ui.Calendar.Years />
+      <ui.Calendar.ViewTrigger aria-label="late months" view="months" />
+      <ui.Calendar.Months />
+    </ui.Calendar.Root>
+    <ui.Calendar.Root defaultValue="2026-12-26" disabled>
+      <ui.Calendar.Next aria-label="off on" />
+      <ui.Calendar.Days aria-label="off" />
+    </ui.Calendar.Root>
+    <ui.Calendar.Root
       defaultValue="2026-01-30"
       firstDayOfWeek={0}
       isDisabled={(date) =>
         new Date(date).getUTCDay() % 6 === 0 || date.startsWith('2026-04')
       }
     >
-      <ui.CalendarDays aria-label="work">
-        <ui.CalendarWeek>
+      <ui.Calendar.Days aria-label="work">
+        <ui.Calendar.Week>
           {({ date }) => (
-            <ui.CalendarDay ref={date === '2026-01-01' ? hear : null} />
+            <ui.Calendar.Day ref={date === '2026-01-01' ? hear : null} />
           )}
-        </ui.CalendarWeek>
-      </ui.CalendarDays>
-    </ui.Calendar>
+        </ui.Calendar.Week>
+      </ui.Calendar.Days>
+    </ui.Calendar.Root>
     <Given />
     <Held />
   </>

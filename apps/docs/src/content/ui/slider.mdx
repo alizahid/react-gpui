@@ -2,12 +2,7 @@ export const description = 'A value, or a range, chosen by dragging along a line
 
 ```tsx
 import { StyleSheet } from '@react-gpui/core'
-import {
-  Slider,
-  SliderIndicator,
-  SliderThumb,
-  SliderTrack,
-} from '@react-gpui/ui'
+import { Slider } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -45,7 +40,7 @@ export function Volume() {
   const [volume, setVolume] = useState(50)
 
   return (
-    <Slider
+    <Slider.Root
       aria-label="Volume"
       onChange={(event) =>
         setVolume(event.value)
@@ -53,18 +48,18 @@ export function Volume() {
       style={styles.slider}
       value={volume}
     >
-      <SliderTrack style={styles.track}>
-        <SliderIndicator
+      <Slider.Track style={styles.track}>
+        <Slider.Indicator
           style={styles.indicator}
         />
-      </SliderTrack>
-      <SliderThumb style={styles.thumb} />
-    </Slider>
+      </Slider.Track>
+      <Slider.Thumb style={styles.thumb} />
+    </Slider.Root>
   )
 }
 ```
 
-The `SliderIndicator` goes in the `SliderTrack`, and the `SliderThumb` beside the track. The slider places both, and their styles say the rest.
+The `Slider.Indicator` goes in the `Slider.Track`, and the `Slider.Thumb` beside the track. The slider places both, and their styles say the rest.
 
 A press anywhere on the slider moves the thumb there, beside the track too. So give the slider a height that is easy to hit, however thin its track is. At each end the middle of the thumb is where the track ends, and half of it is past that. A margin or a padding on the slider leaves room for it. A margin on the track does not: the thumb goes by the slider.
 
@@ -91,27 +86,26 @@ With `mapping="logarithmic"` there is as much room from 10 to 100 as from 100 to
 With two numbers for its `value`, a slider has a start and an end. Give it two thumbs, the start's first, each with its own `aria-label`:
 
 ```tsx
-import {
-  Slider,
-  SliderIndicator,
-  SliderThumb,
-  SliderTrack,
-} from '@react-gpui/ui'
+import { Slider } from '@react-gpui/ui'
 
 export function Price() {
   return (
-    <Slider
+    <Slider.Root
       defaultValue={[20, 80]}
       onRelease={({ value: [from, to] }) =>
         console.log(from, to)
       }
     >
-      <SliderTrack>
-        <SliderIndicator />
-      </SliderTrack>
-      <SliderThumb aria-label="Lowest price" />
-      <SliderThumb aria-label="Highest price" />
-    </Slider>
+      <Slider.Track>
+        <Slider.Indicator />
+      </Slider.Track>
+      <Slider.Thumb
+        aria-label="Lowest price"
+      />
+      <Slider.Thumb
+        aria-label="Highest price"
+      />
+    </Slider.Root>
   )
 }
 ```
@@ -124,27 +118,27 @@ To keep the value yourself, say that it is a pair: `useState<[number, number]>([
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Slider
+### Slider.Root
 
 `Value` and `Moved<Value>` are both a number, or a pair of them for a range.
 
-<Props of="SliderProps" without="Interactions AccessibilityProps Moves" />
+<Props of="SliderRootProps" without="Interactions AccessibilityProps Moves" />
 
-### SliderTrack
+### Slider.Track
 
 It takes what a [`<View>`](/docs/components/view) does.
 
-### SliderIndicator
+### Slider.Indicator
 
 It takes what a [`<View>`](/docs/components/view) does. The slider says where it is and how long.
 
-### SliderThumb
+### Slider.Thumb
 
 <Props of="SliderThumbProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What the `ref` of a `SliderThumb` gives
+What the `ref` of a `Slider.Thumb` gives
 
 <Props of="FocusHandle" />
 

@@ -1,168 +1,93 @@
-export {
-  Accordion,
-  type AccordionEvent,
-  AccordionHeader,
-  type AccordionHeaderProps,
-  AccordionItem,
-  type AccordionItemProps,
-  AccordionPanel,
-  type AccordionProps,
-  AccordionTrigger,
-  type AccordionTriggerProps,
+export type {
+  AccordionEvent,
+  AccordionHeaderProps,
+  AccordionItemProps,
+  AccordionRootProps,
+  AccordionTriggerProps,
 } from './accordion'
-export {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogBackdrop,
-  AlertDialogCancel,
-  AlertDialogDescription,
-  AlertDialogPopup,
-  type AlertDialogProps,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from './alert-dialog'
-export { Avatar, AvatarFallback, AvatarImage } from './avatar'
+export type { AlertDialogRootProps } from './alert-dialog'
 export { Button, type ButtonProps } from './button'
-export {
-  Calendar,
-  CalendarDay,
-  type CalendarDayInfo,
-  type CalendarDayProps,
-  CalendarDays,
-  type CalendarDaysProps,
-  type CalendarEvent,
-  CalendarHeading,
-  type CalendarHeadingProps,
-  CalendarMonth,
-  type CalendarMonthEvent,
-  type CalendarMonthInfo,
-  type CalendarMonthProps,
-  CalendarMonths,
-  type CalendarMonthsProps,
-  CalendarNext,
-  CalendarPrevious,
-  type CalendarProps,
-  type CalendarValue,
-  CalendarViewTrigger,
-  type CalendarViewTriggerProps,
-  CalendarWeek,
-  CalendarWeekday,
-  type CalendarWeekdayInfo,
-  CalendarWeekdays,
-  type CalendarWeekdaysProps,
-  type CalendarWeekProps,
-  CalendarYear,
-  type CalendarYearInfo,
-  type CalendarYearProps,
-  CalendarYears,
-  type CalendarYearsProps,
+export type {
+  CalendarDayInfo,
+  CalendarDayProps,
+  CalendarDaysProps,
+  CalendarEvent,
+  CalendarHeadingProps,
+  CalendarMonthEvent,
+  CalendarMonthInfo,
+  CalendarMonthProps,
+  CalendarMonthsProps,
+  CalendarRootProps,
+  CalendarValue,
+  CalendarViewTriggerProps,
+  CalendarWeekdayInfo,
+  CalendarWeekdaysProps,
+  CalendarWeekProps,
+  CalendarYearInfo,
+  CalendarYearProps,
+  CalendarYearsProps,
 } from './calendar'
-export {
-  Chart,
-  ChartArea,
-  type ChartAreaProps,
-  type ChartAxisProps,
-  ChartBar,
-  type ChartBarProps,
-  ChartGrid,
-  type ChartGridProps,
-  ChartLine,
-  type ChartLineProps,
-  type ChartProps,
-  ChartXAxis,
-  ChartYAxis,
-  RadarChart,
-  type RadarChartProps,
+export type {
+  ChartAreaProps,
+  ChartAxisProps,
+  ChartBarProps,
+  ChartGridProps,
+  ChartLineProps,
+  ChartRootProps,
+  RadarChartRootProps,
 } from './chart'
-export {
-  Checkbox,
-  type CheckboxEvent,
-  CheckboxIndicator,
-  type CheckboxProps,
+export type {
+  CheckboxEvent,
+  CheckboxRootProps,
 } from './checkbox'
-export {
-  Collapsible,
-  CollapsiblePanel,
-  type CollapsibleProps,
-  CollapsibleTrigger,
-  type CollapsibleTriggerProps,
-  type OpenChangeEvent,
-  type OpenEvent,
+export type {
+  CollapsibleRootProps,
+  CollapsibleTriggerProps,
+  OpenChangeEvent,
+  OpenEvent,
 } from './collapsible'
-export {
-  type ColorChannel,
-  ColorInput,
-  type ColorInputProps,
-  ColorPicker,
-  type ColorPickerEvent,
-  type ColorPickerProps,
-  ColorSlider,
-  type ColorSliderInfo,
-  type ColorSliderProps,
-  ColorSwatch,
-  type ColorSwatchProps,
+export type {
+  ColorChannel,
+  ColorPickerEvent,
+  ColorPickerInputProps,
+  ColorPickerRootProps,
+  ColorPickerSliderInfo,
+  ColorPickerSliderProps,
+  ColorPickerSwatchProps,
 } from './color-picker'
-export {
-  Combobox,
-  ComboboxEmpty,
-  type ComboboxEvent,
-  ComboboxGroup,
-  ComboboxGroupLabel,
-  ComboboxInput,
-  type ComboboxInputProps,
-  ComboboxItem,
-  ComboboxItemIndicator,
-  type ComboboxItemProps,
-  ComboboxPopup,
-  type ComboboxPopupProps,
-  type ComboboxProps,
-  type ComboboxTextEvent,
-  ComboboxTrigger,
-  type ComboboxTriggerProps,
+export type {
+  ComboboxEvent,
+  ComboboxInputProps,
+  ComboboxItemProps,
+  ComboboxPopupProps,
+  ComboboxRootProps,
+  ComboboxTextEvent,
+  ComboboxTriggerProps,
 } from './combobox'
 export type { ControlProps } from './control'
-export {
-  DatePicker,
-  type DatePickerEvent,
-  DatePickerPopup,
-  type DatePickerPopupProps,
-  type DatePickerProps,
-  DatePickerTrigger,
-  type DatePickerTriggerProps,
-  DatePickerValue,
-  type DatePickerValueProps,
+export type {
+  DatePickerEvent,
+  DatePickerPopupProps,
+  DatePickerRootProps,
+  DatePickerTriggerProps,
+  DatePickerValueProps,
 } from './date-picker'
-export {
-  Dialog,
-  DialogBackdrop,
-  type DialogBackdropProps,
-  DialogClose,
-  DialogDescription,
-  DialogPopup,
-  type DialogPopupProps,
-  type DialogProps,
-  DialogTitle,
-  DialogTrigger,
-  type DialogTriggerProps,
+export type {
+  DialogBackdropProps,
+  DialogPopupProps,
+  DialogRootProps,
+  DialogTriggerProps,
 } from './dialog'
-export {
-  Dock,
-  type DockCloseEvent,
-  DockContent,
-  DockDropIndicator,
-  type DockEvent,
-  type DockGroup,
-  DockHandle,
-  type DockHandleProps,
-  DockPanel,
-  type DockPanelInfo,
-  type DockPanelProps,
-  type DockProps,
-  DockTab,
-  DockTabClose,
-  DockTabList,
-  type DockTabListProps,
-  type DockTabProps,
+export type {
+  DockCloseEvent,
+  DockEvent,
+  DockGroup,
+  DockHandleProps,
+  DockPanelInfo,
+  DockPanelProps,
+  DockRootProps,
+  DockTabListProps,
+  DockTabProps,
 } from './dock'
 export {
   type DockEdge,
@@ -189,38 +114,18 @@ export {
   type EditorSelection,
   type EditorSelectionEvent,
 } from './editor'
-export {
-  type ChartHover,
-  type ChartHoverEvent,
-  ChartTooltip,
-  type ChartTooltipProps,
-} from './figure'
-export {
-  type GridArea,
-  GridDragHandle,
-  GridItem,
-  type GridItemProps,
-  GridLayout,
-  type GridLayoutEvent,
-  type GridLayoutProps,
-  GridPlaceholder,
-  GridResizeHandle,
+export type { ChartHover, ChartHoverEvent, ChartTooltipProps } from './figure'
+export type {
+  GridArea,
+  GridLayoutEvent,
+  GridLayoutItemProps,
+  GridLayoutRootProps,
 } from './grid-layout'
-export {
-  HoverCard,
-  HoverCardPopup,
-  type HoverCardPopupProps,
-  type HoverCardProps,
-  HoverCardTrigger,
-  type HoverCardTriggerProps,
+export type {
+  HoverCardPopupProps,
+  HoverCardRootProps,
+  HoverCardTriggerProps,
 } from './hover-card'
-export {
-  Input,
-  type InputEvent,
-  type InputProps,
-  Textarea,
-  type TextareaProps,
-} from './input'
 export { Link, type LinkProps } from './link'
 export {
   Html,
@@ -230,28 +135,20 @@ export {
   type MarkdownProps,
   type MarkdownTaskEvent,
 } from './markdown'
-export {
-  NavPage,
-  type NavPageProps,
-  NavStack,
-  type NavStackProps,
+export type {
+  NavStackPageProps,
+  NavStackRootProps,
 } from './nav-stack'
-export {
-  NumberInput,
-  type NumberInputButtonProps,
-  NumberInputDecrement,
-  type NumberInputEvent,
-  NumberInputField,
-  type NumberInputFieldProps,
-  NumberInputIncrement,
-  type NumberInputProps,
+export type {
+  NumberInputButtonProps,
+  NumberInputEvent,
+  NumberInputFieldProps,
+  NumberInputRootProps,
 } from './number-input'
-export {
-  OtpCell,
-  type OtpCellProps,
-  OtpInput,
-  type OtpInputEvent,
-  type OtpInputProps,
+export type {
+  OtpInputCellProps,
+  OtpInputEvent,
+  OtpInputRootProps,
 } from './otp-input'
 export {
   type PaginateOptions,
@@ -260,102 +157,98 @@ export {
   type PaginationPages,
   paginate,
 } from './pagination'
-export {
-  PieChart,
-  type PieChartProps,
-  PieSlice,
-  type PieSliceProps,
+export * as Accordion from './parts/accordion'
+export * as AlertDialog from './parts/alert-dialog'
+export * as Avatar from './parts/avatar'
+export * as Calendar from './parts/calendar'
+export * as Chart from './parts/chart'
+export * as Checkbox from './parts/checkbox'
+export * as Collapsible from './parts/collapsible'
+export * as ColorPicker from './parts/color-picker'
+export * as Combobox from './parts/combobox'
+export * as DatePicker from './parts/date-picker'
+export * as Dialog from './parts/dialog'
+export * as Dock from './parts/dock'
+export * as GridLayout from './parts/grid-layout'
+export * as HoverCard from './parts/hover-card'
+export * as NavStack from './parts/nav-stack'
+export * as NumberInput from './parts/number-input'
+export * as OtpInput from './parts/otp-input'
+export * as PieChart from './parts/pie-chart'
+export * as Popover from './parts/popover'
+export * as Progress from './parts/progress'
+export * as Questionnaire from './parts/questionnaire'
+export * as RadarChart from './parts/radar-chart'
+export * as RadioGroup from './parts/radio-group'
+export * as Resizable from './parts/resizable'
+export * as SankeyChart from './parts/sankey-chart'
+export * as Scrollbar from './parts/scrollbar'
+export * as Select from './parts/select'
+export * as Sheet from './parts/sheet'
+export * as Slider from './parts/slider'
+export * as Switch from './parts/switch'
+export * as Table from './parts/table'
+export * as Tabs from './parts/tabs'
+export * as TimeField from './parts/time-field'
+export * as Toast from './parts/toast'
+export * as Toolbar from './parts/toolbar'
+export * as Tooltip from './parts/tooltip'
+export * as Tree from './parts/tree'
+export type {
+  PieChartRootProps,
+  PieChartSliceProps,
 } from './pie-chart'
-export {
-  Popover,
-  PopoverClose,
-  PopoverPopup,
-  type PopoverPopupProps,
-  type PopoverProps,
-  PopoverTrigger,
-  type PopoverTriggerProps,
+export type {
+  PopoverPopupProps,
+  PopoverRootProps,
+  PopoverTriggerProps,
 } from './popover'
 export { Presence, type PresenceProps } from './presence'
-export {
-  Progress,
-  ProgressIndicator,
-  type ProgressProps,
-  ProgressTrack,
-} from './progress'
-export {
-  Questionnaire,
-  type QuestionnaireAnswer,
-  type QuestionnaireAnswers,
-  type QuestionnaireChangeEvent,
-  QuestionnaireChoice,
-  type QuestionnaireChoiceDefinition,
-  QuestionnaireChoiceIndicator,
-  type QuestionnaireChoiceInfo,
-  type QuestionnaireChoiceProps,
-  QuestionnaireChoices,
-  type QuestionnaireChoicesProps,
-  type QuestionnaireCurrentEvent,
-  QuestionnaireError,
-  QuestionnaireInput,
-  type QuestionnaireInputProps,
-  QuestionnaireItem,
-  type QuestionnaireItemDefinition,
-  type QuestionnaireItemInfo,
-  type QuestionnaireItemProps,
-  QuestionnaireNext,
-  type QuestionnairePlace,
-  QuestionnairePrevious,
-  QuestionnaireProgress,
-  type QuestionnaireProgressProps,
-  type QuestionnaireProps,
-  QuestionnaireSkip,
-  QuestionnaireSubmit,
-  type QuestionnaireSubmitEvent,
-  type QuestionnaireValue,
+export type { ProgressRootProps } from './progress'
+export type {
+  QuestionnaireAnswer,
+  QuestionnaireAnswers,
+  QuestionnaireChangeEvent,
+  QuestionnaireChoiceDefinition,
+  QuestionnaireChoiceInfo,
+  QuestionnaireChoiceProps,
+  QuestionnaireChoicesProps,
+  QuestionnaireCurrentEvent,
+  QuestionnaireInputProps,
+  QuestionnaireItemDefinition,
+  QuestionnaireItemInfo,
+  QuestionnaireItemProps,
+  QuestionnairePlace,
+  QuestionnaireProgressProps,
+  QuestionnaireRootProps,
+  QuestionnaireSubmitEvent,
+  QuestionnaireValue,
 } from './questionnaire'
-export {
-  Radio,
-  RadioGroup,
-  type RadioGroupEvent,
-  type RadioGroupProps,
-  RadioIndicator,
-  type RadioProps,
+export type {
+  RadioGroupEvent,
+  RadioGroupItemProps,
+  RadioGroupRootProps,
 } from './radio'
-export {
-  Resizable,
-  ResizableHandle,
-  type ResizableHandleProps,
-  ResizablePanel,
-  type ResizablePanelEvent,
-  type ResizablePanelProps,
-  type ResizablePanelSize,
-  type ResizableProps,
+export type {
+  ResizableHandleProps,
+  ResizablePanelEvent,
+  ResizablePanelProps,
+  ResizablePanelSize,
+  ResizableRootProps,
 } from './resizable'
-export {
-  SankeyChart,
-  type SankeyChartProps,
-  SankeyLink,
-  type SankeyLinkProps,
-  SankeyNode,
-  type SankeyNodeProps,
+export type {
+  SankeyChartLinkProps,
+  SankeyChartNodeProps,
+  SankeyChartRootProps,
 } from './sankey-chart'
-export { Scrollbar, type ScrollbarProps, ScrollbarThumb } from './scrollbar'
-export {
-  Select,
-  type SelectEvent,
-  SelectGroup,
-  SelectGroupLabel,
-  SelectItem,
-  SelectItemIndicator,
-  type SelectItemProps,
-  SelectPopup,
-  type SelectPopupProps,
-  type SelectProps,
-  SelectSeparator,
-  SelectTrigger,
-  type SelectTriggerProps,
-  SelectValue,
-  type SelectValueProps,
+export type { ScrollbarRootProps } from './scrollbar'
+export type {
+  SelectEvent,
+  SelectItemProps,
+  SelectPopupProps,
+  SelectRootProps,
+  SelectTriggerProps,
+  SelectValueProps,
 } from './select'
 export { SelectableText, type SelectableTextProps } from './selectable-text'
 export {
@@ -363,68 +256,38 @@ export {
   type SelectionAreaHandle,
   type SelectionAreaProps,
 } from './selection-area'
-export {
-  Sheet,
-  SheetBackdrop,
-  SheetClose,
-  SheetDescription,
-  SheetPopup,
-  type SheetPopupProps,
-  type SheetProps,
-  SheetTitle,
-  SheetTrigger,
-} from './sheet'
-export {
-  Slider,
-  type SliderEvent,
-  SliderIndicator,
-  type SliderProps,
-  SliderThumb,
-  type SliderThumbProps,
-  SliderTrack,
-  type SliderValue,
+export type { SheetPopupProps, SheetRootProps } from './sheet'
+export type {
+  SliderEvent,
+  SliderRootProps,
+  SliderThumbProps,
+  SliderValue,
 } from './slider'
-export {
-  Switch,
-  type SwitchEvent,
-  type SwitchProps,
-  SwitchThumb,
-  SwitchTrack,
-} from './switch'
-export {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './table'
-export {
-  Tab,
-  TabList,
-  type TabListProps,
-  TabPanel,
-  type TabPanelProps,
-  type TabProps,
-  Tabs,
-  type TabsEvent,
-  type TabsProps,
+export type { SwitchEvent, SwitchRootProps } from './switch'
+export type {
+  TabsEvent,
+  TabsListProps,
+  TabsPanelProps,
+  TabsRootProps,
+  TabsTabProps,
 } from './tabs'
 export {
-  TimeField,
-  type TimeFieldEvent,
-  type TimeFieldPart,
-  type TimeFieldProps,
-  TimeFieldSegment,
-  type TimeFieldSegmentProps,
+  TextArea,
+  type TextAreaProps,
+  TextField,
+  type TextFieldEvent,
+  type TextFieldProps,
+} from './text-field'
+export type {
+  TimeFieldEvent,
+  TimeFieldPart,
+  TimeFieldRootProps,
+  TimeFieldSegmentProps,
 } from './time-field'
-export {
-  Toast,
-  type ToastEvent,
-  type ToastProps,
-  ToastStack,
-  type ToastStackProps,
+export type {
+  ToastEvent,
+  ToastRootProps,
+  ToastStackProps,
 } from './toast'
 export {
   Toggle,
@@ -434,26 +297,20 @@ export {
   type ToggleGroupProps,
   type ToggleProps,
 } from './toggle'
-export { Toolbar, ToolbarGroup, type ToolbarProps } from './toolbar'
-export {
-  Tooltip,
-  TooltipPopup,
-  type TooltipPopupProps,
-  type TooltipProps,
-  TooltipTrigger,
-  type TooltipTriggerProps,
+export type { ToolbarRootProps } from './toolbar'
+export type {
+  TooltipPopupProps,
+  TooltipRootProps,
+  TooltipTriggerProps,
 } from './tooltip'
-export {
-  Tree,
-  type TreeExpandedEvent,
-  type TreeHandle,
-  TreeItem,
-  type TreeItemInfo,
-  type TreeItemProps,
-  TreeItemTrigger,
-  type TreeKeyEvent,
-  type TreeProps,
-  type TreeSelectEvent,
+export type {
+  TreeExpandedEvent,
+  TreeHandle,
+  TreeItemInfo,
+  TreeItemProps,
+  TreeKeyEvent,
+  TreeRootProps,
+  TreeSelectEvent,
 } from './tree'
 export type { TreeNode } from './tree-rows'
 export {

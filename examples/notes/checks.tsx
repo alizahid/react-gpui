@@ -22,7 +22,7 @@ import {
   Window,
 } from '@react-gpui/core'
 import { storage } from '@react-gpui/storage'
-import { Input, Textarea } from '@react-gpui/ui'
+import { TextArea, TextField } from '@react-gpui/ui'
 import { dataFolder, onSaved, readText, writeText } from 'notes-module'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
@@ -50,7 +50,7 @@ const probe = StyleSheet.create(({ theme }) => {
 
 /** The checks that need their window drawn, and those that need it in use as well. */
 const DRAWN =
-  /^(?:Textarea|scroll|ref\.|controlled|List|second window: remSize)/u
+  /^(?:TextArea|scroll|ref\.|controlled|List|second window: remSize)/u
 const IN_USE = /^ref\./u
 
 /** Whether the checks window is the one in use, and whether it has been all of this check. */
@@ -84,7 +84,7 @@ const height = (stage: Stage, key: string, value: string) =>
         onLayout={(event) => done(event.height)}
         style={{ width: 300, flexShrink: 0 }}
       >
-        <Textarea autoResize style={text} value={value} />
+        <TextArea autoResize style={text} value={value} />
       </View>
     )
   )
@@ -222,7 +222,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return Promise.resolve('ok')
   },
-  'Textarea: rows of unicode text': async (stage) => {
+  'TextArea: rows of unicode text': async (stage) => {
     const three = await height(stage, 'three', unicode)
     const wrapped = await height(stage, 'wrapped', '日本語テキスト'.repeat(20))
 
@@ -231,7 +231,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     return `3 lines ${three}px, long CJK line ${wrapped / LINE} rows`
   },
-  'Textarea: 5000 lines': async (stage) => {
+  'TextArea: 5000 lines': async (stage) => {
     const body = Array.from({ length: 5000 }, (_, at) => `line ${at}`)
     const started = performance.now()
     const tall = await height(stage, 'long', body.join('\n'))
@@ -257,7 +257,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
             }
             style={{ flexShrink: 0 }}
           >
-            <Textarea autoResize style={text} value={'x\n'.repeat(100)} />
+            <TextArea autoResize style={text} value={'x\n'.repeat(100)} />
           </View>
         </View>
       )
@@ -272,7 +272,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
     const events: string[] = []
 
     stage.show(
-      <Textarea
+      <TextArea
         key="focus"
         onBlur={() => events.push('blur')}
         onFocus={() => events.push('focus')}
@@ -306,7 +306,7 @@ const checks: Record<string, (stage: Stage) => Promise<string>> = {
 
     stage.show(
       <View key="two">
-        <Input
+        <TextField
           onFocus={() => {
             focused = true
           }}

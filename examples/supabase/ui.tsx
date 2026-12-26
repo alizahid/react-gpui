@@ -1,6 +1,6 @@
 import type { Application, ViewHandle } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
-import { Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import { Scrollbar } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useRef } from 'react'
 
@@ -56,12 +56,14 @@ export function Scroll({
       <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
         {children}
       </View>
-      <Scrollbar
+      <Scrollbar.Root
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
         target={view}
       >
-        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
-      </Scrollbar>
+        <Scrollbar.Thumb
+          style={{ borderRadius: 3, background: colors.muted }}
+        />
+      </Scrollbar.Root>
     </View>
   )
 }

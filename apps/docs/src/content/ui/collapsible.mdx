@@ -5,11 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-} from '@react-gpui/ui'
+import { Collapsible } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -31,32 +27,32 @@ export function Details() {
   const [open, setOpen] = useState(false)
 
   return (
-    <Collapsible
+    <Collapsible.Root
       onChange={(event) =>
         setOpen(event.open)
       }
       open={open}
     >
-      <CollapsibleTrigger
+      <Collapsible.Trigger
         style={styles.trigger}
       >
         <Text>
           {open ? 'Less' : 'More'}
         </Text>
-      </CollapsibleTrigger>
-      <CollapsiblePanel style={styles.panel}>
+      </Collapsible.Trigger>
+      <Collapsible.Panel style={styles.panel}>
         <Text>Version 1.2.0</Text>
-      </CollapsiblePanel>
-    </Collapsible>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }
 ```
 
 Tab reaches the trigger, and Return and Space press it.
 
-Leave `open` out and it keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, a press does nothing unless `onChange` stores what it gets. The sample does that so that the trigger can say something else while it is open. For a style, `:open` is enough, on the `Collapsible` and on its trigger.
+Leave `open` out and it keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, a press does nothing unless `onChange` stores what it gets. The sample does that so that the trigger can say something else while it is open. For a style, `:open` is enough, on the `Collapsible.Root` and on its trigger.
 
-`CollapsiblePanel` is there only while it is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the `Collapsible`.
+`Collapsible.Panel` is there only while it is open. It comes and goes at once: there is no animated height yet. What is inside it starts again each time, so keep what is typed there in the state of something around the `Collapsible.Root`.
 
 `disabled` turns off the trigger, and an open panel stays open.
 
@@ -68,21 +64,21 @@ For several of which one is open at a time, use an [`Accordion`](/docs/ui/accord
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Collapsible
+### Collapsible.Root
 
-<Props of="CollapsibleProps" without="Interactions AccessibilityProps Moves" />
+<Props of="CollapsibleRootProps" without="Interactions AccessibilityProps Moves" />
 
-### CollapsibleTrigger
+### Collapsible.Trigger
 
 <Props of="CollapsibleTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### CollapsiblePanel
+### Collapsible.Panel
 
 It takes what a [`<View>`](/docs/components/view) does.
 
 ## Handle
 
-What a `ref` on a `CollapsibleTrigger` gives
+What a `ref` on a `Collapsible.Trigger` gives
 
 <Props of="FocusHandle" />
 

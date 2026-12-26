@@ -4,7 +4,7 @@ import { useFrom } from './control'
 import type { OpenProps, Overlay, PlacementProps, PopupProps } from './overlay'
 import { HoverTrigger, Popup, useOverlay, useTold } from './overlay'
 
-export interface TooltipProps extends OpenProps {
+export interface TooltipRootProps extends OpenProps {
   /**
    * How long after the pointer has left it closes, in milliseconds.
    * @default 0
@@ -22,13 +22,13 @@ const Around = createContext<
   (Overlay & { closeDelay: number; openDelay: number }) | null
 >(null)
 
-/** What something is for, in a few words: a `TooltipTrigger` and a `TooltipPopup`. */
-export function Tooltip({
+/** What something is for, in a few words: a `Tooltip.Trigger` and a `Tooltip.Popup`. */
+export function TooltipRoot({
   children,
   closeDelay = 0,
   openDelay = 500,
   ...props
-}: TooltipProps) {
+}: TooltipRootProps) {
   const tooltip = useOverlay(props)
 
   return (
@@ -45,8 +45,8 @@ export interface TooltipTriggerProps extends PopupProps {
 export function TooltipTrigger({ children, ...props }: TooltipTriggerProps) {
   const { anchor, change, closeDelay, description, open, openDelay } = useFrom(
     Around,
-    'TooltipTrigger',
-    'a Tooltip'
+    'Tooltip.Trigger',
+    'a Tooltip.Root'
   )
 
   return (
@@ -77,7 +77,7 @@ export interface TooltipPopupProps extends PopupProps, PlacementProps {
 
 /** What floats beside the trigger. The pointer goes through it, to what is behind it. */
 export function TooltipPopup({ side = 'top', ...props }: TooltipPopupProps) {
-  const tooltip = useFrom(Around, 'TooltipPopup', 'a Tooltip')
+  const tooltip = useFrom(Around, 'Tooltip.Popup', 'a Tooltip.Root')
 
   useTold(tooltip, 'description', props.children, ' ')
 

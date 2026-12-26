@@ -10,7 +10,7 @@ export interface SwitchEvent {
   type: 'change'
 }
 
-export interface SwitchProps extends ControlProps {
+export interface SwitchRootProps extends ControlProps {
   /**
    * Whether it is on, which the `:checked` condition is for. With it the switch is controlled: a
    * press changes it only if `onChange` stores it. Leave it out and the switch keeps its own.
@@ -25,7 +25,7 @@ export interface SwitchProps extends ControlProps {
   onChange?: (event: SwitchEvent, app: Application) => void
 }
 
-const Native = requireNativeComponent<SwitchProps>('ui.switch')
+const Native = requireNativeComponent<SwitchRootProps>('ui.switch')
 const State = createContext<States>({})
 
 /**
@@ -33,14 +33,14 @@ const State = createContext<States>({})
  * a row, and a press on any of it counts, but for one on a link or a button, so its label can go
  * in it.
  */
-export function Switch({
+export function SwitchRoot({
   checked: given,
   children,
   defaultChecked = false,
   disabled,
   onChange,
   ...props
-}: SwitchProps) {
+}: SwitchRootProps) {
   const [checked, setChecked] = useControlled(given, defaultChecked)
   const state = { checked, disabled }
 

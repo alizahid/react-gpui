@@ -69,7 +69,7 @@ A ref moves focus from code:
 
 ```tsx
 import type { FocusHandle } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import {
   useEffect,
   useRef,
@@ -84,7 +84,7 @@ export function Search() {
   }, [])
 
   return (
-    <Input
+    <TextField
       placeholder="Search"
       ref={field}
     />

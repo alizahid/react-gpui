@@ -10,7 +10,7 @@ export interface RadioGroupEvent {
   value: string
 }
 
-export interface RadioGroupProps extends GroupProps {
+export interface RadioGroupRootProps extends GroupProps {
   /** The radio chosen to start with, when it has no `value`. Without one, none is. */
   defaultValue?: string
   /** Turns off every radio in it. */
@@ -35,21 +35,22 @@ interface Group {
   value?: string | null
 }
 
-const NativeGroup = requireNativeComponent<RadioGroupProps>('ui.radio-group')
+const NativeGroup =
+  requireNativeComponent<RadioGroupRootProps>('ui.radio-group')
 const InGroup = createContext<Group | null>(null)
 
 /**
  * Several things of which one is chosen. Tab comes to the one that is, and the arrow keys choose
  * the next or the one before.
  */
-export function RadioGroup({
+export function RadioGroupRoot({
   children,
   defaultValue,
   disabled,
   onChange,
   value: given,
   ...props
-}: RadioGroupProps) {
+}: RadioGroupRootProps) {
   const around = useContext(InGroup)
   const off = disabled || around?.disabled
   const [value, setValue] = useControlled<string | null | undefined>(
@@ -72,13 +73,13 @@ export function RadioGroup({
   )
 }
 
-export interface RadioProps extends Omit<ControlProps, 'tabIndex'> {
-  /** What it is called in the `value` of its `RadioGroup`. */
+export interface RadioGroupItemProps extends Omit<ControlProps, 'tabIndex'> {
+  /** What it is called in the `value` of its `RadioGroup.Root`. */
   value: string
 }
 
 const Native = requireNativeComponent<
-  Omit<RadioProps, 'value'> &
+  Omit<RadioGroupItemProps, 'value'> &
     States & { onChange: Handler<{ checked: boolean }> }
 >('ui.radio')
 const State = createContext<States>({})
@@ -88,8 +89,13 @@ const State = createContext<States>({})
  * it is in a row, and a press on any of it counts, but for one on a link or a button, so put its
  * label in it. `:checked` is for the one chosen.
  */
-export function Radio({ children, disabled, value, ...props }: RadioProps) {
-  const group = useFrom(InGroup, 'Radio', 'a RadioGroup')
+export function RadioGroupItem({
+  children,
+  disabled,
+  value,
+  ...props
+}: RadioGroupItemProps) {
+  const group = useFrom(InGroup, 'RadioGroup.Item', 'a RadioGroup.Root')
   const state = {
     checked: group.value === value,
     disabled: disabled || group.disabled,
@@ -107,6 +113,6 @@ export function Radio({ children, disabled, value, ...props }: RadioProps) {
 }
 
 /** The circle, or the dot in it. Its style has the radio's `:checked` and `:disabled`. */
-export function RadioIndicator(props: ViewProps) {
+export function RadioGroupIndicator(props: ViewProps) {
   return <Part {...useContext(State)} {...props} />
 }

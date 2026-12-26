@@ -74,7 +74,7 @@ import {
   Text,
   View,
 } from '@react-gpui/core'
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function Notes() {
@@ -87,7 +87,7 @@ export function Notes() {
     <View
       style={{ padding: 24, gap: 8 }}
     >
-      <Input
+      <TextField
         onChange={(event) =>
           setDraft(event.value)
         }

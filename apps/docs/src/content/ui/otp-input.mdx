@@ -2,10 +2,7 @@ export const description = 'A code, typed or pasted into a cell for each charact
 
 ```tsx
 import { StyleSheet } from '@react-gpui/core'
-import {
-  OtpCell,
-  OtpInput,
-} from '@react-gpui/ui'
+import { OtpInput } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   code: {
@@ -27,7 +24,7 @@ const styles = StyleSheet.create({
 
 export function Code() {
   return (
-    <OtpInput
+    <OtpInput.Root
       aria-label="Code"
       length={4}
       onComplete={(event) =>
@@ -36,13 +33,13 @@ export function Code() {
       style={styles.code}
     >
       {[0, 1, 2, 3].map((index) => (
-        <OtpCell
+        <OtpInput.Cell
           index={index}
           key={index}
           style={styles.cell}
         />
       ))}
-    </OtpInput>
+    </OtpInput.Root>
   )
 }
 ```
@@ -65,7 +62,7 @@ A cell shows its character, or a dot with `secure`. Give it a function to draw s
 
 ```tsx
 import { Text, View } from '@react-gpui/core'
-import { OtpCell } from '@react-gpui/ui'
+import { OtpInput } from '@react-gpui/ui'
 
 export function Cell({
   index,
@@ -73,7 +70,7 @@ export function Cell({
   index: number
 }) {
   return (
-    <OtpCell index={index}>
+    <OtpInput.Cell index={index}>
       {({ character, selected }) =>
         selected && !character ? (
           <View
@@ -87,7 +84,7 @@ export function Cell({
           <Text>{character}</Text>
         )
       }
-    </OtpCell>
+    </OtpInput.Cell>
   )
 }
 ```
@@ -108,17 +105,17 @@ The whole input is one text field to a screen reader, which reads the code in it
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### OtpInput
+### OtpInput.Root
 
-<Props of="OtpInputProps" without="Interactions AccessibilityProps Moves" />
+<Props of="OtpInputRootProps" without="Interactions AccessibilityProps Moves" />
 
-### OtpCell
+### OtpInput.Cell
 
-<Props of="OtpCellProps" without="Interactions AccessibilityProps Moves" />
+<Props of="OtpInputCellProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on an `OtpInput` gives
+What a `ref` on an `OtpInput.Root` gives
 
 <Props of="FocusHandle" />
 

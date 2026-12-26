@@ -1,14 +1,5 @@
 import { Text, View } from '@react-gpui/core'
-import {
-  NumberInput,
-  NumberInputDecrement,
-  NumberInputField,
-  NumberInputIncrement,
-  OtpCell,
-  OtpInput,
-  TimeField,
-  TimeFieldSegment,
-} from '@react-gpui/ui'
+import { NumberInput, OtpInput, TimeField } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useContext, useState } from 'react'
 import { Card, Colors, spacing } from './kit'
@@ -69,7 +60,7 @@ export function Typed() {
   return (
     <Card title="a number, a code and a time" wide>
       <Labelled label="Copies">
-        <NumberInput
+        <NumberInput.Root
           max={20}
           min={1}
           onChange={(event) => setCopies(event.value)}
@@ -84,10 +75,10 @@ export function Typed() {
           }}
           value={copies}
         >
-          <NumberInputDecrement aria-label="Fewer" style={button}>
+          <NumberInput.Decrement aria-label="Fewer" style={button}>
             <Text>−</Text>
-          </NumberInputDecrement>
-          <NumberInputField
+          </NumberInput.Decrement>
+          <NumberInput.Field
             aria-label="Copies"
             style={{
               width: 48,
@@ -95,13 +86,13 @@ export function Typed() {
               textAlign: 'center',
             }}
           />
-          <NumberInputIncrement aria-label="More" style={button}>
+          <NumberInput.Increment aria-label="More" style={button}>
             <Text>+</Text>
-          </NumberInputIncrement>
-        </NumberInput>
+          </NumberInput.Increment>
+        </NumberInput.Root>
       </Labelled>
       <Labelled label="Code">
-        <OtpInput
+        <OtpInput.Root
           aria-label="Code"
           length={6}
           onChange={(event) => setCode(event.value)}
@@ -115,7 +106,7 @@ export function Typed() {
           value={code}
         >
           {[0, 1, 2, 3, 4, 5].map((index) => (
-            <OtpCell
+            <OtpInput.Cell
               index={index}
               key={index}
               style={{
@@ -133,7 +124,7 @@ export function Typed() {
               }}
             />
           ))}
-        </OtpInput>
+        </OtpInput.Root>
         <Text
           style={{
             color: colors.muted,
@@ -143,7 +134,7 @@ export function Typed() {
         </Text>
       </Labelled>
       <Labelled label="Time">
-        <TimeField
+        <TimeField.Root
           aria-label="Time"
           onChange={(event) => setTime(event.value)}
           style={{
@@ -159,11 +150,11 @@ export function Typed() {
           }}
           value={time}
         >
-          <TimeFieldSegment part="hour" style={segment} />
+          <TimeField.Segment part="hour" style={segment} />
           <Text>:</Text>
-          <TimeFieldSegment part="minute" style={segment} />
-          <TimeFieldSegment part="period" style={segment} />
-        </TimeField>
+          <TimeField.Segment part="minute" style={segment} />
+          <TimeField.Segment part="period" style={segment} />
+        </TimeField.Root>
         <Text
           style={{
             color: colors.muted,

@@ -2,39 +2,13 @@ import type { Animation, Style } from '@react-gpui/core'
 import { Text, View } from '@react-gpui/core'
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogBackdrop,
-  AlertDialogCancel,
-  AlertDialogDescription,
-  AlertDialogPopup,
-  AlertDialogTitle,
-  AlertDialogTrigger,
   Button,
   Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogDescription,
-  DialogPopup,
-  DialogTitle,
-  DialogTrigger,
   HoverCard,
-  HoverCardPopup,
-  HoverCardTrigger,
-  Input,
   Popover,
-  PopoverClose,
-  PopoverPopup,
-  PopoverTrigger,
   Sheet,
-  SheetBackdrop,
-  SheetClose,
-  SheetDescription,
-  SheetPopup,
-  SheetTitle,
-  SheetTrigger,
+  TextField,
   Tooltip,
-  TooltipPopup,
-  TooltipTrigger,
 } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useContext, useState } from 'react'
@@ -117,7 +91,7 @@ function Field({ label }: { label: string }) {
   const colors = useContext(Colors)
 
   return (
-    <Input
+    <TextField
       aria-label={label}
       placeholder={label}
       placeholderColor={colors.muted}
@@ -153,11 +127,11 @@ function Rename({ children }: { children?: ReactNode }) {
   const { popup, pressed } = useLooks()
 
   return (
-    <Popover>
-      <PopoverTrigger style={pressed}>
+    <Popover.Root>
+      <Popover.Trigger style={pressed}>
         <Text>Popover</Text>
-      </PopoverTrigger>
-      <PopoverPopup
+      </Popover.Trigger>
+      <Popover.Popup
         align="start"
         animation={appear}
         aria-label="Rename"
@@ -170,11 +144,11 @@ function Rename({ children }: { children?: ReactNode }) {
         {/* The keyboard goes to the first thing in it, and back to the trigger as it closes. */}
         <Field label="A new name" />
         {children}
-        <PopoverClose style={pressed}>
+        <Popover.Close style={pressed}>
           <Text>Done</Text>
-        </PopoverClose>
-      </PopoverPopup>
-    </Popover>
+        </Popover.Close>
+      </Popover.Popup>
+    </Popover.Root>
   )
 }
 
@@ -192,8 +166,8 @@ function Hinted({
   const colors = useContext(Colors)
 
   return (
-    <Tooltip>
-      <TooltipTrigger>
+    <Tooltip.Root>
+      <Tooltip.Trigger>
         <Button
           disabled={disabled}
           style={{
@@ -205,8 +179,8 @@ function Hinted({
         >
           <Text>{label}</Text>
         </Button>
-      </TooltipTrigger>
-      <TooltipPopup
+      </Tooltip.Trigger>
+      <Tooltip.Popup
         animation={appear}
         offset={6}
         style={{
@@ -225,8 +199,8 @@ function Hinted({
         >
           {text}
         </Text>
-      </TooltipPopup>
-    </Tooltip>
+      </Tooltip.Popup>
+    </Tooltip.Root>
   )
 }
 
@@ -239,8 +213,8 @@ function Hovers() {
       {/* Once one tooltip has opened, the next opens at once. */}
       <Hinted label="Save" text="Saves the file" />
       <Hinted disabled label="Undo" text="There is nothing to undo" />
-      <HoverCard>
-        <HoverCardTrigger>
+      <HoverCard.Root>
+        <HoverCard.Trigger>
           <Text
             style={{
               color: colors.brand,
@@ -248,8 +222,8 @@ function Hovers() {
           >
             @react-gpui/ui
           </Text>
-        </HoverCardTrigger>
-        <HoverCardPopup
+        </HoverCard.Trigger>
+        <HoverCard.Popup
           animation={appear}
           offset={6}
           style={{
@@ -267,8 +241,8 @@ function Hovers() {
             This stays while the pointer is on it, so what is in it can be
             pressed.
           </Text>
-        </HoverCardPopup>
-      </HoverCard>
+        </HoverCard.Popup>
+      </HoverCard.Root>
     </Row>
   )
 }
@@ -279,43 +253,43 @@ function Remove({ onRemove }: { onRemove: () => void }) {
   const { backdrop, danger, popup, pressed } = useLooks()
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger style={danger}>
+    <AlertDialog.Root>
+      <AlertDialog.Trigger style={danger}>
         <Text>Alert</Text>
-      </AlertDialogTrigger>
-      <AlertDialogBackdrop animation={appear} style={backdrop} />
-      <AlertDialogPopup
+      </AlertDialog.Trigger>
+      <AlertDialog.Backdrop animation={appear} style={backdrop} />
+      <AlertDialog.Popup
         animation={appear}
         style={{
           ...popup,
           width: 320,
         }}
       >
-        <AlertDialogTitle
+        <AlertDialog.Title
           style={{
             fontWeight: 600,
           }}
         >
           Delete the project?
-        </AlertDialogTitle>
-        <AlertDialogDescription
+        </AlertDialog.Title>
+        <AlertDialog.Description
           style={{
             color: colors.muted,
           }}
         >
           You cannot undo this.
-        </AlertDialogDescription>
+        </AlertDialog.Description>
         <Row>
           {/* The first has the keyboard as it opens, so Return changes nothing. */}
-          <AlertDialogCancel style={pressed}>
+          <AlertDialog.Cancel style={pressed}>
             <Text>Cancel</Text>
-          </AlertDialogCancel>
-          <AlertDialogAction onClick={onRemove} style={danger}>
+          </AlertDialog.Cancel>
+          <AlertDialog.Action onClick={onRemove} style={danger}>
             <Text>Delete</Text>
-          </AlertDialogAction>
+          </AlertDialog.Action>
         </Row>
-      </AlertDialogPopup>
-    </AlertDialog>
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
   )
 }
 
@@ -327,49 +301,49 @@ function Dialogs() {
 
   return (
     <Row>
-      <Dialog>
-        <DialogTrigger style={pressed}>
+      <Dialog.Root>
+        <Dialog.Trigger style={pressed}>
           <Text>Dialog</Text>
-        </DialogTrigger>
-        <DialogBackdrop animation={appear} style={backdrop} />
-        <DialogPopup
+        </Dialog.Trigger>
+        <Dialog.Backdrop animation={appear} style={backdrop} />
+        <Dialog.Popup
           animation={appear}
           style={{
             ...popup,
             width: 360,
           }}
         >
-          <DialogTitle
+          <Dialog.Title
             style={{
               fontWeight: 600,
             }}
           >
             Project
-          </DialogTitle>
-          <DialogDescription
+          </Dialog.Title>
+          <Dialog.Description
             style={{
               color: colors.muted,
             }}
           >
             Tab stays in here, and Escape closes what is in front.
-          </DialogDescription>
+          </Dialog.Description>
           <Field label="Name" />
           <Row>
             <Rename>{remove}</Rename>
             {remove}
-            <DialogClose style={pressed}>
+            <Dialog.Close style={pressed}>
               <Text>Close</Text>
-            </DialogClose>
+            </Dialog.Close>
           </Row>
-        </DialogPopup>
-      </Dialog>
+        </Dialog.Popup>
+      </Dialog.Root>
       {remove}
-      <Sheet>
-        <SheetTrigger style={pressed}>
+      <Sheet.Root>
+        <Sheet.Trigger style={pressed}>
           <Text>Sheet</Text>
-        </SheetTrigger>
-        <SheetBackdrop animation={appear} style={backdrop} />
-        <SheetPopup
+        </Sheet.Trigger>
+        <Sheet.Backdrop animation={appear} style={backdrop} />
+        <Sheet.Popup
           animation={{
             ...appear,
             from: {
@@ -384,26 +358,26 @@ function Dialogs() {
             borderRadius: 0,
           }}
         >
-          <SheetTitle
+          <Sheet.Title
             style={{
               fontWeight: 600,
             }}
           >
             Settings
-          </SheetTitle>
-          <SheetDescription
+          </Sheet.Title>
+          <Sheet.Description
             style={{
               color: colors.muted,
             }}
           >
             They are only for this window.
-          </SheetDescription>
+          </Sheet.Description>
           <Field label="Your name" />
-          <SheetClose style={pressed}>
+          <Sheet.Close style={pressed}>
             <Text>Done</Text>
-          </SheetClose>
-        </SheetPopup>
-      </Sheet>
+          </Sheet.Close>
+        </Sheet.Popup>
+      </Sheet.Root>
       <Text
         style={{
           color: colors.muted,

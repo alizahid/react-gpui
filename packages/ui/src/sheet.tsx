@@ -1,16 +1,7 @@
 import type { DialogPopupProps } from './dialog'
 import { Modal } from './dialog'
 
-// A sheet has these of a dialog, under names of its own.
-export {
-  Dialog as Sheet,
-  DialogBackdrop as SheetBackdrop,
-  DialogClose as SheetClose,
-  DialogDescription as SheetDescription,
-  type DialogProps as SheetProps,
-  DialogTitle as SheetTitle,
-  DialogTrigger as SheetTrigger,
-} from './dialog'
+export type { DialogRootProps as SheetRootProps } from './dialog'
 
 export interface SheetPopupProps extends DialogPopupProps {
   /**

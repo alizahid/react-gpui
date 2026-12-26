@@ -6,17 +6,11 @@ import type { ButtonProps } from './button'
 import type { OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
 import { useControlled, useFrom } from './control'
-import type { InputEvent, InputProps } from './input'
 import type { ChoiceEvent, ChoiceProps, ListPopupProps } from './list'
 import { InChoices, ListPopup, useChoices } from './list'
+import type { TextFieldEvent, TextFieldProps } from './text-field'
 
-export {
-  Item as ComboboxItem,
-  ItemGroup as ComboboxGroup,
-  ItemGroupLabel as ComboboxGroupLabel,
-  ItemIndicator as ComboboxItemIndicator,
-  type ItemProps as ComboboxItemProps,
-} from './list'
+export type { ItemProps as ComboboxItemProps } from './list'
 
 export type ComboboxEvent<Multiple extends boolean = false> =
   ChoiceEvent<Multiple>
@@ -27,7 +21,7 @@ export interface ComboboxTextEvent {
   type: 'textChange'
 }
 
-export interface ComboboxProps<Multiple extends boolean = false>
+export interface ComboboxRootProps<Multiple extends boolean = false>
   extends ChoiceProps<Multiple>,
     Omit<GroupProps, 'disabled' | 'role'> {
   /** What is typed to start with, when it has no `text`. */
@@ -58,7 +52,7 @@ export interface ComboboxProps<Multiple extends boolean = false>
 interface Typing {
   back: Handler<unknown>
   text: string
-  type: Handler<InputEvent>
+  type: Handler<TextFieldEvent>
 }
 
 const InCombobox = createContext<Typing | null>(null)
@@ -68,9 +62,9 @@ const Native = requireNativeComponent<
 
 /**
  * A field whose text is looked for in a list that opens under it. It is the box around a
- * `ComboboxInput` and a `ComboboxPopup`, with whatever else goes beside the field.
+ * `Combobox.Input` and a `Combobox.Popup`, with whatever else goes beside the field.
  */
-export function Combobox<Multiple extends boolean = false>({
+export function ComboboxRoot<Multiple extends boolean = false>({
   children,
   defaultOpen,
   defaultText = '',
@@ -87,7 +81,7 @@ export function Combobox<Multiple extends boolean = false>({
   text: given,
   value,
   ...props
-}: ComboboxProps<Multiple>) {
+}: ComboboxRootProps<Multiple>) {
   const { change, choose, set, ...choices } = useChoices(
     {
       defaultOpen,
@@ -189,7 +183,7 @@ export function Combobox<Multiple extends boolean = false>({
 
 export interface ComboboxInputProps
   extends Omit<
-    InputProps,
+    TextFieldProps,
     | 'defaultValue'
     | 'disabled'
     | 'invalid'
@@ -201,7 +195,7 @@ export interface ComboboxInputProps
     | 'value'
   > {
   /** When Return is pressed while the list is closed. */
-  onSubmit?: InputProps['onSubmit']
+  onSubmit?: TextFieldProps['onSubmit']
   ref?: Ref<FocusHandle>
 }
 
@@ -210,14 +204,14 @@ const NativeInput = requireNativeComponent<
     States & {
       anchor: string
       onBackspace: Handler<unknown>
-      onChange: Handler<InputEvent>
+      onChange: Handler<TextFieldEvent>
       value: string
     }
 >('ui.combobox-input')
 
 /** Where the text is typed. It has the keyboard while the list is open too. */
 export function ComboboxInput(props: ComboboxInputProps) {
-  const where = ['ComboboxInput', 'a Combobox'] as const
+  const where = ['Combobox.Input', 'a Combobox.Root'] as const
   const { anchor, disabled, invalid, open } = useFrom(InChoices, ...where)
   const { back, text, type } = useFrom(InCombobox, ...where)
 
@@ -249,8 +243,8 @@ const NativeTrigger = requireNativeComponent<
 export function ComboboxTrigger(props: ComboboxTriggerProps) {
   const { anchor, disabled, open } = useFrom(
     InChoices,
-    'ComboboxTrigger',
-    'a Combobox'
+    'Combobox.Trigger',
+    'a Combobox.Root'
   )
 
   return (
@@ -266,8 +260,9 @@ export function ComboboxTrigger(props: ComboboxTriggerProps) {
 export interface ComboboxPopupProps extends ListPopupProps {}
 
 /**
- * The list, over the rest of the window. It is as wide as the `Combobox` or wider, no higher than
- * there is room for, and scrolls. With no item to show and no `ComboboxEmpty` it is not there.
+ * The list, over the rest of the window. It is as wide as the `Combobox.Root` or wider, no higher
+ * than there is room for, and scrolls. With no item to show and no `Combobox.Empty` it is not
+ * there.
  */
 export function ComboboxPopup(props: ComboboxPopupProps) {
   return <ListPopup {...props} />

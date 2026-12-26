@@ -6,16 +6,7 @@ import {
   Text,
   View,
 } from '@react-gpui/core'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogBackdrop,
-  AlertDialogCancel,
-  AlertDialogDescription,
-  AlertDialogPopup,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@react-gpui/ui'
+import { AlertDialog } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   button: {
@@ -51,48 +42,48 @@ export function Remove({
   onRemove: () => void
 }) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger
+    <AlertDialog.Root>
+      <AlertDialog.Trigger
         style={styles.button}
       >
         <Text>Delete</Text>
-      </AlertDialogTrigger>
-      <AlertDialogBackdrop
+      </AlertDialog.Trigger>
+      <AlertDialog.Backdrop
         style={styles.backdrop}
       />
-      <AlertDialogPopup
+      <AlertDialog.Popup
         style={styles.popup}
       >
-        <AlertDialogTitle
+        <AlertDialog.Title
           style={styles.title}
         >
           Delete this note?
-        </AlertDialogTitle>
-        <AlertDialogDescription>
+        </AlertDialog.Title>
+        <AlertDialog.Description>
           You cannot undo this.
-        </AlertDialogDescription>
+        </AlertDialog.Description>
         <View style={styles.row}>
-          <AlertDialogCancel
+          <AlertDialog.Cancel
             style={styles.button}
           >
             <Text>Cancel</Text>
-          </AlertDialogCancel>
-          <AlertDialogAction
+          </AlertDialog.Cancel>
+          <AlertDialog.Action
             onClick={onRemove}
             style={styles.button}
           >
             <Text>Delete</Text>
-          </AlertDialogAction>
+          </AlertDialog.Action>
         </View>
-      </AlertDialogPopup>
-    </AlertDialog>
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
   )
 }
 ```
 
-It is a [`Dialog`](/docs/ui/dialog) and does all that one does, but a press beside it does not close it. Escape does, unless `closeOnEscape` is `false`, and that is the same as `AlertDialogCancel`: `onChange` says that it closed and no `onClick` is called.
+It is a [`Dialog`](/docs/ui/dialog) and does all that one does, but a press beside it does not close it. Escape does, unless `closeOnEscape` is `false`, and that is the same as `AlertDialog.Cancel`: `onChange` says that it closed and no `onClick` is called.
 
-`AlertDialogCancel` and `AlertDialogAction` are both [`Button`](/docs/ui/button)s that close it after their own `onClick`. For something that takes a while and may fail, use a `Button` in place of the action and close it with `open` when it is done.
+`AlertDialog.Cancel` and `AlertDialog.Action` are both [`Button`](/docs/ui/button)s that close it after their own `onClick`. For something that takes a while and may fail, use a `Button` in place of the action and close it with `open` when it is done.
 
 The keyboard goes to the first button in it, and Return presses only the button that has the keyboard. Put the button that changes nothing first, or give it `autoFocus`.
 
@@ -106,13 +97,13 @@ It has the role `AlertDialog`. It is named and described by the text in its titl
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### AlertDialog
+### AlertDialog.Root
 
-<Props of="AlertDialogProps" />
+<Props of="AlertDialogRootProps" />
 
 ### The rest
 
-`AlertDialogTrigger`, `AlertDialogBackdrop`, `AlertDialogPopup`, `AlertDialogTitle` and `AlertDialogDescription` take what the [parts of a `Dialog`](/docs/ui/dialog#props) do. `AlertDialogCancel` and `AlertDialogAction` take what a [`Button`](/docs/ui/button) does.
+`AlertDialog.Trigger`, `AlertDialog.Backdrop`, `AlertDialog.Popup`, `AlertDialog.Title` and `AlertDialog.Description` take what the [parts of a `Dialog`](/docs/ui/dialog#props) do. `AlertDialog.Cancel` and `AlertDialog.Action` take what a [`Button`](/docs/ui/button) does.
 
 ## Event
 

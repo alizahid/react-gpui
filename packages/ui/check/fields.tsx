@@ -10,20 +10,20 @@ function Even() {
   const [value, setValue] = useState<number | null>(2)
 
   return (
-    <ui.NumberInput
+    <ui.NumberInput.Root
       onChange={(event) =>
         (event.value ?? 0) % 2 === 0 ? setValue(event.value) : undefined
       }
       value={value}
     >
-      <ui.NumberInputField aria-label="even" />
-    </ui.NumberInput>
+      <ui.NumberInput.Field aria-label="even" />
+    </ui.NumberInput.Root>
   )
 }
 
 render(
   <>
-    <ui.NumberInput
+    <ui.NumberInput.Root
       aria-label="amount"
       defaultValue={5}
       max={10}
@@ -31,17 +31,17 @@ render(
       onChange={tell}
       onSubmit={tell}
     >
-      <ui.NumberInputDecrement aria-label="less" />
-      <ui.NumberInputField aria-label="number" />
-      <ui.NumberInputIncrement aria-label="more" />
-    </ui.NumberInput>
-    <ui.NumberInput onChange={tell} step={0.1}>
-      <ui.NumberInputField aria-label="part" />
-    </ui.NumberInput>
-    <ui.NumberInput disabled invalid>
-      <ui.NumberInputField aria-label="off" />
-      <ui.NumberInputIncrement aria-label="more of it" />
-    </ui.NumberInput>
+      <ui.NumberInput.Decrement aria-label="less" />
+      <ui.NumberInput.Field aria-label="number" />
+      <ui.NumberInput.Increment aria-label="more" />
+    </ui.NumberInput.Root>
+    <ui.NumberInput.Root onChange={tell} step={0.1}>
+      <ui.NumberInput.Field aria-label="part" />
+    </ui.NumberInput.Root>
+    <ui.NumberInput.Root disabled invalid>
+      <ui.NumberInput.Field aria-label="off" />
+      <ui.NumberInput.Increment aria-label="more of it" />
+    </ui.NumberInput.Root>
     <Even />
   </>
 )
@@ -128,7 +128,7 @@ function Capitals() {
   const [value, setValue] = useState('')
 
   return (
-    <ui.OtpInput
+    <ui.OtpInput.Root
       aria-label="capitals"
       characters="alphanumeric"
       invalid
@@ -137,14 +137,14 @@ function Capitals() {
       onComplete={(event) => setValue(event.value === 'abc' ? '' : 'YES')}
       value={value}
     >
-      <ui.OtpCell aria-label="capital" index={0} />
-    </ui.OtpInput>
+      <ui.OtpInput.Cell aria-label="capital" index={0} />
+    </ui.OtpInput.Root>
   )
 }
 
 render(
   <>
-    <ui.OtpInput
+    <ui.OtpInput.Root
       aria-label="code"
       length={4}
       onChange={tell}
@@ -152,13 +152,17 @@ render(
       secure
     >
       {[0, 1, 2, 3].map((index) => (
-        <ui.OtpCell aria-label={`cell ${index}`} index={index} key={index}>
+        <ui.OtpInput.Cell
+          aria-label={`cell ${index}`}
+          index={index}
+          key={index}
+        >
           {({ character }) => (
             <ui.Button aria-label={`in ${index}`} id={character} />
           )}
-        </ui.OtpCell>
+        </ui.OtpInput.Cell>
       ))}
-    </ui.OtpInput>
+    </ui.OtpInput.Root>
     <Capitals />
   </>
 )
@@ -240,22 +244,22 @@ function Given() {
   give = setValue
 
   return (
-    <ui.TimeField
+    <ui.TimeField.Root
       aria-label="given"
       hourCycle="h23"
       onChange={(event) => setValue(event.value)}
       value={value}
     >
-      <ui.TimeFieldSegment aria-label="given hour" part="hour" />
-      <ui.TimeFieldSegment aria-label="given minute" part="minute" />
-    </ui.TimeField>
+      <ui.TimeField.Segment aria-label="given hour" part="hour" />
+      <ui.TimeField.Segment aria-label="given minute" part="minute" />
+    </ui.TimeField.Root>
   )
 }
 
 render(
   <>
     {(['h12', 'h23'] as const).map((hourCycle) => (
-      <ui.TimeField
+      <ui.TimeField.Root
         aria-label={hourCycle}
         defaultValue="09:05"
         hourCycle={hourCycle}
@@ -264,19 +268,19 @@ render(
         precision={hourCycle === 'h23' ? 'second' : 'minute'}
       >
         {(['hour', 'minute', 'second', 'period'] as const).map((part) => (
-          <ui.TimeFieldSegment
+          <ui.TimeField.Segment
             aria-label={`${hourCycle} ${part}`}
             key={part}
             part={part}
           />
         ))}
-      </ui.TimeField>
+      </ui.TimeField.Root>
     ))}
     <Given />
-    <ui.TimeField aria-label="fixed" value="25:00">
-      <ui.TimeFieldSegment aria-label="fixed hour" part="hour" />
-      <ui.TimeFieldSegment aria-label="fixed period" part="period" />
-    </ui.TimeField>
+    <ui.TimeField.Root aria-label="fixed" value="25:00">
+      <ui.TimeField.Segment aria-label="fixed hour" part="hour" />
+      <ui.TimeField.Segment aria-label="fixed period" part="period" />
+    </ui.TimeField.Root>
   </>
 )
 await settle()

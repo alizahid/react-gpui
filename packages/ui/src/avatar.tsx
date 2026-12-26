@@ -7,8 +7,8 @@ const Shown = createContext<[shown: boolean, show: (shown: boolean) => void]>([
   () => undefined,
 ])
 
-/** A picture of someone, or what stands in for it: an `AvatarImage` and an `AvatarFallback`. */
-export function Avatar({ children, style, ...props }: ViewProps) {
+/** A picture of someone, or what stands in for it: an `Avatar.Image` and an `Avatar.Fallback`. */
+export function AvatarRoot({ children, style, ...props }: ViewProps) {
   return (
     <View
       {...props}

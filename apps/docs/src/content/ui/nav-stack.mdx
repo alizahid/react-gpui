@@ -7,7 +7,6 @@ import {
 } from '@react-gpui/core'
 import {
   Button,
-  NavPage,
   NavStack,
 } from '@react-gpui/ui'
 import { useState } from 'react'
@@ -36,12 +35,12 @@ export function Folders() {
     useState(['Home'])
 
   return (
-    <NavStack
+    <NavStack.Root
       duration={350}
       style={styles.stack}
     >
       {path.map((name, at) => (
-        <NavPage
+        <NavStack.Page
           aria-label={name}
           key={at}
           spring={{
@@ -77,16 +76,16 @@ export function Folders() {
               <Text>Back</Text>
             </Button>
           )}
-        </NavPage>
+        </NavStack.Page>
       ))}
-    </NavStack>
+    </NavStack.Root>
   )
 }
 ```
 
-The children of the `NavStack` are the pages, from the first to the one on top. Which there are is the app's state, and there is nothing to call. Render one more and it is pushed. Stop rendering the last and it is popped. Render another in its place and it is replaced.
+The children of the `NavStack.Root` are the pages, from the first to the one on top. Which there are is the app's state, and there is nothing to call. Render one more and it is pushed. Stop rendering the last and it is popped. Render another in its place and it is replaced.
 
-Each child needs a `key`, which is what tells one page from another. It is a `NavPage`, or a component that renders one. They go right in the `NavStack`, or in a fragment there, and not in a `<View>`.
+Each child needs a `key`, which is what tells one page from another. It is a `NavStack.Page`, or a component that renders one. They go right in the `NavStack.Root`, or in a fragment there, and not in a `<View>`.
 
 The stack fills what it is in, and a page fills the stack. Nothing has a background of its own, so give the pages one if they are to move over each other, and the stack `overflow: 'hidden'`.
 
@@ -129,16 +128,16 @@ Use the router for where the app is, and a `NavStack` for steps in one screen, s
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### NavStack
+### NavStack.Root
 
-<Props of="NavStackProps" without="Interactions AccessibilityProps Moves" />
+<Props of="NavStackRootProps" without="Interactions AccessibilityProps Moves" />
 
-### NavPage
+### NavStack.Page
 
-<Props of="NavPageProps" without="Interactions AccessibilityProps Moves" />
+<Props of="NavStackPageProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on a `NavPage` gives
+What a `ref` on a `NavStack.Page` gives
 
 <Props of="FocusHandle" />

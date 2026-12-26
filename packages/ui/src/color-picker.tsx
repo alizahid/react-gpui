@@ -7,10 +7,10 @@ import type { ControlProps, States } from './control'
 import { useControlled } from './control'
 import type { Hsla } from './hsla'
 import { BLACK, read, write } from './hsla'
-import type { InputProps } from './input'
-import { Input } from './input'
-import type { SliderProps } from './slider'
-import { Slider } from './slider'
+import type { SliderRootProps } from './slider'
+import { SliderRoot } from './slider'
+import type { TextFieldProps } from './text-field'
+import { TextField } from './text-field'
 
 export interface ColorPickerEvent {
   type: 'change'
@@ -18,7 +18,7 @@ export interface ColorPickerEvent {
   value: Color
 }
 
-export interface ColorPickerProps extends ViewProps {
+export interface ColorPickerRootProps extends ViewProps {
   /**
    * The colour to start with, when it has no `value`.
    * @default '#000000'
@@ -55,17 +55,17 @@ function usePicker() {
 }
 
 /**
- * A colour, chosen by any of what is in it: a `ColorSlider` for a part of it, a `ColorInput` to
- * type it in, or a `ColorSwatch` that is one already.
+ * A colour, chosen by any of what is in it: a `ColorPicker.Slider` for a part of it, a
+ * `ColorPicker.Input` to type it in, or a `ColorPicker.Swatch` that is one already.
  */
-export function ColorPicker({
+export function ColorPickerRoot({
   children,
   defaultValue = '#000000',
   disabled,
   onChange,
   value: given,
   ...props
-}: ColorPickerProps) {
+}: ColorPickerRootProps) {
   const [value, setValue] = useControlled(given, defaultValue)
   const hex = write(read(value, BLACK) ?? BLACK)
   // Where the sliders are, which the colour as it is written does not say: grey has no hue, and
@@ -99,7 +99,7 @@ export function ColorPicker({
   )
 }
 
-export interface ColorSwatchProps extends ControlProps {
+export interface ColorPickerSwatchProps extends ControlProps {
   /** The colour it is, and is painted in. */
   value: Color
 }
@@ -109,12 +109,12 @@ export interface ColorSwatchProps extends ControlProps {
  * while it is the picker's, and its name is the colour as it is written, unless you give it an
  * `aria-label`.
  */
-export function ColorSwatch({
+export function ColorPickerSwatch({
   onClick,
   style,
   value,
   ...props
-}: ColorSwatchProps) {
+}: ColorPickerSwatchProps) {
   const { choose, color, disabled, hex } = usePicker()
   const own = read(value, color) ?? BLACK
   const state: States = { selected: write(own) === hex }
@@ -137,8 +137,8 @@ export function ColorSwatch({
 
 export type ColorChannel = 'hue' | 'saturation' | 'lightness' | 'alpha'
 
-/** What there is to paint a `ColorSlider` with. */
-export interface ColorSliderInfo {
+/** What there is to paint a `ColorPicker.Slider` with. */
+export interface ColorPickerSliderInfo {
   /** The colour where the thumb is. */
   color: Color
   /**
@@ -148,15 +148,17 @@ export interface ColorSliderInfo {
   colors: Color[]
 }
 
-export interface ColorSliderProps
+export interface ColorPickerSliderProps
   extends Omit<
-    SliderProps,
+    SliderRootProps,
     'children' | 'defaultValue' | 'mapping' | 'max' | 'min' | 'step' | 'value'
   > {
   /** Which part of the colour it is. */
   channel: ColorChannel
-  /** What a `Slider` has in it, or a function that returns that, told of the colours along it. */
-  children?: ReactNode | ((info: ColorSliderInfo) => ReactNode)
+  /**
+   * What a `Slider.Root` has in it, or a function that returns that, told of the colours along it.
+   */
+  children?: ReactNode | ((info: ColorPickerSliderInfo) => ReactNode)
 }
 
 /** What each slider is called, how far it goes, and how many gradients it takes to paint. */
@@ -169,14 +171,14 @@ const CHANNELS = {
 
 /**
  * A `Slider` for a part of the colour: the `hue` in degrees, or the `saturation`, the `lightness`
- * or the `alpha` in percent. In it go a `SliderTrack` and a `SliderThumb`.
+ * or the `alpha` in percent. In it go a `Slider.Track` and a `Slider.Thumb`.
  */
-export function ColorSlider({
+export function ColorPickerSlider({
   channel,
   children,
   onChange,
   ...props
-}: ColorSliderProps) {
+}: ColorPickerSliderProps) {
   const { choose, color, disabled } = usePicker()
   const { label, max, part, spans } = CHANNELS[channel]
   const unit = channel === 'hue' ? 1 : 100
@@ -198,7 +200,7 @@ export function ColorSlider({
       : children
 
   return (
-    <Slider
+    <SliderRoot
       aria-label={label}
       {...props}
       disabled={props.disabled || disabled}
@@ -210,23 +212,26 @@ export function ColorSlider({
       value={Math.round(color[part] * unit)}
     >
       {inside}
-    </Slider>
+    </SliderRoot>
   )
 }
 
-export interface ColorInputProps
-  extends Omit<InputProps, 'defaultValue' | 'invalid' | 'secure' | 'value'> {}
+export interface ColorPickerInputProps
+  extends Omit<
+    TextFieldProps,
+    'defaultValue' | 'invalid' | 'secure' | 'value'
+  > {}
 
 /**
  * A field with the colour as it is written, to type another in: 3, 4, 6 or 8 digits, with `#` or
  * without. `:invalid` is for while what is typed is no colour, which changes nothing.
  */
-export function ColorInput({
+export function ColorPickerInput({
   onBlur,
   onChange,
   onSubmit,
   ...props
-}: ColorInputProps) {
+}: ColorPickerInputProps) {
   const { choose, color, disabled, hex } = usePicker()
   // What is typed, and the colour it was typed for. Once that is another, it is over.
   const [typed, setTyped] = useState({ hex: '', text: '' })
@@ -244,7 +249,7 @@ export function ColorInput({
   }
 
   return (
-    <Input
+    <TextField
       aria-label="Hex"
       {...props}
       disabled={props.disabled || disabled}

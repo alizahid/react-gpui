@@ -8,8 +8,6 @@ import {
 import {
   Button,
   Tooltip,
-  TooltipPopup,
-  TooltipTrigger,
 } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
@@ -34,24 +32,24 @@ const styles = StyleSheet.create({
 
 export function Save() {
   return (
-    <Tooltip>
-      <TooltipTrigger>
+    <Tooltip.Root>
+      <Tooltip.Trigger>
         <Button style={styles.button}>
           <Text>Save</Text>
         </Button>
-      </TooltipTrigger>
-      <TooltipPopup
+      </Tooltip.Trigger>
+      <Tooltip.Popup
         offset={4}
         style={styles.popup}
       >
         <Text>Keeps the file as it is now</Text>
-      </TooltipPopup>
-    </Tooltip>
+      </Tooltip.Popup>
+    </Tooltip.Root>
   )
 }
 ```
 
-A `TooltipTrigger` goes around one control. It is a view of its own, in a column, and takes a `style`, where `:open` is for while the tooltip is open. The control can be `disabled`, and the tooltip can say why.
+A `Tooltip.Trigger` goes around one control. It is a view of its own, in a column, and takes a `style`, where `:open` is for while the tooltip is open. The control can be `disabled`, and the tooltip can say why.
 
 It opens once the pointer has been on the control for `openDelay`, and closes as the pointer leaves. If another tooltip is open, or closed less than 300 milliseconds ago, it opens at once. It also opens at once when the keyboard comes to the control by a key, and closes when the keyboard leaves. A press on the control closes it, with the pointer, Return or Space, and so does Escape.
 
@@ -63,7 +61,7 @@ Every `<View>` and control has a [`tooltip`](/docs/guides/overlays#a-tooltip-of-
 
 ## Screen readers
 
-The text of the `TooltipPopup` is given to the control as its `aria-description`, whether the tooltip is open or not. A component of your own around the control has to pass `aria-description` on. The text a component inside the `TooltipPopup` makes is not found, so give the control an `aria-description` then.
+The text of the `Tooltip.Popup` is given to the control as its `aria-description`, whether the tooltip is open or not. A component of your own around the control has to pass `aria-description` on. The text a component inside the `Tooltip.Popup` makes is not found, so give the control an `aria-description` then.
 
 It describes the control and does not name it. A button with only an icon in it needs an `aria-label` as well.
 
@@ -71,15 +69,15 @@ It describes the control and does not name it. A button with only an icon in it 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Tooltip
+### Tooltip.Root
 
-<Props of="TooltipProps" />
+<Props of="TooltipRootProps" />
 
-### TooltipTrigger
+### Tooltip.Trigger
 
 <Props of="TooltipTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### TooltipPopup
+### Tooltip.Popup
 
 <Props of="TooltipPopupProps" without="Interactions AccessibilityProps Moves" />
 

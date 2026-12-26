@@ -2,7 +2,7 @@ import type { ViewProps } from '@react-gpui/core'
 import { createContext, useContext } from 'react'
 import { Part } from './control'
 
-export interface ProgressProps extends ViewProps {
+export interface ProgressRootProps extends ViewProps {
   /**
    * What `value` is when it is done.
    * @default 100
@@ -17,13 +17,13 @@ export interface ProgressProps extends ViewProps {
 
 const Done = createContext<number | undefined>(undefined)
 
-/** How far something has come: a `ProgressTrack`, with a `ProgressIndicator` in it. */
-export function Progress({
+/** How far something has come: a `Progress.Track`, with a `Progress.Indicator` in it. */
+export function ProgressRoot({
   children,
   max: given = 100,
   value,
   ...props
-}: ProgressProps) {
+}: ProgressRootProps) {
   // Of nothing, nothing is done, and so it is of 0 out of 0.
   const max = Math.max(given || 0, 0)
   const done =

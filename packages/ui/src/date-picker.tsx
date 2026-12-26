@@ -2,7 +2,7 @@ import type { Application, Color, TextProps } from '@react-gpui/core'
 import { Text } from '@react-gpui/core'
 import type { ReactNode } from 'react'
 import { createContext } from 'react'
-import type { CalendarProps, CalendarValue } from './calendar'
+import type { CalendarRootProps, CalendarValue } from './calendar'
 import { CalendarIn } from './calendar'
 import type { OpenChangeEvent } from './collapsible'
 import { Trigger } from './collapsible'
@@ -23,10 +23,10 @@ export interface DatePickerEvent<Range extends boolean = false> {
   value: CalendarValue<Range> | null
 }
 
-export interface DatePickerProps<Range extends boolean = false>
+export interface DatePickerRootProps<Range extends boolean = false>
   extends Omit<OverlayProps, 'onChange'>,
     Pick<
-      CalendarProps<Range>,
+      CalendarRootProps<Range>,
       | 'defaultValue'
       | 'firstDayOfWeek'
       | 'isDisabled'
@@ -60,7 +60,7 @@ export interface DatePickerProps<Range extends boolean = false>
 }
 
 interface Picker {
-  calendar: Omit<CalendarProps<boolean>, 'onChange' | 'value'>
+  calendar: Omit<CalendarRootProps<boolean>, 'onChange' | 'value'>
   choose: (value: CalendarValue | null, app: Application) => void
   disabled: boolean
   invalid?: boolean
@@ -71,10 +71,10 @@ interface Picker {
 const Around = createContext<Picker | null>(null)
 
 /**
- * A date, or a `range` of them, that is chosen from a calendar: a `DatePickerTrigger` with a
- * `DatePickerValue` in it, and a `DatePickerPopup`.
+ * A date, or a `range` of them, that is chosen from a calendar: a `DatePicker.Trigger` with a
+ * `DatePicker.Value` in it, and a `DatePicker.Popup`.
  */
-export function DatePicker<Range extends boolean = false>({
+export function DatePickerRoot<Range extends boolean = false>({
   children,
   closeOnEscape,
   closeOnPressOutside,
@@ -87,7 +87,7 @@ export function DatePicker<Range extends boolean = false>({
   open,
   value: given,
   ...calendar
-}: DatePickerProps<Range>) {
+}: DatePickerRootProps<Range>) {
   const [value, setValue] = useControlled<CalendarValue | null>(
     given,
     defaultValue
@@ -137,8 +137,8 @@ export interface DatePickerTriggerProps extends ControlProps {}
 export function DatePickerTrigger(props: DatePickerTriggerProps) {
   const { choose, disabled, invalid, overlay, value } = useFrom(
     Around,
-    'DatePickerTrigger',
-    'a DatePicker'
+    'DatePicker.Trigger',
+    'a DatePicker.Root'
   )
   const { anchor, change, open } = overlay
 
@@ -177,7 +177,7 @@ export function DatePickerValue({
   placeholderColor,
   ...props
 }: DatePickerValueProps) {
-  const { value } = useFrom(Around, 'DatePickerValue', 'a DatePicker')
+  const { value } = useFrom(Around, 'DatePicker.Value', 'a DatePicker.Root')
   const days = daysOf(value)
   const [start, end = start] = [value ?? []].flat()
 
@@ -205,8 +205,8 @@ export interface DatePickerPopupProps extends PopupProps, PlacementProps {}
 export function DatePickerPopup({ children, ...props }: DatePickerPopupProps) {
   const { calendar, choose, overlay, value } = useFrom(
     Around,
-    'DatePickerPopup',
-    'a DatePicker'
+    'DatePicker.Popup',
+    'a DatePicker.Root'
   )
   const { anchor, change, closeOnEscape, closeOnPressOutside, open } = overlay
 

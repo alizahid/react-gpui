@@ -5,11 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Radio,
-  RadioGroup,
-  RadioIndicator,
-} from '@react-gpui/ui'
+import { RadioGroup } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -44,7 +40,7 @@ export function Size() {
     useState('small')
 
   return (
-    <RadioGroup
+    <RadioGroup.Root
       aria-label="Size"
       onChange={(event) =>
         setSize(event.value)
@@ -53,23 +49,23 @@ export function Size() {
     >
       {['small', 'large'].map(
         (value) => (
-          <Radio
+          <RadioGroup.Item
             key={value}
             style={styles.radio}
             value={value}
           >
-            <RadioIndicator
+            <RadioGroup.Indicator
               style={styles.circle}
             >
-              <RadioIndicator
+              <RadioGroup.Indicator
                 style={styles.dot}
               />
-            </RadioIndicator>
+            </RadioGroup.Indicator>
             <Text>{value}</Text>
-          </Radio>
+          </RadioGroup.Item>
         )
       )}
-    </RadioGroup>
+    </RadioGroup.Root>
   )
 }
 ```
@@ -90,23 +86,23 @@ To a screen reader each is a radio button, named by the text in it. On Windows a
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### RadioGroup
+### RadioGroup.Root
 
-<Props of="RadioGroupProps" without="Interactions AccessibilityProps Moves" />
+<Props of="RadioGroupRootProps" without="Interactions AccessibilityProps Moves" />
 
-### Radio
+### RadioGroup.Item
 
 It takes no `tabIndex`: Tab stops once in the group.
 
-<Props of="RadioProps" without="Interactions AccessibilityProps Moves" />
+<Props of="RadioGroupItemProps" without="Interactions AccessibilityProps Moves" />
 
-### RadioIndicator
+### RadioGroup.Indicator
 
 It takes what a [`<View>`](/docs/components/view) does.
 
 ## Handle
 
-What the `ref` of a `Radio` has
+What the `ref` of a `RadioGroup.Item` has
 
 <Props of="FocusHandle" />
 

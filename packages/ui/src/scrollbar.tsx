@@ -4,7 +4,7 @@ import type { RefObject } from 'react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { GroupProps, Handler } from './control'
 
-export interface ScrollbarProps extends Omit<GroupProps, 'disabled'> {
+export interface ScrollbarRootProps extends Omit<GroupProps, 'disabled'> {
   /**
    * When it shows, if there is anything to scroll to: `always`, on `hover` of the scrollbar, or
    * while `scrolling`. The last two show it while it is scrolled, by whatever means, and for two
@@ -22,7 +22,7 @@ export interface ScrollbarProps extends Omit<GroupProps, 'disabled'> {
 }
 
 const Native = requireNativeComponent<
-  Omit<ScrollbarProps, 'target'> & {
+  Omit<ScrollbarRootProps, 'target'> & {
     dragging: boolean
     onState: Handler<{ dragging: boolean; shown: boolean }>
     target?: number
@@ -32,19 +32,19 @@ const Dragging = createContext(false)
 
 /**
  * Where a view or a list is scrolled to, and a way to scroll it: by dragging the
- * `ScrollbarThumb` in it, or by a press beside that.
+ * `Scrollbar.Thumb` in it, or by a press beside that.
  *
  * It goes beside what it scrolls, or over it with `position: 'absolute'`, and has no size of its
  * own.
  */
-export function Scrollbar({
+export function ScrollbarRoot({
   children,
   mode = 'scrolling',
   orientation = 'vertical',
   style,
   target,
   ...props
-}: ScrollbarProps) {
+}: ScrollbarRootProps) {
   const [id, setId] = useState<number>()
   const [{ dragging, shown }, setState] = useState({
     dragging: false,

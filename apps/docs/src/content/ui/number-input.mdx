@@ -5,12 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  NumberInput,
-  NumberInputDecrement,
-  NumberInputField,
-  NumberInputIncrement,
-} from '@react-gpui/ui'
+import { NumberInput } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const styles = StyleSheet.create({
@@ -42,7 +37,7 @@ export function Copies() {
   >(1)
 
   return (
-    <NumberInput
+    <NumberInput.Root
       max={20}
       min={1}
       onChange={(event) =>
@@ -51,28 +46,28 @@ export function Copies() {
       style={styles.input}
       value={copies}
     >
-      <NumberInputDecrement
+      <NumberInput.Decrement
         aria-label="Fewer"
         style={styles.button}
       >
         <Text>-</Text>
-      </NumberInputDecrement>
-      <NumberInputField
+      </NumberInput.Decrement>
+      <NumberInput.Field
         aria-label="Copies"
         style={styles.field}
       />
-      <NumberInputIncrement
+      <NumberInput.Increment
         aria-label="More"
         style={styles.button}
       >
         <Text>+</Text>
-      </NumberInputIncrement>
-    </NumberInput>
+      </NumberInput.Increment>
+    </NumberInput.Root>
   )
 }
 ```
 
-The parts go where you put them, and the buttons can be left out. A `NumberInputField` is an [`Input`](/docs/ui/input) that takes only what is the start of a number: digits, one point, and a sign before them. The point is always `.`, whatever the system's language has. It takes no thousands separator. The space around a number that is pasted is left out.
+The parts go where you put them, and the buttons can be left out. A `NumberInput.Field` is a [`TextField`](/docs/ui/text-field) that takes only what is the start of a number: digits, one point, and a sign before them. The point is always `.`, whatever the system's language has. It takes no thousands separator. The space around a number that is pasted is left out.
 
 The value is `null` while the field is empty, or has only a sign in it. Leave `value` out and the field keeps its own. With `value`, an edit or a step stays only if `onChange` stores it.
 
@@ -84,7 +79,7 @@ A button is `:disabled` where a step would go no further, and a press on it brin
 
 ## Keys
 
-Up and Down change the number by a `step`. With Shift, and by Page Up and Page Down, it is ten steps. The rest are those of an [`Input`](/docs/ui/input#keys): Return calls `onSubmit`, which gets the number and not the text.
+Up and Down change the number by a `step`. With Shift, and by Page Up and Page Down, it is ten steps. The rest are those of a [`TextField`](/docs/ui/text-field#keys): Return calls `onSubmit`, which gets the number and not the text.
 
 Tab stops at the field, and not at the buttons.
 
@@ -96,21 +91,21 @@ The field is read as one whose number can be stepped, with its value, `min`, `ma
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### NumberInput
+### NumberInput.Root
 
-<Props of="NumberInputProps" without="Interactions AccessibilityProps Moves" />
+<Props of="NumberInputRootProps" without="Interactions AccessibilityProps Moves" />
 
-### NumberInputField
+### NumberInput.Field
 
-It takes what an [`Input`](/docs/ui/input#props) does, but for `value`, `defaultValue`, `onChange`, `onSubmit`, `disabled` and `readOnly`, which go on the `NumberInput`, and `secure`.
+It takes what a [`TextField`](/docs/ui/text-field#props) does, but for `value`, `defaultValue`, `onChange`, `onSubmit`, `disabled` and `readOnly`, which go on the `NumberInput.Root`, and `secure`.
 
-### NumberInputIncrement and NumberInputDecrement
+### NumberInput.Increment and NumberInput.Decrement
 
 They take what a [`Button`](/docs/ui/button#props) does, but for `disabled` and what is for the keyboard. What is in one is in its middle.
 
 ## Handle
 
-What a `ref` on a `NumberInputField` gives
+What a `ref` on a `NumberInput.Field` gives
 
 <Props of="FocusHandle" />
 

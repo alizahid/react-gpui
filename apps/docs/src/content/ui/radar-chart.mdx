@@ -1,14 +1,7 @@
 export const description = 'Lines and areas of the same rows, around a middle'
 
 ```tsx
-import {
-  ChartArea,
-  ChartGrid,
-  ChartLine,
-  ChartXAxis,
-  ChartYAxis,
-  RadarChart,
-} from '@react-gpui/ui'
+import { RadarChart } from '@react-gpui/ui'
 
 const skills = [
   { last: 6, now: 8, skill: 'Speed' },
@@ -20,7 +13,7 @@ const skills = [
 
 export function Skills() {
   return (
-    <RadarChart
+    <RadarChart.Root
       aria-label="Skills"
       data={skills}
       style={{
@@ -30,36 +23,36 @@ export function Skills() {
       }}
       x="skill"
     >
-      <ChartGrid
+      <RadarChart.Grid
         axis="both"
         stroke="#e2e8f0"
       />
-      <ChartXAxis />
-      <ChartYAxis max={10} ticks={0} />
-      <ChartArea
+      <RadarChart.XAxis />
+      <RadarChart.YAxis max={10} ticks={0} />
+      <RadarChart.Area
         fill="#2563eb33"
         stroke="#2563eb"
         y="now"
       />
-      <ChartLine
+      <RadarChart.Line
         dash={[4, 2]}
         stroke="#94a3b8"
         y="last"
       />
-    </RadarChart>
+    </RadarChart.Root>
   )
 }
 ```
 
 It takes the same `data`, `x` and parts as a [`Chart`](/docs/ui/chart). The first row is at the top, and the rest go on clockwise, each with as much room as any other, even where `x` is a number or a date. The last is joined to the first.
 
-- `ChartXAxis` writes the names around it. It has no line, so its `stroke` does nothing.
-- `ChartYAxis` goes from the middle up. It starts at 0, or lower where the data does, unless `min` says otherwise. It has no line either.
-- `ChartGrid` has a ring at each tick of the y axis. With `axis="both"` it has a line to each row too.
-- `ChartLine` and `ChartArea` are straight from row to row, whatever their `curve` is.
-- `ChartTooltip` shows by the pointer, and is about the row in that direction.
+- `RadarChart.XAxis` writes the names around it. It has no line, so its `stroke` does nothing.
+- `RadarChart.YAxis` goes from the middle up. It starts at 0, or lower where the data does, unless `min` says otherwise. It has no line either.
+- `RadarChart.Grid` has a ring at each tick of the y axis. With `axis="both"` it has a line to each row too.
+- `RadarChart.Line` and `RadarChart.Area` are straight from row to row, whatever their `curve` is.
+- `RadarChart.Tooltip` shows by the pointer, and is about the row in that direction.
 
-It has no bars: a `ChartBar` in it throws an error.
+It has no bars: a `Chart.Bar` in it throws an error.
 
 What a screen reader is told is what it is told of a `Chart`.
 
@@ -67,9 +60,11 @@ What a screen reader is told is what it is told of a `Chart`.
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="RadarChartProps" without="Interactions AccessibilityProps Moves" />
+### RadarChart.Root
 
-The props of the parts are in [Chart](/docs/ui/chart#props).
+<Props of="RadarChartRootProps" without="Interactions AccessibilityProps Moves" />
+
+The props of the other parts are in [Chart](/docs/ui/chart#props).
 
 ## Event
 

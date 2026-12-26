@@ -133,7 +133,7 @@ function Editor({ refuses }: { refuses?: boolean }) {
   const { layout, open } = state
 
   return (
-    <ui.Dock
+    <ui.Dock.Root
       aria-label="dock"
       empty={<ui.Button aria-label="nothing" />}
       layout={layout}
@@ -146,22 +146,22 @@ function Editor({ refuses }: { refuses?: boolean }) {
       }}
       renderGroup={({ panels }) => (
         <>
-          <ui.DockTabList>
+          <ui.Dock.TabList>
             {panels.map(({ id, title }) => (
-              <ui.DockTab aria-label={`tab ${id}`} key={id} panel={id}>
-                <ui.DockTabClose aria-label={`close ${title}`} />
-              </ui.DockTab>
+              <ui.Dock.Tab aria-label={`tab ${id}`} key={id} panel={id}>
+                <ui.Dock.TabClose aria-label={`close ${title}`} />
+              </ui.Dock.Tab>
             ))}
-          </ui.DockTabList>
-          <ui.DockContent aria-label={`with ${panels[0].id}`} />
+          </ui.Dock.TabList>
+          <ui.Dock.Content aria-label={`with ${panels[0].id}`} />
         </>
       )}
       renderHandle={(orientation) => (
-        <ui.DockHandle aria-label={`handle ${orientation}`} />
+        <ui.Dock.Handle aria-label={`handle ${orientation}`} />
       )}
     >
       {open.map((id) => (
-        <ui.DockPanel
+        <ui.Dock.Panel
           id={id}
           key={id}
           onClose={
@@ -176,9 +176,9 @@ function Editor({ refuses }: { refuses?: boolean }) {
           title={`panel ${id}`}
         >
           <Content />
-        </ui.DockPanel>
+        </ui.Dock.Panel>
       ))}
-    </ui.Dock>
+    </ui.Dock.Root>
   )
 }
 
@@ -367,14 +367,14 @@ function Inline() {
   const [times, setTimes] = useState(0)
 
   return (
-    <ui.Dock
+    <ui.Dock.Root
       aria-label={`told ${times}`}
       layout={{ center: { panels: ['one', 'gone'] } }}
       onChange={() => setTimes(times + 1)}
-      renderGroup={() => <ui.DockContent />}
+      renderGroup={() => <ui.Dock.Content />}
     >
-      <ui.DockPanel id="one" title="One" />
-    </ui.Dock>
+      <ui.Dock.Panel id="one" title="One" />
+    </ui.Dock.Root>
   )
 }
 
@@ -393,17 +393,17 @@ function Off() {
   turn = setDisabled
 
   return (
-    <ui.Dock
+    <ui.Dock.Root
       defaultLayout={row}
-      renderGroup={({ selected }) => <ui.DockTab panel={selected} ref={ref} />}
+      renderGroup={({ selected }) => <ui.Dock.Tab panel={selected} ref={ref} />}
       renderHandle={(way) => (
-        <ui.DockHandle aria-label={way} disabled={disabled} />
+        <ui.Dock.Handle aria-label={way} disabled={disabled} />
       )}
     >
       {['a', 'b', 'c', 'd', 'e'].map((id) => (
-        <ui.DockPanel id={id} key={id} title={id} />
+        <ui.Dock.Panel id={id} key={id} title={id} />
       ))}
-    </ui.Dock>
+    </ui.Dock.Root>
   )
 }
 
@@ -434,21 +434,21 @@ assert.equal(refs, 3)
 // Without a `layout` it keeps its own, and no panel is drawn again whatever becomes of it.
 drawn = 0
 await show(
-  <ui.Dock
+  <ui.Dock.Root
     aria-label="own"
     onChange={tell}
     renderGroup={({ panels, selected }) => (
-      <ui.DockTab
+      <ui.Dock.Tab
         aria-label={`${panels.map(({ id }) => id)} ${selected}`}
         panel={selected}
       />
     )}
   >
-    <ui.DockPanel id="one" title="One">
+    <ui.Dock.Panel id="one" title="One">
       <Content />
-    </ui.DockPanel>
-    {[<ui.DockPanel id="two" key="two" title="Two" />]}
-  </ui.Dock>
+    </ui.Dock.Panel>
+    {[<ui.Dock.Panel id="two" key="two" title="Two" />]}
+  </ui.Dock.Root>
 )
 assert.ok(find('one,two one'))
 same(layoutOf(), { center: { panels: ['one', 'two'] } })

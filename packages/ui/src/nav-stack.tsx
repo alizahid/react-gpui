@@ -25,7 +25,7 @@ const Placed = createContext<Place>({
   under: false,
 })
 
-export interface NavStackProps extends Omit<GroupProps, 'disabled'> {
+export interface NavStackRootProps extends Omit<GroupProps, 'disabled'> {
   /**
    * How long one page takes to go and another to come, in milliseconds. Without it they change at
    * once, and no `spring` runs.
@@ -69,16 +69,20 @@ function changed(now: Now, given: ReactNode, moves: boolean): Now {
   }
 }
 
-const Stack = requireNativeComponent<NavStackProps & { changing: boolean }>(
+const Stack = requireNativeComponent<NavStackRootProps & { changing: boolean }>(
   'ui.nav-stack'
 )
 
 /**
- * Pages on top of each other, of which the last is shown. Its children are `NavPage`s, or what
- * renders one, each with a `key`. Add one and it is pushed, take the last away and it is popped,
- * and put another in its place and it is replaced.
+ * Pages on top of each other, of which the last is shown. Its children are `NavStack.Page`s, or
+ * what renders one, each with a `key`. Add one and it is pushed, take the last away and it is
+ * popped, and put another in its place and it is replaced.
  */
-export function NavStack({ children, duration = 0, ...props }: NavStackProps) {
+export function NavStackRoot({
+  children,
+  duration = 0,
+  ...props
+}: NavStackRootProps) {
   const [now, setNow] = useState<Now>(() => ({
     given: children,
     pages: elementsOf(children),
@@ -134,7 +138,7 @@ export function NavStack({ children, duration = 0, ...props }: NavStackProps) {
   )
 }
 
-export interface NavPageProps
+export interface NavStackPageProps
   extends Omit<ControlProps, 'autoFocus' | 'disabled' | 'spring' | 'tabIndex'> {
   /**
    * How it comes and goes: a [`spring`](/docs/components/shared-props#animation) between the
@@ -148,7 +152,7 @@ export interface NavPageProps
 
 const Page = requireNativeComponent<
   Omit<ViewProps, 'ref'> &
-    Pick<NavPageProps, 'ref'> &
+    Pick<NavStackPageProps, 'ref'> &
     States & { covered: boolean }
 >('ui.nav-page')
 
@@ -157,7 +161,7 @@ const Page = requireNativeComponent<
  * scrolled to, and is not drawn. `:entering` is for the frame it is first drawn in, and
  * `:exiting` for as long as it goes.
  */
-export function NavPage({ spring, ...props }: NavPageProps) {
+export function NavStackPage({ spring, ...props }: NavStackPageProps) {
   const { away, entering, exiting, shown, under } = useContext(Placed)
 
   return (
@@ -174,7 +178,7 @@ export function NavPage({ spring, ...props }: NavPageProps) {
 // ponytail: a page that is covered while it still comes in jumps from the one end to the other.
 // Have a phase from -1 to 1 go through all three if the pages of an app ever change that fast.
 function between(
-  { from, under = from, ...how }: NonNullable<NavPageProps['spring']>,
+  { from, under = from, ...how }: NonNullable<NavStackPageProps['spring']>,
   below: boolean,
   phase: boolean
 ): Spring {

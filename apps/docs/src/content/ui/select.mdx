@@ -5,14 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  Select,
-  SelectItem,
-  SelectItemIndicator,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from '@react-gpui/ui'
+import { Select } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   trigger: {
@@ -57,39 +50,39 @@ const cities = [
 
 export function City() {
   return (
-    <Select defaultValue="ber">
-      <SelectTrigger
+    <Select.Root defaultValue="ber">
+      <Select.Trigger
         aria-label="City"
         style={styles.trigger}
       >
-        <SelectValue placeholder="A city" />
-      </SelectTrigger>
-      <SelectPopup
+        <Select.Value placeholder="A city" />
+      </Select.Trigger>
+      <Select.Popup
         aria-label="Cities"
         offset={4}
         style={styles.popup}
       >
         {cities.map(({ id, name }) => (
-          <SelectItem
+          <Select.Item
             key={id}
             style={styles.item}
             value={id}
           >
             <Text>{name}</Text>
-            <SelectItemIndicator
+            <Select.ItemIndicator
               style={styles.mark}
             >
               <Text>✓</Text>
-            </SelectItemIndicator>
-          </SelectItem>
+            </Select.ItemIndicator>
+          </Select.Item>
         ))}
-      </SelectPopup>
-    </Select>
+      </Select.Popup>
+    </Select.Root>
   )
 }
 ```
 
-`Select` draws nothing itself. `:highlighted` in the style of a `SelectItem` is for the one that the keys or the pointer are on, and `:selected` for the one that is chosen. Without a style for `:highlighted` nobody can see where the arrow keys are.
+`Select.Root` draws nothing itself. `:highlighted` in the style of a `Select.Item` is for the one that the keys or the pointer are on, and `:selected` for the one that is chosen. Without a style for `:highlighted` nobody can see where the arrow keys are.
 
 Leave `value` out and it keeps what is chosen. `defaultValue` is what it starts with, and without it nothing is chosen. With `value`, a press chooses nothing unless `onChange` stores what it gets.
 
@@ -99,23 +92,23 @@ To choose from what is typed in a field, use a [`Combobox`](/docs/ui/combobox).
 
 ## What it is called
 
-The text in a `SelectItem` is what `SelectValue` shows once it is chosen, what is typed to go to it and what a screen reader says. The text in a `SelectItemIndicator` is no part of it. Give the item a `text` if it is to be called something else, as when there is only an icon in it, or more than its name:
+The text in a `Select.Item` is what `Select.Value` shows once it is chosen, what is typed to go to it and what a screen reader says. The text in a `Select.ItemIndicator` is no part of it. Give the item a `text` if it is to be called something else, as when there is only an icon in it, or more than its name:
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import { SelectItem } from '@react-gpui/ui'
+import { Select } from '@react-gpui/ui'
 
 export function Dublin() {
   return (
-    <SelectItem text="Dublin" value="dub">
+    <Select.Item text="Dublin" value="dub">
       <Text>Dublin</Text>
       <Text>Ireland</Text>
-    </SelectItem>
+    </Select.Item>
   )
 }
 ```
 
-The list is not there while it is closed, so the text is looked for in the elements inside the `Select`. One that a component of your own returns is not found there until it has been chosen. Put each `SelectItem` in the `Select` itself, or give `SelectValue` what it is to show as its children. Typing with the list closed finds only those in the `Select` itself.
+The list is not there while it is closed, so the text is looked for in the elements inside the `Select.Root`. One that a component of your own returns is not found there until it has been chosen. Put each `Select.Item` in the `Select.Root` itself, or give `Select.Value` what it is to show as its children. Typing with the list closed finds only those in the `Select.Root` itself.
 
 ## More than one
 
@@ -123,13 +116,7 @@ With `multiple`, `value` is a list, in the order they were chosen. The list stay
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from '@react-gpui/ui'
+import { Select } from '@react-gpui/ui'
 import { useState } from 'react'
 
 const days = ['Monday', 'Tuesday', 'Friday']
@@ -140,67 +127,61 @@ export function Days() {
   ])
 
   return (
-    <Select
+    <Select.Root
       multiple
       onChange={(event) =>
         setChosen(event.value)
       }
       value={chosen}
     >
-      <SelectTrigger aria-label="Days">
-        <SelectValue placeholder="No day">
+      <Select.Trigger aria-label="Days">
+        <Select.Value placeholder="No day">
           {`${chosen.length} of the days`}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup aria-label="Days">
+        </Select.Value>
+      </Select.Trigger>
+      <Select.Popup aria-label="Days">
         {days.map((day) => (
-          <SelectItem key={day} value={day}>
+          <Select.Item key={day} value={day}>
             <Text>{day}</Text>
-          </SelectItem>
+          </Select.Item>
         ))}
-      </SelectPopup>
-    </Select>
+      </Select.Popup>
+    </Select.Root>
   )
 }
 ```
 
-Without children, `SelectValue` shows the text of each with commas between them.
+Without children, `Select.Value` shows the text of each with commas between them.
 
 ## Groups
 
-A `SelectGroup` is around items that go together, and the text of the `SelectGroupLabel` in it is what they are called. A `SelectSeparator` is a line between items, and has no height or colour of its own:
+A `Select.Group` is around items that go together, and the text of the `Select.GroupLabel` in it is what they are called. A `Select.Separator` is a line between items, and has no height or colour of its own:
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import {
-  SelectGroup,
-  SelectGroupLabel,
-  SelectItem,
-  SelectPopup,
-  SelectSeparator,
-} from '@react-gpui/ui'
+import { Select } from '@react-gpui/ui'
 
 export function Zones() {
   return (
-    <SelectPopup>
-      <SelectItem value="utc">
+    <Select.Popup>
+      <Select.Item value="utc">
         <Text>UTC</Text>
-      </SelectItem>
-      <SelectSeparator
+      </Select.Item>
+      <Select.Separator
         style={{
           height: 1,
           background: '#cbd5e1',
         }}
       />
-      <SelectGroup>
-        <SelectGroupLabel>
+      <Select.Group>
+        <Select.GroupLabel>
           <Text>Europe</Text>
-        </SelectGroupLabel>
-        <SelectItem value="ber">
+        </Select.GroupLabel>
+        <Select.Item value="ber">
           <Text>Berlin</Text>
-        </SelectItem>
-      </SelectGroup>
-    </SelectPopup>
+        </Select.Item>
+      </Select.Group>
+    </Select.Popup>
   )
 }
 ```
@@ -241,7 +222,7 @@ macOS opens its own lists on the press of the button and chooses where it is let
 
 ## Screen readers
 
-The trigger is read as a combo box, with the text of what is chosen for its value and whether it is open. Give it an `aria-label`, or it has no name. The list is read as a list box, which an `aria-label` on the `SelectPopup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on. The items of a group are read with its label.
+The trigger is read as a combo box, with the text of what is chosen for its value and whether it is open. Give it an `aria-label`, or it has no name. The list is read as a list box, which an `aria-label` on the `Select.Popup` names, and each item with its text, which of how many it is and whether it is chosen. As the arrow keys move, the screen reader is told which one they are on. The items of a group are read with its label.
 
 With `multiple` the list says that more than one can be chosen, which VoiceOver on macOS is not told.
 
@@ -249,37 +230,37 @@ A `role` on the trigger takes the place of its own, and the list may not be read
 
 ## Props
 
-As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation), for all but `Select`:
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation), for all but `Select.Root`:
 
-### Select
+### Select.Root
 
-<Props of="SelectProps" />
+<Props of="SelectRootProps" />
 
-### SelectTrigger
+### Select.Trigger
 
 <Props of="SelectTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### SelectValue
+### Select.Value
 
 It takes the props of a [`<Text>`](/docs/components/text).
 
 <Props of="SelectValueProps" without="TextProps Interactions AccessibilityProps Moves" />
 
-### SelectPopup
+### Select.Popup
 
 <Props of="SelectPopupProps" without="Interactions AccessibilityProps Moves" />
 
-### SelectItem
+### Select.Item
 
 <Props of="ItemProps" without="Interactions AccessibilityProps Moves" />
 
-### SelectItemIndicator, SelectGroup, SelectGroupLabel and SelectSeparator
+### Select.ItemIndicator, Select.Group, Select.GroupLabel and Select.Separator
 
 They take the props of a [`<View>`](/docs/components/view).
 
 ## Handle
 
-What a `ref` on the `SelectTrigger` gives
+What a `ref` on the `Select.Trigger` gives
 
 <Props of="FocusHandle" />
 

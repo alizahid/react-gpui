@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import type {
   QuestionnaireItemDefinition,
-  QuestionnaireProps,
+  QuestionnaireRootProps,
 } from '../src/index'
 import {
   find,
@@ -83,7 +83,7 @@ const why: QuestionnaireItemDefinition = {
       : undefined,
 }
 
-type Given = Partial<QuestionnaireProps>
+type Given = Partial<QuestionnaireRootProps>
 
 let set: (more: Given) => void = () => undefined
 
@@ -92,7 +92,7 @@ function Asked(given: Given) {
   set = (next) => setMore((all) => ({ ...all, ...next }))
 
   return (
-    <ui.Questionnaire
+    <ui.Questionnaire.Root
       aria-label="form"
       items={[size, tools, why]}
       onChange={tell}
@@ -101,37 +101,37 @@ function Asked(given: Given) {
       shortcuts="letters"
       {...more}
     >
-      <ui.QuestionnaireProgress testID="progress">
+      <ui.Questionnaire.Progress testID="progress">
         {({ current, total }) => (
           <Text aria-label="place">{`${current} of ${total}`}</Text>
         )}
-      </ui.QuestionnaireProgress>
-      <ui.QuestionnaireItem>
+      </ui.Questionnaire.Progress>
+      <ui.Questionnaire.Item>
         {(item) => (
           <>
             <Text aria-label="title">{item.label}</Text>
-            <ui.QuestionnaireChoices aria-label="choices">
+            <ui.Questionnaire.Choices aria-label="choices">
               {(choice) => (
-                <ui.QuestionnaireChoice aria-label={choice.value}>
-                  <ui.QuestionnaireChoiceIndicator
+                <ui.Questionnaire.Choice aria-label={choice.value}>
+                  <ui.Questionnaire.ChoiceIndicator
                     aria-label={`${choice.value} mark`}
                   />
                   <Text aria-label={`${choice.value} key`}>
                     {choice.shortcut}
                   </Text>
-                </ui.QuestionnaireChoice>
+                </ui.Questionnaire.Choice>
               )}
-            </ui.QuestionnaireChoices>
-            <ui.QuestionnaireInput />
+            </ui.Questionnaire.Choices>
+            <ui.Questionnaire.Input />
           </>
         )}
-      </ui.QuestionnaireItem>
-      <ui.QuestionnaireError aria-label="error" />
-      <ui.QuestionnairePrevious aria-label="previous" />
-      <ui.QuestionnaireSkip aria-label="skip" />
-      <ui.QuestionnaireNext aria-label="next" />
-      <ui.QuestionnaireSubmit aria-label="submit" />
-    </ui.Questionnaire>
+      </ui.Questionnaire.Item>
+      <ui.Questionnaire.Error aria-label="error" />
+      <ui.Questionnaire.Previous aria-label="previous" />
+      <ui.Questionnaire.Skip aria-label="skip" />
+      <ui.Questionnaire.Next aria-label="next" />
+      <ui.Questionnaire.Submit aria-label="submit" />
+    </ui.Questionnaire.Root>
   )
 }
 

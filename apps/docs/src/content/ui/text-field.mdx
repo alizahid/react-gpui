@@ -1,14 +1,14 @@
 export const description = 'A text field of one line'
 
 ```tsx
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function Name() {
   const [name, setName] = useState('')
 
   return (
-    <Input
+    <TextField
       onChange={(event) =>
         setName(event.value)
       }
@@ -32,7 +32,7 @@ Give it a border and padding: it has no look of its own. In a row, give it a `wi
 
 Leave `value` out and the field keeps its own text. Use `defaultValue` to start it with some.
 
-A line break that is pasted in does not start a line. For text that has more than one, use a [`Textarea`](/docs/ui/textarea).
+A line break that is pasted in does not start a line. For text that has more than one, use a [`TextArea`](/docs/ui/text-area).
 
 `invalid` says that what is in the field is wrong. All it does is turn on `:invalid` in the style. A screen reader is not told of it, so say what is wrong in a text beside the field.
 
@@ -41,14 +41,14 @@ A line break that is pasted in does not start a line. For text that has more tha
 What `value` says is what the field shows, so `onChange` can store something other than what was typed. The caret stays where it is in the text:
 
 ```tsx
-import { Input } from '@react-gpui/ui'
+import { TextField } from '@react-gpui/ui'
 import { useState } from 'react'
 
 export function Code() {
   const [code, setCode] = useState('')
 
   return (
-    <Input
+    <TextField
       onChange={({ value }) =>
         setCode(
           [...value.toUpperCase()]
@@ -72,7 +72,7 @@ Return calls `onSubmit`. Keys the field has no use for, such as Up, Down and Esc
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-<Props of="InputProps" without="Interactions AccessibilityProps Moves" />
+<Props of="TextFieldProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
@@ -82,4 +82,4 @@ As well as the [events and tooltip](/docs/components/shared-props#events-and-too
 
 What `onChange` and `onSubmit` get
 
-<Props of="InputEvent" />
+<Props of="TextFieldEvent" />

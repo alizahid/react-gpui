@@ -1,16 +1,6 @@
 import { StyleSheet, Text, View } from '@react-gpui/core'
 import type { DockLayout } from '@react-gpui/ui'
-import {
-  Dock,
-  DockContent,
-  DockDropIndicator,
-  DockHandle,
-  DockPanel,
-  DockTab,
-  DockTabClose,
-  DockTabList,
-  Textarea,
-} from '@react-gpui/ui'
+import { Dock, TextArea } from '@react-gpui/ui'
 import { useContext, useState } from 'react'
 import { Button, Card, Colors, spacing } from './kit'
 
@@ -64,13 +54,13 @@ export function Docks() {
         />
         <Button label="Put all back" onPress={() => setLayout(initial)} />
       </View>
-      <Dock
+      <Dock.Root
         empty={
           <>
             <Text style={{ color: colors.muted, margin: 'auto' }}>
               No file is open
             </Text>
-            <DockDropIndicator
+            <Dock.DropIndicator
               style={{ background: colors.brand, opacity: 0.3 }}
             />
           </>
@@ -79,11 +69,11 @@ export function Docks() {
         onChange={(event) => setLayout(event.layout)}
         renderGroup={(group) => (
           <>
-            <DockTabList
+            <Dock.TabList
               style={{ background: colors.surface, overflowX: 'scroll' }}
             >
               {group.panels.map((panel) => (
-                <DockTab
+                <Dock.Tab
                   dragPreview={
                     <Text
                       style={{
@@ -118,7 +108,7 @@ export function Docks() {
                   }}
                 >
                   <Text>{panel.title}</Text>
-                  <DockTabClose
+                  <Dock.TabClose
                     aria-label={`Close ${panel.title}`}
                     style={{
                       background: { ':hover': colors.border },
@@ -128,22 +118,22 @@ export function Docks() {
                     }}
                   >
                     <Text>×</Text>
-                  </DockTabClose>
-                </DockTab>
+                  </Dock.TabClose>
+                </Dock.Tab>
               ))}
-              <DockDropIndicator
+              <Dock.DropIndicator
                 style={{ background: colors.brand, width: 2 }}
               />
-            </DockTabList>
-            <DockContent style={{ background: colors.background }}>
-              <DockDropIndicator
+            </Dock.TabList>
+            <Dock.Content style={{ background: colors.background }}>
+              <Dock.DropIndicator
                 style={{ background: colors.brand, opacity: 0.3 }}
               />
-            </DockContent>
+            </Dock.Content>
           </>
         )}
         renderHandle={() => (
-          <DockHandle
+          <Dock.Handle
             aria-label="Resize"
             style={{
               background: {
@@ -165,25 +155,25 @@ export function Docks() {
         }}
       >
         {tools.map(({ id, text, title }) => (
-          <DockPanel id={id} key={id} title={title}>
+          <Dock.Panel id={id} key={id} title={title}>
             <Text style={[styles.text, { color: colors.muted }]}>{text}</Text>
-          </DockPanel>
+          </Dock.Panel>
         ))}
         {open.map((file) => (
-          <DockPanel
+          <Dock.Panel
             id={file}
             key={file}
             onClose={() => setOpen(open.filter((other) => other !== file))}
             title={file}
           >
-            <Textarea
+            <TextArea
               aria-label={file}
               defaultValue={`This is ${file}`}
               style={[styles.text, { color: colors.text }]}
             />
-          </DockPanel>
+          </Dock.Panel>
         ))}
-      </Dock>
+      </Dock.Root>
     </Card>
   )
 }

@@ -5,10 +5,7 @@ import {
   StyleSheet,
   Text,
 } from '@react-gpui/core'
-import {
-  TimeField,
-  TimeFieldSegment,
-} from '@react-gpui/ui'
+import { TimeField } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
   field: {
@@ -31,7 +28,7 @@ const styles = StyleSheet.create({
 
 export function Start() {
   return (
-    <TimeField
+    <TimeField.Root
       aria-label="Start"
       defaultValue="09:30"
       onChange={(event) =>
@@ -39,20 +36,20 @@ export function Start() {
       }
       style={styles.field}
     >
-      <TimeFieldSegment
+      <TimeField.Segment
         part="hour"
         style={styles.segment}
       />
       <Text>:</Text>
-      <TimeFieldSegment
+      <TimeField.Segment
         part="minute"
         style={styles.segment}
       />
-      <TimeFieldSegment
+      <TimeField.Segment
         part="period"
         style={styles.segment}
       />
-    </TimeField>
+    </TimeField.Root>
   )
 }
 ```
@@ -75,11 +72,11 @@ AM and PM are always in English, on the left or right of the time as you put the
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import { TimeFieldSegment } from '@react-gpui/ui'
+import { TimeField } from '@react-gpui/ui'
 
 export function Period() {
   return (
-    <TimeFieldSegment part="period">
+    <TimeField.Segment part="period">
       {({ value }) => (
         <Text>
           {value === null
@@ -87,7 +84,7 @@ export function Period() {
             : ['a.m.', 'p.m.'][value]}
         </Text>
       )}
-    </TimeFieldSegment>
+    </TimeField.Segment>
   )
 }
 ```
@@ -110,17 +107,17 @@ The field is announced with its `aria-label` and the time, as the `value` has it
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### TimeField
+### TimeField.Root
 
-<Props of="TimeFieldProps" without="Interactions AccessibilityProps Moves" />
+<Props of="TimeFieldRootProps" without="Interactions AccessibilityProps Moves" />
 
-### TimeFieldSegment
+### TimeField.Segment
 
 <Props of="TimeFieldSegmentProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on a `TimeField` gives
+What a `ref` on a `TimeField.Root` gives
 
 <Props of="FocusHandle" />
 

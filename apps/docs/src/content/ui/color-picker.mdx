@@ -8,12 +8,8 @@ import {
   View,
 } from '@react-gpui/core'
 import {
-  ColorInput,
   ColorPicker,
-  ColorSlider,
-  ColorSwatch,
-  SliderThumb,
-  SliderTrack,
+  Slider,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -81,7 +77,7 @@ export function Accent() {
     useState<Color>('#2563eb')
 
   return (
-    <ColorPicker
+    <ColorPicker.Root
       onChange={(event) =>
         setColor(event.value)
       }
@@ -89,14 +85,14 @@ export function Accent() {
       value={color}
     >
       {channels.map((channel) => (
-        <ColorSlider
+        <ColorPicker.Slider
           channel={channel}
           key={channel}
           style={styles.slider}
         >
           {({ color: here, colors }) => (
             <>
-              <SliderTrack
+              <Slider.Track
                 style={styles.track}
               >
                 {colors
@@ -115,8 +111,8 @@ export function Accent() {
                       }}
                     />
                   ))}
-              </SliderTrack>
-              <SliderThumb
+              </Slider.Track>
+              <Slider.Thumb
                 style={[
                   styles.thumb,
                   { background: here },
@@ -124,34 +120,36 @@ export function Accent() {
               />
             </>
           )}
-        </ColorSlider>
+        </ColorPicker.Slider>
       ))}
-      <ColorInput style={styles.input} />
+      <ColorPicker.Input
+        style={styles.input}
+      />
       <View style={styles.swatches}>
         {swatches.map((swatch) => (
-          <ColorSwatch
+          <ColorPicker.Swatch
             key={swatch}
             style={styles.swatch}
             value={swatch}
           />
         ))}
       </View>
-    </ColorPicker>
+    </ColorPicker.Root>
   )
 }
 ```
 
-Use any of the parts, and as many of each as you like. They all show the one colour of the `ColorPicker` around them, and change it.
+Use any of the parts, and as many of each as you like. They all show the one colour of the `ColorPicker.Root` around them, and change it.
 
 A colour comes out as `'#rrggbb'`, or as `'#rrggbbaa'` when it can be seen through. The `value` can be any that a style takes. Leave it out and the picker keeps its own. With it, nothing changes unless `onChange` stores what it gets.
 
-`onChange` is called for each colour a slider comes to while it is dragged. What is slow, such as saving, is for the `onRelease` of the `ColorSlider`.
+`onChange` is called for each colour a slider comes to while it is dragged. What is slow, such as saving, is for the `onRelease` of the `ColorPicker.Slider`.
 
 The picker has no popup of its own. To have it come out of a button, put it in a [`Popover`](/docs/ui/popover).
 
-## ColorSlider
+## ColorPicker.Slider
 
-It is a [`Slider`](/docs/ui/slider) for one `channel`: the `hue` from 0 to 360, or the `saturation`, the `lightness` or the `alpha` from 0 to 100. Put a `SliderTrack` and a `SliderThumb` in it.
+It is a [`Slider`](/docs/ui/slider) for one `channel`: the `hue` from 0 to 360, or the `saturation`, the `lightness` or the `alpha` from 0 to 100. Put a `Slider.Track` and a `Slider.Thumb` in it.
 
 A function in it is told what to paint those with. `color` is the colour where the thumb is. `colors` are those along the track, as far from one another, from the `min` of the slider to its `max`. GPUI's gradients go from one colour to one other, so there is a view for each step, as above. The hue has six of them, the lightness two, and the others one. They are right in `srgb`, which is what `linearGradient` mixes in unless it is told otherwise.
 
@@ -159,13 +157,13 @@ Round corners on the track do not cut off what is in it, so round the first and 
 
 Grey has no hue, and black and white have no saturation either. The sliders stay where they were left all the same, so that a colour taken to grey and back is the colour it was. Moving the hue of a grey calls no `onChange`, as the colour is the same one.
 
-## ColorInput
+## ColorPicker.Input
 
-It is an [`Input`](/docs/ui/input) with the colour as it is written. Six or eight digits are taken as they are typed. Three or four, which could be the start of more, are taken when Return is pressed or the field loses the keyboard. The `#` can be left out.
+It is a [`TextField`](/docs/ui/text-field) with the colour as it is written. Six or eight digits are taken as they are typed. Three or four, which could be the start of more, are taken when Return is pressed or the field loses the keyboard. The `#` can be left out.
 
 What is typed stays as it is while it is no colour, and `:invalid` is in effect. The colour does not change until it is one, and the field goes back to it on Return or when it loses the keyboard.
 
-## ColorSwatch
+## ColorPicker.Swatch
 
 It is a [`Button`](/docs/ui/button) for one colour, painted in it unless its `style` has a `background`. `:selected` is for while the picker has that colour, however either is written. It sets the alpha as well.
 
@@ -181,29 +179,29 @@ The sliders are called `Hue`, `Saturation`, `Lightness` and `Alpha`, and the fie
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### ColorPicker
+### ColorPicker.Root
 
-<Props of="ColorPickerProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ColorPickerRootProps" without="Interactions AccessibilityProps Moves" />
 
-### ColorSlider
+### ColorPicker.Slider
 
-Its `onChange` gets the number, as that of a `Slider` does, after that of the picker.
+Its `onChange` gets the number, as that of a `Slider.Root` does, after that of the picker.
 
-<Props of="ColorSliderProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ColorPickerSliderProps" without="Interactions AccessibilityProps Moves" />
 
-### ColorInput
+### ColorPicker.Input
 
-It takes what an [`Input`](/docs/ui/input) does, but for `value`, `defaultValue` and `secure`.
+It takes what a [`TextField`](/docs/ui/text-field) does, but for `value`, `defaultValue` and `secure`.
 
-### ColorSwatch
+### ColorPicker.Swatch
 
-<Props of="ColorSwatchProps" without="Interactions AccessibilityProps Moves" />
+<Props of="ColorPickerSwatchProps" without="Interactions AccessibilityProps Moves" />
 
 ## What a function is told
 
-In a `ColorSlider`
+In a `ColorPicker.Slider`
 
-<Props of="ColorSliderInfo" />
+<Props of="ColorPickerSliderInfo" />
 
 ## Event
 

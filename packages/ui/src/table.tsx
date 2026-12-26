@@ -2,11 +2,11 @@ import type { ViewProps } from '@react-gpui/core'
 import { View } from '@react-gpui/core'
 
 /**
- * Rows of things of one kind: a `TableHeader` and a `TableBody`, with a `TableRow` for each. They
- * are `<View>`s that a screen reader knows for a table. A cell is as wide as its style says, so
- * give those of one column the same `width` or `flex`.
+ * Rows of things of one kind: a `Table.Header` and a `Table.Body`, with a `Table.Row` for each.
+ * They are `<View>`s that a screen reader knows for a table. A cell is as wide as its style says,
+ * so give those of one column the same `width` or `flex`.
  */
-export function Table(props: ViewProps) {
+export function TableRoot(props: ViewProps) {
   return <View role="Table" {...props} />
 }
 
@@ -15,7 +15,7 @@ export function TableCaption(props: ViewProps) {
   return <View role="Caption" {...props} />
 }
 
-/** What is above the rows: a `TableRow` with a `TableHead` for each column. */
+/** What is above the rows: a `Table.Row` with a `Table.Head` for each column. */
 export function TableHeader(props: ViewProps) {
   return <View role="RowGroup" {...props} />
 }

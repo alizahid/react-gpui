@@ -7,16 +7,8 @@ import {
   View,
 } from '@react-gpui/core'
 import {
-  CalendarDay,
-  CalendarDays,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeek,
+  Calendar,
   DatePicker,
-  DatePickerPopup,
-  DatePickerTrigger,
-  DatePickerValue,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -65,46 +57,54 @@ export function Due() {
   >(null)
 
   return (
-    <DatePicker
+    <DatePicker.Root
       min="2026-01-01"
       onChange={(event) =>
         setDate(event.value)
       }
       value={date}
     >
-      <DatePickerTrigger
+      <DatePicker.Trigger
         aria-label="Due"
         style={styles.trigger}
       >
-        <DatePickerValue placeholder="No date" />
-      </DatePickerTrigger>
-      <DatePickerPopup
+        <DatePicker.Value
+          placeholder="No date"
+        />
+      </DatePicker.Trigger>
+      <DatePicker.Popup
         align="start"
         aria-label="When it is due"
         offset={4}
         style={styles.popup}
       >
         <View style={styles.top}>
-          <CalendarPrevious aria-label="The month before">
+          <Calendar.Previous
+            aria-label="The month before"
+          >
             <Text>‹</Text>
-          </CalendarPrevious>
-          <CalendarHeading />
-          <CalendarNext aria-label="The month after">
+          </Calendar.Previous>
+          <Calendar.Heading />
+          <Calendar.Next
+            aria-label="The month after"
+          >
             <Text>›</Text>
-          </CalendarNext>
+          </Calendar.Next>
         </View>
-        <CalendarDays>
-          <CalendarWeek>
-            <CalendarDay style={styles.day} />
-          </CalendarWeek>
-        </CalendarDays>
-      </DatePickerPopup>
-    </DatePicker>
+        <Calendar.Days>
+          <Calendar.Week>
+            <Calendar.Day
+              style={styles.day}
+            />
+          </Calendar.Week>
+        </Calendar.Days>
+      </DatePicker.Popup>
+    </DatePicker.Root>
   )
 }
 ```
 
-It is a [`Popover`](/docs/ui/popover) with a [`Calendar`](/docs/ui/calendar) in it, and a value. What goes in the `DatePickerPopup` is what goes in a `Calendar`, with none around it: the picker has the `min`, the `max` and the rest. `DatePicker` draws nothing itself.
+It is a [`Popover`](/docs/ui/popover) with a [`Calendar`](/docs/ui/calendar) in it, and a value. What goes in the `DatePicker.Popup` is what goes in a `Calendar.Root`, with none around it: the picker has the `min`, the `max` and the rest. `DatePicker.Root` draws nothing itself.
 
 A date is written as `'2026-12-26'`, without a time. Leave `value` out and the picker keeps its own. With `value`, a press chooses nothing unless `onChange` stores what it gets, which is `null` for a date that was cleared.
 
@@ -112,34 +112,29 @@ The calendar closes once a date is chosen, and the keyboard goes back to the tri
 
 ## How a date is written
 
-The `DatePickerValue` has the date in it as short as `Dec 26, 2026`, in the language of the device if the app has [a polyfill for `Intl`](/docs/reference/globals). The `placeholder` is there while nothing is chosen, at half the strength of the text unless it has a `placeholderColor`. To write the date another way, put a function in it:
+The `DatePicker.Value` has the date in it as short as `Dec 26, 2026`, in the language of the device if the app has [a polyfill for `Intl`](/docs/reference/globals). The `placeholder` is there while nothing is chosen, at half the strength of the text unless it has a `placeholderColor`. To write the date another way, put a function in it:
 
 ```tsx
-import { DatePickerValue } from '@react-gpui/ui'
+import { DatePicker } from '@react-gpui/ui'
 
 export function Written() {
   return (
-    <DatePickerValue>
+    <DatePicker.Value>
       {(date) => date.replaceAll('-', '/')}
-    </DatePickerValue>
+    </DatePicker.Value>
   )
 }
 ```
 
 ## A range
 
-With `range` there are two dates in the value. The calendar stays open until both ends are chosen. A start that has no end yet is let go if the calendar is closed. A function in the `DatePickerValue` gets the start and the end:
+With `range` there are two dates in the value. The calendar stays open until both ends are chosen. A start that has no end yet is let go if the calendar is closed. A function in the `DatePicker.Value` gets the start and the end:
 
 ```tsx
 import {
-  CalendarDay,
-  CalendarDays,
-  CalendarWeek,
+  Calendar,
   type CalendarValue,
   DatePicker,
-  DatePickerPopup,
-  DatePickerTrigger,
-  DatePickerValue,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -148,24 +143,24 @@ export function Stay() {
     useState<CalendarValue<true> | null>(null)
 
   return (
-    <DatePicker
+    <DatePicker.Root
       onChange={(event) =>
         setStay(event.value)
       }
       range
       value={stay}
     >
-      <DatePickerTrigger aria-label="Stay">
-        <DatePickerValue placeholder="When">
+      <DatePicker.Trigger aria-label="Stay">
+        <DatePicker.Value placeholder="When">
           {(start, end) =>
             `${start} to ${end}`
           }
-        </DatePickerValue>
-      </DatePickerTrigger>
-      <DatePickerPopup aria-label="Stay">
-        <CalendarDays>
-          <CalendarWeek>
-            <CalendarDay
+        </DatePicker.Value>
+      </DatePicker.Trigger>
+      <DatePicker.Popup aria-label="Stay">
+        <Calendar.Days>
+          <Calendar.Week>
+            <Calendar.Day
               style={{
                 width: 32,
                 background: {
@@ -173,10 +168,10 @@ export function Stay() {
                 },
               }}
             />
-          </CalendarWeek>
-        </CalendarDays>
-      </DatePickerPopup>
-    </DatePicker>
+          </Calendar.Week>
+        </Calendar.Days>
+      </DatePicker.Popup>
+    </DatePicker.Root>
   )
 }
 ```
@@ -190,9 +185,6 @@ import { Text } from '@react-gpui/core'
 import {
   Button,
   DatePicker,
-  DatePickerPopup,
-  DatePickerTrigger,
-  DatePickerValue,
 } from '@react-gpui/ui'
 import { useState } from 'react'
 
@@ -203,7 +195,7 @@ export function Release() {
   >(null)
 
   return (
-    <DatePicker
+    <DatePicker.Root
       onChange={(event) =>
         setDate(event.value)
       }
@@ -213,10 +205,14 @@ export function Release() {
       open={open}
       value={date}
     >
-      <DatePickerTrigger aria-label="Release">
-        <DatePickerValue placeholder="No date" />
-      </DatePickerTrigger>
-      <DatePickerPopup aria-label="Release">
+      <DatePicker.Trigger
+        aria-label="Release"
+      >
+        <DatePicker.Value
+          placeholder="No date"
+        />
+      </DatePicker.Trigger>
+      <DatePicker.Popup aria-label="Release">
         <Button
           onClick={() => {
             setDate('2026-12-31')
@@ -225,13 +221,13 @@ export function Release() {
         >
           <Text>The end of the year</Text>
         </Button>
-      </DatePickerPopup>
-    </DatePicker>
+      </DatePicker.Popup>
+    </DatePicker.Root>
   )
 }
 ```
 
-A date cannot be typed in a `DatePicker`, and it has no time. Put an [`Input`](/docs/ui/input) beside it for the first, which sets the same `value` once there is a whole date in it, and a [`TimeField`](/docs/ui/time-field) for the second.
+A date cannot be typed in a `DatePicker`, and it has no time. Put a [`TextField`](/docs/ui/text-field) beside it for the first, which sets the same `value` once there is a whole date in it, and a [`TimeField`](/docs/ui/time-field) for the second.
 
 ## Keys
 
@@ -253,25 +249,25 @@ The trigger has the role `ComboBox`, says whether it is open, and has the whole 
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### DatePicker
+### DatePicker.Root
 
-<Props of="DatePickerProps" />
+<Props of="DatePickerRootProps" />
 
-### DatePickerTrigger
+### DatePicker.Trigger
 
 <Props of="DatePickerTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### DatePickerValue
+### DatePicker.Value
 
 <Props of="DatePickerValueProps" without="Interactions AccessibilityProps Moves" />
 
-### DatePickerPopup
+### DatePicker.Popup
 
 <Props of="DatePickerPopupProps" without="Interactions AccessibilityProps Moves" />
 
 ## Handle
 
-What a `ref` on a `DatePickerTrigger` gives
+What a `ref` on a `DatePicker.Trigger` gives
 
 <Props of="FocusHandle" />
 

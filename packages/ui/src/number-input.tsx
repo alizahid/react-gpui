@@ -4,7 +4,7 @@ import type { RefObject } from 'react'
 import { createContext, useImperativeHandle, useRef, useState } from 'react'
 import type { ControlProps, GroupProps, Handler, States } from './control'
 import { Part, useControlled, useFrom } from './control'
-import type { InputEvent, InputProps } from './input'
+import type { TextFieldEvent, TextFieldProps } from './text-field'
 
 export interface NumberInputEvent {
   type: 'change' | 'submit'
@@ -12,7 +12,7 @@ export interface NumberInputEvent {
   value: number | null
 }
 
-export interface NumberInputProps extends GroupProps {
+export interface NumberInputRootProps extends GroupProps {
   /** The number it starts with, when it has no `value`. */
   defaultValue?: number | null
   /** Turns off the field and the buttons. */
@@ -94,10 +94,10 @@ function read(text: string) {
 
 /**
  * A number that is typed, or changed by the arrow keys and by buttons. In it go a
- * `NumberInputField` and, where the app wants them, a `NumberInputIncrement` and a
- * `NumberInputDecrement`.
+ * `NumberInput.Field` and, where the app wants them, a `NumberInput.Increment` and a
+ * `NumberInput.Decrement`.
  */
-export function NumberInput({
+export function NumberInputRoot({
   children,
   defaultValue = null,
   disabled,
@@ -110,7 +110,7 @@ export function NumberInput({
   step = 1,
   value: given,
   ...props
-}: NumberInputProps) {
+}: NumberInputRootProps) {
   const [value, setValue] = useControlled<number | null>(given, defaultValue)
   // What was typed, where that is not how the number is written: `1.50`, or `-`.
   const [typed, setTyped] = useState<string | null>(null)
@@ -176,7 +176,7 @@ export function NumberInput({
 }
 
 export type NumberInputFieldProps = Omit<
-  InputProps,
+  TextFieldProps,
   | 'defaultValue'
   | 'disabled'
   | 'invalid'
@@ -189,10 +189,10 @@ export type NumberInputFieldProps = Omit<
 >
 
 const NativeField = requireNativeComponent<
-  Omit<InputProps, 'onChange' | 'onSubmit'> & {
-    onChange: Handler<InputEvent>
+  Omit<TextFieldProps, 'onChange' | 'onSubmit'> & {
+    onChange: Handler<TextFieldEvent>
     onStep: Handler<{ by: number }>
-    onSubmit: Handler<InputEvent>
+    onSubmit: Handler<TextFieldEvent>
     step?: number
   }
 >('ui.number-input-field')
@@ -206,7 +206,7 @@ export function NumberInputField({
   ref,
   ...props
 }: NumberInputFieldProps) {
-  const number = useFrom(InNumber, 'NumberInputField', 'a NumberInput')
+  const number = useFrom(InNumber, 'NumberInput.Field', 'a NumberInput.Root')
 
   useImperativeHandle(ref, () => number.field.current as FocusHandle, [
     number.field,
@@ -245,7 +245,7 @@ const NativeButton = requireNativeComponent<
 >('ui.number-input-button')
 
 function useStep(by: 1 | -1, part: string) {
-  const number = useFrom(InNumber, part, 'a NumberInput')
+  const number = useFrom(InNumber, part, 'a NumberInput.Root')
   const { max, min, value } = number
   const end = by > 0 ? max : min
   const there = value !== null && end !== undefined && (end - value) * by <= 0
@@ -264,7 +264,7 @@ function useStep(by: 1 | -1, part: string) {
  * the field.
  */
 export function NumberInputIncrement(props: NumberInputButtonProps) {
-  return <NativeButton {...props} {...useStep(1, 'NumberInputIncrement')} />
+  return <NativeButton {...props} {...useStep(1, 'NumberInput.Increment')} />
 }
 
 /**
@@ -272,5 +272,5 @@ export function NumberInputIncrement(props: NumberInputButtonProps) {
  * the field.
  */
 export function NumberInputDecrement(props: NumberInputButtonProps) {
-  return <NativeButton {...props} {...useStep(-1, 'NumberInputDecrement')} />
+  return <NativeButton {...props} {...useStep(-1, 'NumberInput.Decrement')} />
 }

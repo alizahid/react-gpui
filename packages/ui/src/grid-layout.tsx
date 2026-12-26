@@ -18,7 +18,7 @@ export interface GridArea {
    * @default 1
    */
   colSpan?: number
-  /** The `id` of the `GridItem` it is for. */
+  /** The `id` of the `GridLayout.Item` it is for. */
   id: string
   /**
    * Stays where it is: it is not moved, resized or pushed, and the others go around it.
@@ -54,7 +54,7 @@ export interface GridLayoutEvent<Area extends GridArea = GridArea> {
   type: 'change'
 }
 
-export interface GridLayoutProps<Area extends GridArea = GridArea>
+export interface GridLayoutRootProps<Area extends GridArea = GridArea>
   extends Omit<GroupProps, 'disabled'> {
   /**
    * Where the boxes are. With it the grid is controlled: they move only if `onChange` stores it.
@@ -103,7 +103,7 @@ type Place = Required<
 >
 
 const Native = requireNativeComponent<
-  Omit<GridLayoutProps, 'defaultAreas' | 'onChange'> & {
+  Omit<GridLayoutRootProps, 'defaultAreas' | 'onChange'> & {
     onChange: Handler<{ areas: Place[]; type: 'change' }>
   }
 >('ui.grid-layout')
@@ -138,17 +138,17 @@ const known = ({
 
 /**
  * Boxes on a grid, which are moved and resized by the pointer or by the arrow keys while the others
- * make room. In it go a `GridItem` for each, right in it and not in a `<View>`, and a
- * `GridPlaceholder` if there is to be one.
+ * make room. In it go a `GridLayout.Item` for each, right in it and not in a `<View>`, and a
+ * `GridLayout.Placeholder` if there is to be one.
  *
  * It is as tall as its rows. The `gap` of its style is what is between the boxes, in pixels.
  */
-export function GridLayout<Area extends GridArea = GridArea>({
+export function GridLayoutRoot<Area extends GridArea = GridArea>({
   areas: given,
   defaultAreas = [],
   onChange,
   ...props
-}: GridLayoutProps<Area>) {
+}: GridLayoutRootProps<Area>) {
   const [areas, setAreas] = useControlled(given, defaultAreas)
 
   return (
@@ -168,26 +168,26 @@ export function GridLayout<Area extends GridArea = GridArea>({
   )
 }
 
-export interface GridItemProps extends Omit<ControlProps, DragProps> {
+export interface GridLayoutItemProps extends Omit<ControlProps, DragProps> {
   /** Which of the `areas` is its own. Without one of that `id` it does not show. */
   id: string
 }
 
 const NativeItem = requireNativeComponent<
-  GridItemProps &
+  GridLayoutItemProps &
     States & { onDrag: Handler<{ dragging: boolean; type: 'drag' }> }
 >('ui.grid-item')
 
 /**
  * One of the boxes. It is dragged by any part of it that takes no press itself, or by its
- * `GridDragHandle` if there is one in it, and is `:dragging` then. Give it an `aria-label`.
+ * `GridLayout.DragHandle` if there is one in it, and is `:dragging` then. Give it an `aria-label`.
  */
-export function GridItem(props: GridItemProps) {
+export function GridLayoutItem(props: GridLayoutItemProps) {
   return <NativeItem {...props} {...useDragging(props.disabled)} />
 }
 
 /** What its box is dragged by, such as a title. The rest of the box does not drag it then. */
-export const GridDragHandle = requireNativeComponent<ViewProps>(
+export const GridLayoutDragHandle = requireNativeComponent<ViewProps>(
   'ui.grid-drag-handle'
 )
 
@@ -195,11 +195,11 @@ export const GridDragHandle = requireNativeComponent<ViewProps>(
  * What its box is resized by. It is in the corner that moves, unless its style puts it somewhere
  * else, and as large as its style makes it. A box without one keeps its size.
  */
-export const GridResizeHandle = requireNativeComponent<ViewProps>(
+export const GridLayoutResizeHandle = requireNativeComponent<ViewProps>(
   'ui.grid-resize-handle'
 )
 
 /** Where a box that is moved or resized would go. The grid says where it is. */
-export const GridPlaceholder = requireNativeComponent<ViewProps>(
+export const GridLayoutPlaceholder = requireNativeComponent<ViewProps>(
   'ui.grid-placeholder'
 )

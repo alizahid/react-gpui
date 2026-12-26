@@ -35,50 +35,21 @@ import {
 import { storage, useStorage } from '@react-gpui/storage'
 import {
   Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  AccordionTrigger,
   Avatar,
-  AvatarFallback,
-  AvatarImage,
   Checkbox,
-  CheckboxIndicator,
   Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-  Input,
   Link,
   Pagination,
   Popover,
-  PopoverClose,
-  PopoverPopup,
   Progress,
-  ProgressIndicator,
-  ProgressTrack,
   paginate,
-  Radio,
   RadioGroup,
-  RadioIndicator,
   Slider,
-  SliderIndicator,
-  SliderThumb,
-  SliderTrack,
   Switch,
-  SwitchThumb,
-  SwitchTrack,
-  Tab,
-  TabList,
   Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TabPanel,
   Tabs,
-  Textarea,
+  TextArea,
+  TextField,
   Toggle,
   ToggleGroup,
   Toolbar,
@@ -596,7 +567,7 @@ function DragAndDrop() {
 const files = ['notes.txt', 'photo.png', 'report.pdf']
 const actions = ['Open', 'Rename', 'Duplicate']
 
-// A context menu is a `<Popover>` at the place `onContextMenu` gives: where the right button was
+// A context menu is a `Popover` at the place `onContextMenu` gives: where the right button was
 // pressed, or the left one with Control held on macOS. The toolbar in it has the arrow keys go from
 // one item to the next, and its `role` keeps it from a screen reader.
 function ContextMenus() {
@@ -652,8 +623,8 @@ function ContextMenus() {
           press outside. The `key` makes them two menus, so that the new one stays. */}
       {menu ? (
         <Anchored key={`${menu.x}, ${menu.y}`} position={menu}>
-          <Popover onChange={() => setMenu(null)} open>
-            <PopoverPopup
+          <Popover.Root onChange={() => setMenu(null)} open>
+            <Popover.Popup
               align="start"
               aria-label={menu.file}
               role="Menu"
@@ -678,9 +649,9 @@ function ContextMenus() {
                 ],
               }}
             >
-              <Toolbar orientation="vertical" role="GenericContainer">
+              <Toolbar.Root orientation="vertical" role="GenericContainer">
                 {actions.map((action) => (
-                  <PopoverClose
+                  <Popover.Close
                     key={action}
                     onClick={() => setLast(`${action} ${menu.file}`)}
                     role="MenuItem"
@@ -699,11 +670,11 @@ function ContextMenus() {
                     }}
                   >
                     <Text>{action}</Text>
-                  </PopoverClose>
+                  </Popover.Close>
                 ))}
-              </Toolbar>
-            </PopoverPopup>
-          </Popover>
+              </Toolbar.Root>
+            </Popover.Popup>
+          </Popover.Root>
         </Anchored>
       ) : null}
     </Card>
@@ -1322,7 +1293,7 @@ function Fields() {
           gap: 12,
         }}
       >
-        <Input
+        <TextField
           onChange={(event) => setName(event.value.slice(0, 12))}
           // A ref on a field or a view can move the keyboard: Return here sends it on.
           onSubmit={(event) => {
@@ -1334,7 +1305,7 @@ function Fields() {
           value={name}
         />
         {/* Without a `value` a field keeps its own text. */}
-        <Input
+        <TextField
           onSubmit={(event) =>
             setSent(`Sent a password of ${event.value.length} characters`)
           }
@@ -1344,7 +1315,7 @@ function Fields() {
           style={style}
         />
         {/* A disabled field takes no typing or clicks, and Tab passes over it. */}
-        <Input
+        <TextField
           defaultValue="Disabled"
           disabled
           style={{
@@ -1362,7 +1333,7 @@ function Fields() {
         </Text>
       </View>
       {/* With `autoResize` it grows with its text, here up to five rows. */}
-      <Textarea
+      <TextArea
         autoResize
         defaultValue={
           'Return starts a new line here.\nCommand and Return sends it.'
@@ -1457,22 +1428,22 @@ function Choices() {
   return (
     <Card title="choices">
       {/* Neither on nor off while some are chosen and some are not. A press chooses all. */}
-      <Checkbox
+      <Checkbox.Root
         checked={chosen.length === toppings.length}
         indeterminate={chosen.length > 0 && chosen.length < toppings.length}
         onChange={(event) => setChosen(event.checked ? toppings : [])}
         style={parts.row}
       >
-        <CheckboxIndicator style={parts.box}>
+        <Checkbox.Indicator style={parts.box}>
           {chosen.length > 0 ? (
             <Icon
               d={chosen.length === toppings.length ? icons.Done : icons.Some}
               size={12}
             />
           ) : null}
-        </CheckboxIndicator>
+        </Checkbox.Indicator>
         <Text>Everything</Text>
-      </Checkbox>
+      </Checkbox.Root>
       <View
         style={{
           gap: spacing.sm,
@@ -1480,7 +1451,7 @@ function Choices() {
         }}
       >
         {toppings.map((topping) => (
-          <Checkbox
+          <Checkbox.Root
             checked={chosen.includes(topping)}
             key={topping}
             onChange={(event) =>
@@ -1492,17 +1463,17 @@ function Choices() {
             }
             style={parts.row}
           >
-            <CheckboxIndicator style={parts.box}>
+            <Checkbox.Indicator style={parts.box}>
               {chosen.includes(topping) ? (
                 <Icon d={icons.Done} size={12} />
               ) : null}
-            </CheckboxIndicator>
+            </Checkbox.Indicator>
             <Text>{topping}</Text>
-          </Checkbox>
+          </Checkbox.Root>
         ))}
       </View>
       {/* Without a value each keeps its own. The arrow keys choose the next. */}
-      <RadioGroup
+      <RadioGroup.Root
         defaultValue="card"
         orientation="horizontal"
         style={{
@@ -1510,13 +1481,13 @@ function Choices() {
         }}
       >
         {['Card', 'Cash', 'Cheque'].map((way) => (
-          <Radio
+          <RadioGroup.Item
             disabled={way === 'Cheque'}
             key={way}
             style={parts.row}
             value={way.toLowerCase()}
           >
-            <RadioIndicator
+            <RadioGroup.Indicator
               style={{
                 ...parts.box,
                 borderRadius: 8,
@@ -1528,15 +1499,15 @@ function Choices() {
               }}
             />
             <Text>{way}</Text>
-          </Radio>
+          </RadioGroup.Item>
         ))}
-      </RadioGroup>
-      <Switch
+      </RadioGroup.Root>
+      <Switch.Root
         checked={door}
         onChange={(event) => setDoor(event.checked)}
         style={parts.row}
       >
-        <SwitchTrack
+        <Switch.Track
           style={{
             width: 36,
             height: 20,
@@ -1548,7 +1519,7 @@ function Choices() {
             },
           }}
         >
-          <SwitchThumb
+          <Switch.Thumb
             // The app keeps `checked` here, so the thumb can be pulled across by it.
             spring={{
               damping: 40,
@@ -1566,9 +1537,9 @@ function Choices() {
               left: 0,
             }}
           />
-        </SwitchTrack>
+        </Switch.Track>
         <Text>Leave it at the door</Text>
-      </Switch>
+      </Switch.Root>
       <ToggleGroup
         defaultValue={['M']}
         style={{
@@ -1615,7 +1586,7 @@ function Amounts() {
     <Card title="amounts">
       <Text>Volume {volume}</Text>
       {/* All of the slider takes a press, so it is taller than its track. */}
-      <Slider
+      <Slider.Root
         aria-label="Volume"
         onChange={(event) => setVolume(event.value)}
         style={{
@@ -1623,16 +1594,16 @@ function Amounts() {
         }}
         value={volume}
       >
-        <SliderTrack style={track}>
-          <SliderIndicator style={filled} />
-        </SliderTrack>
-        <SliderThumb style={thumb} />
-      </Slider>
+        <Slider.Track style={track}>
+          <Slider.Indicator style={filled} />
+        </Slider.Track>
+        <Slider.Thumb style={thumb} />
+      </Slider.Root>
       <Text>
         From £{price[0]} to £{price[1]}
       </Text>
       {/* Two values are a range, and it has a thumb for each. */}
-      <Slider
+      <Slider.Root
         onChange={(event) => setPrice(event.value)}
         step={5}
         style={{
@@ -1640,28 +1611,28 @@ function Amounts() {
         }}
         value={price}
       >
-        <SliderTrack style={track}>
-          <SliderIndicator style={filled} />
-        </SliderTrack>
-        <SliderThumb aria-label="Lowest price" style={thumb} />
-        <SliderThumb aria-label="Highest price" style={thumb} />
-      </Slider>
-      <Progress aria-label="As far as the volume" value={volume}>
-        <ProgressTrack
+        <Slider.Track style={track}>
+          <Slider.Indicator style={filled} />
+        </Slider.Track>
+        <Slider.Thumb aria-label="Lowest price" style={thumb} />
+        <Slider.Thumb aria-label="Highest price" style={thumb} />
+      </Slider.Root>
+      <Progress.Root aria-label="As far as the volume" value={volume}>
+        <Progress.Track
           style={{
             ...track,
             height: 8,
             borderRadius: 4,
           }}
         >
-          <ProgressIndicator
+          <Progress.Indicator
             style={{
               ...filled,
               borderRadius: 4,
             }}
           />
-        </ProgressTrack>
-      </Progress>
+        </Progress.Track>
+      </Progress.Root>
       <View
         style={{
           flexDirection: 'row',
@@ -1670,7 +1641,7 @@ function Amounts() {
       >
         {/* The second picture cannot be loaded, so its initials stay. */}
         {[logo, 'https://example.invalid/ada.png'].map((src) => (
-          <Avatar
+          <Avatar.Root
             aria-label="Ada Lovelace"
             key={src}
             style={{
@@ -1680,16 +1651,16 @@ function Amounts() {
               background: colors.border,
             }}
           >
-            <AvatarImage
+            <Avatar.Image
               src={src}
               style={{
                 borderRadius: 20,
               }}
             />
-            <AvatarFallback>
+            <Avatar.Fallback>
               <Text>AL</Text>
-            </AvatarFallback>
-          </Avatar>
+            </Avatar.Fallback>
+          </Avatar.Root>
         ))}
       </View>
     </Card>
@@ -1708,20 +1679,20 @@ function Sections() {
 
   return (
     <Card title="sections">
-      <Tabs
+      <Tabs.Root
         defaultValue="about"
         style={{
           gap: spacing.md,
         }}
       >
-        <TabList
+        <Tabs.List
           aria-label="Sections"
           style={{
             gap: spacing.md,
           }}
         >
           {['about', 'source'].map((name) => (
-            <Tab
+            <Tabs.Tab
               key={name}
               style={{
                 paddingY: spacing.sm,
@@ -1735,26 +1706,26 @@ function Sections() {
               value={name}
             >
               <Text>{name}</Text>
-            </Tab>
+            </Tabs.Tab>
           ))}
-        </TabList>
-        <TabPanel value="about">
+        </Tabs.List>
+        <Tabs.Panel value="about">
           {/* One item is open at a time, unless the accordion is `multiple`. */}
-          <Accordion
+          <Accordion.Root
             style={{
               gap: spacing.sm,
             }}
           >
             {Object.entries(answers).map(([question, answer]) => (
-              <AccordionItem
+              <Accordion.Item
                 key={question}
                 style={{
                   gap: spacing.sm,
                 }}
                 value={question}
               >
-                <AccordionHeader>
-                  <AccordionTrigger
+                <Accordion.Header>
+                  <Accordion.Trigger
                     style={{
                       ...parts.row,
                       justifyContent: 'space-between',
@@ -1762,9 +1733,9 @@ function Sections() {
                   >
                     <Text>{question}</Text>
                     <Icon d={icons.More} />
-                  </AccordionTrigger>
-                </AccordionHeader>
-                <AccordionPanel>
+                  </Accordion.Trigger>
+                </Accordion.Header>
+                <Accordion.Panel>
                   <Text
                     style={{
                       color: colors.muted,
@@ -1772,12 +1743,12 @@ function Sections() {
                   >
                     {answer}
                   </Text>
-                </AccordionPanel>
-              </AccordionItem>
+                </Accordion.Panel>
+              </Accordion.Item>
             ))}
-          </Accordion>
-        </TabPanel>
-        <TabPanel value="source">
+          </Accordion.Root>
+        </Tabs.Panel>
+        <Tabs.Panel value="source">
           <Link href="https://react-gpui.dev">
             <Text
               style={{
@@ -1791,17 +1762,17 @@ function Sections() {
               react-gpui.dev
             </Text>
           </Link>
-        </TabPanel>
-      </Tabs>
+        </Tabs.Panel>
+      </Tabs.Root>
       {/* One thing that opens in place, with no others that close as it does. */}
-      <Collapsible
+      <Collapsible.Root
         onChange={(event) => setMore(event.open)}
         open={more}
         style={{
           gap: spacing.sm,
         }}
       >
-        <CollapsibleTrigger
+        <Collapsible.Trigger
           style={{
             ...parts.row,
             justifyContent: 'space-between',
@@ -1809,8 +1780,8 @@ function Sections() {
         >
           <Text>{more ? 'Less' : 'More'}</Text>
           <Icon d={more ? icons.Less : icons.More} />
-        </CollapsibleTrigger>
-        <CollapsiblePanel>
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
           <Text
             style={{
               color: colors.muted,
@@ -1818,8 +1789,8 @@ function Sections() {
           >
             The panel is only there while it is open.
           </Text>
-        </CollapsiblePanel>
-      </Collapsible>
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </Card>
   )
 }
@@ -1856,38 +1827,38 @@ function Paged() {
 
   return (
     <Card title="a table, by the page">
-      <Table aria-label="How far each planet is from the sun">
-        <TableCaption
+      <Table.Root aria-label="How far each planet is from the sun">
+        <Table.Caption
           style={{
             paddingBottom: spacing.sm,
             color: colors.muted,
           }}
         >
           <Text>One au is as far as the earth is.</Text>
-        </TableCaption>
-        <TableHeader>
-          <TableRow style={row}>
-            <TableHead style={wide}>
+        </Table.Caption>
+        <Table.Header>
+          <Table.Row style={row}>
+            <Table.Head style={wide}>
               <Text>Planet</Text>
-            </TableHead>
-            <TableHead>
+            </Table.Head>
+            <Table.Head>
               <Text>Distance</Text>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+            </Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {planets.slice((page - 1) * size, page * size).map(([name, far]) => (
-            <TableRow key={name} style={row}>
-              <TableCell style={wide}>
+            <Table.Row key={name} style={row}>
+              <Table.Cell style={wide}>
                 <Text>{name}</Text>
-              </TableCell>
-              <TableCell>
+              </Table.Cell>
+              <Table.Cell>
                 <Text>{far} au</Text>
-              </TableCell>
-            </TableRow>
+              </Table.Cell>
+            </Table.Row>
           ))}
-        </TableBody>
-      </Table>
+        </Table.Body>
+      </Table.Root>
       <Pagination
         style={{
           flexDirection: 'row',

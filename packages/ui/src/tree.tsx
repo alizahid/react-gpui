@@ -67,7 +67,7 @@ export interface TreeItemInfo<Item extends TreeNode = TreeNode> {
   selected: boolean
 }
 
-export interface TreeProps<Item extends TreeNode>
+export interface TreeRootProps<Item extends TreeNode>
   extends Omit<ControlProps, 'children' | 'onKeyDown' | 'ref'>,
     Pick<ViewProps, 'onScroll'> {
   /** The `id` of each item that starts open, when it has no `expanded`. */
@@ -102,12 +102,12 @@ export interface TreeProps<Item extends TreeNode>
   onSelect?: (event: TreeSelectEvent, app: Application) => void
   /**
    * Whether a press on an item opens and closes it, beside selecting it. Without it that is for the
-   * arrow keys and a `TreeItemTrigger`.
+   * arrow keys and a `Tree.ItemTrigger`.
    * @default true
    */
   openOnPress?: boolean
   ref?: Ref<TreeHandle>
-  /** What is drawn for an item: a `TreeItem`. It is called for those near the ones that show. */
+  /** What is drawn for an item: a `Tree.Item`. It is called for those near the ones that show. */
   renderItem: (info: TreeItemInfo<Item>) => ReactNode
   /**
    * The `id` of each item that is selected. With it a press selects nothing unless `onSelect` stores
@@ -116,7 +116,9 @@ export interface TreeProps<Item extends TreeNode>
   selected?: string[]
 }
 
-/** What a `ref` on a `<Tree>` gives you. As the `target` of a `Scrollbar` it is its list. */
+/**
+ * What a `ref` on a `<Tree.Root>` gives you. As the `target` of a `Scrollbar.Root` it is its list.
+ */
 export interface TreeHandle extends FocusHandle {
   /**
    * Opens all that the item is in, and scrolls to it: to the `start`, the `center` or the `end` of
@@ -202,9 +204,9 @@ const PAUSE = 1000
 
 /**
  * Items in items, in rows of one height that open and close, such as the files of a folder. Only
- * those near the ones that show are rendered. `renderItem` returns a `TreeItem` for each.
+ * those near the ones that show are rendered. `renderItem` returns a `Tree.Item` for each.
  */
-export function Tree<Item extends TreeNode>({
+export function TreeRoot<Item extends TreeNode>({
   defaultExpanded = NONE,
   defaultSelected = NONE,
   disabled = false,
@@ -221,7 +223,7 @@ export function Tree<Item extends TreeNode>({
   renderItem,
   selected: givenSelected,
   ...props
-}: TreeProps<Item>) {
+}: TreeRootProps<Item>) {
   const window = useWindow()
   const tree = useRef<FocusHandle>(null)
   const list = useRef<UniformListHandle>(null)
@@ -634,7 +636,7 @@ const NativeItem = requireNativeComponent<
 export function TreeItem(props: TreeItemProps) {
   const { active, acts, highlighted, info, row } = useFrom(
     InRow,
-    'TreeItem',
+    'Tree.Item',
     'what renderItem draws'
   )
   const { branch, depth, disabled, item, open, selected } = info
@@ -663,7 +665,7 @@ export function TreeItem(props: TreeItemProps) {
  * `:open` is for while it is open, and `:disabled` for in an item that cannot be opened.
  */
 export function TreeItemTrigger({ onClick, ...props }: ViewProps) {
-  const { acts, info } = useFrom(InRow, 'TreeItemTrigger', 'a TreeItem')
+  const { acts, info } = useFrom(InRow, 'Tree.ItemTrigger', 'a Tree.Item')
 
   return (
     <Part

@@ -8,7 +8,7 @@ import { flat, partsOf } from './children'
 import type { FigureProps, NativeFigureProps } from './figure'
 import { ChartTooltip, Figure, lost } from './figure'
 
-export interface RadarChartProps<Row extends object = object>
+export interface RadarChartRootProps<Row extends object = object>
   extends FigureProps {
   /** The rows, in their order. */
   data: readonly Row[]
@@ -19,8 +19,8 @@ export interface RadarChartProps<Row extends object = object>
   x?: keyof Row & string
 }
 
-export interface ChartProps<Row extends object = object>
-  extends RadarChartProps<Row> {
+export interface ChartRootProps<Row extends object = object>
+  extends RadarChartRootProps<Row> {
   /**
    * How far the bars of a row are from each other, in pixels.
    * @default 0
@@ -187,34 +187,34 @@ const some = (rows: readonly unknown[], most = 100) =>
 
 /** A line through what the rows have in one field. */
 export function ChartLine(_: ChartLineProps): ReactNode {
-  throw lost('ChartLine')
+  throw lost('Line')
 }
 
 /** What is under a line, down to nothing or to the area it is on top of. */
 export function ChartArea(_: ChartAreaProps): ReactNode {
-  throw lost('ChartArea')
+  throw lost('Area')
 }
 
 /** A bar for each row. */
 export function ChartBar<Row extends object>(_: ChartBarProps<Row>): ReactNode {
-  throw lost('ChartBar')
+  throw lost('Bar')
 }
 
 /** What is written along the bottom of a chart, or around a round one. */
 export function ChartXAxis<Value extends ChartValue>(
   _: ChartAxisProps<Value>
 ): ReactNode {
-  throw lost('ChartXAxis')
+  throw lost('XAxis')
 }
 
 /** What is written up the side of a chart, or from the middle of a round one. */
 export function ChartYAxis(_: ChartAxisProps<number>): ReactNode {
-  throw lost('ChartYAxis')
+  throw lost('YAxis')
 }
 
 /** Lines behind the data, at the ticks of an axis. */
 export function ChartGrid(_: ChartGridProps): ReactNode {
-  throw lost('ChartGrid')
+  throw lost('Grid')
 }
 
 const KINDS = new Map<unknown, Mark['kind']>([
@@ -401,7 +401,7 @@ function Plot({
   round,
   x,
   ...props
-}: ChartProps & { round: boolean }) {
+}: ChartRootProps & { round: boolean }) {
   const children = flat(given)
   const marks = children.flatMap((child) => {
     const kind = kindOf(child)
@@ -475,15 +475,17 @@ function Plot({
 }
 
 /** Lines, areas and bars of the same rows, on two axes. */
-export function Chart<Row extends object>(props: ChartProps<Row>) {
-  return <Plot {...(props as unknown as ChartProps)} round={false} />
+export function ChartRoot<Row extends object>(props: ChartRootProps<Row>) {
+  return <Plot {...(props as unknown as ChartRootProps)} round={false} />
 }
 
 /** Lines and areas of the same rows, around a middle. */
-export function RadarChart<Row extends object>(props: RadarChartProps<Row>) {
+export function RadarChartRoot<Row extends object>(
+  props: RadarChartRootProps<Row>
+) {
   if (flat(props.children).some((child) => kindOf(child) === 'bar')) {
-    throw new Error('a <RadarChart> has no bars')
+    throw new Error('a <RadarChart.Root> has no bars')
   }
 
-  return <Plot {...(props as unknown as RadarChartProps)} round />
+  return <Plot {...(props as unknown as RadarChartRootProps)} round />
 }

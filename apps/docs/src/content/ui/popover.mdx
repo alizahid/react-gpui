@@ -6,10 +6,8 @@ import {
   Text,
 } from '@react-gpui/core'
 import {
-  Input,
   Popover,
-  PopoverPopup,
-  PopoverTrigger,
+  TextField,
 } from '@react-gpui/ui'
 
 const styles = StyleSheet.create({
@@ -42,13 +40,13 @@ const styles = StyleSheet.create({
 
 export function Rename() {
   return (
-    <Popover>
-      <PopoverTrigger
+    <Popover.Root>
+      <Popover.Trigger
         style={styles.trigger}
       >
         <Text>Rename</Text>
-      </PopoverTrigger>
-      <PopoverPopup
+      </Popover.Trigger>
+      <Popover.Popup
         align="start"
         animation={{
           duration: 150,
@@ -59,32 +57,32 @@ export function Rename() {
         style={styles.popup}
       >
         <Text>A new name</Text>
-        <Input
+        <TextField
           aria-label="A new name"
           style={styles.input}
         />
-      </PopoverPopup>
-    </Popover>
+      </Popover.Popup>
+    </Popover.Root>
   )
 }
 ```
 
-`Popover` draws nothing itself, so its trigger is where it would be without one. A `Popover` has one trigger.
+`Popover.Root` draws nothing itself, so its trigger is where it would be without one. A `Popover` has one trigger.
 
 Leave `open` out and it keeps whether it is open, starting closed unless it has `defaultOpen`. With `open`, it opens and closes only if `onChange` stores what it gets.
 
-`PopoverPopup` is there only while it is open, and is drawn over the rest of the window. What is inside it starts again each time, so keep what is typed there in the state of something around the `Popover`. It has the colour and the font of what it is in, as anything else there does.
+`Popover.Popup` is there only while it is open, and is drawn over the rest of the window. What is inside it starts again each time, so keep what is typed there in the state of something around the `Popover.Root`. It has the colour and the font of what it is in, as anything else there does.
 
 ## Where it is
 
 It is at one `side` of its trigger, `offset` pixels from it, and `align` says which of its edges is in line with the trigger's. When there is no room for it at that side and more at the other, it is at the other. It stays inside the window, and is never bigger than that: give it an `overflow` to have it scroll. It follows the trigger as that moves.
 
-Without a `PopoverTrigger` it is beside the view the `Popover` is in.
+Without a `Popover.Trigger` it is beside the view the `Popover.Root` is in.
 
 ## What closes it
 
 - Its trigger, by a press.
-- A `PopoverClose`, which is a [`Button`](/docs/ui/button), after its own `onClick`.
+- A `Popover.Close`, which is a [`Button`](/docs/ui/button), after its own `onClick`.
 - Escape. Only what was opened last closes, and what is around it does not hear the key.
 - A press anywhere else, which is heard by what it is on too. A press in another popover, dialog or [`<Anchored>`](/docs/components/anchored) inside this one is not outside it.
 - Tab, past the last thing in it or back past the first.
@@ -99,7 +97,7 @@ Tab goes from the end of it to what comes after its trigger. The window behind i
 
 ## Animation
 
-The `animation` of a `PopoverPopup` runs as it opens, as the sample does. There is none as it closes: it is gone at once.
+The `animation` of a `Popover.Popup` runs as it opens, as the sample does. There is none as it closes: it is gone at once.
 
 ## Screen readers
 
@@ -109,25 +107,25 @@ The trigger is a button, named by the text in it. On Windows it also says whethe
 
 As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
 
-### Popover
+### Popover.Root
 
-<Props of="PopoverProps" />
+<Props of="PopoverRootProps" />
 
-### PopoverTrigger
+### Popover.Trigger
 
 <Props of="PopoverTriggerProps" without="Interactions AccessibilityProps Moves" />
 
-### PopoverPopup
+### Popover.Popup
 
 <Props of="PopoverPopupProps" without="Interactions AccessibilityProps Moves" />
 
-### PopoverClose
+### Popover.Close
 
 It takes what a [`Button`](/docs/ui/button) does.
 
 ## Handle
 
-What a `ref` on a `PopoverTrigger` or a `PopoverClose` gives
+What a `ref` on a `Popover.Trigger` or a `Popover.Close` gives
 
 <Props of="FocusHandle" />
 

@@ -5,7 +5,7 @@ import { flat, isPart, partsOf } from './children'
 import type { FigureProps, NativeFigureProps } from './figure'
 import { ChartTooltip, Figure, lost } from './figure'
 
-export interface SankeyChartProps extends FigureProps {
+export interface SankeyChartRootProps extends FigureProps {
   /**
    * How far the nodes of a column are from each other, in pixels.
    * @default 8
@@ -18,13 +18,13 @@ export interface SankeyChartProps extends FigureProps {
   nodeWidth?: number
 }
 
-export interface SankeyNodeProps {
+export interface SankeyChartNodeProps {
   /**
    * What it is filled with.
    * @default the colour of the chart's text
    */
   fill?: Background
-  /** What a `SankeyLink` calls it. */
+  /** What a `SankeyChart.Link` calls it. */
   id: string
   /**
    * What is written beside it.
@@ -33,7 +33,7 @@ export interface SankeyNodeProps {
   label?: string
 }
 
-export interface SankeyLinkProps {
+export interface SankeyChartLinkProps {
   /**
    * What it is filled with.
    * @default the colour of the chart's text, seen through
@@ -62,27 +62,29 @@ const NativeSankey = requireNativeComponent<NativeFigureProps & Own>(
   'ui.sankey-chart'
 )
 
-/** Somewhere that a `SankeyLink` comes from or goes to. It is as high as what they carry. */
-export function SankeyNode(_: SankeyNodeProps): ReactNode {
-  throw lost('SankeyNode', 'SankeyChart')
+/** Somewhere that a `SankeyChart.Link` comes from or goes to. It is as high as what they carry. */
+export function SankeyChartNode(_: SankeyChartNodeProps): ReactNode {
+  throw lost('Node')
 }
 
-/** What goes from one `SankeyNode` to another. */
-export function SankeyLink(_: SankeyLinkProps): ReactNode {
-  throw lost('SankeyLink', 'SankeyChart')
+/** What goes from one `SankeyChart.Node` to another. */
+export function SankeyChartLink(_: SankeyChartLinkProps): ReactNode {
+  throw lost('Link')
 }
 
 /** What cannot be drawn is the app's mistake, and is told as one. */
 function check(
-  nodes: readonly SankeyNodeProps[],
-  links: readonly SankeyLinkProps[]
+  nodes: readonly SankeyChartNodeProps[],
+  links: readonly SankeyChartLinkProps[]
 ) {
   const ids = new Set(nodes.map(({ id }) => id))
 
   for (const { source, target } of links) {
     for (const id of [source, target]) {
       if (!ids.has(id)) {
-        throw new Error(`a <SankeyLink> has no <SankeyNode> called "${id}"`)
+        throw new Error(
+          `a <SankeyChart.Link> has no <SankeyChart.Node> called "${id}"`
+        )
       }
     }
   }
@@ -100,21 +102,24 @@ function check(
 
   if (left[0]) {
     throw new Error(
-      `a <SankeyChart> goes one way, and "${left[0].source}" comes back to itself`
+      `a <SankeyChart.Root> goes one way, and "${left[0].source}" comes back to itself`
     )
   }
 }
 
-/** What flows from where to where: a `SankeyNode` for each place, and a `SankeyLink` for each flow. */
-export function SankeyChart({
+/**
+ * What flows from where to where: a `SankeyChart.Node` for each place, and a `SankeyChart.Link` for
+ * each flow.
+ */
+export function SankeyChartRoot({
   children: given,
   gap,
   nodeWidth,
   ...props
-}: SankeyChartProps) {
+}: SankeyChartRootProps) {
   const children = flat(given)
-  const nodes = partsOf(children, SankeyNode).map((node) => node.props)
-  const links = partsOf(children, SankeyLink).map((link) => link.props)
+  const nodes = partsOf(children, SankeyChartNode).map((node) => node.props)
+  const links = partsOf(children, SankeyChartLink).map((link) => link.props)
   const [tooltip] = partsOf(children, ChartTooltip)
 
   check(nodes, links)
@@ -159,8 +164,8 @@ export function SankeyChart({
       {children.filter(
         (child) =>
           !(
-            isPart(child, SankeyNode) ||
-            isPart(child, SankeyLink) ||
+            isPart(child, SankeyChartNode) ||
+            isPart(child, SankeyChartLink) ||
             isPart(child, ChartTooltip)
           )
       )}

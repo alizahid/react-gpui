@@ -29,12 +29,12 @@ const cities = [
 
 const Cities = ({ mark }: { mark: string }) =>
   cities.map(([value, name]) => (
-    <ui.SelectItem aria-label={`${mark} ${value}`} key={value} value={value}>
+    <ui.Select.Item aria-label={`${mark} ${value}`} key={value} value={value}>
       <Text>{name}</Text>
-      <ui.SelectItemIndicator aria-label={`${mark} ${value} mark`}>
+      <ui.Select.ItemIndicator aria-label={`${mark} ${value} mark`}>
         <Text>x</Text>
-      </ui.SelectItemIndicator>
-    </ui.SelectItem>
+      </ui.Select.ItemIndicator>
+    </ui.Select.Item>
   ))
 
 let add: (city: string) => void = () => undefined
@@ -44,7 +44,7 @@ function Stored() {
   const [value, setValue] = useState<string | null>('ber')
 
   return (
-    <ui.Select
+    <ui.Select.Root
       onChange={(event) => {
         tell(event, { openUrl: tell })
 
@@ -54,11 +54,11 @@ function Stored() {
       }}
       value={value}
     >
-      <ui.SelectTrigger aria-label="stored" />
-      <ui.SelectPopup aria-label="stored list">
+      <ui.Select.Trigger aria-label="stored" />
+      <ui.Select.Popup aria-label="stored list">
         {Cities({ mark: 'stored' })}
-      </ui.SelectPopup>
-    </ui.Select>
+      </ui.Select.Popup>
+    </ui.Select.Root>
   )
 }
 
@@ -69,7 +69,7 @@ function Chips() {
   add = (city) => setFound((all) => [...all, city])
 
   return (
-    <ui.Combobox
+    <ui.Combobox.Root
       aria-label="chips"
       filter={false}
       multiple
@@ -82,15 +82,15 @@ function Chips() {
           {city}
         </Text>
       ))}
-      <ui.ComboboxInput aria-label="chips field" />
-      <ui.ComboboxPopup aria-label="chips list">
+      <ui.Combobox.Input aria-label="chips field" />
+      <ui.Combobox.Popup aria-label="chips list">
         {found.map((city) => (
-          <ui.ComboboxItem key={city} value={city}>
+          <ui.Combobox.Item key={city} value={city}>
             <Text>{city}</Text>
-          </ui.ComboboxItem>
+          </ui.Combobox.Item>
         ))}
-      </ui.ComboboxPopup>
-    </ui.Combobox>
+      </ui.Combobox.Popup>
+    </ui.Combobox.Root>
   )
 }
 
@@ -99,7 +99,7 @@ function Free() {
   const [text, setText] = useState('')
 
   return (
-    <ui.Combobox
+    <ui.Combobox.Root
       freeText
       onChange={tell}
       onTextChange={(event) => {
@@ -108,13 +108,13 @@ function Free() {
       }}
       text={text}
     >
-      <ui.ComboboxInput aria-label="free field" onSubmit={tell} />
-      <ui.ComboboxPopup aria-label="free list">
-        <ui.ComboboxItem value="ams">
+      <ui.Combobox.Input aria-label="free field" onSubmit={tell} />
+      <ui.Combobox.Popup aria-label="free list">
+        <ui.Combobox.Item value="ams">
           <Text>Amsterdam</Text>
-        </ui.ComboboxItem>
-      </ui.ComboboxPopup>
-    </ui.Combobox>
+        </ui.Combobox.Item>
+      </ui.Combobox.Popup>
+    </ui.Combobox.Root>
   )
 }
 
@@ -136,71 +136,71 @@ function Off() {
 
   return (
     <>
-      <ui.Select disabled={off} onOpenChange={tell}>
-        <ui.SelectTrigger aria-label="turned" />
-        <ui.SelectPopup aria-label="turned list" />
-      </ui.Select>
-      <ui.Combobox aria-label="turned box" disabled={off} invalid>
-        <ui.ComboboxInput aria-label="turned field" />
-        <ui.ComboboxPopup aria-label="turned box list">
-          <ui.ComboboxItem value="osl">
+      <ui.Select.Root disabled={off} onOpenChange={tell}>
+        <ui.Select.Trigger aria-label="turned" />
+        <ui.Select.Popup aria-label="turned list" />
+      </ui.Select.Root>
+      <ui.Combobox.Root aria-label="turned box" disabled={off} invalid>
+        <ui.Combobox.Input aria-label="turned field" />
+        <ui.Combobox.Popup aria-label="turned box list">
+          <ui.Combobox.Item value="osl">
             <Text>{oslo}</Text>
-          </ui.ComboboxItem>
-        </ui.ComboboxPopup>
-      </ui.Combobox>
+          </ui.Combobox.Item>
+        </ui.Combobox.Popup>
+      </ui.Combobox.Root>
     </>
   )
 }
 
 const app = (
   <>
-    <ui.Select onChange={tell} onOpenChange={tell}>
-      <ui.SelectTrigger aria-label="city">
-        <ui.SelectValue aria-label="city value" placeholder="A city" />
-      </ui.SelectTrigger>
-      <ui.SelectPopup aria-label="city list">
-        <ui.SelectGroup testID="group">
-          <ui.SelectGroupLabel>
+    <ui.Select.Root onChange={tell} onOpenChange={tell}>
+      <ui.Select.Trigger aria-label="city">
+        <ui.Select.Value aria-label="city value" placeholder="A city" />
+      </ui.Select.Trigger>
+      <ui.Select.Popup aria-label="city list">
+        <ui.Select.Group testID="group">
+          <ui.Select.GroupLabel>
             <Text>Near</Text>
-          </ui.SelectGroupLabel>
+          </ui.Select.GroupLabel>
           {Cities({ mark: 'city' })}
-        </ui.SelectGroup>
-        <ui.SelectSeparator aria-label="line" />
-        <ui.SelectItem disabled value="bas">
+        </ui.Select.Group>
+        <ui.Select.Separator aria-label="line" />
+        <ui.Select.Item disabled value="bas">
           <Text>Basel</Text>
-        </ui.SelectItem>
-        <ui.SelectItem text="Cairo" value="cai">
+        </ui.Select.Item>
+        <ui.Select.Item text="Cairo" value="cai">
           <Text>In Egypt</Text>
-        </ui.SelectItem>
-      </ui.SelectPopup>
-    </ui.Select>
+        </ui.Select.Item>
+      </ui.Select.Popup>
+    </ui.Select.Root>
     <Stored />
-    <ui.Select defaultOpen defaultValue={['ams']} multiple onChange={tell}>
-      <ui.SelectTrigger aria-label="several">
-        <ui.SelectValue aria-label="several value" />
-      </ui.SelectTrigger>
-      <ui.SelectPopup aria-label="several list">
+    <ui.Select.Root defaultOpen defaultValue={['ams']} multiple onChange={tell}>
+      <ui.Select.Trigger aria-label="several">
+        <ui.Select.Value aria-label="several value" />
+      </ui.Select.Trigger>
+      <ui.Select.Popup aria-label="several list">
         {Cities({ mark: 'several' })}
-      </ui.SelectPopup>
-    </ui.Select>
-    <ui.Select defaultOpen disabled invalid>
-      <ui.SelectTrigger aria-label="off" />
-      <ui.SelectPopup aria-label="off list" />
-    </ui.Select>
-    <ui.Combobox
+      </ui.Select.Popup>
+    </ui.Select.Root>
+    <ui.Select.Root defaultOpen disabled invalid>
+      <ui.Select.Trigger aria-label="off" />
+      <ui.Select.Popup aria-label="off list" />
+    </ui.Select.Root>
+    <ui.Combobox.Root
       aria-label="town"
       defaultValue="ber"
       onChange={tell}
       onOpenChange={tell}
       onTextChange={tell}
     >
-      <ui.ComboboxInput aria-label="town field" onSubmit={tell} />
-      <ui.ComboboxTrigger aria-label="town button" />
-      <ui.ComboboxPopup aria-label="town list">
+      <ui.Combobox.Input aria-label="town field" onSubmit={tell} />
+      <ui.Combobox.Trigger aria-label="town button" />
+      <ui.Combobox.Popup aria-label="town list">
         {Cities({ mark: 'town' })}
-        <ui.ComboboxEmpty aria-label="town none" />
-      </ui.ComboboxPopup>
-    </ui.Combobox>
+        <ui.Combobox.Empty aria-label="town none" />
+      </ui.Combobox.Popup>
+    </ui.Combobox.Root>
     <Chips />
     <Free />
     <Off />

@@ -3,7 +3,7 @@
 
 import type { ViewHandle } from '@react-gpui/core'
 import { App, AppState, render, Text, View, Window } from '@react-gpui/core'
-import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import { Scrollbar, TextField } from '@react-gpui/ui'
 import {
   focusManager,
   QueryClient,
@@ -55,12 +55,12 @@ function Scroll({ children, gap }: { children: ReactNode; gap?: number }) {
       <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
         {children}
       </View>
-      <Scrollbar
+      <Scrollbar.Root
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
         target={view}
       >
-        <ScrollbarThumb style={{ borderRadius: 3, background: '#94a3b8' }} />
-      </Scrollbar>
+        <Scrollbar.Thumb style={{ borderRadius: 3, background: '#94a3b8' }} />
+      </Scrollbar.Root>
     </View>
   )
 }
@@ -92,7 +92,7 @@ function Feed() {
       <Text style={{ color: '#94a3b8' }}>
         {`Live: ${live.status} ${live.data?.data.n ?? ''}`}
       </Text>
-      <Input
+      <TextField
         onChange={(event) => setTitle(event.value)}
         placeholder="New post"
         style={surface}

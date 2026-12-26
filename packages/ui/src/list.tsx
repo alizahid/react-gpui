@@ -218,7 +218,7 @@ export function Item({ children, ...props }: ItemProps) {
     selected: useFrom(
       Chosen,
       'An item',
-      'the popup of a Select or a Combobox'
+      'a Select.Popup or a Combobox.Popup'
     ).includes(props.value),
   }
 
@@ -257,7 +257,7 @@ export function ListPopup({ align = 'start', ...props }: ListPopupProps) {
   const { anchor, change, choose, chosen, looks, multiple, open } = useFrom(
     InChoices,
     'A popup of items',
-    'a Select or a Combobox'
+    'a Select.Root or a Combobox.Root'
   )
 
   return open ? (

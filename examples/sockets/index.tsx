@@ -2,7 +2,7 @@
 // They need `bun run server` beside the app.
 import type { ViewHandle } from '@react-gpui/core'
 import { App, render, Text, View, Window } from '@react-gpui/core'
-import { Input, Scrollbar, ScrollbarThumb } from '@react-gpui/ui'
+import { Scrollbar, TextField } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Socket } from 'socket.io-client'
@@ -49,12 +49,14 @@ function Scroll({ children, gap }: { children: ReactNode; gap?: number }) {
       <View ref={view} style={{ flex: 1, gap, overflow: 'scroll' }}>
         {children}
       </View>
-      <Scrollbar
+      <Scrollbar.Root
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 6 }}
         target={view}
       >
-        <ScrollbarThumb style={{ borderRadius: 3, background: colors.muted }} />
-      </Scrollbar>
+        <Scrollbar.Thumb
+          style={{ borderRadius: 3, background: colors.muted }}
+        />
+      </Scrollbar.Root>
     </View>
   )
 }
@@ -108,7 +110,7 @@ function Chat() {
           <Text key={key}>{`${from.slice(0, 4)}: ${message}`}</Text>
         ))}
       </Scroll>
-      <Input
+      <TextField
         onChange={(event) => setDraft(event.value)}
         onSubmit={send}
         placeholder="Message"

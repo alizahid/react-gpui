@@ -20,7 +20,7 @@ export interface ResizablePanelEvent {
   type: 'release' | 'resize'
 }
 
-export interface ResizableProps extends Omit<GroupProps, 'disabled'> {
+export interface ResizableRootProps extends Omit<GroupProps, 'disabled'> {
   /**
    * The way the panels go: in a row, or in a column.
    * @default 'horizontal'
@@ -30,12 +30,13 @@ export interface ResizableProps extends Omit<GroupProps, 'disabled'> {
 
 /**
  * Panels in a row or a column, whose sizes are changed by the handles between them. In it go a
- * `ResizablePanel` for each and a `ResizableHandle` between each two, right in it and not in a
+ * `Resizable.Panel` for each and a `Resizable.Handle` between each two, right in it and not in a
  * `<View>`.
  *
  * It fills what it is in, unless its style gives it another size.
  */
-export const Resizable = requireNativeComponent<ResizableProps>('ui.resizable')
+export const ResizableRoot =
+  requireNativeComponent<ResizableRootProps>('ui.resizable')
 
 export interface ResizablePanelProps
   extends Omit<

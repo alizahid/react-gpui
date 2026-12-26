@@ -2,11 +2,7 @@ export const description = 'A picture of someone, or their initials without one'
 
 ```tsx
 import { Text } from '@react-gpui/core'
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@react-gpui/ui'
+import { Avatar } from '@react-gpui/ui'
 
 export function Person({
   name,
@@ -16,7 +12,7 @@ export function Person({
   photo?: string
 }) {
   return (
-    <Avatar
+    <Avatar.Root
       aria-label={name}
       role="Image"
       style={{
@@ -27,20 +23,20 @@ export function Person({
       }}
     >
       {photo ? (
-        <AvatarImage
+        <Avatar.Image
           src={photo}
           style={{ borderRadius: 20 }}
         />
       ) : null}
-      <AvatarFallback aria-hidden>
+      <Avatar.Fallback aria-hidden>
         <Text>{[...name][0]}</Text>
-      </AvatarFallback>
-    </Avatar>
+      </Avatar.Fallback>
+    </Avatar.Root>
   )
 }
 ```
 
-The `AvatarFallback` is there until the picture is loaded, and stays if there is no picture or it cannot be read. When `src` changes, it is back until the next one is loaded. It can hold anything, and is in the middle of the avatar.
+The `Avatar.Fallback` is there until the picture is loaded, and stays if there is no picture or it cannot be read. When `src` changes, it is back until the next one is loaded. It can hold anything, and is in the middle of the avatar.
 
 A picture from the web needs [`@react-gpui/networking`](/docs/packages/networking). Without it the fallback stays.
 
@@ -52,4 +48,4 @@ A screen reader is told nothing of an avatar by itself, and reads the initials a
 
 ## Props
 
-`Avatar` and `AvatarFallback` take what a [`<View>`](/docs/components/view) does. `AvatarImage` takes what an [`<Image>`](/docs/components/image) does, and its `objectFit` is `cover` unless you give it another.
+`Avatar.Root` and `Avatar.Fallback` take what a [`<View>`](/docs/components/view) does. `Avatar.Image` takes what an [`<Image>`](/docs/components/image) does, and its `objectFit` is `cover` unless you give it another.

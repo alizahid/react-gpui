@@ -1,7 +1,7 @@
 // What a date picker shows of what is chosen, what each choice comes to, and what closes it.
 
 import assert from 'node:assert/strict'
-import type { DatePickerProps } from '../src/index'
+import type { DatePickerRootProps } from '../src/index'
 import {
   find,
   heard,
@@ -22,25 +22,25 @@ function Days<Range extends boolean = false>({
   name,
   write,
   ...picker
-}: DatePickerProps<Range> & {
+}: DatePickerRootProps<Range> & {
   name: string
   write?: (start: string, end: string) => string
 }) {
   return (
-    <ui.DatePicker {...picker} onChange={tell} onOpenChange={tell}>
-      <ui.DatePickerTrigger aria-label={name}>
-        <ui.DatePickerValue aria-label={`${name} value`} placeholder="Pick">
+    <ui.DatePicker.Root {...picker} onChange={tell} onOpenChange={tell}>
+      <ui.DatePicker.Trigger aria-label={name}>
+        <ui.DatePicker.Value aria-label={`${name} value`} placeholder="Pick">
           {write}
-        </ui.DatePickerValue>
-      </ui.DatePickerTrigger>
-      <ui.DatePickerPopup aria-label={`${name} popup`} side="right">
-        <ui.CalendarDays>
-          <ui.CalendarWeek>
-            {({ date }) => <ui.CalendarDay aria-label={`${name} ${date}`} />}
-          </ui.CalendarWeek>
-        </ui.CalendarDays>
-      </ui.DatePickerPopup>
-    </ui.DatePicker>
+        </ui.DatePicker.Value>
+      </ui.DatePicker.Trigger>
+      <ui.DatePicker.Popup aria-label={`${name} popup`} side="right">
+        <ui.Calendar.Days>
+          <ui.Calendar.Week>
+            {({ date }) => <ui.Calendar.Day aria-label={`${name} ${date}`} />}
+          </ui.Calendar.Week>
+        </ui.Calendar.Days>
+      </ui.DatePicker.Popup>
+    </ui.DatePicker.Root>
   )
 }
 

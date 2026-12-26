@@ -23,19 +23,19 @@ function Kept() {
 
   return (
     <>
-      <ui.Checkbox
+      <ui.Checkbox.Root
         aria-label="refused"
         checked={false}
         onChange={(event, app) => tell(event, app)}
       />
-      <ui.Checkbox
+      <ui.Checkbox.Root
         aria-label="stored"
         checked={on}
         indeterminate={!on}
         onChange={(event) => setOn(event.checked)}
       >
-        <ui.CheckboxIndicator aria-label="mark" />
-      </ui.Checkbox>
+        <ui.Checkbox.Indicator aria-label="mark" />
+      </ui.Checkbox.Root>
     </>
   )
 }
@@ -45,15 +45,15 @@ function Half() {
   const [value, setValue] = useState(0.5)
 
   return (
-    <ui.Slider
+    <ui.Slider.Root
       max={1}
       onChange={(event) => setValue(Math.min(event.value, 0.5))}
       onRelease={tell}
       step={0.1}
       value={value}
     >
-      <ui.SliderThumb aria-label="half" />
-    </ui.Slider>
+      <ui.Slider.Thumb aria-label="half" />
+    </ui.Slider.Root>
   )
 }
 
@@ -64,21 +64,21 @@ function Picture() {
   show = setSrc
 
   return (
-    <ui.Avatar>
-      {src ? <ui.AvatarImage aria-label="picture" src={src} /> : null}
-      <ui.AvatarFallback aria-label="initials" />
-    </ui.Avatar>
+    <ui.Avatar.Root>
+      {src ? <ui.Avatar.Image aria-label="picture" src={src} /> : null}
+      <ui.Avatar.Fallback aria-label="initials" />
+    </ui.Avatar.Root>
   )
 }
 
 const all = (
   <>
     <Kept />
-    <ui.Switch aria-label="switch" defaultChecked onChange={tell}>
-      <ui.SwitchTrack aria-label="track">
-        <ui.SwitchThumb aria-label="thumb" />
-      </ui.SwitchTrack>
-    </ui.Switch>
+    <ui.Switch.Root aria-label="switch" defaultChecked onChange={tell}>
+      <ui.Switch.Track aria-label="track">
+        <ui.Switch.Thumb aria-label="thumb" />
+      </ui.Switch.Track>
+    </ui.Switch.Root>
     <ui.Toggle aria-label="alone" value="alone" />
     <ui.ToggleGroup defaultValue={['left']} onChange={tell}>
       <ui.Toggle aria-label="left" value="left" />
@@ -99,44 +99,48 @@ const all = (
         <ui.Toggle aria-label="toggle in two" value="x" />
       </ui.ToggleGroup>
     </ui.ToggleGroup>
-    <ui.RadioGroup disabled>
-      <ui.RadioGroup>
-        <ui.Radio aria-label="radio in two" value="x" />
-      </ui.RadioGroup>
-    </ui.RadioGroup>
-    <ui.RadioGroup defaultValue="a" onChange={tell}>
-      <ui.Radio aria-label="a" value="a">
-        <ui.RadioIndicator aria-label="dot" />
-      </ui.Radio>
-      <ui.Radio aria-label="b" value="b" />
-    </ui.RadioGroup>
-    <ui.Tabs defaultValue="one" onChange={tell}>
-      <ui.TabList>
-        <ui.Tab aria-label="tab one" value="one" />
-        <ui.Tab aria-label="tab two" value="two" />
-      </ui.TabList>
-      <ui.TabPanel aria-label="panel one" value="one" />
-      <ui.TabPanel aria-label="panel two" value="two" />
-    </ui.Tabs>
-    <ui.Collapsible defaultOpen onChange={tell}>
-      <ui.CollapsibleTrigger aria-label="less" />
-      <ui.CollapsiblePanel aria-label="more" />
-    </ui.Collapsible>
+    <ui.RadioGroup.Root disabled>
+      <ui.RadioGroup.Root>
+        <ui.RadioGroup.Item aria-label="radio in two" value="x" />
+      </ui.RadioGroup.Root>
+    </ui.RadioGroup.Root>
+    <ui.RadioGroup.Root defaultValue="a" onChange={tell}>
+      <ui.RadioGroup.Item aria-label="a" value="a">
+        <ui.RadioGroup.Indicator aria-label="dot" />
+      </ui.RadioGroup.Item>
+      <ui.RadioGroup.Item aria-label="b" value="b" />
+    </ui.RadioGroup.Root>
+    <ui.Tabs.Root defaultValue="one" onChange={tell}>
+      <ui.Tabs.List>
+        <ui.Tabs.Tab aria-label="tab one" value="one" />
+        <ui.Tabs.Tab aria-label="tab two" value="two" />
+      </ui.Tabs.List>
+      <ui.Tabs.Panel aria-label="panel one" value="one" />
+      <ui.Tabs.Panel aria-label="panel two" value="two" />
+    </ui.Tabs.Root>
+    <ui.Collapsible.Root defaultOpen onChange={tell}>
+      <ui.Collapsible.Trigger aria-label="less" />
+      <ui.Collapsible.Panel aria-label="more" />
+    </ui.Collapsible.Root>
     {[false, true].map((multiple) => (
-      <ui.Accordion key={`${multiple}`} multiple={multiple} onChange={tell}>
+      <ui.Accordion.Root
+        key={`${multiple}`}
+        multiple={multiple}
+        onChange={tell}
+      >
         {['x', 'y'].map((value) => (
-          <ui.AccordionItem
+          <ui.Accordion.Item
             aria-label={`${value} ${multiple}`}
             key={value}
             value={value}
           >
-            <ui.AccordionHeader aria-label={`header ${value} ${multiple}`}>
-              <ui.AccordionTrigger aria-label={`open ${value} ${multiple}`} />
-            </ui.AccordionHeader>
-            <ui.AccordionPanel aria-label={`panel ${value} ${multiple}`} />
-          </ui.AccordionItem>
+            <ui.Accordion.Header aria-label={`header ${value} ${multiple}`}>
+              <ui.Accordion.Trigger aria-label={`open ${value} ${multiple}`} />
+            </ui.Accordion.Header>
+            <ui.Accordion.Panel aria-label={`panel ${value} ${multiple}`} />
+          </ui.Accordion.Item>
         ))}
-      </ui.Accordion>
+      </ui.Accordion.Root>
     ))}
     <ui.Link
       aria-label="broken"
@@ -152,43 +156,43 @@ const all = (
     >
       <Text>Read</Text>
     </ui.Link>
-    <ui.Slider
+    <ui.Slider.Root
       defaultValue={0.3}
       max={1}
       onChange={tell}
       onRelease={tell}
       step={0.1}
     >
-      <ui.SliderTrack aria-label="line">
-        <ui.SliderIndicator aria-label="filled" />
-      </ui.SliderTrack>
-      <ui.SliderThumb aria-label="volume" />
-    </ui.Slider>
+      <ui.Slider.Track aria-label="line">
+        <ui.Slider.Indicator aria-label="filled" />
+      </ui.Slider.Track>
+      <ui.Slider.Thumb aria-label="volume" />
+    </ui.Slider.Root>
     <Half />
-    <ui.Slider aria-label="price" defaultValue={[2, 8]} onChange={tell}>
-      <ui.SliderThumb />
-      <ui.SliderThumb aria-label="most" />
-    </ui.Slider>
+    <ui.Slider.Root aria-label="price" defaultValue={[2, 8]} onChange={tell}>
+      <ui.Slider.Thumb />
+      <ui.Slider.Thumb aria-label="most" />
+    </ui.Slider.Root>
     {[undefined, 5, -1, 40, Number.NaN].map((value) => (
-      <ui.Progress
+      <ui.Progress.Root
         aria-label={`done ${value}`}
         key={`${value}`}
         max={20}
         value={value}
       >
-        <ui.ProgressIndicator
+        <ui.Progress.Indicator
           aria-label={`bar ${value}`}
           style={{ width: { ':indeterminate': '30%' } }}
         />
-      </ui.Progress>
+      </ui.Progress.Root>
     ))}
-    <ui.Progress aria-label="of nobody knows" max={Number.NaN} value={5}>
-      <ui.ProgressIndicator aria-label="none" />
-    </ui.Progress>
+    <ui.Progress.Root aria-label="of nobody knows" max={Number.NaN} value={5}>
+      <ui.Progress.Indicator aria-label="none" />
+    </ui.Progress.Root>
     <Picture />
-    <ui.Table aria-label="table">
-      <ui.TableRow aria-label="row" />
-    </ui.Table>
+    <ui.Table.Root aria-label="table">
+      <ui.Table.Row aria-label="row" />
+    </ui.Table.Root>
   </>
 )
 
