@@ -98,7 +98,10 @@ pub fn background(value: &Json) -> Option<Background> {
 
 /// A length as its number and its unit: `"50%"` has `%`.
 fn measure(text: &str) -> Option<(f32, &str)> {
-    let unit = text.find(|letter: char| letter.is_alphabetic() || letter == '%')?;
+    // From the end: `6e-15px` has a letter in its number.
+    let unit = text
+        .trim_end_matches(|letter: char| letter.is_alphabetic() || letter == '%')
+        .len();
 
     Some((text[..unit].trim().parse().ok()?, &text[unit..]))
 }
@@ -296,6 +299,8 @@ mod tests {
             ),
             json!({ "opacity": 0.5, "size": { "width": "20%" } })
         );
+        // What JavaScript has of a sine that should be nothing.
+        assert_eq!(mix(&json!("1e-7px"), &json!("100px"), 0.25), json!("25px"));
         // Past its end, as a spring goes.
         assert_eq!(mix(&json!("10px"), &json!("20px"), 1.5), json!("25px"));
         // A colour is four channels, and stops at its ends.
