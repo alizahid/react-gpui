@@ -432,14 +432,14 @@ export function Place() {
 | Right, Left | otherwise the next question, if this one is answered or skipped, and the one before |
 | Space | chooses, or lets go with `multiple` |
 | Return | goes on from a choice that is chosen, or from what is typed |
-| Command with Return, Control with Return on Windows and Linux | goes on from anywhere in it |
+| Command with Return, Control with Return on Windows and Linux | goes on from anywhere in it but another field |
 | A letter or a number | chooses, with `shortcuts` |
 
 Where one can be chosen, the arrow keys choose as they go. In the field, Up and Down go on only while it is empty, and all else is typed.
 
 With `shortcuts` as `letters`, A is for the first choice that is not `disabled`, and with `numbers` it is 1. There are 26 of one and 9 of the other. The function in the `QuestionnaireChoices` gets the `shortcut` of each choice, to draw it.
 
-Something else in the question, such as a `Slider`, has its own keys first.
+Something else in the question, such as a `Slider` or a field of your own, has its own keys first.
 
 ## Screen readers
 

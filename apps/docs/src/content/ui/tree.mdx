@@ -90,7 +90,7 @@ A press on an item selects it, and opens or closes it if it can be. With `openOn
 
 Leave `expanded` and `selected` out and the tree keeps them. `defaultExpanded` and `defaultSelected` are what it starts with. With them, nothing opens or is selected unless `onExpandedChange` and `onSelect` store what they get. Both are lists of ids. What is open inside something that is closed is open again with it.
 
-`onSelect` is called for an item that is selected already too, so it is where to open a file.
+`onSelect` is called for an item that is selected already too, so it is where to open a file. With `multiple` it is called for a range and for all of them too, so open a file there only when one is selected.
 
 All rows are as high as the first, as in a [`<UniformList>`](/docs/components/uniform-list), which is what draws them. The tree needs a height from its style or from what is around it.
 
