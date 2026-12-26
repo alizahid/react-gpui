@@ -132,4 +132,6 @@ export async function upload() {
 }
 ```
 
-Its `text()` and `arrayBuffer()` read the file, and `exists` says if it is there.
+## Read a file
+
+The `File` that the package exports reads one too: `await new File(path).text()`, or `arrayBuffer()` for its bytes. `exists` says if it is there.

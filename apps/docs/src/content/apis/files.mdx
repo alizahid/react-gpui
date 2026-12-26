@@ -31,6 +31,8 @@ What `Files.pick` resolves to, one for each that was chosen
 
 <Props of="PickedFile" />
 
+To read one, give its `path` to the `File` of [`@react-gpui/networking`](/docs/packages/networking#read-a-file): `await new File(path).text()`.
+
 ## Pick options
 
 What `Files.pick` takes

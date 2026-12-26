@@ -31,7 +31,7 @@
       "pattern": "\\.png$"
     },
     "scheme": {
-      "description": "The start of the links that open the app, without the `://`: `notes` for `notes://today`. One, or a list of them.",
+      "description": "The start of the links that open the app on macOS, without the `://`: `notes` for `notes://today`. One, or a list of them.",
       "type": ["string", "array"],
       "pattern": "^[a-z][a-z0-9+.-]*$",
       "items": {

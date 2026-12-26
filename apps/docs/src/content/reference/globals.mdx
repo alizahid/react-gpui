@@ -59,4 +59,4 @@ TypeScript learns of these globals from `react-gpui-env.d.ts`, which `react-gpui
 - `localStorage`, `sessionStorage` and `indexedDB`. Give libraries [a storage adapter](/docs/guides/libraries#storage).
 - `FileList`
 - `__DEV__`. Use `process.env.NODE_ENV`.
-- Node's modules, such as `fs` and `path`. Write a [native module](/docs/packages/native-modules) for what needs the system.
+- Node's modules, such as `fs` and `path`. `@react-gpui/networking` can [read a file](/docs/packages/networking#read-a-file). Write a [native module](/docs/packages/native-modules) for what else needs the system.

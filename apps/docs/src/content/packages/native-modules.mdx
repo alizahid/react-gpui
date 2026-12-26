@@ -2,7 +2,7 @@ export const description = 'Write part of an app in Rust and call it from JavaSc
 
 A native module is a package with two halves: a Rust crate that does the work, and a JavaScript file that calls it. Installing the package is all an app does. react-gpui finds the crates among the app's dependencies and builds a host with them in it.
 
-Write one when you need something JavaScript cannot do, such as reading files, using a system API or a Rust library, or heavy work that would hold up the interface.
+Write one when you need something JavaScript cannot do, such as writing files, using a system API or a Rust library, or heavy work that would hold up the interface.
 
 You need [Rust](https://rustup.rs) on every system, macOS included, and on [Windows](/docs/installation#windows) and [Linux](/docs/installation#linux) what building the host needs. An app with a module of its own builds its own host, which takes a few minutes the first time.
 
@@ -672,7 +672,7 @@ pub fn module(
 }
 ```
 
-`call_async` also gets GPUI's `App`, which can do what a GPUI app can, such as opening a URL or using the clipboard. `start` is called once with it, before your app runs. GPUI comes with the host as `react_gpui::gpui`. Do not add your own `gpui` dependency, as its types would not be the host's.
+`call_async` also gets GPUI's `App`, which can do what a GPUI app can, such as opening a URL or using the clipboard. `start` is called once with it, before your app runs, which is the place to bind keys. GPUI comes with the host as `react_gpui::gpui`. Do not add your own `gpui` dependency, as its types would not be the host's.
 
 ## One system at a time
 
@@ -791,6 +791,8 @@ mod tests {
 }
 ```
 
+For one that draws, the `harness` feature of the `react-gpui` crate has a window that is on no screen, to press and to read colours from. The tests in the repository's `packages/ui/native` use it.
+
 ## Sharing a module
 
 A module that more than one app uses is an npm package like any other. Ship the crate's source, not a build of it:
@@ -800,7 +802,7 @@ A module that more than one app uses is an npm package like any other. Ship the 
   "name": "my-module",
   "files": ["index.ts", "native"],
   "peerDependencies": {
-    "@react-gpui/core": "~0.1.0"
+    "@react-gpui/core": "~0.2.0"
   }
 }
 ```
