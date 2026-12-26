@@ -50,6 +50,9 @@ import {
   Input,
   Link,
   Pagination,
+  Popover,
+  PopoverClose,
+  PopoverPopup,
   Progress,
   ProgressIndicator,
   ProgressTrack,
@@ -78,6 +81,7 @@ import {
   Textarea,
   Toggle,
   ToggleGroup,
+  Toolbar,
 } from '@react-gpui/ui'
 import type { ReactNode } from 'react'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -592,8 +596,9 @@ function DragAndDrop() {
 const files = ['notes.txt', 'photo.png', 'report.pdf']
 const actions = ['Open', 'Rename', 'Duplicate']
 
-// A context menu is an `<Anchored>` at the place `onContextMenu` gives: where the right button
-// was pressed, or the left one with Control held on macOS.
+// A context menu is a `<Popover>` at the place `onContextMenu` gives: where the right button was
+// pressed, or the left one with Control held on macOS. The toolbar in it has the arrow keys go from
+// one item to the next, and its `role` keeps it from a screen reader.
 function ContextMenus() {
   const colors = useContext(Colors)
   const [menu, setMenu] = useState<{
@@ -643,59 +648,62 @@ function ContextMenus() {
       >
         {last}
       </Text>
-      {/* A right press on another row is a press outside this: it closes, and that row's
-          `onContextMenu`, which comes after, opens it again there. */}
+      {/* A right press on another row says where its menu goes, and then closes this one, as a
+          press outside. The `key` makes them two menus, so that the new one stays. */}
       {menu ? (
-        <Anchored
-          onMouseDownOut={() => setMenu(null)}
-          position={menu}
-          style={{
-            padding: 4,
-            minWidth: 140,
-            background: colors.background,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 8,
-            boxShadow: [
-              {
-                color: '#00000066',
-                offset: {
-                  x: 0,
-                  y: 4,
-                },
-                blurRadius: 12,
-                spreadRadius: 0,
-                inset: false,
-              },
-            ],
-          }}
-        >
-          {actions.map((action) => (
-            <View
-              key={action}
-              onClick={() => {
-                setLast(`${action} ${menu.file}`)
-                setMenu(null)
-              }}
+        <Anchored key={`${menu.x}, ${menu.y}`} position={menu}>
+          <Popover onChange={() => setMenu(null)} open>
+            <PopoverPopup
+              align="start"
+              aria-label={menu.file}
+              role="Menu"
               style={{
-                paddingX: spacing.sm,
-                paddingY: 6,
-                borderRadius: 4,
-                cursor: 'pointing-hand',
-                background: {
-                  ':hover': colors.brand,
-                },
+                padding: 4,
+                minWidth: 140,
+                background: colors.background,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 8,
+                boxShadow: [
+                  {
+                    color: '#00000066',
+                    offset: {
+                      x: 0,
+                      y: 4,
+                    },
+                    blurRadius: 12,
+                    spreadRadius: 0,
+                    inset: false,
+                  },
+                ],
               }}
             >
-              <Text
-                style={{
-                  color: colors.text,
-                }}
-              >
-                {action}
-              </Text>
-            </View>
-          ))}
+              <Toolbar orientation="vertical" role="GenericContainer">
+                {actions.map((action) => (
+                  <PopoverClose
+                    key={action}
+                    onClick={() => setLast(`${action} ${menu.file}`)}
+                    role="MenuItem"
+                    style={{
+                      justifyContent: 'flex-start',
+                      paddingX: spacing.sm,
+                      paddingY: 6,
+                      borderRadius: 4,
+                      cursor: 'pointing-hand',
+                      background: {
+                        // The first has the keyboard as the menu opens, which `:focus-visible` does
+                        // not show after a press.
+                        ':focus': colors.brand,
+                        ':hover': colors.border,
+                      },
+                    }}
+                  >
+                    <Text>{action}</Text>
+                  </PopoverClose>
+                ))}
+              </Toolbar>
+            </PopoverPopup>
+          </Popover>
         </Anchored>
       ) : null}
     </Card>
