@@ -1200,6 +1200,91 @@ fn what_is_dragged_shows_its_preview_at_the_pointer_or_nothing() {
 }
 
 #[test]
+fn a_drag_is_told_to_be_over_and_escape_ends_it_and_does_nothing_else() {
+    for (escape, dropped, told) in [
+        (false, true, vec!["dragStart", "drop", "dragEnd"]),
+        (false, false, vec!["dragStart", "dragEnd"]),
+        (true, true, vec!["dragStart", "dragEnd"]),
+    ] {
+        let mut window = Harness::new(100., 100.);
+        let mut source = square(20., "#ff0000");
+        let mut target = square(80., "#0000ff");
+
+        source["drag"] = json!(true);
+        source["focusable"] = json!(true);
+        source["events"] = json!(["keyDown"]);
+        target["events"] = json!(if dropped { vec!["drop"] } else { vec![] });
+        window.commit(json!([
+            ["create", 2, "view"],
+            ["props", 2, source],
+            ["create", 3, "view"],
+            ["props", 3, target],
+            ["append", WINDOW, 2],
+            ["append", WINDOW, 3],
+        ]));
+        pull(&mut window);
+
+        if escape {
+            window.key("escape");
+        }
+
+        window.input(MouseUpEvent {
+            position: at(60., 60.),
+            ..MouseUpEvent::default()
+        });
+
+        let heard = window.heard();
+        let types: Vec<_> = heard.iter().map(|event| &event["type"]).collect();
+
+        assert_eq!(types, told, "{escape} {dropped}");
+        assert_eq!(heard.last().unwrap()["id"], 2);
+        // With no drag on, it is a key as any other.
+        window.key("escape");
+        assert_eq!(window.heard()[0]["type"], "keyDown");
+    }
+}
+
+#[test]
+fn a_drag_of_files_that_leaves_the_window_is_over_when_the_system_says_so() {
+    use gpui::{ExternalPaths, FileDropEvent};
+
+    let mut window = Harness::new(100., 100.);
+    let mut source = square(20., "#ff0000");
+
+    source["dragFiles"] = json!(["a.txt"]);
+    window.commit(json!([
+        ["create", 2, "view"],
+        ["props", 2, source],
+        ["append", WINDOW, 2],
+    ]));
+    pull(&mut window);
+    window.heard();
+    window.update(|window, cx| {
+        let out = MouseMoveEvent {
+            position: at(-5., 5.),
+            pressed_button: Some(MouseButton::Left),
+            ..MouseMoveEvent::default()
+        };
+
+        window.dispatch_event(out.to_platform_input(), cx);
+        // GPUI's window for tests asks for the files, but has no system to give the drag to.
+        cx.stop_active_drag(window);
+    });
+    window.draw();
+
+    // It may come back, and go again.
+    window.input(FileDropEvent::Entered {
+        position: at(5., 5.),
+        paths: ExternalPaths::default(),
+    });
+    window.input(FileDropEvent::Exited);
+    assert_eq!(window.heard(), [Json::Null; 0]);
+
+    window.input(FileDropEvent::Ended);
+    assert_eq!(window.heard(), [json!({ "id": 2, "type": "dragEnd" })]);
+}
+
+#[test]
 fn what_is_over_the_window_is_drawn_in_a_tooltip_and_a_drag_preview_that_still_drops() {
     for shown in ["tooltip", "preview"] {
         for (kind, more) in [("view", json!({ "deferred": 1 })), ("anchored", json!({}))] {

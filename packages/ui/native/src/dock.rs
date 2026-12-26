@@ -175,14 +175,7 @@ pub fn dock(node: Node, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex()
         .flex_col()
         .children(contents)
-        .when(drags, |dock| {
-            dock.on_key_down(|event, window, cx| {
-                if event.keystroke.key == "escape" && cx.stop_active_drag(window) {
-                    cx.stop_propagation();
-                }
-            })
-            .child(follow(node, dragged, kept))
-        });
+        .when(drags, |dock| dock.child(follow(node, dragged, kept)));
 
     node.view(dock, window, cx)
 }

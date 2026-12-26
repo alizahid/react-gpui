@@ -90,6 +90,8 @@ It inherits no colour or font from the view. To drag what looks like the view, m
 
 `onDragStart` is called when a drag starts. `onDragMove` is called on a view that takes the drag for every move, wherever in the window the pointer is. Its `bounds` say where the view is, so a list can show where a drop would go.
 
+`onDragEnd` is called on the view that was dragged once the drag is over, wherever it was let go. If it was dropped, `onDrop` comes first. It is the place to take away what you show during a drag. Escape calls a drag off: nothing is dropped, and `onDragEnd` is called.
+
 ## Files
 
 Files dragged in from outside the app go to `onDropFiles`, as absolute paths:

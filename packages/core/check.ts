@@ -900,6 +900,7 @@ assert.deepEqual(
           },
         }),
         dragType: 'task',
+        onDragEnd: (event) => dropped.push('end', event.dragType),
         onDragStart: (event) => dropped.push('start', event.dragType),
       }),
       createElement(View, {
@@ -961,8 +962,15 @@ assert.deepEqual(
     paths: ['/tmp/a.png'],
   })
   assert.equal(dropped[0], task)
-  assert.deepEqual(dropped.slice(1), ['task', 12, ['/tmp/a.png']])
+  assert.deepEqual(dropped.splice(0).slice(1), ['task', 12, ['/tmp/a.png']])
+  // It hears that the drag is over, also when what the drop did has taken it away.
   render(null)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  dispatch({
+    id: source,
+    type: 'dragEnd',
+  })
+  assert.deepEqual(dropped, ['end', 'task'])
 }
 
 // A `StyleSheet` style that takes arguments reaches the host again when they change. It is an

@@ -275,6 +275,9 @@ pub struct State {
     /// The `dragType` of the `<View drag>` last dragged, which while a drag is on is what is in
     /// the air.
     pub dragged: RefCell<Option<String>>,
+    /// The `<View drag>` whose drag JavaScript has not been told the end of, and whether the system
+    /// has that drag, as it has one of files that is out of the window.
+    pub dragging: Cell<Option<(u32, bool)>>,
     /// The scroll state of each view and list that scrolls, or that JavaScript has scrolled: see
     /// [`State::scroll`].
     pub scrolls: RefCell<HashMap<u32, Scroll>>,
@@ -321,6 +324,7 @@ impl Default for State {
             focuses: RefCell::default(),
             wanted: RefCell::default(),
             dragged: RefCell::new(None),
+            dragging: Cell::new(None),
             scrolls: RefCell::default(),
             laid: RefCell::default(),
             raised: RefCell::default(),

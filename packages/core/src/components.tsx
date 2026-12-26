@@ -118,7 +118,7 @@ interface Moves {
 export interface DragEvent {
   /** The `dragType` of the view, if it has one. */
   dragType?: string
-  type: 'dragStart'
+  type: 'dragStart' | 'dragEnd'
   /** The `drag` of the view, as it was when the drag started. */
   value: unknown
 }
@@ -703,7 +703,8 @@ export type ViewProps = Interactions &
      * Makes the view one that can be dragged, and is what it carries: what a view it is dropped
      * on gets as the `value` of its `onDrop`. It can be anything, and `undefined` is no drag.
      * GPUI's `on_drag`: the drag starts when the pointer has moved a little with the left button
-     * held on the view, and ends where the button is let go, on a view that takes it or not.
+     * held on the view, and ends where the button is let go, on a view that takes it or not, or
+     * by Escape.
      */
     drag?: unknown
     /**
@@ -713,12 +714,14 @@ export type ViewProps = Interactions &
      * `external_drag_payload`, which is on macOS and on Wayland.
      */
     dragFiles?: string[]
-    /**
-     * A drag of this view started: the pointer has moved a little with the button held on it.
-     * GPUI does not say when a drag is over: a drop on a view is its `onDrop`, and one let go
-     * over nothing is told to no one.
-     */
+    /** A drag of this view started: the pointer has moved a little with the button held on it. */
     onDragStart?: (event: DragEvent, app: Application) => void
+    /**
+     * A drag of this view is over: it was let go, on a view that took it or anywhere else, also
+     * outside the window, or Escape called it off. If it was dropped, the `onDrop` of that comes
+     * first.
+     */
+    onDragEnd?: (event: DragEvent, app: Application) => void
     /**
      * What follows the pointer while this is dragged. Without one nothing does, and the view
      * itself stays where it is. It is placed as if the view had been picked up where it was

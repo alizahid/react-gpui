@@ -392,7 +392,7 @@ function DragAndDrop() {
     },
   ])
   const [dropped, setDropped] = useState<string[]>([])
-  // Where over the board the pointer last had a task, from the board's `onDragMove`.
+  // Where over the board the pointer has a task, from the board's `onDragMove`.
   const [at, setAt] = useState<string>()
   const chip: Style = {
     paddingX: spacing.sm,
@@ -404,6 +404,7 @@ function DragAndDrop() {
   return (
     <Card title="drag and drop">
       <View
+        accept="task"
         // Called for every move of a drag, over the board or not: it says where the board is.
         onDragMove={({ bounds, x, y }) => {
           const inside =
@@ -513,6 +514,7 @@ function DragAndDrop() {
                   }
                   dragType="task"
                   key={task.name}
+                  onDragEnd={() => setAt(undefined)}
                   style={chip}
                 >
                   <Text>{task.name}</Text>
@@ -580,9 +582,7 @@ function DragAndDrop() {
             color: colors.muted,
           }}
         >
-          {at
-            ? `A task was last over the board at ${at}`
-            : 'No task over the board'}
+          {at ? `A task is over the board at ${at}` : 'No task over the board'}
         </Text>
       </View>
     </Card>

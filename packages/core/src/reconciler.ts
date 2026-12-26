@@ -53,6 +53,8 @@ let dragged: {
   dragType?: unknown
   value?: unknown
 } = {}
+/** The view it is dragged from, which may be gone by the end of the drag. */
+let source: Instance | undefined
 const PLAIN: {
   svg?: boolean
 } = {}
@@ -479,7 +481,8 @@ on('event', (events: HostEvent | HostEvent[]) => {
 })
 
 function handle({ id, sent, type, window: front, ...event }: HostEvent) {
-  const target = instances.get(id)
+  // The end of a drag is told to the view it was of, also if the drop has taken that away.
+  const target = instances.get(id) ?? (type === 'dragEnd' ? source : undefined)
 
   // A package can call its events what it likes, so they mean nothing here.
   if (sent === undefined) {
@@ -492,7 +495,7 @@ function handle({ id, sent, type, window: front, ...event }: HostEvent) {
     return
   }
 
-  const window = windowOf(instances.get(front ?? id))
+  const window = windowOf(front === undefined ? target : instances.get(front))
 
   // Updates made in an event handler render before the next frame, as in React DOM.
   dispatching = true
@@ -531,9 +534,10 @@ function note(id: number, type: string, event: object, target?: Instance) {
     setWindowActive(id, false)
   }
 
-  // The host says when a drag starts, where it goes and where it is dropped. What was dragged
-  // is kept here from the one to the other, whatever becomes of the view it was dragged from.
+  // The host says when a drag starts, where it goes, where it is dropped and when it is over. What
+  // was dragged is kept here from the first on, whatever becomes of the view it was dragged from.
   if (type === 'dragStart') {
+    source = target
     dragged = {
       value: target?.props.drag,
       dragType: target?.props.dragType,

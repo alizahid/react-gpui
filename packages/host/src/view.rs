@@ -19,11 +19,11 @@ use gpui::{
 };
 use gpui::{
     Anchor, Animation, AnimationExt, AnyView, AppContext, DevicePixels, DispatchPhase,
-    DragMoveEvent, Edges, ExternalDragPayload, ExternalPaths, FileDragPaths, FocusHandle,
-    ImageCacheError, ImageSource, KeyDownEvent, KeyUpEvent, KeyboardClickEvent, Keystroke,
-    ObjectFit, ScrollEvent, SpringAnimation, SpringAnimationElement, SpringConfig, StyledImage,
-    WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint, heartbeat, linear,
-    pulsating_between, px, quadratic,
+    DragMoveEvent, Edges, ExternalDragPayload, ExternalPaths, FileDragPaths, FileDropEvent,
+    FocusHandle, ImageCacheError, ImageSource, KeyDownEvent, KeyUpEvent, KeyboardClickEvent,
+    Keystroke, ObjectFit, ScrollEvent, SpringAnimation, SpringAnimationElement, SpringConfig,
+    StyledImage, WindowControlArea, anchored, bounce, ease_in_out, ease_out_quint, heartbeat,
+    linear, pulsating_between, px, quadratic,
 };
 use serde_json::{Value as Json, json};
 
@@ -166,6 +166,16 @@ impl Render for RootView {
         let state = host.state.borrow();
         let width = f32::from(window.viewport_size().width);
 
+        // GPUI tells nobody that a drag is over, but builds the window again once it is.
+        if let Some((id, away)) = state.dragging.get() {
+            if cx.has_active_drag() {
+                state.dragging.set(Some((id, false)));
+            } else if !away {
+                state.dragging.set(None);
+                cx.defer(move |cx| emit(cx, "event", json!({ "id": id, "type": "dragEnd" })));
+            }
+        }
+
         // GPUI sends a key along the path from what has the keyboard up to this element, and to
         // nothing when nothing has it. So the window takes the keyboard itself whenever nothing
         // else does, and Tab from there goes to the first stop.
@@ -188,6 +198,17 @@ impl Render for RootView {
             .flex()
             .flex_col()
             .track_focus(&self.focus)
+            // Escape calls a drag off. It is heard here before what it would close, as a dialog.
+            .capture_key_down(|event, window, cx| {
+                let state = cx.global::<HostHandle>().0.state.clone();
+
+                if event.keystroke.key == "escape"
+                    && state.borrow().dragging.get().is_some()
+                    && cx.stop_active_drag(window)
+                {
+                    cx.stop_propagation();
+                }
+            })
             // Tab moves the keyboard on to the next field or focusable view, and Shift-Tab back.
             .on_key_down(|event, window, cx| {
                 let Keystroke { key, modifiers, .. } = &event.keystroke;
@@ -257,6 +278,17 @@ impl Render for RootView {
 
                             window.dispatch_event(PlatformInput::MouseMove(gone), cx);
                         });
+                    }
+                });
+                // The system may bring back a drag of files, until it says that it is over.
+                window.on_mouse_event(|event: &FileDropEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture {
+                        let state = cx.global::<HostHandle>().0.state.borrow();
+                        let away = matches!(event, FileDropEvent::Exited);
+
+                        state
+                            .dragging
+                            .set(state.dragging.get().map(|(id, _)| (id, away)));
                     }
                 });
                 // A new press is nobody's yet.
@@ -1491,6 +1523,7 @@ fn draggable<E: StatefulInteractiveElement>(element: E, state: &State, node: &No
 
         // JavaScript keeps what is dragged from here on, whatever becomes of this view.
         host.state.borrow().dragged.replace(dragged.0.clone());
+        host.state.borrow().dragging.set(Some((id, false)));
         emit(cx, "event", json!({ "id": id, "type": "dragStart" }));
         cx.new(|_| Tip(preview))
     });
@@ -1510,7 +1543,10 @@ fn draggable<E: StatefulInteractiveElement>(element: E, state: &State, node: &No
     }
 
     // Once the pointer is out of the window the system has the drag, and it is of these.
-    element.external_drag_payload(move |_: &Dragged, _, _| {
+    element.external_drag_payload(move |_: &Dragged, _, cx| {
+        let host = cx.global::<HostHandle>().0.clone();
+
+        host.state.borrow().dragging.set(Some((id, true)));
         Some(ExternalDragPayload::Files(FileDragPaths::new(
             files.iter().map(|path| (path.clone(), path.is_dir())),
         )))

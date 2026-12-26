@@ -11,7 +11,12 @@ import { useContext, useState } from 'react'
 
 /** What makes a view something to drag, for what the pointer has another use for. */
 export type DragProps =
-  'drag' | 'dragFiles' | 'dragPreview' | 'dragType' | 'onDragStart'
+  | 'drag'
+  | 'dragFiles'
+  | 'dragPreview'
+  | 'dragType'
+  | 'onDragEnd'
+  | 'onDragStart'
 
 /** What a control that is pressed takes: what a `<View>` does, but for what is not for one. */
 export interface ControlProps

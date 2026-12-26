@@ -420,6 +420,7 @@ export interface DockTabProps
     | 'drag'
     | 'dragFiles'
     | 'dragType'
+    | 'onDragEnd'
     | 'onDragStart'
     | 'onMouseDown'
     | 'tabIndex'
