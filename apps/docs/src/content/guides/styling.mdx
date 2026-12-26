@@ -32,7 +32,7 @@ Border widths, corner radii and font sizes take pixels and `rem`, not percentage
 
 ## Colours
 
-A colour is hex: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. Names such as `red` and functions such as `rgb()` are not read.
+A colour is hex: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. Names such as `red` and functions such as `rgb()` are not read. A border needs a `borderColor`: with none it is not seen.
 
 A `background` can also be a gradient or a pattern:
 
@@ -114,7 +114,7 @@ A value can be an object of conditions, in the style of StyleX:
 
 There are three kinds:
 
-- **States** such as `:hover`, `:active`, `:focus-visible` and `:disabled`
+- **States** such as `:hover`, `:active`, `:focus-visible` and `:disabled`, and [those of a component](/docs/reference/conditions#states-of-a-component), such as `:checked`
 - **Breakpoints** by the window's width: `sm`, `md`, `lg`, `xl` and `2xl`, or `@media (min-width: 900px)`. The widest one that matches wins.
 - **Platforms**: `macos`, `windows` and `linux`
 

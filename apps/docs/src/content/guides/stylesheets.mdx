@@ -47,6 +47,7 @@ A style can be a function:
 
 ```tsx
 import {
+  type Color,
   StyleSheet,
   Text,
   View,
@@ -54,9 +55,10 @@ import {
 
 const styles = StyleSheet.create(
   ({ theme }) => ({
-    tab: (selected: boolean) => ({
-      padding: 8,
-      opacity: selected ? 1 : 0.6,
+    label: (color: Color) => ({
+      paddingX: 8,
+      borderLeftWidth: 4,
+      borderColor: color,
       background:
         theme === 'dark'
           ? '#334155'
@@ -65,16 +67,16 @@ const styles = StyleSheet.create(
   })
 )
 
-export function Tab({
-  label,
-  selected,
+export function Label({
+  color,
+  name,
 }: {
-  label: string
-  selected: boolean
+  color: Color
+  name: string
 }) {
   return (
-    <View style={styles.tab(selected)}>
-      <Text>{label}</Text>
+    <View style={styles.label(color)}>
+      <Text>{name}</Text>
     </View>
   )
 }

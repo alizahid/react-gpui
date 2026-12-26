@@ -9,29 +9,43 @@ export const description = 'What VoiceOver and other screen readers are told.'
 - An `<Input>` or a `<Textarea>` is a field with its text and placeholder. A `secure` one does not give its text.
 - The other controls of [`@react-gpui/ui`](/docs/packages/ui) say what they are and how they are set. One with no text in it needs an `aria-label`.
 
-## Your own controls
+## What you draw yourself
 
-There is a [`Switch`](/docs/ui/switch) already, and more [controls](/docs/packages/ui) that need none of this. What draws a control of its own says what it is, and how it is set:
+The [components](/docs/packages/ui) need none of this. What you draw yourself says what it is, and how it is set:
 
 ```tsx
 import { View } from '@react-gpui/core'
-import { useState } from 'react'
 
-function Sounds() {
-  const [on, setOn] = useState(true)
-
+export function Battery({
+  level,
+}: {
+  level: number
+}) {
   return (
     <View
-      aria-label="Sounds"
-      aria-toggled={on}
-      onClick={() => setOn(!on)}
-      role="Switch"
-    />
+      aria-label="Battery"
+      aria-max-numeric-value={100}
+      aria-min-numeric-value={0}
+      aria-numeric-value={level}
+      role="Meter"
+      style={{
+        width: 100,
+        background: '#e2e8f0',
+      }}
+    >
+      <View
+        style={{
+          width: level,
+          height: 12,
+          background: '#16a34a',
+        }}
+      />
+    </View>
   )
 }
 ```
 
-A screen reader presses what has an `onClick`, as Return does. What it comes to is scrolled into view. It can only read a slider made this way, where it can move a [`<Slider>`](/docs/ui/slider).
+`aria-toggled` is for what is on or off, and `aria-selected` for what is chosen. A screen reader presses what has an `onClick`, as Return does, and scrolls what it comes to into view. It cannot move a slider that you draw, as it can a [`<Slider>`](/docs/ui/slider).
 
 ## What the system leaves out
 

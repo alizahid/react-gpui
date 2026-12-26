@@ -4,14 +4,14 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 
 ## From React DOM
 
-- There are no HTML elements, no DOM and no `document`. `window` is only a name for the global object. Use `<View>`, `<Text>`, `<Image>` and the rest.
+- There are no HTML elements, no DOM and no `document`. `window` is only a name for the global object. Use `<View>`, `<Text>`, `<Image>` and the rest, and [`@react-gpui/ui`](/docs/packages/ui) for what `<button>`, `<input>`, `<select>`, `<dialog>` and `<table>` do.
 - Text goes in a `<Text>`.
 - A `<View>` is a flex column, not a block.
 - There are no CSS files and no class names. Styles are objects on `style`, and states such as `:hover` go [inside a value](/docs/guides/styling#conditions).
 - Only text styles are inherited.
 - A handler gets the event and then [the app](/docs/apis/app), with the window the event came from. There is no `preventDefault` or `stopPropagation`.
 - A view that scrolls shows no scrollbar by itself. Put a [`<Scrollbar>`](/docs/ui/scrollbar) from `@react-gpui/ui` over it or beside it.
-- `position: 'fixed'` and `z-index` do not exist. [Anchored](/docs/components/anchored) and `deferred` draw over the rest of the window.
+- `position: 'fixed'` and `z-index` do not exist. [What goes over the window](/docs/guides/overlays), such as a popover or a dialog, has a component of its own.
 - npm packages work when they need no DOM and no Node. State libraries, date libraries and data fetching libraries usually do.
 
 ## From React Native
@@ -24,10 +24,13 @@ React itself is the same: components, hooks, context, refs and suspense. What yo
 | `onChangeText={setText}` | `onChange={(event) => setText(event.value)}` |
 | `ScrollView` | `<View style={{ overflow: 'scroll' }}>`, which shows no scrollbar by itself |
 | `FlatList` | [`<List>`](/docs/components/list), or [`<UniformList>`](/docs/components/uniform-list) when the rows are of one height |
+| `SectionList` | a [`<List>`](/docs/components/list) with the headers as rows, which do not stay at the top |
+| `horizontal` on a list | [`<VirtualList>`](/docs/ui/virtual-list) |
 | `keyExtractor`, `data` | `itemKey` and `count`, which go by a row's place |
 | `inverted` | `alignment="bottom"` on a `<List>` |
 | `Modal` | [`Dialog`](/docs/ui/dialog) or [`Sheet`](/docs/ui/sheet), or `<Window kind="dialog">` |
 | `Switch` | [`Switch`](/docs/ui/switch), which you draw |
+| `ActivityIndicator` | [`Progress`](/docs/ui/progress) with no `value`, which you draw |
 | a stack of screens | [`NavStack`](/docs/ui/nav-stack) |
 | `Platform.OS` | `platform` |
 | `Platform.select` | `{ default: 8, macos: 4 }` in a style |
