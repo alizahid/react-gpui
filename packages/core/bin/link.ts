@@ -335,6 +335,11 @@ publish = false
 [dependencies]
 ${crates.map(({ name, path }) => `${name} = { path = ${JSON.stringify(path)} }`).join('\n')}
 
+# Optimized as the app is developed too: GPUI as cargo builds it to debug takes some seven times
+# as long over a frame, and a full page does not scroll smoothly.
+[profile.dev.package."*"]
+opt-level = 3
+
 # A package's crate asks for \`react-gpui\` by version, and gets the host that is installed.
 [patch.crates-io]
 react-gpui = { path = ${JSON.stringify(host)} }

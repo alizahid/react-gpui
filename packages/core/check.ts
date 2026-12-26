@@ -1671,6 +1671,7 @@ assert.throws(
       `react-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\ngreet-native = { path = ${JSON.stringify(join(app, 'node_modules/greet/native'))} }\ndeep-native = { path = ${JSON.stringify(join(app, 'node_modules/wraps/node_modules/deep/native'))} }\n`
     )
   )
+  assert.ok(written.includes('[profile.dev.package."*"]\nopt-level = 3\n'))
   assert.ok(
     written.endsWith(
       `[patch.crates-io]\nreact-gpui = { path = ${JSON.stringify(join(app, 'node_modules/@react-gpui/host'))} }\n`
