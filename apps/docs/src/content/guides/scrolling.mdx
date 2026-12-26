@@ -15,7 +15,7 @@ A view scrolls when its `overflow` is `scroll`. It needs a size to overflow, fro
 
 A view around it with `flex: 1` is as high as what is inside it, unless it has `minHeight: 0` too. In a row that is `minWidth: 0`, for a view that scrolls across.
 
-`overflowX` and `overflowY` set one axis each.
+`overflowX` and `overflowY` set one axis each. A view that scrolls one way leaves a swipe the other way to what is around it. With a wheel that only turns up and down, Shift scrolls across. `restrictScrollToAxis: false` has the view take both.
 
 A view shows no scrollbar by itself, and nor does a list. Put a [`<Scrollbar>`](/docs/ui/scrollbar) from `@react-gpui/ui` over it or beside it, with its `ref` as the `target`.
 

@@ -561,7 +561,7 @@ pub fn draw(
             // It is one of these that GPUI measures: a row that has not been made has no height.
             let measured = made.keys().min().copied();
 
-            uniform_list(
+            let mut list = uniform_list(
                 ("rows", id),
                 // Without one there is nothing to measure, and all the rows would show at once.
                 measured.map_or(0, |_| rows.count.get()),
@@ -575,8 +575,11 @@ pub fn draw(
             .with_width_from_item(measured)
             .flex_1()
             .min_h_0()
-            .w_full()
-            .into_any_element()
+            .w_full();
+
+            // A swipe across is for what is around it: see `viewed`.
+            list.style().restrict_scroll_to_axis = Some(true);
+            list.into_any_element()
         }
     };
     let scroller = Scroller {
@@ -591,7 +594,7 @@ pub fn draw(
 
 #[cfg(test)]
 mod tests {
-    use gpui::{MouseButton, ScrollDelta, ScrollEvent};
+    use gpui::{MouseButton, ScrollDelta, ScrollEvent, TouchPhase};
 
     use super::*;
     use crate::harness::{Harness, WINDOW, at, frame, spoken, spoken_after};
@@ -1103,6 +1106,82 @@ mod tests {
             let focus = read["gpui_focus"].as_str().unwrap();
 
             assert_eq!(read["nodes"][focus]["aria"]["label"], "11", "{read}");
+        }
+    }
+
+    #[test]
+    fn a_swipe_goes_to_the_nearest_view_that_scrolls_its_way() {
+        const AROUND: u32 = 900;
+
+        for (kind, down) in [
+            ("list", false),
+            ("uniform-list", false),
+            ("view", false),
+            ("view", true),
+        ] {
+            // How the one under the pointer scrolls, and the one around it.
+            let (own, other) = if down { ("x", "y") } else { ("y", "x") };
+            let box_of = |size: &str| {
+                json!({
+                    "size": { "width": size, "height": size },
+                    "flex_shrink": 0,
+                })
+            };
+            let scrolls = |axis: &str| {
+                let mut style = box_of("100px");
+
+                style["overflow"] = json!({ axis: "Scroll" });
+                json!({ "events": ["scroll"], "style": [{ "d": style }] })
+            };
+            let mut inner = list(kind, &scrolls(own));
+
+            inner[2] = json!(["append", AROUND, LIST]);
+
+            // More than shows in either. A list has its rows.
+            for (id, view) in [(AROUND + 1, AROUND), (AROUND + 2, LIST)] {
+                if view == AROUND || kind == "view" {
+                    inner.extend([
+                        json!(["create", id, "view"]),
+                        json!(["props", id, { "style": [{ "d": box_of("900px") }] }]),
+                        json!(["append", view, id]),
+                    ]);
+                }
+            }
+
+            if kind != "view" {
+                inner.extend(rows(0..40, 20.));
+            }
+
+            let mut window = Harness::new(100., 100.);
+
+            window.commit(json!([
+                ["create", AROUND, "view"],
+                ["props", AROUND, scrolls(other)],
+                ["append", WINDOW, AROUND],
+            ]));
+            window.commit(inner.into());
+            window.draw();
+            window.heard();
+
+            // Which of them move by a swipe that goes mostly one way.
+            let mut swipe = |x: f32, y: f32| -> Vec<_> {
+                window.input(ScrollEvent {
+                    position: at(50., 50.),
+                    delta: ScrollDelta::Pixels(if down { at(-y, -x) } else { at(-x, -y) }),
+                    touch_phase: TouchPhase::Started,
+                    ..ScrollEvent::default()
+                });
+
+                window
+                    .heard()
+                    .iter()
+                    .filter(|event| event["type"] == "scroll")
+                    .map(|event| event["id"].clone())
+                    .collect()
+            };
+
+            assert_eq!(swipe(40., 1.), [AROUND], "{kind}");
+            assert_eq!(swipe(1., 40.), [LIST], "{kind}");
         }
     }
 

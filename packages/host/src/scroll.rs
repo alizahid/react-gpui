@@ -462,7 +462,7 @@ impl Element for Scrolled {
             let (id, scroll, listens) = (self.id, scroller.scroll.clone(), scroller.listens);
             let before = Cell::new(Point::default());
 
-            window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
                 let at = scroll.at();
 
                 if phase == DispatchPhase::Capture {
@@ -478,6 +478,12 @@ impl Element for Scrolled {
                         return;
                     }
                     None if at == before.get() => return,
+                    // GPUI's list has no way to leave a swipe across to what is around it.
+                    None if scroll.list().is_some() && across(event) => {
+                        scroll.go(before.get());
+
+                        return;
+                    }
                     _ => {
                         hold(id);
                         cx.stop_propagation();
@@ -512,6 +518,13 @@ impl Element for Scrolled {
         self.inner.paint(window, cx);
         paint_unseen(&mut placed.unseen, false, window, cx);
     }
+}
+
+/// Whether a wheel event goes more across than up or down.
+fn across(event: &ScrollEvent) -> bool {
+    let by = event.delta.pixel_delta(px(1.));
+
+    by.x.abs() > by.y.abs()
 }
 
 /// How far a view that scrolls is to move for what is at `target` to show in it.

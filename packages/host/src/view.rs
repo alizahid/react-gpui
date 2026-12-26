@@ -868,6 +868,13 @@ pub fn viewed<E: Styled + StatefulInteractiveElement + IntoElement + 'static>(
         overflow.x == Some(Overflow::Scroll),
         overflow.y == Some(Overflow::Scroll),
     );
+
+    // GPUI has a view that scrolls one way take the wheel's other way for its own, and the gesture
+    // would then be this view's and not that of what is around it.
+    if axes.x != axes.y {
+        view.style().restrict_scroll_to_axis.get_or_insert(true);
+    }
+
     // Of a list it is the rows that scroll: see `rows.rs`.
     let list = matches!(node.kind.as_str(), "list" | "uniform-list");
     let scroll = (!list && (axes.x || axes.y)).then(|| {
