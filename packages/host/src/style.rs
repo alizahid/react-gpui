@@ -6,19 +6,36 @@
 //! which a test here keeps the same as what GPUI gives.
 
 use gpui::{
-    Background, ColorSpace, Hsla, Interpolate, Rgba, StyleRefinement, checkerboard,
+    Background, ColorSpace, Hsla, Interpolate, Refineable, Rgba, StyleRefinement, checkerboard,
     linear_color_stop, linear_gradient, pattern_slash,
 };
 use serde_json::{Value as Json, json};
 
-/// A style from its JSON. One that GPUI cannot read is said so and left out whole: the
-/// TypeScript types are what keeps those away.
+/// A style from its JSON. What GPUI cannot read of it is said so and left out.
 pub fn parse(value: Json) -> StyleRefinement {
-    read(value).unwrap_or_else(|error| {
-        eprintln!("react-gpui: a style GPUI cannot read: {error}");
+    read(value.clone()).unwrap_or_else(|_| {
+        let mut style = StyleRefinement::default();
 
-        StyleRefinement::default()
+        mend(&mut style, &value, &|part| part);
+        style
     })
+}
+
+/// Reads each part of a style alone, and gives the style those that GPUI can read. `within` puts
+/// a part where it is in the style: a `line_clamp` is one of its `text`.
+fn mend(style: &mut StyleRefinement, value: &Json, within: &dyn Fn(Json) -> Json) {
+    let part = within(value.clone());
+
+    match (read(part.clone()), value) {
+        (Ok(part), _) => style.refine(&part),
+        // What can be empty can go without a part. A grid's tracks cannot: they need all of theirs.
+        (Err(_), Json::Object(fields)) if read(within(json!({}))).is_ok() => {
+            for (name, field) in fields {
+                mend(style, field, &|part| within(json!({ name: part })));
+            }
+        }
+        (Err(error), _) => eprintln!("react-gpui: GPUI cannot read {part} of a style: {error}"),
+    }
 }
 
 pub fn read(mut value: Json) -> serde_json::Result<StyleRefinement> {
@@ -226,8 +243,18 @@ mod tests {
     }
 
     #[test]
-    fn a_style_gpui_cannot_read_is_left_out() {
-        assert_eq!(parse(json!({ "opacity": "half" })).opacity, None);
+    fn what_gpui_cannot_read_of_a_style_is_left_out_and_nothing_else() {
+        let style = parse(json!({
+            "background": "#0000ff",
+            "opacity": "half",
+            "grid_cols": { "min_size": "Zero", "repeat": 2.5 },
+            "text": { "line_clamp": 2.5, "font_size": "20px" },
+        }));
+
+        assert_eq!(style.opacity, None);
+        assert!(style.grid_cols.is_none() && style.text.line_clamp.is_none());
+        assert_eq!(style.background, Some(Fill::from(rgb(0x0000ff))));
+        assert_eq!(style.text.font_size, Some(px(20.).into()));
     }
 
     #[test]
