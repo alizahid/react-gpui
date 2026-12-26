@@ -9,7 +9,6 @@ import {
   render,
   send,
   settle,
-  Text,
   tell,
   text,
   ui,
@@ -30,10 +29,7 @@ function Days<Range extends boolean = false>({
   return (
     <ui.DatePicker {...picker} onChange={tell} onOpenChange={tell}>
       <ui.DatePickerTrigger aria-label={name}>
-        <ui.DatePickerValue
-          aria-label={`${name} value`}
-          placeholder={<Text>Pick</Text>}
-        >
+        <ui.DatePickerValue aria-label={`${name} value`} placeholder="Pick">
           {write}
         </ui.DatePickerValue>
       </ui.DatePickerTrigger>
@@ -89,6 +85,7 @@ await settle()
 
 // Nothing is chosen, so there is no value, and nothing to clear.
 assert.equal(text('one value'), 'Pick')
+assert.deepEqual(props('one value')?.style, [{ d: { opacity: 0.5 } }])
 assert.equal(props('one')?.role, 'ComboBox')
 assert.equal(props('one')?.['aria-value'], undefined)
 assert.equal(props('one')?.clears, false)

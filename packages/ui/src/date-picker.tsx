@@ -1,4 +1,4 @@
-import type { Application, TextProps } from '@react-gpui/core'
+import type { Application, Color, TextProps } from '@react-gpui/core'
 import { Text } from '@react-gpui/core'
 import type { ReactNode } from 'react'
 import { createContext } from 'react'
@@ -7,7 +7,7 @@ import { CalendarIn } from './calendar'
 import type { OpenChangeEvent } from './collapsible'
 import { Trigger } from './collapsible'
 import type { ControlProps, Handler } from './control'
-import { useControlled, useFrom } from './control'
+import { Placeholder, useControlled, useFrom } from './control'
 import { read, words } from './dates'
 import type {
   Overlay,
@@ -164,24 +164,36 @@ export interface DatePickerValueProps extends Omit<TextProps, 'children'> {
    * it a date is as short as `Dec 26, 2026`, in the app's language.
    */
   children?: (start: string, end: string) => ReactNode
-  /** What is there while nothing is chosen. */
-  placeholder?: ReactNode
+  /** Shown while nothing is chosen. */
+  placeholder?: string
+  /** Without one it is the text's, at half its opacity. */
+  placeholderColor?: Color
 }
 
 /** The date that is chosen, or both ends of the range. */
 export function DatePickerValue({
   children,
   placeholder,
+  placeholderColor,
   ...props
 }: DatePickerValueProps) {
   const { value } = useFrom(Around, 'DatePickerValue', 'a DatePicker')
   const days = daysOf(value)
   const [start, end = start] = [value ?? []].flat()
-  const text = children
-    ? days.length > 0 && children(start, end)
-    : between(days, words().shortDate)
 
-  return <Text {...props}>{text || placeholder}</Text>
+  if (days.length === 0) {
+    return (
+      <Placeholder {...props} placeholderColor={placeholderColor}>
+        {placeholder}
+      </Placeholder>
+    )
+  }
+
+  return (
+    <Text {...props}>
+      {children ? children(start, end) : between(days, words().shortDate)}
+    </Text>
+  )
 }
 
 export interface DatePickerPopupProps extends PopupProps, PlacementProps {}

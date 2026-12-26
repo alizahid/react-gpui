@@ -112,7 +112,7 @@ The calendar closes once a date is chosen, and the keyboard goes back to the tri
 
 ## How a date is written
 
-The `DatePickerValue` has the date in it as short as `Dec 26, 2026`, in the language of the device if the app has [a polyfill for `Intl`](/docs/reference/globals). The `placeholder` is there while nothing is chosen. To write it another way, put a function in it:
+The `DatePickerValue` has the date in it as short as `Dec 26, 2026`, in the language of the device if the app has [a polyfill for `Intl`](/docs/reference/globals). The `placeholder` is there while nothing is chosen, at half the strength of the text unless it has a `placeholderColor`. To write the date another way, put a function in it:
 
 ```tsx
 import { DatePickerValue } from '@react-gpui/ui'

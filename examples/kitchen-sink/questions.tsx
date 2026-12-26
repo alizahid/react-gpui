@@ -194,15 +194,8 @@ function Due() {
           }}
         >
           <DatePickerValue
-            placeholder={
-              <Text
-                style={{
-                  color: colors.muted,
-                }}
-              >
-                When it is due
-              </Text>
-            }
+            placeholder="When it is due"
+            placeholderColor={colors.muted}
           />
         </DatePickerTrigger>
         <DatePickerPopup

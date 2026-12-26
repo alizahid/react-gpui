@@ -1,5 +1,11 @@
-import type { Application, FocusHandle, ViewProps } from '@react-gpui/core'
-import { View } from '@react-gpui/core'
+import type {
+  Application,
+  Color,
+  FocusHandle,
+  TextProps,
+  ViewProps,
+} from '@react-gpui/core'
+import { Text, View } from '@react-gpui/core'
 import type { Context, ReactNode, Ref } from 'react'
 import { useContext, useState } from 'react'
 
@@ -43,6 +49,23 @@ export interface States {
 
 /** A `<View>` that is a part of a control, told what the control is in for its style. */
 export const Part = View as (props: ViewProps & States) => ReactNode
+
+/** What a part says while nothing is chosen, as an empty field does. */
+export function Placeholder({
+  placeholderColor,
+  style,
+  ...props
+}: TextProps & { placeholderColor?: Color }) {
+  return (
+    <Text
+      {...props}
+      style={[
+        style,
+        placeholderColor ? { color: placeholderColor } : { opacity: 0.5 },
+      ]}
+    />
+  )
+}
 
 /** What a part that has many of another in it was given for one of them. */
 export const each = <Info,>(

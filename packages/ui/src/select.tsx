@@ -3,7 +3,7 @@ import { requireNativeComponent, Text, View } from '@react-gpui/core'
 import type { ReactNode } from 'react'
 import type { OpenEvent } from './collapsible'
 import type { ControlProps, Handler, States } from './control'
-import { useFrom } from './control'
+import { Placeholder, useFrom } from './control'
 import type { ChoiceEvent, ChoiceProps, ListPopupProps } from './list'
 import { calledOf, InChoices, ListPopup, useChoices } from './list'
 
@@ -112,30 +112,19 @@ export function SelectValue({
   children,
   placeholder,
   placeholderColor,
-  style,
   ...props
 }: SelectValueProps) {
   const { chosen, textFor } = useFrom(InChoices, 'SelectValue', 'a Select')
 
   if (chosen.length === 0) {
     return (
-      <Text
-        {...props}
-        style={[
-          style,
-          placeholderColor ? { color: placeholderColor } : { opacity: 0.5 },
-        ]}
-      >
+      <Placeholder {...props} placeholderColor={placeholderColor}>
         {placeholder}
-      </Text>
+      </Placeholder>
     )
   }
 
-  return (
-    <Text {...props} style={style}>
-      {children ?? chosen.map(textFor).join(', ')}
-    </Text>
-  )
+  return <Text {...props}>{children ?? chosen.map(textFor).join(', ')}</Text>
 }
 
 export interface SelectPopupProps extends ListPopupProps {}
