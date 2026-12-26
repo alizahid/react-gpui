@@ -1259,6 +1259,7 @@ function Sheet() {
     <View
       style={{
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: spacing.sm,
       }}
@@ -1308,6 +1309,7 @@ function Fields() {
       <View
         style={{
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 12,
         }}
@@ -1366,6 +1368,7 @@ function Fields() {
           ...style,
           fontSize: 14,
           width: 460,
+          maxWidth: '100%',
           lineHeight: 20,
         }}
       />
@@ -2088,6 +2091,7 @@ function Lists() {
       <View
         style={{
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 8,
         }}
@@ -2143,7 +2147,8 @@ function Fonts() {
           key={family}
           style={{
             flexDirection: 'row',
-            gap: spacing.lg,
+            flexWrap: 'wrap',
+            columnGap: spacing.lg,
           }}
         >
           {weights.map((weight) => (

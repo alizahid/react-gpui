@@ -104,7 +104,14 @@ export function Answers() {
           value="Written as <b>HTML</b>: H<sub>2</sub>O, not H<sub>2</sub>O<sub>2</sub>."
         />
       </SelectionArea>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+      <View
+        style={{
+          alignItems: 'center',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+        }}
+      >
         <Button
           disabled={coming}
           label="Answer again"

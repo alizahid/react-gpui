@@ -136,7 +136,7 @@ export function Trees() {
         />
         <Bar style={{ width: 8 }} target={tree} />
       </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <Button
           label="Go to file 50 of package 500"
           onPress={() => {

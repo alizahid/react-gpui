@@ -45,7 +45,7 @@ export function Docks() {
       title="a dock: drag a tab to an edge, to another bar, or between two others"
       wide
     >
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <Button
           label={layout.left?.open ? 'Hide the side' : 'Show the side'}
           onPress={() =>

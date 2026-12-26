@@ -83,7 +83,7 @@ function Checks() {
 
 render(
   <App>
-    <Window height={760} title="AI Chat" width={1000}>
+    <Window height={760} minWidth={800} title="AI Chat" width={1000}>
       <View
         style={{
           flex: 1,

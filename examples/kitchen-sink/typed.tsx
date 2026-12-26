@@ -20,6 +20,7 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
     <View
       style={{
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: spacing.md,
       }}

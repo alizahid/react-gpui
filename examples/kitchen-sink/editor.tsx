@@ -101,6 +101,7 @@ export function CodeEditor() {
       <Toolbar
         aria-label="Find and go to"
         style={{
+          flexWrap: 'wrap',
           gap: spacing.sm,
         }}
       >
