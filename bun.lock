@@ -84,6 +84,19 @@
         "typescript": "^6.0.3",
       },
     },
+    "examples/chat": {
+      "name": "chat",
+      "dependencies": {
+        "@react-gpui/core": "workspace:*",
+        "@react-gpui/ui": "workspace:*",
+        "react": "^19.3.0",
+      },
+      "devDependencies": {
+        "@react-gpui/host": "workspace:*",
+        "@types/react": "^19.3.4",
+        "typescript": "^6.0.3",
+      },
+    },
     "examples/convex": {
       "name": "convex-demo",
       "dependencies": {
@@ -1090,6 +1103,8 @@
     "character-entities-legacy": ["character-entities-legacy@3.0.0", "", {}, "sha512-RpPp0asT/6ufRm//AJVwpViZbGM/MkjQFxJccQRHmISF/22NBtsHqAWmL+/pmkPWoIUJdWyeVleTl1wydHATVQ=="],
 
     "character-reference-invalid": ["character-reference-invalid@2.0.1", "", {}, "sha512-iBZ4F4wRbyORVsu0jPV7gXkOsGYjGHPmAyv+HiHG8gi5PtC9KI2j1+v8/tlibRvjoWX027ypmG/n0HtO5t7unw=="],
+
+    "chat": ["chat@workspace:examples/chat"],
 
     "citty": ["citty@0.2.2", "", {}, "sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w=="],
 
