@@ -41,6 +41,15 @@ globals.console = {
   },
 }
 
+// Hermes says nothing by itself of a promise that is rejected and that nobody caught.
+globals.HermesInternal?.enablePromiseRejectionTracker?.({
+  allRejections: true,
+  onUnhandled: (_id: number, error: unknown) =>
+    globals.console.error('Uncaught (in promise):', error),
+  // Without this it has words of its own for one that is caught after all.
+  onHandled: () => undefined,
+})
+
 interface Timer {
   args: unknown[]
   fn: (...args: unknown[]) => void

@@ -2485,16 +2485,32 @@ Terminal=false
 {
   const { console: bun } = globalThis
   const asked: string[] = []
+  const logged: string[] = []
   const ran: string[] = []
 
   Object.assign(globalThis, {
-    __host: (op: string) => {
+    __host: (op: string, payload: string) => {
       asked.push(op)
+
+      if (op === 'log') {
+        logged.push(JSON.parse(payload).message)
+      }
 
       return op === 'now' ? '0' : undefined
     },
+    HermesInternal: {
+      // As Hermes calls it, of a promise that nobody caught in time.
+      enablePromiseRejectionTracker: (tracker: {
+        onHandled: (id: number) => void
+        onUnhandled: (id: number, error: unknown) => void
+      }) => {
+        tracker.onUnhandled(0, 'no server')
+        tracker.onHandled(0)
+      },
+    },
   })
   await import('./src/runtime')
+  assert.deepEqual(logged, ['Uncaught (in promise): no server'])
 
   const { __dispatch: dispatch, requestAnimationFrame: frame } =
     globalThis as unknown as {
