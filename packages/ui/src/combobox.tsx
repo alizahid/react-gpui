@@ -24,7 +24,7 @@ export type ComboboxEvent<Multiple extends boolean = false> =
 export interface ComboboxTextEvent {
   /** What is typed now, and empty once something is chosen or the list closes. */
   text: string
-  type: 'change'
+  type: 'textChange'
 }
 
 export interface ComboboxProps<Multiple extends boolean = false>
@@ -118,7 +118,7 @@ export function Combobox<Multiple extends boolean = false>({
   const type: Handler<string> = (next, app) => {
     if (next !== text) {
       setText(next)
-      onTextChange?.({ text: next, type: 'change' }, app)
+      onTextChange?.({ text: next, type: 'textChange' }, app)
     }
   }
   const turn: Handler<OpenEvent> = (event, app) => {

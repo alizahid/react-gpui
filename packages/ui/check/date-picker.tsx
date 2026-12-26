@@ -17,7 +17,7 @@ import {
 } from './host'
 
 const change = (value: unknown) => ({ type: 'change', value })
-const opened = (open: boolean) => ({ open, type: 'change' })
+const opened = (open: boolean) => ({ open, type: 'openChange' })
 
 function Days<Range extends boolean = false>({
   name,

@@ -10,6 +10,13 @@ export interface OpenEvent {
   type: 'change'
 }
 
+/** The same where `onChange` is for a value, and `onOpenChange` for this. */
+export interface OpenChangeEvent {
+  /** Whether it is open now. */
+  open: boolean
+  type: 'openChange'
+}
+
 /**
  * What opens and closes a `Collapsible`, an item of an `Accordion`, and what floats over the
  * window, which has the same `anchor` to be placed at it.

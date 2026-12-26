@@ -86,6 +86,7 @@ export {
   type CollapsibleProps,
   CollapsibleTrigger,
   type CollapsibleTriggerProps,
+  type OpenChangeEvent,
   type OpenEvent,
 } from './collapsible'
 export {

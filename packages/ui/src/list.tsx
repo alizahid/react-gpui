@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react'
 import { partsOf } from './children'
-import type { OpenEvent } from './collapsible'
+import type { OpenChangeEvent, OpenEvent } from './collapsible'
 import type { GroupProps, Handler, States } from './control'
 import { Part, useControlled, useFrom } from './control'
 import type { Overlay, PlacementProps, PopupProps } from './overlay'
@@ -55,7 +55,7 @@ export interface ChoiceProps<Multiple extends boolean = false> {
   /** When another item is chosen. */
   onChange?: Handler<ChoiceEvent<Multiple>>
   /** When it is to open or close. */
-  onOpenChange?: Handler<OpenEvent>
+  onOpenChange?: Handler<OpenChangeEvent>
   /**
    * Whether it is open. It is controlled if this is given: it opens and closes only if
    * `onOpenChange` stores it. Leave it out and it keeps its own.
@@ -141,7 +141,8 @@ export function useChoices<Multiple extends boolean>(
   const { change, open, ...overlay } = useOverlay({
     defaultOpen,
     disabled,
-    onChange: onOpenChange,
+    onChange: ({ open: opens }, app) =>
+      onOpenChange?.({ open: opens, type: 'openChange' }, app),
     open: given,
   })
   const [value, setValue] = useControlled<string | string[] | null>(

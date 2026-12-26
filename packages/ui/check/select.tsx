@@ -16,8 +16,8 @@ import {
 } from './host'
 
 const change = (value: unknown) => ({ type: 'change', value })
-const turned = (open: boolean) => ({ open, type: 'change' })
-const typed = (text: string) => ({ text, type: 'change' })
+const turned = (open: boolean) => ({ open, type: 'openChange' })
+const typed = (text: string) => ({ text, type: 'textChange' })
 const choose = (list: string, text: string, value = text) =>
   send(list, 'choose', { text, value })
 

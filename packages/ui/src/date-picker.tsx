@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { createContext } from 'react'
 import type { CalendarProps, CalendarValue } from './calendar'
 import { CalendarIn } from './calendar'
-import type { OpenEvent } from './collapsible'
+import type { OpenChangeEvent } from './collapsible'
 import { Trigger } from './collapsible'
 import type { ControlProps, Handler } from './control'
 import { useControlled, useFrom } from './control'
@@ -50,7 +50,7 @@ export interface DatePickerProps<Range extends boolean = false>
   /** When a date is chosen, or both ends of a range are, or what was chosen is cleared. */
   onChange?: (event: DatePickerEvent<Range>, app: Application) => void
   /** When the calendar is to open or close. */
-  onOpenChange?: Handler<OpenEvent>
+  onOpenChange?: Handler<OpenChangeEvent>
   /**
    * What is chosen: a date, `'2026-12-26'`, or two for a `range`. With it the picker is controlled:
    * a press changes it only if `onChange` stores it. `null` is nothing. Leave it out and the picker
@@ -97,7 +97,8 @@ export function DatePicker<Range extends boolean = false>({
     closeOnPressOutside,
     defaultOpen,
     disabled,
-    onChange: onOpenChange,
+    onChange: ({ open: opens }, app) =>
+      onOpenChange?.({ open: opens, type: 'openChange' }, app),
     open,
   })
   const choose: Picker['choose'] = (next, app) => {
