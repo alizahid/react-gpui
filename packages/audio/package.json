@@ -1,0 +1,41 @@
+{
+  "name": "@react-gpui/audio",
+  "version": "0.1.0",
+  "description": "Sounds and music for a react-gpui app, on macOS.",
+  "homepage": "https://react-gpui.dev/docs/packages/audio",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/audio"
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "native",
+    "src"
+  ],
+  "scripts": {
+    "build": "cargo build -p react-gpui-audio",
+    "format": "cargo fmt -p react-gpui-audio",
+    "lint": "cargo fmt -p react-gpui-audio --check && cargo clippy -p react-gpui-audio --all-targets -- -D warnings",
+    "test": "cargo test -p react-gpui-audio && bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "workspace:~",
+    "react": "^19.3.0"
+  },
+  "react-gpui": {
+    "crate": "native",
+    "rust": "0.1.0"
+  }
+}

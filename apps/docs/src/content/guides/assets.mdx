@@ -1,4 +1,4 @@
-export const description = 'Put images, icons and fonts in an app.'
+export const description = 'Put images, icons, fonts, sounds and videos in an app.'
 
 ## Images
 
@@ -30,6 +30,28 @@ An `assets` folder beside `index.tsx` is copied into the app as it is. Use it fo
   style={{ width: 24, height: 16 }}
 />
 ```
+
+## Sounds and videos
+
+They are put in an app as images are: import one, or name it by its path in `assets`. [`@react-gpui/audio`](/docs/packages/audio) and [`@react-gpui/video`](/docs/packages/video) play them, on macOS:
+
+```tsx
+import { playSound } from '@react-gpui/audio'
+import { Video } from '@react-gpui/video'
+import click from './click.mp3'
+
+export function Intro() {
+  return (
+    <Video
+      onClick={() => playSound(click)}
+      src="assets/intro.mp4"
+      style={{ width: 640, height: 360 }}
+    />
+  )
+}
+```
+
+TypeScript knows the imports of `aac`, `aiff`, `caf`, `flac`, `m4a`, `mp3` and `wav`, and of `m4v`, `mov` and `mp4`. The files go into the app as they are, and in `bun dev` they are copied again with each change. So keep large ones on the web.
 
 ## Icons
 

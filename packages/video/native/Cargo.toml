@@ -1,0 +1,78 @@
+[package]
+name = "react-gpui-video"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+# The host an app has installed: react-gpui puts it in place of one from crates.io.
+react-gpui = "0.1"
+
+[dev-dependencies]
+react-gpui = { version = "0.1", features = ["harness"] }
+
+# Apple's own frameworks, by the bindings GPUI's macOS layer uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-foundation",
+    "objc2-core-media",
+    "objc2-core-video",
+    "AVAsset",
+    "AVAssetTrack",
+    "AVError",
+    "AVMediaFormat",
+    "AVPlayer",
+    "AVPlayerItem",
+    "AVPlayerItemOutput",
+    "AVPlayerItemTrack",
+    "AVTime",
+    "AVVideoSettings",
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "CFCGTypes",
+    "CFString",
+] }
+objc2-core-media = { version = "0.3", default-features = false, features = [
+    "std",
+    "CMTime",
+    "CMTimeRange",
+] }
+objc2-core-video = { version = "0.3", default-features = false, features = [
+    "std",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSDictionary",
+    "NSError",
+    "NSNotification",
+    "NSObject",
+    "NSOperation",
+    "NSString",
+    "NSURL",
+    "NSURLError",
+    "NSValue",
+] }
+# What GPUI has a picture as.
+image = { version = "0.25", default-features = false }
+
+# AVFoundation needs the main thread, and its run loop turning, which no test of Rust's own has.
+[[test]]
+name = "video"
+harness = false
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "NSDate",
+    "NSRunLoop",
+] }

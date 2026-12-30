@@ -106,6 +106,14 @@ export const nav = [
         title: 'Crypto',
       },
       {
+        slug: 'packages/audio',
+        title: 'Audio',
+      },
+      {
+        slug: 'packages/video',
+        title: 'Video',
+      },
+      {
         slug: 'packages/native-modules',
         title: 'Native modules',
       },

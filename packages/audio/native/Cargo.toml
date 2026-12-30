@@ -1,0 +1,80 @@
+[package]
+name = "react-gpui-audio"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+# The host an app has installed: react-gpui puts it in place of one from crates.io.
+react-gpui = "0.1"
+
+[dev-dependencies]
+react-gpui = { version = "0.1", features = ["harness"] }
+
+# A player of the system's is made and used on the main thread, with its run loop going, which no
+# test of Cargo's own has.
+[[test]]
+name = "player"
+harness = false
+
+# Apple's own frameworks, with what is used of them. GPUI's macOS layer builds the first of these.
+[target.'cfg(target_os = "macos")'.dependencies]
+# Brings a press of a media key to the main thread. GPUI builds it.
+async-channel = "2"
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSImage",
+    "objc2-core-foundation",
+] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-media",
+    "AVError",
+    "AVPlayer",
+    "AVPlayerItem",
+    "AVTime",
+] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = [
+    "std",
+    "AVAudioPlayer",
+] }
+objc2-core-media = { version = "0.3", default-features = false, features = [
+    "std",
+    "objc2",
+    "CMTime",
+    "CMTimeRange",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSData",
+    "NSDictionary",
+    "NSError",
+    "NSNotification",
+    "NSOperation",
+    "NSString",
+    "NSURL",
+    "NSURLError",
+    "NSValue",
+] }
+objc2-media-player = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-app-kit",
+    "objc2-core-foundation",
+    "MPMediaItem",
+    "MPNowPlayingInfoCenter",
+    "MPRemoteCommand",
+    "MPRemoteCommandCenter",
+    "MPRemoteCommandEvent",
+] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "NSDate",
+    "NSRunLoop",
+] }

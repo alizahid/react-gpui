@@ -1,0 +1,43 @@
+{
+  "name": "@react-gpui/video",
+  "version": "0.1.0",
+  "description": "A video in a react-gpui app, styled as any view, on macOS.",
+  "homepage": "https://react-gpui.dev/docs/packages/video",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alizahid/react-gpui.git",
+    "directory": "packages/video"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "native",
+    "src"
+  ],
+  "scripts": {
+    "build": "cargo build -p react-gpui-video",
+    "format": "cargo fmt -p react-gpui-video",
+    "lint": "cargo fmt -p react-gpui-video --check && cargo clippy -p react-gpui-video --all-targets -- -D warnings",
+    "test": "cargo test -p react-gpui-video && bun check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@react-gpui/core": "workspace:*",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "@react-gpui/core": "workspace:~",
+    "@react-gpui/host": "workspace:~",
+    "react": "^19.3.0"
+  },
+  "react-gpui": {
+    "crate": "native",
+    "rust": "0.1.0"
+  }
+}

@@ -1,0 +1,269 @@
+export const description = 'Show a video, styled as any view, with controls of your own.'
+
+```bash
+bun add @react-gpui/video
+```
+
+```tsx
+import { Video } from '@react-gpui/video'
+
+export function Trailer() {
+  return (
+    <Video
+      autoPlay
+      loop
+      muted
+      poster="assets/trailer.jpg"
+      src="assets/trailer.mp4"
+      style={{
+        width: 640,
+        height: 360,
+        borderRadius: 12,
+      }}
+    />
+  )
+}
+```
+
+It works on macOS only for now. [Elsewhere](#windows-and-linux) it shows its poster and calls `onError`.
+
+Give it a size, as an [`<Image>`](/docs/components/image). It takes the same styles, `borderRadius`, `opacity` and `objectFit` among them, and its children are laid out over it.
+
+## Your own controls
+
+It has none. Its `ref` plays, pauses and seeks, and its events say what it does:
+
+```tsx
+import {
+  Text,
+  View,
+} from '@react-gpui/core'
+import {
+  Button,
+  Slider,
+} from '@react-gpui/ui'
+import {
+  Video,
+  type VideoHandle,
+} from '@react-gpui/video'
+import { useRef, useState } from 'react'
+
+export function Lesson({
+  src,
+}: {
+  src: string
+}) {
+  const video =
+    useRef<VideoHandle>(null)
+  const [playing, setPlaying] =
+    useState(false)
+  const [muted, setMuted] =
+    useState(false)
+  const [duration, setDuration] =
+    useState(0)
+  const [position, setPosition] =
+    useState(0)
+  const [drag, setDrag] =
+    useState<number>()
+
+  return (
+    <View style={{ width: 640 }}>
+      <Video
+        muted={muted}
+        onLoad={(event) =>
+          setDuration(event.duration)
+        }
+        onPlayingChange={(event) =>
+          setPlaying(event.playing)
+        }
+        onProgress={(event) =>
+          setPosition(event.position)
+        }
+        ref={video}
+        src={src}
+        style={{ height: 360 }}
+      />
+      <Button
+        onClick={() =>
+          playing
+            ? video.current?.pause()
+            : video.current?.play()
+        }
+      >
+        <Text>
+          {playing ? 'Pause' : 'Play'}
+        </Text>
+      </Button>
+      <Slider.Root
+        aria-label="Position"
+        max={duration || 1}
+        onChange={(event) =>
+          setDrag(event.value)
+        }
+        onRelease={(event) => {
+          setPosition(event.value)
+          setDrag(undefined)
+          video.current?.seekTo(
+            event.value
+          )
+        }}
+        step={0}
+        style={{ height: 24 }}
+        value={drag ?? position}
+      >
+        <Slider.Track
+          style={{
+            height: 4,
+            background: '#cbd5e1',
+          }}
+        >
+          <Slider.Indicator
+            style={{
+              background: '#2563eb',
+            }}
+          />
+        </Slider.Track>
+        <Slider.Thumb
+          style={{
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            background: '#2563eb',
+          }}
+        />
+      </Slider.Root>
+      <Button
+        onClick={() => setMuted(!muted)}
+      >
+        <Text>
+          {muted ? 'Unmute' : 'Mute'}
+        </Text>
+      </Button>
+    </View>
+  )
+}
+```
+
+`onPlayingChange` is called whoever started or stopped it, so keep `playing` from there and not from your button. `onProgress` is called about four times a second while it plays, and once after a pause and a seek. Times are in seconds.
+
+To have controls over the picture, put them in the `<Video>` as its children. A press on a button there is a press on the video as well, so do not give such a video an `onClick`.
+
+With `muted`, the video is muted while the prop says so. Use `defaultMuted` to have it keep that itself, and `setMuted` of its `ref` to change it.
+
+## A feed
+
+With `autoPlay="visible"` a video plays while it is in view. Of several, one plays at a time: the one that is most in view. It needs at least half of itself to show, and a feed that scrolls by quickly starts nothing. One with a plain `autoPlay` plays on when it is out of view, with its sound.
+
+```tsx
+import { List } from '@react-gpui/core'
+import { Video } from '@react-gpui/video'
+
+const positions = new Map<
+  string,
+  number
+>()
+
+export function Feed({
+  covered,
+  posts,
+}: {
+  covered: boolean
+  posts: {
+    id: string
+    poster: string
+    video: string
+  }[]
+}) {
+  return (
+    <List
+      count={posts.length}
+      estimatedItemHeight={400}
+      itemKey={(index) =>
+        posts[index].id
+      }
+      renderItem={(index) => {
+        const { id, poster, video } =
+          posts[index]
+
+        return (
+          <Video
+            autoPlay={
+              covered ? false : 'visible'
+            }
+            loop
+            muted
+            onProgress={(event) =>
+              positions.set(
+                id,
+                event.position
+              )
+            }
+            poster={poster}
+            src={video}
+            startAt={positions.get(id)}
+            style={{ height: 400 }}
+          />
+        )
+      }}
+      style={{ flex: 1 }}
+    />
+  )
+}
+```
+
+- **Give each row a height.** A video has none until it is loaded, and rows that change their height move the ones after them.
+- **Give each video a `poster`.** Only the one that plays is loaded, and the rest show their poster until it is their turn. One from the web needs [`@react-gpui/networking`](/docs/packages/networking).
+- **Keep the position yourself.** A [`<List>`](/docs/components/list) unmounts a row that is far from the view, and its video with it. `onProgress` says where it was, and `startAt` goes on from there. `startAt` is read as the video loads, so it can change while it plays.
+- **Pause it under a dialog.** The video does not know that something is drawn over it. Here `covered` is whether a dialog is open: a change from `'visible'` to `false` pauses it, and `'visible'` has it go on. For any other video use `pause()` of its `ref`.
+
+When the user pauses the video in view, nothing else starts until it is out of view. A window that is minimized, or wholly covered by others, pauses these videos too.
+
+## What it costs
+
+GPUI draws a window as a whole, so the window is drawn again for each frame of a video that plays: 30 times a second for most. In a window with a lot in it, that is most of the work. A video that is paused or out of view costs next to nothing.
+
+- Play one at a time, as `autoPlay="visible"` does.
+- Do not make the file much bigger than it is shown. It is drawn at the size of its box, but all of it is decoded.
+
+## Files
+
+- MP4 and MOV with H.264 or HEVC play. WebM does not, nor VP9 in an MP4, nor HEVC with the tag `hev1`, which ffmpeg writes unless it is given `-tag:v hvc1`.
+- A `src` is what an [`<Image>`](/docs/components/image) takes: an imported file, a path into the [`assets` folder](/docs/guides/assets), a path on disk, or a URL.
+
+A URL that starts with `http://` plays in `bun dev`, but macOS refuses it in a [packaged app](/docs/shipping/macos). `onError` then gets the code `network`, with `-1022` in its message. Use `https://`. If you cannot, allow it in `app.json`:
+
+```json
+{
+  "name": "Videos",
+  "identifier": "com.example.videos",
+  "macos": {
+    "infoPlist": {
+      "NSAppTransportSecurity": {
+        "NSAllowsArbitraryLoadsForMedia": true
+      }
+    }
+  }
+}
+```
+
+That is for every sound and video. To allow only one, use `NSExceptionDomains`, as [Apple says](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity).
+
+## Windows and Linux
+
+The package installs and builds there, but plays nothing yet. A `<Video>` takes its room, and `onError` is called with the code `unsupported`.
+
+## Props
+
+As well as the [events and tooltip](/docs/components/shared-props#events-and-tooltips), the [accessibility props](/docs/components/shared-props#accessibility) and the [animation props](/docs/components/shared-props#animation):
+
+<Props of="VideoProps" without="Interactions AccessibilityProps Moves" />
+
+## Handle
+
+What a `ref` gives. Before the video is loaded, what is asked is done once it is.
+
+<Props of="VideoHandle" />
+
+## Events
+
+<Types names="VideoLoadEvent VideoPlayingChangeEvent VideoBufferingChangeEvent VideoMutedChangeEvent VideoProgressEvent VideoEndEvent VideoErrorEvent VideoErrorCode" />

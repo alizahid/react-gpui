@@ -23,11 +23,13 @@
     "test": "cargo test"
   },
   "devDependencies": {
+    "@react-gpui/audio": "workspace:*",
     "@react-gpui/core": "workspace:*",
     "@react-gpui/crypto": "workspace:*",
     "@react-gpui/networking": "workspace:*",
     "@react-gpui/storage": "workspace:*",
-    "@react-gpui/ui": "workspace:*"
+    "@react-gpui/ui": "workspace:*",
+    "@react-gpui/video": "workspace:*"
   },
   "optionalDependencies": {
     "@react-gpui/host-darwin-arm64": "workspace:~"

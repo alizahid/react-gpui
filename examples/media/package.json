@@ -1,0 +1,22 @@
+{
+  "name": "media",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-gpui build",
+    "dev": "react-gpui start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-gpui/audio": "workspace:*",
+    "@react-gpui/core": "workspace:*",
+    "@react-gpui/ui": "workspace:*",
+    "@react-gpui/video": "workspace:*",
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@react-gpui/host": "workspace:*",
+    "@types/react": "^19.3.4",
+    "typescript": "^6.0.3"
+  }
+}

@@ -44,6 +44,7 @@ An app that only says hello is about 20 MB on a Mac with Apple silicon, and abou
 | react-gpui, and the parts of GPUI it keeps because your JavaScript may use them, such as image and SVG decoding | 3 MB |
 | Networking (`fetch` and `WebSocket`, with TLS), which the host built ahead has in it whether or not you use it. Storage and crypto add only about 0.1 MB more. | 2.5 MB |
 | The components of `@react-gpui/ui`, which the host built ahead also has in it whether or not you use them | 4 MB |
+| `@react-gpui/audio` and `@react-gpui/video`, which the host built ahead has as well. macOS does the playing, so there is little in them. | 0.2 MB |
 | Your JavaScript bundle, with React in it | 0.5 MB and up |
 
 Most of this is there once, so a bigger app grows mainly by what you add to it: its JavaScript, images and fonts.

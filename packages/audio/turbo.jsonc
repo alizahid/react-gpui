@@ -1,0 +1,14 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // Cargo keeps its own cache, in target/ at the repo root, and knows about Cargo.lock and the
+    // toolchain. ponytail: add those as inputs here if Turborepo should cache these tasks too.
+    //
+    // Cargo also rebuilds some crates when the environment changes, so these tasks get all of it.
+    // With Turborepo's usual filtering, `turbo run build` and a plain `cargo build` would keep
+    // undoing each other's work.
+    "build": { "cache": false, "passThroughEnv": ["*"] },
+    "lint": { "cache": false, "passThroughEnv": ["*"] },
+    "test": { "cache": false, "passThroughEnv": ["*"] }
+  }
+}

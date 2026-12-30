@@ -108,13 +108,30 @@ declare function structuredClone<T>(value: T): T
 
 // --- Imported files ---
 
-// The build copies an imported image beside the bundle, and the import is the path to it there,
-// which is what an `<Image>` takes as its `src`.
+// The build copies an imported file beside the bundle, and the import is the path to it there,
+// which is what a `src` takes: that of an `<Image>`, or of `@react-gpui/audio` and
+// `@react-gpui/video`. The sounds and videos here are the ones macOS plays.
+declare module '*.aac' {
+  const path: string
+  export default path
+}
+declare module '*.aiff' {
+  const path: string
+  export default path
+}
 declare module '*.avif' {
   const path: string
   export default path
 }
 declare module '*.bmp' {
+  const path: string
+  export default path
+}
+declare module '*.caf' {
+  const path: string
+  export default path
+}
+declare module '*.flac' {
   const path: string
   export default path
 }
@@ -134,6 +151,26 @@ declare module '*.jpg' {
   const path: string
   export default path
 }
+declare module '*.m4a' {
+  const path: string
+  export default path
+}
+declare module '*.m4v' {
+  const path: string
+  export default path
+}
+declare module '*.mov' {
+  const path: string
+  export default path
+}
+declare module '*.mp3' {
+  const path: string
+  export default path
+}
+declare module '*.mp4' {
+  const path: string
+  export default path
+}
 declare module '*.png' {
   const path: string
   export default path
@@ -143,6 +180,10 @@ declare module '*.svg' {
   export default path
 }
 declare module '*.tiff' {
+  const path: string
+  export default path
+}
+declare module '*.wav' {
   const path: string
   export default path
 }

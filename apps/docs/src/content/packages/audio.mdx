@@ -1,0 +1,333 @@
+export const description = 'Play short sounds and music, with a queue and the media keys.'
+
+```bash
+bun add @react-gpui/audio
+```
+
+It works on macOS only for now. [Elsewhere](#windows-and-linux) nothing plays, and nothing breaks.
+
+## Short sounds
+
+`playSound` plays a file once. Use it for a click, or to say that something is done:
+
+```tsx
+import { playSound } from '@react-gpui/audio'
+import { Text } from '@react-gpui/core'
+import { Button } from '@react-gpui/ui'
+
+export function Save() {
+  return (
+    <Button
+      onClick={() =>
+        playSound('assets/click.mp3', {
+          volume: 0.5,
+        })
+      }
+    >
+      <Text>Save</Text>
+    </Button>
+  )
+}
+```
+
+It returns at once, never throws, and has nothing to stop or to release. Sounds play over each other, and the same one can be playing eight times. A ninth stops the oldest.
+
+It is for files in the app or on disk. For one on the web, use a [player](#a-music-player). A file that is missing or cannot be played is logged in the terminal, once, and nothing else happens.
+
+## Notifications with a sound
+
+[Notifications](/docs/apis/notifications) are silent on macOS. Play a sound beside one:
+
+```ts
+import { playSound } from '@react-gpui/audio'
+import { Notifications } from '@react-gpui/core'
+
+export function tell(message: string) {
+  playSound('assets/message.mp3')
+  Notifications.show({
+    body: message,
+    tag: 'message',
+    title: 'New message',
+  })
+}
+```
+
+> [!NOTE]
+> The sound is your app's, not the notification's. It plays in Do Not Disturb too, and when the user has turned notifications off for the app. Give your app a setting to turn it off.
+
+## A music player
+
+`useAudioPlayer` makes a player for as long as the component is there. `useAudioState` says what it is doing:
+
+```tsx
+import {
+  type AudioTrack,
+  useAudioPlayer,
+  useAudioState,
+} from '@react-gpui/audio'
+import {
+  Text,
+  View,
+} from '@react-gpui/core'
+import { Button } from '@react-gpui/ui'
+
+export function Album({
+  tracks,
+}: {
+  tracks: AudioTrack[]
+}) {
+  const player = useAudioPlayer(tracks)
+  const { error, playing, track } =
+    useAudioState(player)
+
+  return (
+    <View>
+      <Text>{track?.title}</Text>
+      <Button onClick={player.previous}>
+        <Text>Previous</Text>
+      </Button>
+      <Button
+        onClick={
+          playing
+            ? player.pause
+            : player.play
+        }
+      >
+        <Text>
+          {playing ? 'Pause' : 'Play'}
+        </Text>
+      </Button>
+      <Button onClick={player.next}>
+        <Text>Next</Text>
+      </Button>
+      <Text>{error?.message}</Text>
+    </View>
+  )
+}
+```
+
+It takes a path or a URL, a track, or a list of either. It does not start by itself: call `play()`. Songs in a list follow each other without a gap.
+
+The list is compared by what is in it, so one written in the component is fine. When it changes and the song that plays is still in it, that song plays on. Otherwise the player goes to the first of the new list.
+
+A song that cannot be played sets `error`, and the player goes on to the next.
+
+- `previous()` goes to the start of the song when it is more than 3 seconds in, and otherwise to the one before.
+- `next()` after the last song stops, or goes to the first with `setRepeat('all')`.
+- `play()` after the end goes on with the songs you have added after the last one since. If there are none, it starts again from the first.
+- `setRepeat('one')` repeats a song when it ends. `next()` still goes on.
+
+### A seek bar
+
+`useAudioProgress` says where the song is, about four times a second while it plays. Use it in a component of its own, so that only that one renders as the song goes on:
+
+```tsx
+import {
+  type AudioPlayer,
+  useAudioProgress,
+} from '@react-gpui/audio'
+import { Slider } from '@react-gpui/ui'
+import { useState } from 'react'
+
+export function SeekBar({
+  player,
+}: {
+  player: AudioPlayer
+}) {
+  const { duration, position } =
+    useAudioProgress(player)
+  const [drag, setDrag] =
+    useState<number>()
+
+  return (
+    <Slider.Root
+      aria-label="Position"
+      max={duration || 1}
+      onChange={(event) =>
+        setDrag(event.value)
+      }
+      onRelease={(event) => {
+        player.seekTo(event.value)
+        setDrag(undefined)
+      }}
+      step={0}
+      style={{ height: 24 }}
+      value={drag ?? position}
+    >
+      <Slider.Track
+        style={{
+          height: 4,
+          background: '#cbd5e1',
+        }}
+      >
+        <Slider.Indicator
+          style={{
+            background: '#2563eb',
+          }}
+        />
+      </Slider.Track>
+      <Slider.Thumb
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: 8,
+          background: {
+            default: '#2563eb',
+            ':focus-visible': '#0f172a',
+          },
+        }}
+      />
+    </Slider.Root>
+  )
+}
+```
+
+`drag` keeps the thumb where the user has it until it is let go. Times are in seconds. `duration` is 0 until it is known.
+
+## Play on across screens
+
+A player from `useAudioPlayer` stops when its component goes. For music that plays on, make one outside of any component:
+
+```tsx
+import {
+  type AudioTrack,
+  createAudioPlayer,
+  useAudioState,
+} from '@react-gpui/audio'
+import { Text } from '@react-gpui/core'
+
+export const music = createAudioPlayer()
+
+export function playFrom(
+  tracks: AudioTrack[],
+  id: string
+) {
+  music.setQueue(tracks)
+  music.skipTo(id)
+  music.play()
+}
+
+export function NowPlaying() {
+  const { track } = useAudioState(music)
+
+  return <Text>{track?.title}</Text>
+}
+```
+
+It lives until the app quits, or is reloaded in development. Any component can follow it.
+
+`skipTo` takes the `id` of a track. One without an `id` has its `src` for one, and the second with the same has `#2` after it.
+
+## Shuffle
+
+There is no shuffle to turn on. Give the player the list in another order:
+
+```ts
+import type {
+  AudioPlayer,
+  AudioTrack,
+  QueuedTrack,
+} from '@react-gpui/audio'
+
+export function shuffle(
+  player: AudioPlayer,
+  tracks: AudioTrack[],
+  current?: QueuedTrack
+) {
+  player.setQueue(
+    tracks
+      .map((track) => ({
+        at:
+          (track.id ?? track.src) ===
+          current?.id
+            ? -1
+            : Math.random(),
+        track,
+      }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ track }) => track)
+  )
+}
+```
+
+`current` is the `track` of `useAudioState`. The song that plays goes first and plays on, and the rest follow in a new order. To turn shuffle off, set the list as it was.
+
+## Media keys and Now Playing
+
+Give a track a `title`, and macOS shows it in Control Center while it plays, with its `artist`, `album` and `artwork`. The media keys and the buttons on headphones work it too:
+
+```ts
+import { createAudioPlayer } from '@react-gpui/audio'
+
+export const player = createAudioPlayer({
+  album: 'Soft Chords',
+  artist: 'The Sines',
+  artwork: 'assets/harbour.jpg',
+  src: 'assets/harbour.m4a',
+  title: 'Harbour',
+})
+```
+
+With several players, the keys are for the one that was started last. A track without a `title` is not shown and leaves the keys to other apps, which is right for what is not music.
+
+## Files
+
+- MP3, AAC in `.m4a`, WAV, AIFF and FLAC play. What macOS cannot read, such as Ogg Vorbis, may not.
+- A `src` is what an [`<Image>`](/docs/components/image) takes: an imported file, a path into the [`assets` folder](/docs/guides/assets), a path on disk, or a URL.
+
+### Plain http
+
+A URL that starts with `http://` plays in `bun dev`, but macOS refuses it in a [packaged app](/docs/shipping/macos). Use `https://`. If you cannot, allow it in `app.json`:
+
+```json
+{
+  "name": "Music",
+  "identifier": "com.example.music",
+  "macos": {
+    "infoPlist": {
+      "NSAppTransportSecurity": {
+        "NSAllowsArbitraryLoadsForMedia": true
+      }
+    }
+  }
+}
+```
+
+That is for every sound and video. An `artwork` still has to be `https://`. To allow only one, use `NSExceptionDomains`, as [Apple says](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity).
+
+## Windows and Linux
+
+The package installs and builds there, but plays nothing yet. `playSound` says so in the terminal and does nothing. A player has an `error` with the code `unsupported`.
+
+## playSound
+
+| Argument | What it is |
+| --- | --- |
+| `src` | The file |
+| `options.volume` | From 0 to 1. It is 1 when left out. |
+
+## Player
+
+What `useAudioPlayer` and `createAudioPlayer` give. It is the same object for its whole life, and its methods can be passed on as they are, as in `onClick={player.play}`.
+
+<Props of="AudioPlayer" />
+
+## State
+
+What `useAudioState` gives. The component renders when something in it changes, and not as the song goes on.
+
+<Props of="AudioState" />
+
+## Progress
+
+What `useAudioProgress` gives. The component renders about four times a second while the song plays.
+
+<Props of="AudioProgress" />
+
+## Track
+
+<Props of="AudioTrack" />
+
+## Types
+
+<Types names="AudioSource AudioRepeat QueuedTrack MediaErrorCode" />
