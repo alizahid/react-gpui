@@ -140,7 +140,8 @@ impl Node {
 
     /// The image a `src` names, once it is there, for GPUI's `ImageSource::Custom`. It is found,
     /// fetched, kept and let go of as that of an `<Image>` with this `src` is, and the view that
-    /// asks is drawn again when it is there.
+    /// asks is drawn again when it is there. Ask for it each time the node is drawn: one that is
+    /// not asked for then is no longer the node's.
     pub fn image(
         self,
         src: &str,
@@ -153,9 +154,14 @@ impl Node {
             return Arc::new(image).use_render_image(window, cx).map(Ok);
         }
 
-        let source = self.read(cx, |state, _| state.resource(src))?;
+        let key = self.read(cx, |state, node| {
+            let key = (state.resource(src), None);
 
-        images::load(&(source, None), window, cx).map(|image| image.map(|(image, _)| image))
+            node.asked.borrow_mut().insert(key.clone());
+            key
+        })?;
+
+        images::load(&key, window, cx).map(|image| image.map(|(image, _)| image))
     }
 
     /// Scrolls to what is at these bounds of the window, such as a line of the text in it. The node
@@ -466,7 +472,7 @@ mod tests {
     use std::{cell::Cell, rc::Weak};
 
     use gpui::{
-        Div, InteractiveElement, MouseButton, ParentElement, Stateful, canvas, div,
+        Div, InteractiveElement, MouseButton, ParentElement, Resource, Stateful, canvas, div, img,
         prelude::FluentBuilder,
     };
 
@@ -612,6 +618,19 @@ mod tests {
         div().size(px(50.)).child(element).into_any_element()
     }
 
+    /// Asks for its image only as it is laid out, as a document does.
+    fn picture(node: Node, _: &mut Window, cx: &mut App) -> AnyElement {
+        let src = node.prop("src", cx);
+
+        div()
+            .children(src.as_str().map(|src| {
+                let src = src.to_owned();
+
+                img(move |window: &mut Window, cx: &mut App| node.image(&src, window, cx))
+            }))
+            .into_any_element()
+    }
+
     impl Module for Test {
         fn name(&self) -> &'static str {
             "test"
@@ -626,6 +645,7 @@ mod tests {
                 ("fold", fold),
                 ("parts", parts),
                 ("alone", alone),
+                ("picture", picture),
                 ("part", |_, _, _| div().into_any_element()),
             ]
         }
@@ -1369,6 +1389,46 @@ mod tests {
         )));
         window.key("tab");
         assert_eq!(types(&mut window), ["4 focus"]);
+    }
+
+    #[test]
+    fn an_image_a_package_asks_for_is_kept_for_as_long_as_its_node_shows_it() {
+        let mut window = window();
+        let shown = |window: &Harness| {
+            let images = window.host.state.borrow().images();
+            let mut shown: Vec<_> = images
+                .iter()
+                .map(|(source, _)| match source {
+                    Resource::Path(path) => path.to_str().unwrap().to_owned(),
+                    _ => unreachable!(),
+                })
+                .collect();
+
+            shown.sort();
+            shown
+        };
+
+        window.commit(Json::Array(
+            [
+                node(2, "test.picture", WINDOW, json!({ "src": "a.png" })),
+                node(3, "test.picture", WINDOW, json!({ "src": "b.png" })),
+            ]
+            .concat(),
+        ));
+        assert_eq!(shown(&window), ["a.png", "b.png"]);
+
+        // One that is not drawn in a frame still has it, as an `<Image>` out of view does.
+        window.commit(json!([["hidden", 3, true]]));
+        window.draw();
+        assert_eq!(shown(&window), ["a.png", "b.png"]);
+
+        // Another in its place, then none, and then no node.
+        window.commit(json!([["props", 2, { "src": "c.png" }]]));
+        assert_eq!(shown(&window), ["b.png", "c.png"]);
+        window.commit(json!([["props", 2, {}]]));
+        assert_eq!(shown(&window), ["b.png"]);
+        window.commit(json!([["remove", WINDOW, 3]]));
+        assert!(shown(&window).is_empty());
     }
 
     #[test]

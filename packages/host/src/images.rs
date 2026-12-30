@@ -1,6 +1,7 @@
 //! The images `<Image>` shows. GPUI's own keeps every image it has ever decoded, at four bytes a
 //! pixel, so an app that goes through many grows without end. This one keeps what an `<Image>`
-//! in the tree is showing, and of the rest only the last used, up to [`SPARE`].
+//! in the tree is showing, or a package in a node of its own, and of the rest only the last used,
+//! up to [`SPARE`].
 
 use std::{
     cell::RefCell,

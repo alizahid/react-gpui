@@ -751,6 +751,9 @@ pub fn build(
         _ => {
             let draw = node.draw?;
 
+            // It asks again for those it still shows, some of them only as it is laid out.
+            node.asked.borrow_mut().clear();
+
             // In a place of its own, for what GPUI keeps by where in the code it was asked to.
             let element = window.with_id(id as usize, |window| {
                 draw(crate::Node::new(state, id), window, cx)

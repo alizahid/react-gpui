@@ -90,6 +90,9 @@ pub struct Node {
     pub(crate) drawing: Rc<RefCell<Option<Drawing>>>,
     /// What a package says it is in, besides what its props do: see `Node::set_state`.
     pub(crate) states: RefCell<Vec<&'static str>>,
+    /// The images a package has asked for since it last began to draw it: see `Node::image`. It is
+    /// behind a `RefCell` because that is while the tree is borrowed for a frame.
+    pub(crate) asked: RefCell<HashSet<Key>>,
 }
 
 impl Node {
@@ -540,17 +543,22 @@ impl State {
             .collect()
     }
 
-    /// Every file and URL an `<Image>` in the tree has, on screen or not.
+    /// Every file and URL an `<Image>` in the tree has, on screen or not, and what packages asked
+    /// for as they last drew their nodes.
     pub fn images(&self) -> HashSet<Key> {
-        self.nodes
-            .values()
-            .filter(|node| node.kind == "image")
-            .filter_map(|node| {
-                let src = node.props.get("src").and_then(Json::as_str)?;
+        let mut images = HashSet::new();
 
-                Some((source(&self.root, src), node.max_pixels()))
-            })
-            .collect()
+        for node in self.nodes.values() {
+            images.extend(node.asked.borrow().iter().cloned());
+
+            if node.kind == "image"
+                && let Some(src) = node.props.get("src").and_then(Json::as_str)
+            {
+                images.insert((source(&self.root, src), node.max_pixels()));
+            }
+        }
+
+        images
     }
 
     /// The SVG document an `<svg>` node and what is inside it make: each node an element named
